@@ -9,8 +9,9 @@ extends SceneTree
 ## gash a line, its trace's digest), then the hit's bake made again here (SinkBake.of, as
 ## the rule bakes it): a running SHA-256 over every state's second and water (mark, every
 ## MARK steps and at the last), where she first broke, how it ends (outcome, sunk, pieces),
-## its events — their count by kind and a digest of them all, and the ones that tell a
-## sinking apart, one a line (told) — the timeline's digest over every number it keeps
+## its events — their count by kind and a digest of them all, the second each cell's lamps
+## short (short), and the ones that tell a sinking apart, one a line (told) — the
+## timeline's digest over every number it keeps
 ## (timeline), and the timeline read at SAMPLES seconds along it (sample): the sea, the
 ## blended quaternion and every cell's head.
 ## Every number is printed as its 64 bits in hexadecimal: var_to_str writes a 64-bit float
@@ -133,6 +134,12 @@ func _run(run: String) -> void:
 	var said := PackedStringArray()
 	for event: SinkTimeline.Event in timeline.events:
 		kinds[event.kind] += 1
+		if event.kind == SinkTimeline.Kind.SHORTED:
+			# Its second is read off her lamps' gaps, which hang at a cell's middle: a sum
+			# of 32-bit vectors here, so it is printed apart and not in the digest.
+			said.append("%d %s %d" % [event.kind, event.name, event.piece])
+			print("short %s %s %s" % [run, event.name, _bits(event.seconds)])
+			continue
 		said.append("%d %s %s %d" % [
 			event.kind, event.name,
 			_numbers([event.seconds, event.heel_deg, event.lasts, event.warned]), event.piece])
