@@ -5,10 +5,17 @@ SLN := sim/Sim.slnx
 GODOT_REPO ?= ../sinking_ship
 HERE := $(shell cygpath -m "$(CURDIR)" 2>/dev/null || echo "$(CURDIR)")
 
-.PHONY: test format format-check check verify import export-data export-fixtures
+.PHONY: test test-quick test-slow format format-check check verify import export-data export-fixtures
 
 test:
 	"$(DOTNET)" test $(SLN) --nologo $(if $(FILTER),--filter "$(FILTER)")
+
+# The suite in the two halves CI runs side by side: every test but the Titanic's bakes, and those.
+test-quick:
+	"$(DOTNET)" test $(SLN) --nologo --filter "TestCategory!=Slow"
+
+test-slow:
+	"$(DOTNET)" test $(SLN) --nologo --filter "TestCategory=Slow"
 
 format:
 	"$(DOTNET)" format $(SLN)
