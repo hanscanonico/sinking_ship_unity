@@ -5,7 +5,7 @@ SLN := sim/Sim.slnx
 GODOT_REPO ?= ../sinking_ship
 HERE := $(shell cygpath -m "$(CURDIR)" 2>/dev/null || echo "$(CURDIR)")
 
-.PHONY: test format format-check check verify import export-data
+.PHONY: test format format-check check verify import export-data export-fixtures
 
 test:
 	"$(DOTNET)" test $(SLN) --nologo $(if $(FILTER),--filter "$(FILTER)")
@@ -31,4 +31,10 @@ import:
 
 export-data:
 	@test -n "$(GODOT)" || { echo "export-data: set GODOT to the Godot 4 engine the game in GODOT_REPO runs on"; exit 1; }
-	"$(GODOT)" --headless --path "$(GODOT_REPO)" -s "$(HERE)/tools/export_godot_data.gd" -- "$(HERE)/Data"
+	"$(GODOT)" --headless --path "$(GODOT_REPO)" -s "$(HERE)/tools/export_godot_data.gd" -- res://data "$(HERE)/Data"
+
+# The Godot tests' fixtures the ported tests read: every one but the weak steamer, and of
+# the Titanic's sisters their structures alone (their layouts wait for ShipLayout).
+export-fixtures:
+	@test -n "$(GODOT)" || { echo "export-fixtures: set GODOT to the Godot 4 engine the game in GODOT_REPO runs on"; exit 1; }
+	"$(GODOT)" --headless --path "$(GODOT_REPO)" -s "$(HERE)/tools/export_godot_data.gd" -- res://tests/fixtures "$(HERE)/sim/Core.Tests/Fixtures" skip=ships/steamer_weak.tres part=ships:structure

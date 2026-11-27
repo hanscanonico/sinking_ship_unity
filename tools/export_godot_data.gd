@@ -1,18 +1,30 @@
 extends SceneTree
-## Writes every data/**/*.tres of the Godot game as JSON, mirroring the folders:
+## Writes every .tres under a folder of the Godot game as JSON, mirroring its folders:
 ##
-##   "$GODOT" --headless --path ../sinking_ship -s <this file> -- <the Data folder to write>
+##   "$GODOT" --headless --path ../sinking_ship -s <this file> -- <source> <out> [options]
 ##
-## (`make export-data`). The Godot repo is read, never written. Generic over resources:
+## <source> is the folder to read (res://data, res://tests/fixtures) and <out> the folder
+## to write (`make export-data` writes Data from res://data, `make export-fixtures`
+## sim/Core.Tests/Fixtures from res://tests/fixtures). The Godot repo is read, never
+## written. Options, each any number of times:
+##
+##   skip=ships/steamer_weak.tres   a file, or with a trailing / a folder, under <source>
+##                                  that is not written
+##   part=ships:structure           of each file under <source>/ships only the resource
+##                                  its property "structure" holds is written, as
+##                                  ships/NAME.structure.json
+##
+## Generic over resources:
 ## an object per resource, "class" (its script's class_name) first and then every stored
 ## script property in the order the script declares it, defaults included, so a loader
 ## can refuse a file with a field missing. A sub-resource is written inline where it is
 ## used; a resource with a file of its own as {"external": path} — the path of its JSON
-## under the Data folder for one under res://data, else its res:// path.
+## under the folder written for one under <source>, else its res:// path.
 ##
 ## Numbers: a 64-bit float (a GDScript float) at full precision; a 32-bit one (a vector's
 ## component, a PackedFloat32Array's) as the shortest text that reads back to the same
-## 32-bit float, 0.1 and not 0.10000000149011612. Each is read back here and checked. A
+## 32-bit float, 0.1 and not 0.10000000149011612, which the sim's reader rounds back to
+## that float (DataReader). Each is read back here and checked. A
 ## float that is no number is the string "nan", "inf" or "-inf". An enum is its number.
 ## Vector2 [x, y], Vector3 [x, y, z], Rect2 [x, y, width, height], Color [r, g, b, a];
 ## a Dictionary an array of [key, value] pairs, in its order.
@@ -20,9 +32,10 @@ extends SceneTree
 ## After each file it prints the sizes of the arrays of its root and of the resources
 ## straight under it, which the sim's tests hold the loaded data to.
 
-const DATA := "res://data"
 const INDENT := "  "
 
+## The folder read, with no trailing slash.
+var _source := ""
 var _problems := PackedStringArray()
 ## The resources being written, outermost first: one inside itself would never end.
 var _stack: Array[Resource] = []
@@ -30,22 +43,49 @@ var _stack: Array[Resource] = []
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() != 1:
-		printerr("export: give the Data folder to write, after --")
+	if args.size() < 2:
+		printerr("export: give the folder to read and the folder to write, after --")
 		quit(1)
 		return
-	var out := args[0].replace("\\", "/").trim_suffix("/")
+	_source = args[0].trim_suffix("/")
+	var out := args[1].replace("\\", "/").trim_suffix("/")
+	var skipped := PackedStringArray()
+	## A folder under the source, with its trailing slash, to the property written of its files.
+	var parts: Dictionary[String, String] = {}
+	for option: String in args.slice(2):
+		if option.begins_with("skip="):
+			skipped.append(option.trim_prefix("skip="))
+		elif option.begins_with("part=") and option.count(":") == 1:
+			var named := option.trim_prefix("part=").split(":")
+			parts[named[0].trim_suffix("/") + "/"] = named[1]
+		else:
+			_problems.append("%s is no option" % option)
 	if _float32("0.1", Vector2(0.1, 0.0).x) != "0.1":
 		_problems.append("a 32-bit 0.1 is not written as 0.1")
-	var files := _files(DATA)
+	var files := _files(_source)
 	files.sort()
 	for path: String in files:
+		var under := path.trim_prefix(_source + "/")
+		if _skipped(under, skipped):
+			continue
 		var resource: Resource = load(path)
 		if resource == null:
 			_problems.append("%s: cannot be loaded" % path)
 			continue
-		var relative := path.trim_prefix(DATA + "/").trim_suffix(".tres") + ".json"
-		var text := _resource(resource, 0, relative) + "\n"
+		var relative := under.trim_suffix(".tres") + ".json"
+		for folder: String in parts:
+			if not under.begins_with(folder):
+				continue
+			var part: Variant = resource.get(parts[folder])
+			if not part is Resource:
+				_problems.append("%s: no resource in its %s" % [path, parts[folder]])
+				part = null
+			resource = part
+			relative = "%s.%s.json" % [under.trim_suffix(".tres"), parts[folder]]
+		if resource == null:
+			continue
+		var text := _resource(resource, 0, relative) + "
+"
 		var target := "%s/%s" % [out, relative]
 		DirAccess.make_dir_recursive_absolute(target.get_base_dir())
 		var file := FileAccess.open(target, FileAccess.WRITE)
@@ -59,6 +99,14 @@ func _init() -> void:
 		printerr("export: %s" % problem)
 	print("export: %s" % ("PASS" if _problems.is_empty() else "FAIL"))
 	quit(0 if _problems.is_empty() else 1)
+
+
+## Whether the file at [param under] the source is one of [param skipped], or in a folder of them.
+func _skipped(under: String, skipped: PackedStringArray) -> bool:
+	for skip: String in skipped:
+		if under == skip or (skip.ends_with("/") and under.begins_with(skip)):
+			return true
+	return false
 
 
 ## Every .tres under [param folder], by path.
@@ -163,8 +211,8 @@ func _value(value: Variant, depth: int, where: String) -> String:
 			if _inline(resource):
 				return _resource(resource, depth, where)
 			var path := resource.resource_path
-			if path.begins_with(DATA + "/") and path.ends_with(".tres"):
-				path = path.trim_prefix(DATA + "/").trim_suffix(".tres") + ".json"
+			if path.begins_with(_source + "/") and path.ends_with(".tres"):
+				path = path.trim_prefix(_source + "/").trim_suffix(".tres") + ".json"
 			return "{\"external\": %s}" % JSON.stringify(path)
 		TYPE_DICTIONARY:
 			var pairs := []
