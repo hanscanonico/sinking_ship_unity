@@ -17,8 +17,11 @@ one `SampleScene`, the three HDRP quality assets in `Assets/Settings/`) and the 
 sim types with their tests: `Ticks`, `SimMath`, `SimRng`, `SeedStreams`, `InputFrame`; the
 maths kit (`Vec2`, `Vec3`, `Rect2`, `Aabb`, `Basis`); a ship's parts (`ShipPlatform`,
 `ShipRamp`, `ShipBlocker`, `ShipRailing`, `ShipLadder`, `ShipBonusSpot`) and, in `Sinking/`,
-her `ShipStructure` with everything it holds, `CellMap`, `SeaPhysics`, `HitBands` and
-`IcebergHit`. `Data/` holds every `data/**/*.tres` of the Godot game as JSON, and
+her `ShipStructure` with everything it holds, `CellMap`, `SeaPhysics`, `HitBands`,
+`IcebergHit` and the sinking physics' leaves: `Attitude`, `FloodState`, `HitDamage`,
+`TiltedBox`, `ShipMotion` over a `Seabed`, `LevelHull`, `HullGirder`, `LinearSystem`,
+`OpeningFlow` and `ShippedWater` — what the sink stepper, not yet ported, steps with.
+`Data/` holds every `data/**/*.tres` of the Godot game as JSON, and
 `Runtime/Data/` the JSON reader and the loaders of the classes ported so far; `ShipLayout`,
 rooms, props, scenarios and the rules are exported but not yet loaded.
 `docs/porting.md` is the rulebook for the port; read it before porting a file. Nothing below `## Bootstrap`

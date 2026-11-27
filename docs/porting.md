@@ -20,7 +20,9 @@ follows. `CLAUDE.md` holds the architecture; this file holds the mechanics.
   `ShipOpening.OpeningKind`, field `Kind`), with a `KindCount` beside it where a loader
   or a loop needs how many there are.
 - A function that only hands data to the extension (`CellMap.chains_under`, `_flattened`)
-  is not ported, nor a switch that only picks the extension over GDScript.
+  is not ported, nor a switch that only picks the extension over GDScript, nor a mechanism
+  only the extension's path uses (`TiltedBox.Turning`, which `SinkStepper` makes only
+  where the extension is loaded).
 - Subfolders are kept: `core/sinking/x.gd` → `Runtime/Sinking/X.cs`, namespace
   `SinkingShip.Core.Sinking`; `ai/x.gd` → `Runtime/Ai/X.cs`, namespace `SinkingShip.Core.Ai`.
 
@@ -79,9 +81,23 @@ Each ported unit is checked three ways, strongest first:
    `tools/godot_goldens/` prints inputs and outputs from the real engine and the C# test
    asserts them: exactly for whole numbers and RNG draws, within a stated tolerance for
    anything that passed through a 32-bit float. Run one with
-   `"$GODOT" --headless --path <an empty project> -s tools/godot_goldens/x.gd`; the Godot
-   repo is read, never written. The expected values are pasted into the test, and the
-   script is committed so they can be regenerated.
+   `"$GODOT" --headless --path <an empty project> -s tools/godot_goldens/x.gd`, or with
+   `--path` the Godot repo and the script's absolute path where it asks the game's
+   classes; the Godot repo is read, never written. The expected values are pasted into
+   the test (`XGoldens.cs`), and the script is committed so they can be regenerated.
+   - **Print a 64-bit float as its bits** (sixteen hexadecimal digits, `GoldenText` reads
+     them): `var_to_str` writes a 64-bit float that a 32-bit one holds exactly as that
+     one's short text (`0.1` for both 0.1 and the 32-bit float nearest it), so its text
+     reads back here up to 6e-8 off, and it drops the sign of -0.
+   - **Bit for bit where the inputs can be the same bits.** Arithmetic of +, −, ×, ÷ and
+     square roots on 64-bit floats in the same order gives the same bits in GDScript and
+     in C#, so a golden whose inputs are doubles, or vectors of numbers a 32-bit float
+     holds exactly, is asserted to the last bit. For a real ship,
+     `TestData.StructureAsGodotHolds` rounds her vectors to the 32-bit floats Godot keeps,
+     and she answers to the last bit too; the ship as the sim loads her is held within a
+     tolerance beside it, which measures what the double inputs change.
+   - Turn the extension off in the script (`X.native_off = true`) so the GDScript path
+     answers.
 3. **Transcripts.** Once `MatchRunner` runs, a bots-only match for a seed is compared with
    `make match SEED=n` in the Godot repo: the same ship, scenario and hit, and the same
    kind of match (who is out roughly when and why). Not the same ticks.
