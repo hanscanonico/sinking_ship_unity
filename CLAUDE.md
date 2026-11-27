@@ -1,0 +1,126 @@
+# CLAUDE.md
+
+**Sinking Ship — Unity** (working title; release name *Last One Dry*) — a first-person 3D
+battle-royale survival brawl on a sinking ship with rooms, rebuilt in Unity 6 (HDRP) and
+C# with a realistic look. Bots first; online play later.
+
+This is a port of the Godot game in `../sinking_ship` (GitHub `hanscanonico/sinking_ship`).
+That repo is the reference for behaviour: its design of record is
+`../sinking_ship/.lavish/sinking-ship-plan.html`, and its `core/`, `ai/` and `data/` are
+what the sim here is ported from. Read the Godot source for a rule before inventing one;
+never edit that repo from a session working here.
+
+## Status
+
+The repo holds only its scaffold. Nothing below `## Bootstrap` exists until that list is
+done, and each item is struck from the list by the PR that does it. Do not describe a
+command in this file before it runs.
+
+## Decisions carried over from the Godot game
+
+The D-numbers are the plan's; they hold here unchanged.
+
+- The match is an engine-free 30 Hz sim that scenes only draw (D1, D2).
+- Every seat — human, bot, remote — enters as one quantized `InputFrame` per tick (D3).
+- Same seed + same input log ⇒ same digest on the same build (D4).
+- `FromSnapshot(Snapshot())` continues exactly, and presentation reads snapshots only (D5).
+- The ship is data in ship space, never mesh collision; `Surfaces` is the only door to
+  spatial questions (D6).
+- The sinking is physics baked from a seeded hit, a pure function of (ship, scenario,
+  seed); `SinkSchedule` is the only water authority, answering per cell (D7).
+- Bots are players reading a delayed `BotView` (D10).
+- Online will be server-authoritative snapshots with client re-simulation (D11).
+- `ShoveResolver` takes positions as data and `MatchRunner` is the one loop (D13).
+- The game is first person; the elevated camera is only the observer tool (D14).
+
+The port aims at the same behaviour, not the same bits: GDScript floats are 64-bit and
+this sim's are not, so digests never match the Godot build's. Parity is judged on
+transcripts (who goes out, when, where), not on hashes.
+
+## Decisions new to this repo
+
+- **Unity 6 LTS, HDRP.** The editor version is the one in
+  `ProjectSettings/ProjectVersion.txt`; every machine and CI use exactly it. HDRP is chosen
+  for the look: its Water System (ocean, foam, underwater, water excluders for a dry
+  hull), physically based sky, volumetric fog and physical light units. Targets are
+  desktop (Windows, macOS on Apple silicon, Linux); no web or mobile build.
+- **The sim is a plain .NET library.** It lives in `Packages/com.sinkingship.core/` under
+  an asmdef with `noEngineReferences: true`, and the same sources build as
+  `sim/Core.csproj`, so `dotnet test` runs the whole sim suite with no Unity process.
+  Nothing in it may use `UnityEngine`, `UnityEditor`, `System.Random` without a seed,
+  `DateTime`, `Stopwatch`, threads or `float` maths that depends on the platform
+  (`MathF` only through the sim's own `SimMath` wrapper).
+- **Sim maths types are the sim's own** (`Vec3`, `Fix`/`float` as decided at bootstrap),
+  never `UnityEngine.Vector3`: the asmdef forbids it and the server build does not load
+  the engine's.
+- **One scripting backend for everything that simulates.** Player builds and the server
+  use the same backend and the same build, or D4 does not hold.
+- **Balance numbers and ships are JSON in `Data/`**, read by both the .NET library and
+  Unity. Never constants in code, and never a `ScriptableObject` the sim cannot load.
+- **The data owns the form, the art the finish.** Everything the game measures — a
+  blocker's footprint, a walkable surface, a height, an opening — is declared in the ship
+  data. A model only dresses that envelope: never read gameplay from a mesh, a collider
+  or a `Transform`, and the presentation layer uses no Unity physics for gameplay.
+
+## Realistic look
+
+- Real units: 1 unit = 1 m, real-world sizes for doors, rails, steps and people.
+- Physical lighting: HDRP physical light units, a physically based sky, exposure from
+  the scene and not from a hand-tuned multiplier.
+- PBR materials only (base colour, normal, mask map), scanned or photo-sourced where
+  possible, with a licence that allows redistribution (CC0 first). Record each source in
+  `Assets/Art/SOURCES.md` in the PR that adds it.
+- The sea is the HDRP Water System; the water inside the ship is drawn per cell from
+  `SinkSchedule` and nothing else decides where water is.
+- Period reference is the 1912 liner documented in `../sinking_ship/docs/titanic-1912.md`.
+- Models are made in Blender; the `.blend` is the source and the export (`.fbx` or
+  `.glb`) sits beside it. No AI-generated or store asset goes in without the owner's say.
+- A look change is judged on captures from the running game, never on the editor's scene
+  view.
+
+## Conventions
+
+- C# with nullable reference types on, file-scoped namespaces, one public type per file
+  named for it, `PascalCase` types and members, `camelCase` locals. `dotnet format`
+  settles whitespace.
+- Unity owns `.meta` files and GUIDs: commit every `.meta`, never write or edit one by
+  hand, and move an asset with its `.meta`.
+- Binary assets (textures, models, audio, `.blend`) go through Git LFS; `.gitattributes`
+  lists the patterns. Add a pattern before the first file of a new type.
+- Sim tests are NUnit in `sim/Core.Tests`, seed their RNG, and every bugfix comes with a
+  failing test the fix makes pass. Unity-side tests use the Unity Test Framework, edit
+  mode first.
+- Small, focused commits with a present-tense imperative subject (`Add water level`).
+
+## Working here
+
+- Finished work ships without being asked: branch, push, open the PR as a draft at the
+  first commit, mark it ready and merge it when CI is green. A red PR gets fixed, not
+  merged.
+- Every session works in its own worktree
+  (`git worktree add ../sinking_ship_unity-worktrees/<slug> -b <branch> origin/main`),
+  never in the main checkout, and never stashes. A Unity worktree needs its own `Library`
+  import, which takes minutes and gigabytes: sim-only work needs no import at all, so
+  open the editor only for work that draws.
+- One Unity editor per project folder; batch-mode runs fail while an editor has the same
+  folder open.
+- Issues live in GitHub Issues on `hanscanonico/sinking_ship_unity`, driven with `gh`.
+
+## Bootstrap
+
+In order; each is its own PR.
+
+1. Install Unity Hub and the current Unity 6 LTS editor with the Windows, macOS and Linux
+   build modules, and the .NET SDK. Signing in to Unity is the owner's step.
+2. Create the Unity project at the repo root from the HDRP template; commit
+   `Assets/`, `Packages/`, `ProjectSettings/` with their `.meta` files.
+3. Add `Packages/com.sinkingship.core/` (asmdef, `noEngineReferences`), `sim/Core.csproj`
+   and `sim/Core.Tests`, with one passing test, and a `Makefile` with `test`, `format`,
+   `check` (the engine-free rule) and `verify`. Record the commands here.
+4. CI on GitHub Actions: `dotnet test` on every PR. Unity batch-mode steps wait until a
+   licence for CI is settled with the owner.
+5. Port the sim in the Godot plan's own order (SH1 onward): ticks, RNG, `InputFrame`,
+   ship data as JSON exported from `../sinking_ship/data/ships`, `Surfaces`,
+   `SinkSchedule`, `MatchRunner`, then bots. A headless `match` command printing a
+   transcript comes before any scene.
+6. The first scene: one ship drawn from her data under an HDRP sky and sea, first person.
