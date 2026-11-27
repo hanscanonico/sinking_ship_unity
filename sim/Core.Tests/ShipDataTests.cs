@@ -123,13 +123,15 @@ namespace SinkingShip.Core.Tests
                 ShipStructure structure = TestData.Structure(name);
                 Assert.That(structure.Problems().Count, Is.EqualTo(int.Parse(told[3], CultureInfo.InvariantCulture)));
 
-                // Sections' x and length and a mass item's mass are 64-bit in Godot too.
-                Assert.That(structure.Length(), Is.EqualTo(Number(told[5])).Within(1e-12), name + " length");
-                Assert.That(structure.TotalMass(), Is.EqualTo(Number(told[7])).Within(1e-6), name + " mass");
+                // Her data are Godot's bits (DataReader), so what Godot sums in doubles is held to
+                // the last digits of its text: before the loaders read a vector as its 32-bit
+                // float her mass centre and her volume stood up to 1e-5 m and 1e-6 of her off.
+                Assert.That(structure.Length(), Is.EqualTo(Number(told[5])), name + " length");
+                Assert.That(structure.TotalMass(), Is.EqualTo(Number(told[7])), name + " mass");
                 double[] centre = structure.MassCentre();
                 for (int axis = 0; axis < 3; axis++)
                 {
-                    Assert.That(centre[axis], Is.EqualTo(Number(told[9 + axis])).Within(1e-5), name + " centre");
+                    Assert.That(centre[axis], Is.EqualTo(Number(told[9 + axis])).Within(1e-12), name + " centre");
                 }
 
                 double volume = 0.0;
@@ -139,7 +141,7 @@ namespace SinkingShip.Core.Tests
                 }
 
                 double expectedVolume = Number(told[13]);
-                Assert.That(volume, Is.EqualTo(expectedVolume).Within(expectedVolume * 1e-6), name + " volume");
+                Assert.That(volume, Is.EqualTo(expectedVolume).Within(expectedVolume * 1e-12), name + " volume");
 
                 double aft = structure.Sections[0].X - (structure.Sections[0].Length * 0.5);
                 int at = 15;
@@ -153,7 +155,10 @@ namespace SinkingShip.Core.Tests
                     foreach (double y in heights)
                     {
                         double breadth = structure.HalfBreadth(x, y, step % 2 == 0 ? 1 : -1);
-                        Assert.That(breadth, Is.EqualTo(Number(told[at])).Within(1e-5), name + " breadth " + step);
+                        // A half breadth read straight off an outline's point is a 32-bit float,
+                        // which the script's var_to_str wrote as its short text (14.0208 for
+                        // 14.02079963684082): up to 4e-7 m off on these ships.
+                        Assert.That(breadth, Is.EqualTo(Number(told[at])).Within(1e-6), name + " breadth " + step);
                         at++;
                     }
                 }

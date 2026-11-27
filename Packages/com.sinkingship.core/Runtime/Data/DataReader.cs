@@ -11,6 +11,12 @@ namespace SinkingShip.Core.Data
     /// has and then calls End(): a field the object lacks, one of the wrong kind, and one
     /// the loader never read are each a DataException, so a renamed field fails a test and
     /// not a match.
+    /// A number is read as Godot holds it. A float of a script (ReadDouble) is 64-bit there
+    /// and is the double nearest its text. A component of a vector or of a rectangle, and a
+    /// number of a packed array of 32-bit floats (ReadVec2, ReadVec3, ReadRect2,
+    /// ReadVec2Array, ReadVec3Array, ReadFloat32Array), is a 32-bit float there, written as
+    /// its shortest text: it is read as that float (SimMath.RoundToSingle), 0.1 as
+    /// 0.100000001490116…, so the sim plays the numbers the Godot game plays.
     /// </summary>
     public sealed class DataReader
     {
@@ -150,6 +156,19 @@ namespace SinkingShip.Core.Data
             return new Rect2(parts[0], parts[1], parts[2], parts[3]);
         }
 
+        /// <summary>A packed array of 32-bit floats, each as the float Godot holds.</summary>
+        public double[] ReadFloat32Array(string name)
+        {
+            List<JsonValue> items = Items(name);
+            double[] read = new double[items.Count];
+            for (int index = 0; index < items.Count; index++)
+            {
+                read[index] = SimMath.RoundToSingle(AsDouble(items[index], name));
+            }
+
+            return read;
+        }
+
         public List<string> ReadStrings(string name)
         {
             List<string> read = new List<string>();
@@ -263,6 +282,7 @@ namespace SinkingShip.Core.Data
             }
         }
 
+        /// <summary>The components of a vector, each the 32-bit float Godot's vectors hold.</summary>
         private double[] Numbers(JsonValue value, string name, int count)
         {
             if (value.Kind != JsonValue.JsonKind.Array || value.Items.Count != count)
@@ -273,7 +293,7 @@ namespace SinkingShip.Core.Data
             double[] parts = new double[count];
             for (int index = 0; index < count; index++)
             {
-                parts[index] = AsDouble(value.Items[index], name);
+                parts[index] = SimMath.RoundToSingle(AsDouble(value.Items[index], name));
             }
 
             return parts;

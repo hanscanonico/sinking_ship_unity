@@ -113,5 +113,67 @@ namespace SinkingShip.Core.Tests
             Assert.That(() => reader.ReadEnum("d", 3), Throws.TypeOf<DataException>());
             reader.End();
         }
+
+        [Test]
+        public void AVectorIsReadAsTheFloatsGodotHolds()
+        {
+            // A script's float is 64-bit in Godot and reads to the double nearest its text; a
+            // vector's component, a rectangle's and a number of a packed array of 32-bit floats
+            // are 32-bit there, and read to that float: 0.1 to 0.100000001490116…
+            DataReader reader = new DataReader(
+                Json.Parse(
+                    "{\"class\": \"X\", \"scalar\": 0.1, \"two\": [0.1, -7.6], \"three\": [60.905, 0.5, \"inf\"],"
+                    + " \"rect\": [0.1, 0.2, 0.3, 0.4], \"twos\": [[0.1, 0.2]], \"threes\": [[0.1, 0.2, 0.3]],"
+                    + " \"floats\": [0.25, 0.1]}"),
+                "X",
+                "test");
+            Assert.That(reader.ReadDouble("scalar"), Is.EqualTo(0.1));
+            Vec2 two = reader.ReadVec2("two");
+            Assert.That(two.X, Is.EqualTo((double)0.1f));
+            Assert.That(two.X, Is.Not.EqualTo(0.1));
+            Assert.That(two.Y, Is.EqualTo((double)-7.6f));
+            Vec3 three = reader.ReadVec3("three");
+            Assert.That(three.X, Is.EqualTo((double)60.905f));
+            Assert.That(three.Y, Is.EqualTo(0.5));
+            Assert.That(three.Z, Is.EqualTo(double.PositiveInfinity));
+            Rect2 rect = reader.ReadRect2("rect");
+            Assert.That(rect.Position.X, Is.EqualTo((double)0.1f));
+            Assert.That(rect.Size.Y, Is.EqualTo((double)0.4f));
+            Assert.That(reader.ReadVec2Array("twos")[0].Y, Is.EqualTo((double)0.2f));
+            Assert.That(reader.ReadVec3Array("threes")[0].Z, Is.EqualTo((double)0.3f));
+            Assert.That(reader.ReadFloat32Array("floats"), Is.EqualTo(new[] { 0.25, (double)0.1f }));
+            reader.End();
+        }
+
+        [Test]
+        public void EveryShipsVectorsAreFloats()
+        {
+            // What the loaders give the sim of a ship's structure and of a scenario: every
+            // component a number a 32-bit float holds.
+            foreach (string name in TestData.Structured)
+            {
+                ShipStructure structure = TestData.Structure(name);
+                foreach (FloodCell cell in structure.Cells)
+                {
+                    for (int axis = 0; axis < 3; axis++)
+                    {
+                        Assert.That(cell.Low[axis], Is.EqualTo((double)(float)cell.Low[axis]), name + " " + cell.Name);
+                        Assert.That(cell.High[axis], Is.EqualTo((double)(float)cell.High[axis]), name + " " + cell.Name);
+                    }
+                }
+
+                foreach (HullSection section in structure.Sections)
+                {
+                    foreach (Vec2 point in section.Outline)
+                    {
+                        Assert.That(point.X, Is.EqualTo((double)(float)point.X), name + ": an outline");
+                        Assert.That(point.Y, Is.EqualTo((double)(float)point.Y), name + ": an outline");
+                    }
+                }
+            }
+
+            HitBands bands = TestData.Scenario("steamer_open_sea").Hit!;
+            Assert.That(bands.Width.X, Is.EqualTo((double)(float)bands.Width.X), "a band");
+        }
     }
 }

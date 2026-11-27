@@ -9,20 +9,12 @@ namespace SinkingShip.Core.Tests
     /// tools/godot_goldens/tilted_box.gd). The three boxes whose corners a 32-bit float
     /// holds exactly are given the very bits Godot worked from, and only +, −, ×, ÷ and
     /// square roots run: every answer is asserted to the last bit. A ship's cell is asked
-    /// twice: as Godot holds it, its corners rounded to 32-bit floats
-    /// (TestData.StructureAsGodotHolds), to the last bit too; and as the sim loads it, from
-    /// the decimal text of those corners, a float's last digit apart (6e-8 of a corner),
-    /// within CellShare of its answers' size.
+    /// as the sim loads it, which is as Godot holds it — its corners the 32-bit floats
+    /// Godot's vectors keep (DataReader) — and answers to the last bit too; read as the
+    /// doubles nearest their text, the worst of these lines stood 2.5e-7 of itself off.
     /// </summary>
     public class TiltedBoxGoldenTests
     {
-        /// <summary>
-        /// The share a cell's answers may differ by: a corner a 32-bit float's rounding
-        /// apart (6e-8 of it at most) moves a volume, a height and a centre by a few times
-        /// that; measured, the worst of these lines differs by 2.5e-7.
-        /// </summary>
-        private const double CellShare = 1e-6;
-
         [Test]
         public void ExactBoxesAnswerAsGodotsToTheLastBit()
         {
@@ -109,7 +101,7 @@ namespace SinkingShip.Core.Tests
         }
 
         [Test]
-        public void HerCellsAsGodotHoldsThemAnswerToTheLastBit()
+        public void HerCellsAsLoadedAnswerToTheLastBit()
         {
             SeaPhysics sea = SeaPhysics.LoadDefault(TestData.Root);
             Dictionary<string, ShipStructure> ships = new Dictionary<string, ShipStructure>();
@@ -124,7 +116,7 @@ namespace SinkingShip.Core.Tests
 
                 if (!ships.TryGetValue(words[1], out ShipStructure? structure))
                 {
-                    structure = TestData.StructureAsGodotHolds(words[1]);
+                    structure = TestData.Structure(words[1]);
                     ships.Add(words[1], structure);
                 }
 
@@ -142,62 +134,6 @@ namespace SinkingShip.Core.Tests
             }
 
             Assert.That(asked, Is.EqualTo(54), "the lines were read");
-        }
-
-        [Test]
-        public void HerCellsAnswerAsGodotsToAFloatsPrecision()
-        {
-            SeaPhysics sea = SeaPhysics.LoadDefault(TestData.Root);
-            Dictionary<string, ShipStructure> ships = new Dictionary<string, ShipStructure>();
-            int asked = 0;
-            double worst = 0.0;
-            foreach (string line in TiltedBoxGoldens.Lines)
-            {
-                string[] words = GoldenText.Words(line);
-                if (words[0] != "cell")
-                {
-                    continue;
-                }
-
-                if (!ships.TryGetValue(words[1], out ShipStructure? structure))
-                {
-                    structure = TestData.Structure(words[1]);
-                    ships.Add(words[1], structure);
-                }
-
-                FloodCell cell = structure.Cells[int.Parse(words[2])];
-                double[] given = GoldenText.Numbers(words, 3, 13);
-                TiltedBox box = TiltedBox.Of(cell, sea);
-                box.Turn(given[0], given[1], given[2]);
-
-                // Lengths are held to a share of her cell's reach from her origin, which is
-                // what a corner's rounding scales with; volumes to a share of its capacity.
-                double reach = 0.0;
-                for (int axis = 0; axis < 3; axis++)
-                {
-                    reach = SimMath.Max(reach, SimMath.Max(SimMath.Abs(cell.Low[axis]), SimMath.Abs(cell.High[axis])));
-                }
-
-                GoldenText.Near(box.Capacity(), given[3], CellShare, 0.0, line + ": capacity");
-                GoldenText.Near(box.FullArea(), given[4], CellShare, 0.0, line + ": full area");
-                GoldenText.Near(box.Bottom(), given[5], CellShare, reach, line + ": bottom");
-                GoldenText.Near(box.Top(), given[6], CellShare, reach, line + ": top");
-                GoldenText.Near(box.Volume(given[7]), given[8], CellShare, given[3], line + ": volume");
-                GoldenText.Near(box.Height(given[8]), given[9], CellShare, reach, line + ": height");
-                double[] centre = box.Centre(given[7]);
-                for (int axis = 0; axis < 3; axis++)
-                {
-                    GoldenText.Near(centre[axis], given[10 + axis], CellShare, reach, line + ": centre " + axis);
-                    worst = SimMath.Max(worst, SimMath.Abs(centre[axis] - given[10 + axis]) / reach);
-                }
-
-                worst = SimMath.Max(worst, SimMath.Abs(box.Volume(given[7]) - given[8]) / given[3]);
-                worst = SimMath.Max(worst, SimMath.Abs(box.Height(given[8]) - given[9]) / reach);
-                asked++;
-            }
-
-            Assert.That(asked, Is.EqualTo(54), "the lines were read");
-            TestContext.Out.WriteLine("worst share off: " + worst);
         }
     }
 }

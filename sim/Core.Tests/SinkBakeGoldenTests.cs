@@ -14,7 +14,7 @@ namespace SinkingShip.Core.Tests
     /// what the Godot game chooses and bakes (SinkBakeGoldens, printed by
     /// tools/godot_goldens/sink_bake.gd): every ship and scenario under Data/sinking at seed
     /// 1701, and the steamer's at 7 and 4242.
-    /// On a ship as Godot holds her (TestData.StructureAsGodotHolds) the must-sink rule is run
+    /// A ship and a scenario load as Godot holds them (DataReader), and the must-sink rule is run
     /// as a match runs it: how the hit was come by, the hit, the walls it weakens, the doors
     /// that jam and each gash's area are Godot's to the last bit, and each gash's centre and
     /// size and its trace are once cast to the 32-bit floats Godot keeps them as. That damage,
@@ -30,12 +30,13 @@ namespace SinkingShip.Core.Tests
     /// Godot keeps in a 32-bit vector before the timeline rounds it to a millionth
     /// (AlongWithin), and the second a cell's lamps short, read off a cell's middle that
     /// Godot sums in 32-bit vectors (ShortWithin).
-    /// As the sim loads a ship — the double nearest each component's text — the rule must
-    /// still choose Godot's hit, to the last bit of its origin, and bake it to the same end;
-    /// how far the bake then stands from Godot's is measured and told, and held to GoneShare
-    /// of the second she goes and to LoadedLevel at the samples before anything else gives way
-    /// in her than in Godot's (but on the small Titanic, two of whose gashes lie elsewhere as
-    /// loaded: LoadedGash, SameGash).
+    /// The bake the rule itself kept is what a match plays, and it is not that one: its gashes
+    /// lie where the sim worked them out, not on Godot's 32-bit floats, and its walls' panels
+    /// too. It must still be Godot's hit to the last bit — its origin, the hit, the damage's
+    /// numbers, every gash's area — with every gash within LoadedGash of Godot's, and come to
+    /// the same end; how far it then stands from Godot's is measured and told, and held to
+    /// GoneShare of the second she goes and to LoadedLevel at the samples before anything
+    /// else gives way in her than in Godot's.
     /// </summary>
     public class SinkBakeGoldenTests
     {
@@ -59,38 +60,31 @@ namespace SinkingShip.Core.Tests
         private const double PartedShare = 0.05;
 
         /// <summary>
-        /// The share of the second Godot's ship is gone that the ship as the sim loads her may
-        /// be gone sooner or later by.
+        /// The share of the second Godot's ship is gone that the bake the rule kept may be
+        /// gone sooner or later by. Measured over the eighteen runs: the worst is 1.1e-3
+        /// (the ferry in the open sea, 0.7 s in 642), the Titanic's 1.9e-4, the small Titanic's
+        /// 1.4e-5 and every other under 1e-4.
         /// </summary>
-        private const double GoneShare = 0.05;
+        private const double GoneShare = 5e-3;
 
         /// <summary>
         /// How far, in metres, the sea and a cell's head may stand from Godot's at a sample of
-        /// the timeline on a ship as the sim loads her, before anything has given way in her
-        /// that had not in Godot's.
+        /// the timeline the rule kept, before anything has given way in her that had not in
+        /// Godot's. Measured: the worst is 0.11 m (the barque in the open sea), then 0.041 m (the
+        /// Titanic), 0.023 m (the barque on her coast) and 0.018 m (the steamer on hers); the
+        /// small Titanic's is 0.9 mm and ten of the eighteen stand within 0.03 mm.
         /// </summary>
-        private const double LoadedLevel = 0.05;
+        private const double LoadedLevel = 0.2;
 
         /// <summary>
-        /// How far, in metres, a gash's centre or size may stand from Godot's on a ship as the
-        /// sim loads her, and the share its area may be off by: a gash is clipped
-        /// to its cell, and how far out it lies is her half breadth at its middle, read off the
-        /// hull section that middle falls in. On every ship but one they stand within 5e-6 m;
-        /// two of the small Titanic's gashes have their middles on the joint of two sections
-        /// (x = 60.905 and 69.28), where Godot's 32-bit cell corners put them a float's last
-        /// digit into the next section and its half breadth, 0.42 m and 0.12 m further out.
+        /// How far, in metres, a gash's centre or size may stand from Godot's in the damage
+        /// the rule kept: a 32-bit float's rounding of it, 3.8e-6 m at most on the two
+        /// Titanics and under 5e-7 m on every other ship. (With her cells' corners read as
+        /// the doubles nearest their text, two of the small Titanic's gashes had their
+        /// middles on the other side of a joint of two hull sections from Godot's, and lay
+        /// 0.42 m and 0.12 m further in: another flooding.)
         /// </summary>
-        private const double LoadedGash = 0.5;
-
-        private const double LoadedArea = 0.05;
-
-        /// <summary>
-        /// A ship as the sim loads her is held to LoadedLevel at her samples only where her
-        /// gashes lie within this of Godot's, in metres: with a gash lying elsewhere (the small
-        /// Titanic's) it is another flooding, held to its end and its second alone, and what its
-        /// samples stand off by is told and not held.
-        /// </summary>
-        private const double SameGash = 1e-4;
+        private const double LoadedGash = 1e-5;
 
         /// <summary>The words of a told line: told, its run, kind, name and piece, and six numbers.</summary>
         private const int ToldWords = 11;
@@ -131,8 +125,8 @@ namespace SinkingShip.Core.Tests
         {
             Golden golden = new Golden(run);
             SeaPhysics sea = TestData.Sea();
-            SinkScenario scenario = TestData.ScenarioAsGodotHolds(golden.Scenario);
-            ShipStructure structure = TestData.StructureAsGodotHolds(golden.Ship);
+            SinkScenario scenario = TestData.Scenario(golden.Scenario);
+            ShipStructure structure = TestData.Structure(golden.Ship);
             Stopwatch watch = Stopwatch.StartNew();
             MustSink.Choice choice = MustSink.Choose(
                 structure, scenario, SeedStreams.Derive(golden.Seed, "sink"), sea);
@@ -166,7 +160,7 @@ namespace SinkingShip.Core.Tests
         }
 
         [TestCaseSource(nameof(Runs))]
-        public void AShipAsLoadedTakesGodotsHitToTheSameEnd(string run)
+        public void TheBakeTheRuleKeepsIsGodotsHitToTheSameEnd(string run)
         {
             Golden golden = new Golden(run);
             SeaPhysics sea = TestData.Sea();
@@ -176,7 +170,7 @@ namespace SinkingShip.Core.Tests
                 structure, scenario, SeedStreams.Derive(golden.Seed, "sink"), sea);
             golden.HoldsChoice(choice, false);
             Assert.That(golden.GashOff, Is.LessThan(LoadedGash), run + ": where her gashes lie");
-            Assert.That(golden.AreaOff, Is.LessThan(LoadedArea), run + ": her gashes' areas");
+            Assert.That(golden.AreaOff, Is.EqualTo(0.0), run + ": her gashes' areas");
             SinkTimeline timeline = choice.Timeline!;
             Assert.That((int)timeline.End, Is.EqualTo(golden.End), run + ": how she ends");
             string parted = golden.TellsApart(timeline, out int sameTold);
@@ -193,10 +187,7 @@ namespace SinkingShip.Core.Tests
             }
 
             double worst = golden.SamplesOff(timeline, sameTold, out int held, out int samples);
-            if (golden.GashOff < SameGash)
-            {
-                Assert.That(worst, Is.LessThan(LoadedLevel), run + ": her samples before anything else gives way");
-            }
+            Assert.That(worst, Is.LessThan(LoadedLevel), run + ": her samples before anything else gives way");
             TestContext.Out.WriteLine(
                 run + ": gone at " + Told(timeline.GoneAt) + " (Godot's " + Told(golden.GoneAt) + ", off by a share of "
                 + goneOff.ToString("E1", CultureInfo.InvariantCulture) + "); " + timeline.Steps + " steps (Godot's "
@@ -225,7 +216,7 @@ namespace SinkingShip.Core.Tests
             public readonly double GoneAt;
 
             /// <summary>
-            /// On a ship as the sim loads her: the furthest a gash's centre or size stands from
+            /// In the damage the rule kept: the furthest a gash's centre or size stands from
             /// Godot's, in metres, and the greatest share a gash's area is off by.
             /// </summary>
             public double GashOff;
@@ -279,9 +270,8 @@ namespace SinkingShip.Core.Tests
 
             /// <summary>
             /// How the hit was come by, the hit and what it did, held to Godot's: to the last
-            /// bit, a gash's centre and size and the trace once cast to 32-bit floats; or, on a
-            /// ship as the sim loads her (not exact), the choice and the hit to the last bit and
-            /// what it did by name, each gash's area within a float's precision.
+            /// bit, a gash's centre and size and the trace once cast to 32-bit floats (exact); or
+            /// those measured as they stand (GashOff, AreaOff) and everything else to the last bit.
             /// </summary>
             public void HoldsChoice(MustSink.Choice choice, bool exact)
             {
@@ -296,15 +286,6 @@ namespace SinkingShip.Core.Tests
                 for (int index = 0; index < origin.Length; index++)
                 {
                     long given = long.Parse(chosen[7 + index], CultureInfo.InvariantCulture);
-                    if (!exact && index == (int)MustSink.Origin.Width)
-                    {
-                        // Her width is worked from its band in doubles: the band as the sim loads it.
-                        GoldenText.Near(
-                            BitConverter.Int64BitsToDouble(origin[index]), BitConverter.Int64BitsToDouble(given), 1e-6, 0.0,
-                            Run + ": origin [" + index + "]");
-                        continue;
-                    }
-
                     Assert.That(origin[index], Is.EqualTo(given), Run + ": origin [" + index + "]");
                 }
 
@@ -315,16 +296,8 @@ namespace SinkingShip.Core.Tests
                 HitDamage damage = choice.Damage!;
                 string[] done = One("damage");
                 double[] did = { damage.FromX, damage.ToX, damage.WeakenedTo, damage.WaveHeight, damage.SeaDepth };
-                if (exact)
-                {
-                    GoldenText.Same(drawn, GoldenText.Numbers(struck, 3, 7), Run + ": the hit");
-                    GoldenText.Same(did, GoldenText.Numbers(done, 2, 5), Run + ": the damage");
-                }
-                else
-                {
-                    GoldenText.Near(drawn, GoldenText.Numbers(struck, 3, 7), 1e-6, 1e-3, Run + ": the hit");
-                    GoldenText.Near(did, GoldenText.Numbers(done, 2, 5), 1e-6, 1e-3, Run + ": the damage");
-                }
+                GoldenText.Same(drawn, GoldenText.Numbers(struck, 3, 7), Run + ": the hit");
+                GoldenText.Same(did, GoldenText.Numbers(done, 2, 5), Run + ": the damage");
 
                 Assert.That(Names(damage.Weakened), Is.EqualTo(done[7]), Run + ": the walls weakened");
                 Assert.That(Names(damage.Jammed), Is.EqualTo(done[8]), Run + ": the doors jammed");

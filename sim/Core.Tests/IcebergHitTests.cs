@@ -103,7 +103,8 @@ namespace SinkingShip.Core.Tests
                     IcebergHit hit = IcebergHit.Draw(bands, SeedStreams.Derive(seedValue, "sink"));
                     Assert.That(hit.Side, Is.EqualTo(int.Parse(told[3], CultureInfo.InvariantCulture)), line);
 
-                    // The bands are 32-bit in Godot, and so is what its randf_range gives back.
+                    // The bands are 32-bit in Godot and here (DataReader), and so is what its
+                    // randf_range gives back: Godot's draws, to the last bit.
                     double[] drawn =
                     {
                         hit.Moment, hit.StartX, hit.Length, hit.DepthStart, hit.DepthEnd, hit.Width, hit.Bite,
@@ -112,7 +113,12 @@ namespace SinkingShip.Core.Tests
                     for (int index = 0; index < drawn.Length; index++)
                     {
                         double expected = Number(told[at[index]]);
-                        Assert.That(drawn[index], Is.EqualTo(expected).Within(1e-5), line + " value " + index);
+
+                        // Her width is worked out in doubles and written at full precision; the
+                        // others are 32-bit floats, written as their short text.
+                        Assert.That(
+                            drawn[index], Is.EqualTo(index == 5 ? expected : SimMath.RoundToSingle(expected)),
+                            line + " value " + index);
                     }
 
                     Assert.That(hit.EndX(), Is.EqualTo(hit.StartX + hit.Length));
@@ -126,7 +132,9 @@ namespace SinkingShip.Core.Tests
                     long bits = long.Parse(told[1], CultureInfo.InvariantCulture);
                     double expected = Number(told[2]);
                     Assert.That(
-                        IcebergHit.LogEven(new Vec2(0.005, 0.1), bits), Is.EqualTo(expected).Within(expected * 1e-6), line);
+                        IcebergHit.LogEven(new Vec2((float)0.005, (float)0.1), bits),
+                        Is.EqualTo(expected).Within(expected * 1e-7),
+                        line + ": the band's ends are 32-bit floats, which the script wrote as their short text");
                 }
             }
 
