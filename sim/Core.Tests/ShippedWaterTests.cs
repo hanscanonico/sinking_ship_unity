@@ -37,9 +37,6 @@ namespace SinkingShip.Core.Tests
         /// <summary>Long enough for the barges here to come to rest, in physics seconds.</summary>
         private const double Settle = 3600.0;
 
-        /// <summary>The Godot game's BakePiece.STILL_TURN: she turns slower than this once she lies still.</summary>
-        private const double StillTurn = 1e-6;
-
         [Test]
         public void AStillSeaShipsNothingUntilTheEdgeIsUnder()
         {
@@ -165,7 +162,7 @@ namespace SinkingShip.Core.Tests
                 while (state.Seconds < Settle)
                 {
                     state = stepper.Advance(state);
-                    if (Math.Abs(state.RollRate) < StillTurn && state.Seconds > 60.0)
+                    if (Math.Abs(state.RollRate) < BakePiece.StillTurn && state.Seconds > 60.0)
                     {
                         break;
                     }
