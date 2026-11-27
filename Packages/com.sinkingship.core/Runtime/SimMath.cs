@@ -13,6 +13,9 @@ namespace SinkingShip.Core
 
         public const double Pi = 3.1415926535897932384626433833;
 
+        /// <summary>Godot's CMP_EPSILON.</summary>
+        public const double Epsilon = 0.00001;
+
         /// <summary>Rounds to the nearest whole number, a half going away from zero.</summary>
         public static double RoundHalfAway(double value) => Math.Round(value, MidpointRounding.AwayFromZero);
 
@@ -52,6 +55,51 @@ namespace SinkingShip.Core
             }
 
             return remainder;
+        }
+
+        /// <summary>The least whole number not under the value (Godot's ceili).</summary>
+        public static int CeilToInt(double value) => (int)Math.Ceiling(value);
+
+        /// <summary>The greatest whole number not over the value (Godot's floori).</summary>
+        public static int FloorToInt(double value) => (int)Math.Floor(value);
+
+        public static double Abs(double value) => Math.Abs(value);
+
+        /// <summary>Godot's minf: the second where the first is not under it, a NaN among them.</summary>
+        public static double Min(double a, double b) => a < b ? a : b;
+
+        /// <summary>Godot's maxf: the second where the first is not over it, a NaN among them.</summary>
+        public static double Max(double a, double b) => a > b ? a : b;
+
+        public static int Min(int a, int b) => a < b ? a : b;
+
+        public static int Max(int a, int b) => a > b ? a : b;
+
+        /// <summary>Godot's lerpf: from + (to - from) * weight.</summary>
+        public static double Lerp(double from, double to, double weight) => from + ((to - from) * weight);
+
+        /// <summary>Godot's clampf.</summary>
+        public static double Clamp(double value, double min, double max) =>
+            value < min ? min : (value > max ? max : value);
+
+        /// <summary>
+        /// Godot's is_equal_approx for two floats: equal, or within a hundred-thousandth
+        /// of the first's size, and of one at the least.
+        /// </summary>
+        public static bool IsEqualApprox(double a, double b)
+        {
+            if (a == b)
+            {
+                return true;
+            }
+
+            double tolerance = Epsilon * Math.Abs(a);
+            if (tolerance < Epsilon)
+            {
+                tolerance = Epsilon;
+            }
+
+            return Math.Abs(a - b) < tolerance;
         }
 
         public static int Clamp(int value, int min, int max) => value < min ? min : (value > max ? max : value);
