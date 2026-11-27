@@ -1,0 +1,96 @@
+using System;
+using System.Globalization;
+
+namespace SinkingShip.Core
+{
+    /// <summary>
+    /// A space vector of the sim: three doubles, a value. Ship space has x toward the bow,
+    /// y up and z to starboard.
+    /// </summary>
+    public readonly struct Vec3 : IEquatable<Vec3>
+    {
+        public static readonly Vec3 Zero = new Vec3(0.0, 0.0, 0.0);
+        public static readonly Vec3 Up = new Vec3(0.0, 1.0, 0.0);
+        public static readonly Vec3 Right = new Vec3(1.0, 0.0, 0.0);
+
+        /// <summary>Godot's FORWARD: toward -z.</summary>
+        public static readonly Vec3 Forward = new Vec3(0.0, 0.0, -1.0);
+
+        public readonly double X;
+        public readonly double Y;
+        public readonly double Z;
+
+        public Vec3(double x, double y, double z)
+        {
+            X = x;
+            Y = y;
+            Z = z;
+        }
+
+        /// <summary>The component along an axis: 0 x, 1 y, 2 z.</summary>
+        public double this[int axis]
+        {
+            get
+            {
+                switch (axis)
+                {
+                    case 0:
+                        return X;
+                    case 1:
+                        return Y;
+                    case 2:
+                        return Z;
+                    default:
+                        throw new ArgumentOutOfRangeException(nameof(axis));
+                }
+            }
+        }
+
+        public static Vec3 operator +(Vec3 a, Vec3 b) => new Vec3(a.X + b.X, a.Y + b.Y, a.Z + b.Z);
+
+        public static Vec3 operator -(Vec3 a, Vec3 b) => new Vec3(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
+
+        public static Vec3 operator -(Vec3 a) => new Vec3(-a.X, -a.Y, -a.Z);
+
+        public static Vec3 operator *(Vec3 a, double scale) => new Vec3(a.X * scale, a.Y * scale, a.Z * scale);
+
+        public static Vec3 operator *(double scale, Vec3 a) => new Vec3(a.X * scale, a.Y * scale, a.Z * scale);
+
+        /// <summary>Component by component, as Godot multiplies two vectors.</summary>
+        public static Vec3 operator *(Vec3 a, Vec3 b) => new Vec3(a.X * b.X, a.Y * b.Y, a.Z * b.Z);
+
+        public static Vec3 operator /(Vec3 a, double divisor) =>
+            new Vec3(a.X / divisor, a.Y / divisor, a.Z / divisor);
+
+        public static bool operator ==(Vec3 a, Vec3 b) => a.Equals(b);
+
+        public static bool operator !=(Vec3 a, Vec3 b) => !a.Equals(b);
+
+        public double Dot(Vec3 other) => (X * other.X) + (Y * other.Y) + (Z * other.Z);
+
+        /// <summary>The lesser of each component.</summary>
+        public Vec3 Min(Vec3 other) =>
+            new Vec3(SimMath.Min(X, other.X), SimMath.Min(Y, other.Y), SimMath.Min(Z, other.Z));
+
+        /// <summary>The greater of each component.</summary>
+        public Vec3 Max(Vec3 other) =>
+            new Vec3(SimMath.Max(X, other.X), SimMath.Max(Y, other.Y), SimMath.Max(Z, other.Z));
+
+        /// <summary>This vector at another height.</summary>
+        public Vec3 WithY(double y) => new Vec3(X, y, Z);
+
+        /// <summary>This vector at another z.</summary>
+        public Vec3 WithZ(double z) => new Vec3(X, Y, z);
+
+        public bool Equals(Vec3 other) => X == other.X && Y == other.Y && Z == other.Z;
+
+        public override bool Equals(object? obj) => obj is Vec3 other && Equals(other);
+
+        public override int GetHashCode() =>
+            unchecked((((X.GetHashCode() * 397) ^ Y.GetHashCode()) * 397) ^ Z.GetHashCode());
+
+        public override string ToString() =>
+            "(" + X.ToString("R", CultureInfo.InvariantCulture) + ", " + Y.ToString("R", CultureInfo.InvariantCulture)
+            + ", " + Z.ToString("R", CultureInfo.InvariantCulture) + ")";
+    }
+}
