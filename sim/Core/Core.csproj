@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The sim's sources live in the Unity package; this project builds the same files
+       with no Unity, at the language version Unity's compiler uses. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <AssemblyName>SinkingShip.Core</AssemblyName>
+    <RootNamespace>SinkingShip.Core</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../Packages/com.sinkingship.core/Runtime/**/*.cs" LinkBase="Runtime" />
+  </ItemGroup>
+
+</Project>

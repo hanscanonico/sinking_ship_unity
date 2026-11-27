@@ -13,18 +13,27 @@ never edit that repo from a session working here.
 ## Status
 
 The repo holds the Unity project as the HDRP blank template left it (Unity 6000.6.11f1,
-one `SampleScene`, the three HDRP quality assets in `Assets/Settings/`) and no game code.
-Nothing below `## Bootstrap` exists until that list is done, and each item is struck from
-the list by the PR that does it. Do not describe a command in this file before it runs.
+one `SampleScene`, the three HDRP quality assets in `Assets/Settings/`) and the sim's
+first two types, `Ticks` and `SimMath`, with their tests. Nothing below `## Bootstrap`
+exists until that list is done, and each item is struck from the list by the PR that does
+it. Do not describe a command in this file before it runs.
 
 ## Commands
 
 ```sh
-# import a fresh checkout or worktree and compile, no window; exit 0 and no "error CS" in the log is a pass
-"$UNITY" -batchmode -quit -projectPath "$(cygpath -w .)" -logFile "$(cygpath -w ./Logs/import.log)"
+make verify                              # the bar for done on sim work: check, format-check, test; ends on "verify: PASS"
+make test                                # the sim suite under dotnet test, no Unity
+make test FILTER=TicksTests              # one test class (any dotnet test --filter expression)
+make check                               # the engine-free rule over Packages/com.sinkingship.core (tools/check_engine_free.sh)
+make format                              # dotnet format over the sim and its tests; format-check only verifies
+make import UNITY="/path/to/Unity"       # import this checkout in batch mode and compile every assembly; ends on "import: PASS"
 ```
 
-`$UNITY` is the editor named in `ProjectSettings/ProjectVersion.txt`; on the Windows
+`make verify` needs only the .NET SDK. Run `make import` as well whenever a `.cs`, `.asmdef`
+or package file is added, moved or removed under `Packages/` or `Assets/`: Unity writes the
+`.meta` files then, and it is the only compiler that proves the code builds for the game.
+
+`UNITY` is the editor named in `ProjectSettings/ProjectVersion.txt`; on the Windows
 machine `C:\Program Files\Unity\Hub\Editor\6000.6.11f1\Editor\Unity.exe`. That machine
 has the Windows and WebGL build modules only: add the macOS and Linux modules in Unity
 Hub before the first build for them. The .NET SDK there is 10.0 (`C:\Program Files\dotnet`).
@@ -63,11 +72,15 @@ transcripts (who goes out, when, where), not on hashes.
   desktop (Windows, macOS on Apple silicon, Linux); no web or mobile build.
 - **The sim is a plain .NET library.** It lives in `Packages/com.sinkingship.core/` under
   an asmdef with `noEngineReferences: true`, and the same sources build as
-  `sim/Core.csproj`, so `dotnet test` runs the whole sim suite with no Unity process.
+  `sim/Core/Core.csproj`, so `dotnet test` runs the whole sim suite with no Unity process.
   Nothing in it may use `UnityEngine`, `UnityEditor`, `System.Random` without a seed,
-  `DateTime`, `Stopwatch`, threads or `float` maths that depends on the platform
-  (`MathF` only through the sim's own `SimMath` wrapper).
-- **Sim maths types are the sim's own** (`Vec3`, `Fix`/`float` as decided at bootstrap),
+  `DateTime`, `Stopwatch`, threads, or `Math`/`MathF` anywhere but `SimMath.cs`, which
+  admits only functions that give the same bits on every platform. `make check` enforces it.
+- **The sim is written in C# 9**, the language this editor's compiler accepts; the .NET
+  projects pin `LangVersion` 9.0 so a newer feature fails `make test` and not only Unity.
+- **Sim scalars are `double`**, as GDScript's are: durations in seconds, and every number
+  read from data.
+- **Sim maths types are the sim's own** (`Vec3` and the like, added as the port needs them),
   never `UnityEngine.Vector3`: the asmdef forbids it and the server build does not load
   the engine's.
 - **One scripting backend for everything that simulates.** Player builds and the server
@@ -97,9 +110,9 @@ transcripts (who goes out, when, where), not on hashes.
 
 ## Conventions
 
-- C# with nullable reference types on, file-scoped namespaces, one public type per file
-  named for it, `PascalCase` types and members, `camelCase` locals. `dotnet format`
-  settles whitespace.
+- C# with nullable reference types on (the package's `csc.rsp` turns them on for Unity),
+  block namespaces (C# 9 has no file-scoped ones), one public type per file named for it,
+  `PascalCase` types and members, `camelCase` locals. `make format` settles whitespace.
 - Unity owns `.meta` files and GUIDs: commit every `.meta`, never write or edit one by
   hand, and move an asset with its `.meta`.
 - Binary assets (textures, models, audio, `.blend`) go through Git LFS; `.gitattributes`
@@ -127,13 +140,10 @@ transcripts (who goes out, when, where), not on hashes.
 
 In order; each is its own PR.
 
-1. Add `Packages/com.sinkingship.core/` (asmdef, `noEngineReferences`), `sim/Core.csproj`
-   and `sim/Core.Tests`, with one passing test, and a `Makefile` with `test`, `format`,
-   `check` (the engine-free rule) and `verify`. Record the commands here.
-2. CI on GitHub Actions: `dotnet test` on every PR. Unity batch-mode steps wait until a
+1. CI on GitHub Actions: `make verify` on every PR. Unity batch-mode steps wait until a
    licence for CI is settled with the owner.
-3. Port the sim in the Godot plan's own order (SH1 onward): ticks, RNG, `InputFrame`,
+2. Port the sim in the Godot plan's own order (SH1 onward): RNG, `InputFrame`,
    ship data as JSON exported from `../sinking_ship/data/ships`, `Surfaces`,
    `SinkSchedule`, `MatchRunner`, then bots. A headless `match` command printing a
    transcript comes before any scene.
-4. The first scene: one ship drawn from her data under an HDRP sky and sea, first person.
+3. The first scene: one ship drawn from her data under an HDRP sky and sea, first person.
