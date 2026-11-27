@@ -12,9 +12,26 @@ never edit that repo from a session working here.
 
 ## Status
 
-The repo holds only its scaffold. Nothing below `## Bootstrap` exists until that list is
-done, and each item is struck from the list by the PR that does it. Do not describe a
-command in this file before it runs.
+The repo holds the Unity project as the HDRP blank template left it (Unity 6000.6.11f1,
+one `SampleScene`, the three HDRP quality assets in `Assets/Settings/`) and no game code.
+Nothing below `## Bootstrap` exists until that list is done, and each item is struck from
+the list by the PR that does it. Do not describe a command in this file before it runs.
+
+## Commands
+
+```sh
+# import a fresh checkout or worktree and compile, no window; exit 0 and no "error CS" in the log is a pass
+"$UNITY" -batchmode -quit -projectPath "$(cygpath -w .)" -logFile "$(cygpath -w ./Logs/import.log)"
+```
+
+`$UNITY` is the editor named in `ProjectSettings/ProjectVersion.txt`; on the Windows
+machine `C:\Program Files\Unity\Hub\Editor\6000.6.11f1\Editor\Unity.exe`. That machine
+has the Windows and WebGL build modules only: add the macOS and Linux modules in Unity
+Hub before the first build for them. The .NET SDK there is 10.0 (`C:\Program Files\dotnet`).
+
+`Packages/manifest.json` is kept to what the game uses. When the editor adds packages on
+its own (it added analytics, purchasing and the 2D set at creation), remove them in the
+same PR.
 
 ## Decisions carried over from the Godot game
 
@@ -110,17 +127,13 @@ transcripts (who goes out, when, where), not on hashes.
 
 In order; each is its own PR.
 
-1. Install Unity Hub and the current Unity 6 LTS editor with the Windows, macOS and Linux
-   build modules, and the .NET SDK. Signing in to Unity is the owner's step.
-2. Create the Unity project at the repo root from the HDRP template; commit
-   `Assets/`, `Packages/`, `ProjectSettings/` with their `.meta` files.
-3. Add `Packages/com.sinkingship.core/` (asmdef, `noEngineReferences`), `sim/Core.csproj`
+1. Add `Packages/com.sinkingship.core/` (asmdef, `noEngineReferences`), `sim/Core.csproj`
    and `sim/Core.Tests`, with one passing test, and a `Makefile` with `test`, `format`,
    `check` (the engine-free rule) and `verify`. Record the commands here.
-4. CI on GitHub Actions: `dotnet test` on every PR. Unity batch-mode steps wait until a
+2. CI on GitHub Actions: `dotnet test` on every PR. Unity batch-mode steps wait until a
    licence for CI is settled with the owner.
-5. Port the sim in the Godot plan's own order (SH1 onward): ticks, RNG, `InputFrame`,
+3. Port the sim in the Godot plan's own order (SH1 onward): ticks, RNG, `InputFrame`,
    ship data as JSON exported from `../sinking_ship/data/ships`, `Surfaces`,
    `SinkSchedule`, `MatchRunner`, then bots. A headless `match` command printing a
    transcript comes before any scene.
-6. The first scene: one ship drawn from her data under an HDRP sky and sea, first person.
+4. The first scene: one ship drawn from her data under an HDRP sky and sea, first person.
