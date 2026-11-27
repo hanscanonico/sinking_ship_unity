@@ -297,6 +297,21 @@ namespace SinkingShip.Core.Sinking
             return _alone;
         }
 
+        /// <summary>
+        /// The step begun's pockets as FloodWatch reads them: each cell's pocket, by its
+        /// first cell, -1 for none; and each pocket's air by its first cell. The first two of
+        /// what the Godot game's pockets() hands its extension.
+        /// </summary>
+        public int[] PocketOf()
+        {
+            return _pocket;
+        }
+
+        public double[] PocketAir()
+        {
+            return _air;
+        }
+
         /// <summary>The atmosphere's pressure as metres of sea, and the least air a pocket holds.</summary>
         public double Atmosphere()
         {
