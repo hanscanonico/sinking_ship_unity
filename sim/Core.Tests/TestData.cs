@@ -77,7 +77,8 @@ namespace SinkingShip.Core.Tests
         /// <summary>
         /// A ship's structure as the Godot game holds it, loaded anew: every component of a
         /// vector — an outline's point, a cell's corner or shipping edge, a mass item's centre
-        /// and stretch — rounded to the 32-bit float Godot's vectors keep, where the sim keeps
+        /// and stretch, an opening's centre and size, a wall's span, a fitting's foot — rounded
+        /// to the 32-bit float Godot's vectors keep, where the sim keeps
         /// the double nearest its text. What the sinking physics reads of her and no more:
         /// from the same bits it answers as Godot's does, to the last one.
         /// </summary>
@@ -106,6 +107,55 @@ namespace SinkingShip.Core.Tests
             {
                 item.Centre = AsFloats(item.Centre);
                 item.Along = AsFloats(item.Along);
+            }
+
+            foreach (ShipOpening opening in structure.Openings)
+            {
+                opening.Centre = AsFloats(opening.Centre);
+                opening.Size = AsFloats(opening.Size);
+            }
+
+            foreach (ShipWall wall in structure.Walls)
+            {
+                wall.Span = AsFloats(wall.Span);
+            }
+
+            foreach (ShipFitting fitting in structure.Fittings)
+            {
+                fitting.Base = AsFloats(fitting.Base);
+            }
+
+            return structure;
+        }
+
+        /// <summary>
+        /// A ship's structure as the Godot game steps it (SinkStepper), loaded anew: as Godot
+        /// holds it, and with the panels of her watertight walls (SinkFailures.Panels) made
+        /// here, their centres and sizes rounded to the 32-bit floats Godot's vectors keep them
+        /// as, and put among her openings, shut — where the stepper compiles them, after every
+        /// other, in the same order. Her walls are left flat, bottom to top, so the stepper
+        /// makes no panel of its own; they still say which openings a hit weakens. The one
+        /// rounding of the stepper's own that no rounding of her data stands in for.
+        /// </summary>
+        public static ShipStructure StructureAsGodotSteps(string name)
+        {
+            return WithPanelsAsGodotHolds(StructureAsGodotHolds(name));
+        }
+
+        /// <summary>The panels of a structure's walls put among her openings, as StructureAsGodotSteps does.</summary>
+        public static ShipStructure WithPanelsAsGodotHolds(ShipStructure structure)
+        {
+            foreach (ShipOpening panel in SinkFailures.Panels(structure))
+            {
+                Assert.That(panel.CanFail(), Is.True, panel.Name + " would not be compiled as an opening of hers");
+                panel.Centre = AsFloats(panel.Centre);
+                panel.Size = AsFloats(panel.Size);
+                structure.Openings.Add(panel);
+            }
+
+            foreach (ShipWall wall in structure.Walls)
+            {
+                wall.Top = wall.Bottom;
             }
 
             return structure;
