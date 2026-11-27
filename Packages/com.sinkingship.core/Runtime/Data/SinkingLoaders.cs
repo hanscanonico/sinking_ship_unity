@@ -207,6 +207,86 @@ namespace SinkingShip.Core.Data
             return bands;
         }
 
+        /// <summary>
+        /// A sinking scenario. Its pacing, its bands and its explicit hit may each be a file
+        /// of their own ({"external": path}), which files reads; none is needed where each is
+        /// inline or null.
+        /// </summary>
+        public static SinkScenario ReadSinkScenario(JsonValue value, string where, DataFiles? files = null)
+        {
+            DataReader reader = new DataReader(value, "SinkScenario", where);
+            SinkScenario scenario = new SinkScenario();
+            scenario.Pivot = reader.ReadVec3("pivot");
+            scenario.StartsAt = reader.ReadDouble("starts_at");
+            scenario.Keyframes = reader.ReadObjects("keyframes", ReadSinkKeyframe);
+            scenario.Events = reader.ReadObjects("events", ReadSinkEvent);
+            JsonValue? hit = reader.ReadObject("hit");
+            scenario.Hit = hit == null ? null : DataFiles.Read(hit, reader.At("hit"), files, ReadHitBands);
+            JsonValue? explicitHit = reader.ReadObject("explicit_hit");
+            scenario.ExplicitHit = explicitHit == null
+                ? null
+                : DataFiles.Read(explicitHit, reader.At("explicit_hit"), files, ReadIcebergHit);
+            scenario.SeaDepth = reader.ReadDouble("sea_depth");
+            scenario.WaveHeight = reader.ReadVec2("wave_height");
+            scenario.Clock = reader.ReadDouble("clock");
+            JsonValue? pacing = reader.ReadObject("pacing");
+            scenario.Pacing = pacing == null ? null : DataFiles.Read(pacing, reader.At("pacing"), files, ReadSinkPacing);
+            scenario.BakeCap = reader.ReadDouble("bake_cap");
+            scenario.SinksWithin = reader.ReadDouble("sinks_within");
+            scenario.QuickRedraws = reader.ReadInt("quick_redraws");
+            scenario.Bakes = reader.ReadInt("bakes");
+            scenario.Rungs = reader.ReadInt("rungs");
+            scenario.SpareDeck = reader.ReadDouble("spare_deck");
+            scenario.QuickFailing = reader.ReadDouble("quick_failing");
+            reader.End();
+            return scenario;
+        }
+
+        public static SinkKeyframe ReadSinkKeyframe(JsonValue value, string where)
+        {
+            DataReader reader = new DataReader(value, "SinkKeyframe", where);
+            SinkKeyframe keyframe = new SinkKeyframe();
+            keyframe.At = reader.ReadDouble("at");
+            keyframe.Sink = reader.ReadDouble("sink");
+            keyframe.TrimDeg = reader.ReadDouble("trim_deg");
+            keyframe.HeelDeg = reader.ReadDouble("heel_deg");
+            keyframe.Phase = reader.ReadString("phase");
+            reader.End();
+            return keyframe;
+        }
+
+        public static SinkEvent ReadSinkEvent(JsonValue value, string where)
+        {
+            DataReader reader = new DataReader(value, "SinkEvent", where);
+            SinkEvent sinkEvent = new SinkEvent();
+            sinkEvent.Kind = (SinkEvent.EventKind)reader.ReadEnum("kind", SinkEvent.KindCount);
+            sinkEvent.At = reader.ReadDouble("at");
+            sinkEvent.Warning = reader.ReadDouble("warning");
+            sinkEvent.HeelDeg = reader.ReadDouble("heel_deg");
+            sinkEvent.Duration = reader.ReadDouble("duration");
+            sinkEvent.Platform = reader.ReadString("platform");
+            sinkEvent.Railing = reader.ReadInt("railing");
+            reader.End();
+            return sinkEvent;
+        }
+
+        public static SinkPacing ReadSinkPacing(JsonValue value, string where)
+        {
+            DataReader reader = new DataReader(value, "SinkPacing", where);
+            SinkPacing pacing = new SinkPacing();
+            pacing.Length = reader.ReadDouble("length");
+            pacing.OpeningUntil = reader.ReadDouble("opening_until");
+            pacing.MiddleUntil = reader.ReadDouble("middle_until");
+            pacing.PlungeFrom = reader.ReadDouble("plunge_from");
+            pacing.OpeningShare = reader.ReadDouble("opening_share");
+            pacing.MiddleShare = reader.ReadDouble("middle_share");
+            pacing.PlungeLeast = reader.ReadDouble("plunge_least");
+            pacing.Slowest = reader.ReadDouble("slowest");
+            pacing.Fastest = reader.ReadDouble("fastest");
+            reader.End();
+            return pacing;
+        }
+
         public static SeaPhysics ReadSeaPhysics(JsonValue value, string where)
         {
             DataReader reader = new DataReader(value, "SeaPhysics", where);

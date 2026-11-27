@@ -22,6 +22,9 @@ namespace SinkingShip.Core
         /// <summary>Godot's roundi.</summary>
         public static int RoundToInt(double value) => (int)RoundHalfAway(value);
 
+        /// <summary>Godot's roundi, whole: a 64-bit one.</summary>
+        public static long RoundToLong(double value) => (long)RoundHalfAway(value);
+
         public static double Sqrt(double value) => Math.Sqrt(value);
 
         public static double Sin(double angle) => Math.Sin(angle);
