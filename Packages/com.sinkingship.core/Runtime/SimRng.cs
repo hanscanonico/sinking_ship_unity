@@ -69,8 +69,19 @@ namespace SinkingShip.Core
             return mantissa * SimMath.PowerOfTwo(shift);
         }
 
-        /// <summary>A number in from…to, as Godot's randf_range: one Randf, scaled.</summary>
-        public double RandfRange(double from, double to) => Randf() * (to - from) + from;
+        /// <summary>
+        /// A number in from…to, as Godot's randf_range: one Randf, scaled. Godot takes both
+        /// ends as 32-bit floats and scales in them — the difference, the product and the sum
+        /// each rounded to one — so the answer is a 32-bit float's, held exactly here: each
+        /// step is worked in doubles, where it is exact, and rounded as Godot's is
+        /// (SimMath.RoundToSingle).
+        /// </summary>
+        public double RandfRange(double from, double to)
+        {
+            double least = SimMath.RoundToSingle(from);
+            double span = SimMath.RoundToSingle(SimMath.RoundToSingle(to) - least);
+            return SimMath.RoundToSingle(SimMath.RoundToSingle(Randf() * span) + least);
+        }
 
         /// <summary>A whole number in from…to, both ends included, in either order.</summary>
         public int RandiRange(int from, int to)

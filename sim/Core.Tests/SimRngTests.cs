@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 using NUnit.Framework;
 
@@ -83,10 +84,50 @@ namespace SinkingShip.Core.Tests
                 Assert.That(rng.RandiRange(Ranges[i][0], Ranges[i][1]), Is.EqualTo(ranged[i]), "range " + i);
             }
 
-            // Godot scales in 32-bit floats and the sim in doubles, so these agree to a float's precision.
-            Assert.That(rng.RandfRange(-2.5, 7.25), Is.EqualTo(floatRangeA).Within(2e-6));
-            Assert.That(rng.RandfRange(0.0, 1e-3), Is.EqualTo(floatRangeB).Within(1e-9));
+            // Godot scales in 32-bit floats and printed the shortest text that reads back as its answer.
+            Assert.That(rng.RandfRange(-2.5, 7.25), Is.EqualTo((double)(float)floatRangeA));
+            Assert.That(rng.RandfRange(0.0, 1e-3), Is.EqualTo((double)(float)floatRangeB));
             Assert.That(rng.State, Is.EqualTo(finalState));
+        }
+
+        [Test]
+        public void RoundToSingleRoundsAsACastToAThirtyTwoBitFloat()
+        {
+            var rng = new SimRng(7);
+            double[] edges =
+            {
+                0.0, -0.0, 1.0, -1.0, 0.1, 16777217.0, 16777219.0, 1.0000000596046448, 1.0000001788139343,
+                1e-40, -1e-40, 1.4e-45, 7e-46, 3.4028234663852886e38, 3.4028235677973366e38, 1e39, -1e39,
+                double.PositiveInfinity, double.NegativeInfinity, 4.9e-324,
+            };
+            foreach (double edge in edges)
+            {
+                Assert.That(
+                    BitConverter.DoubleToInt64Bits(SimMath.RoundToSingle(edge)),
+                    Is.EqualTo(BitConverter.DoubleToInt64Bits((double)(float)edge)),
+                    edge.ToString("R", CultureInfo.InvariantCulture));
+            }
+
+            Assert.That(double.IsNaN(SimMath.RoundToSingle(double.NaN)), Is.True);
+            for (int i = 0; i < 20000; i++)
+            {
+                // Any bits at all, then numbers of every size a float holds.
+                long bits = ((long)rng.Randi() << 32) | rng.Randi();
+                double any = BitConverter.Int64BitsToDouble(bits);
+                double sized = (rng.Randf() - 0.5) * SimMath.PowerOfTwo(rng.RandiRange(-160, 130));
+                foreach (double value in new[] { any, sized })
+                {
+                    if (double.IsNaN(value))
+                    {
+                        continue;
+                    }
+
+                    Assert.That(
+                        BitConverter.DoubleToInt64Bits(SimMath.RoundToSingle(value)),
+                        Is.EqualTo(BitConverter.DoubleToInt64Bits((double)(float)value)),
+                        value.ToString("R", CultureInfo.InvariantCulture));
+                }
+            }
         }
 
         [Test]
