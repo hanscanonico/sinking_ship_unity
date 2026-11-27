@@ -119,6 +119,23 @@ Each ported unit is checked three ways, strongest first:
      way does so at a threshold, a step sooner or later — so she is held within a share
      until another thing has given way in her than in Godot's, and after that to her
      outcome (the second she is gone).
+   - **A bake is held where Godot's own rounding lets it be.** `sink_bake.gd` prints the
+     must-sink rule's choice and its bake for every ship and scenario. Godot draws a hit in
+     32-bit floats (`SimRng.RandfRange` scales in them too, exactly), keeps a gash's centre
+     and size in a `Vector3`, and cuts a parted hull's pieces (`PieceStructure`) into
+     32-bit vectors; the sim keeps all three as it works them out. So the test rounds the
+     scenario's bands (`TestData.ScenarioAsGodotHolds`) and the chosen damage
+     (`TestData.DamageAsGodotHolds`) and the choice and the whole bake are Godot's to the
+     last bit — until her hull parts, from where a bake is held to its outcome. Two numbers
+     of an unbroken bake stay a float's last digit off: the way a funnel falls and the
+     second a cell's lamps short. As the sim loads a ship the rule still chooses Godot's
+     hit, to the last bit of its origin, and ends as Godot's does, gone within a share of
+     the same second; the test prints how far each bake then stands from Godot's.
+   - **A timeline's bytes are not Godot's.** Godot compresses each section of
+     `SinkTimeline.to_bytes()` with Zstandard; the sim has no packages and no such
+     compressor, so a section here is its length and its raw bytes. The numbers a timeline
+     keeps are Godot's; its bytes and its digest are the sim's own, the same on every
+     runtime, and a timeline never crosses between the two games.
    - Turn the extension off in the script (`X.native_off = true`, and
      `NativeVersion.expected = "off"` for a class with no switch of its own, such as
      `SinkNative`) so the GDScript path answers.
@@ -150,7 +167,14 @@ field, so a renamed field fails a test and not a match.
   `reader.End()`, which refuses a field nobody read. A class holding another's calls
   that loader (`reader.ReadObjects("cells", ReadFloodCell)`, `reader.ReadObject(…)`).
   A new slice adds its classes' functions the same way; a field whose class is not
-  ported yet is passed over by name with `reader.Skip`, never by ending early.
+  ported yet is passed over by name with `reader.Skip`, never by ending early. A field
+  that may name a file of its own is read through `DataFiles.Read`, which takes the
+  object inline or loads the file `{"external": …}` names from the `DataFiles` given
+  (`ReadSinkScenario`: its hit's bands, its explicit hit, its pacing).
+- **Test fixtures are not exported.** `tests/fixtures/` of the Godot game (explicit hits,
+  wreck hulls, test ships, pinned seeds) is not under `data/`, so the exporter does not
+  write it. A fixture a ported test needs is written out in the test by hand, named for
+  its file (`FixtureHits`); a test whose fixture is too large for that waits.
 - **Goldens for data.** The export prints each file's array sizes and
   `tools/godot_goldens/ship_structure.gd` what the Godot classes answer on the loaded
   ships; `ShipDataTests` holds the loaded JSON to both.

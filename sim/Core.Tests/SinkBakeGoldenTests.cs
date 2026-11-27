@@ -112,14 +112,16 @@ namespace SinkingShip.Core.Tests
         };
 
         /// <summary>Every run the script printed: its scenario's file name and its seed.</summary>
-        public static IEnumerable<string> Runs()
+        public static IEnumerable<TestCaseData> Runs()
         {
             foreach (string line in SinkBakeGoldens.Lines)
             {
                 string[] words = GoldenText.Words(line);
                 if (words[0] == "choice")
                 {
-                    yield return words[1];
+                    // The Titanics bake for seconds each: in the Slow category.
+                    TestCaseData run = new TestCaseData(words[1]);
+                    yield return words[1].Contains("titanic") ? run.SetCategory("Slow") : run;
                 }
             }
         }

@@ -15,9 +15,9 @@ namespace SinkingShip.Core.Tests
     /// test_sure_hit_sinks_her_alike_at_a_second_and_a_twentieth, test_bake_is_pure_in_its_inputs,
     /// test_box_barge_with_its_middle_flooded_settles_to_6_25_m,
     /// test_box_barge_flooded_over_a_shallow_bottom_rests_on_it and
-    /// test_a_bottom_out_of_her_reach_changes_nothing wait for SinkTimeline (and the first for
-    /// HitMapper, SinkScenario and ShipLayout); test_water_is_never_made_or_lost for HitMapper,
-    /// SinkScenario and ShipLayout.
+    /// test_a_bottom_out_of_her_reach_changes_nothing read a SinkTimeline, and
+    /// test_water_is_never_made_or_lost a mapped hit (HitMapper, SinkScenario): their units are
+    /// ported since and these tests are not yet.
     /// </summary>
     public class FloodStepperTests
     {

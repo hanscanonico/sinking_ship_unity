@@ -12,7 +12,8 @@ namespace SinkingShip.Core.Tests
     /// Its freeing ports hold the well where shipping equals draining, and water loose on a
     /// wide deck heels her more than the same water in a narrow tank.
     /// test_the_sea_is_drawn_once_after_the_first_hits_draws and
-    /// test_a_still_sea_draws_nothing wait for HitMapper, SinkScenario, MustSink and ShipLayout.
+    /// test_a_still_sea_draws_nothing read the must-sink rule's draws (HitMapper, SinkScenario,
+    /// MustSink, ported since) and are not ported yet.
     /// </summary>
     public class ShippedWaterTests
     {

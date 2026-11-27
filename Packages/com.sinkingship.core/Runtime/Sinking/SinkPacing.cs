@@ -109,6 +109,22 @@ namespace SinkingShip.Core.Sinking
             return 1.0 - OpeningShare - MiddleShare;
         }
 
+        /// <summary>The phase a flooding share stands in.</summary>
+        private Phase PhaseOf(double share)
+        {
+            if (share < OpeningUntil)
+            {
+                return Phase.Opening;
+            }
+
+            if (share < MiddleUntil)
+            {
+                return Phase.Middle;
+            }
+
+            return share < PlungeFrom ? Phase.End : Phase.Plunge;
+        }
+
         /// <summary>Every reason this pacing cannot pace a sinking; empty when it can.</summary>
         public List<string> Problems()
         {
@@ -139,22 +155,6 @@ namespace SinkingShip.Core.Sinking
             }
 
             return found;
-        }
-
-        /// <summary>The phase a flooding share stands in.</summary>
-        private Phase PhaseOf(double share)
-        {
-            if (share < OpeningUntil)
-            {
-                return Phase.Opening;
-            }
-
-            if (share < MiddleUntil)
-            {
-                return Phase.Middle;
-            }
-
-            return share < PlungeFrom ? Phase.End : Phase.Plunge;
         }
     }
 }

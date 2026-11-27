@@ -23,7 +23,8 @@ namespace SinkingShip.Core.Tests
     /// test_a_door_that_never_gives_way_still_leaks_at_its_head,
     /// test_hinged_door_opens_with_the_flow_and_holds_against_it,
     /// test_funnel_falls_along_world_down, test_generator_cell_flooding_puts_the_lights_out and
-    /// test_a_pump_beats_a_hole_while_its_generator_runs wait for SinkBake and SinkTimeline;
+    /// test_a_pump_beats_a_hole_while_its_generator_runs read a bake (SinkBake, SinkTimeline,
+    /// ported since) and are not ported yet;
     /// test_funnel_on_the_wheelhouse_collapses_its_roof for those and SinkSchedule, MustSink
     /// and ShipLayout.
     /// </summary>
