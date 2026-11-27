@@ -74,6 +74,47 @@ namespace SinkingShip.Core.Tests
             return SinkingLoaders.ReadShipStructure(structure!, "ships/" + name + ".json.structure");
         }
 
+        /// <summary>
+        /// A ship's structure as the Godot game holds it, loaded anew: every component of a
+        /// vector — an outline's point, a cell's corner or shipping edge, a mass item's centre
+        /// and stretch — rounded to the 32-bit float Godot's vectors keep, where the sim keeps
+        /// the double nearest its text. What the sinking physics reads of her and no more:
+        /// from the same bits it answers as Godot's does, to the last one.
+        /// </summary>
+        public static ShipStructure StructureAsGodotHolds(string name)
+        {
+            ShipStructure structure = Structure(name);
+            foreach (HullSection section in structure.Sections)
+            {
+                for (int index = 0; index < section.Outline.Length; index++)
+                {
+                    section.Outline[index] = AsFloats(section.Outline[index]);
+                }
+            }
+
+            foreach (FloodCell cell in structure.Cells)
+            {
+                cell.Low = AsFloats(cell.Low);
+                cell.High = AsFloats(cell.High);
+                for (int index = 0; index < cell.ShippingEdges.Length; index++)
+                {
+                    cell.ShippingEdges[index] = AsFloats(cell.ShippingEdges[index]);
+                }
+            }
+
+            foreach (MassItem item in structure.Mass)
+            {
+                item.Centre = AsFloats(item.Centre);
+                item.Along = AsFloats(item.Along);
+            }
+
+            return structure;
+        }
+
+        private static Vec2 AsFloats(Vec2 value) => new Vec2((float)value.X, (float)value.Y);
+
+        private static Vec3 AsFloats(Vec3 value) => new Vec3((float)value.X, (float)value.Y, (float)value.Z);
+
         /// <summary>A sinking scenario's hit bands, loaded anew.</summary>
         public static HitBands Bands(string scenario)
         {
