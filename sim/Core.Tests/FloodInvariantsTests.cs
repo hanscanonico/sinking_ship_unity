@@ -11,10 +11,11 @@ namespace SinkingShip.Core.Tests
     /// sea, keep her water conserved cell by cell, running down its head, within her cells'
     /// boxes, rising only where something higher feeds it, and her pockets to Boyle's law.
     /// And the watch itself sees a breach planted in a step.
-    /// Run on the ships as the Godot game holds and steps them (TestData.StructureAsGodotHolds,
-    /// StructureAsGodotSteps, the hit's gashes as Godot holds them), as the Godot tests are:
-    /// two of them hang on a bake's last bits and do not hold on the ships as the sim loads
-    /// them. There the trawler's sure hit passes 0.8 litres up 1.5 cm of head through
+    /// Run on the ships as the Godot game steps them (TestData.StructureAsGodotSteps: her
+    /// walls' panels as Godot keeps them; the hit's gashes as Godot holds them,
+    /// DamageAsGodotHolds), as the Godot tests are: two of them hang on a bake's last bits.
+    /// Measured before the loaders read a ship's vectors as Godot's 32-bit floats, on the
+    /// ships as the sim then loaded them: the trawler's sure hit passes 0.8 litres up 1.5 cm of head through
     /// pipe_engine_wing_s in one step at 1207 s (one DOWNHILL breach in
     /// test_every_step_of_the_fleets_sure_hits_keeps_the_invariants), and the barque's coast
     /// hit on seed 21 lets no pocket go under its floor, so
@@ -53,7 +54,7 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void AWatchedBakeIsTheBakeUnwatched()
         {
-            ShipStructure structure = TestData.StructureAsGodotHolds("tug");
+            ShipStructure structure = TestData.Structure("tug");
             HitDamage damage = Damage("tug");
             SeaPhysics sea = TestData.Sea();
             double cap = TestData.Scenario("tug_open_sea").BakeCap;
@@ -120,8 +121,8 @@ namespace SinkingShip.Core.Tests
 
         private static HitDamage Damage(string ship)
         {
-            ShipStructure structure = TestData.StructureAsGodotHolds(ship);
-            SinkScenario scenario = TestData.ScenarioAsGodotHolds(ship + "_open_sea");
+            ShipStructure structure = TestData.Structure(ship);
+            SinkScenario scenario = TestData.Scenario(ship + "_open_sea");
             HitDamage damage = TestData.DamageAsGodotHolds(HitMapper.MapExplicit(structure.SureHit!, structure, scenario.Hit!));
             damage.SeaDepth = scenario.SeaDepth;
             return damage;
@@ -130,7 +131,7 @@ namespace SinkingShip.Core.Tests
         /// <summary>A ship's sure hit baked by a stepper: to her end, or some steps.</summary>
         private static FloodWatch Watched(string ship, WatchedStepper stepper, long steps = SinkBake.EveryStep)
         {
-            ShipStructure structure = TestData.StructureAsGodotHolds(ship);
+            ShipStructure structure = TestData.Structure(ship);
             HitDamage damage = Damage(ship);
             SeaPhysics sea = TestData.Sea();
             SinkBake bake = new SinkBake(
@@ -151,8 +152,8 @@ namespace SinkingShip.Core.Tests
         /// </summary>
         private static FloodWatch WatchedIn(string ship, string setting, long seedValue)
         {
-            ShipStructure structure = TestData.StructureAsGodotHolds(ship);
-            SinkScenario scenario = TestData.ScenarioAsGodotHolds(ship + "_" + setting);
+            ShipStructure structure = TestData.Structure(ship);
+            SinkScenario scenario = TestData.Scenario(ship + "_" + setting);
             SeaPhysics sea = TestData.Sea();
             HitDamage damage;
             if (seedValue == 0)

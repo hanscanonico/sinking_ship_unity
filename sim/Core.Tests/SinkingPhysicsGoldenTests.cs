@@ -13,41 +13,14 @@ namespace SinkingShip.Core.Tests
     /// Godot worked from — every corner of the barge is a number a 32-bit float holds
     /// exactly — and only +, −, ×, ÷ and square roots run, in the same order: each answer
     /// is asserted to the last bit.
-    /// The steamer, the Titanic and the trawler are asked twice. As Godot holds them — every
-    /// component of a vector rounded to the 32-bit float its vectors keep
-    /// (TestData.StructureAsGodotHolds) — they too answer to the last bit. As the sim
-    /// loads them — the double nearest each component's text, a float's last digit away
-    /// (6e-8 of it at most) — their answers are held to a share of their size or of the
-    /// quantity's scale on her: ShipShare, StepShare for the implicit step, and RunawayShare
-    /// for a step longer than her lost stability lets her take steadily.
+    /// The steamer, the Titanic and the trawler are asked as the sim loads them, which is as
+    /// Godot holds them — every component of a vector the 32-bit float its vectors keep
+    /// (DataReader) — and they too answer to the last bit. Before the loaders read a vector
+    /// so, they stood up to 1.5e-7 of an answer off, 3e-7 over an implicit step and 1.5e-5
+    /// over a step longer than her lost stability lets her take steadily.
     /// </summary>
     public class SinkingPhysicsGoldenTests
     {
-        /// <summary>
-        /// The share a real ship's answers may differ by as the sim loads her, of the answer's
-        /// size or of its scale on her (a volume against her own, a length against her length,
-        /// a rate against 1): a few times a 32-bit float's rounding, 6e-8. The worst measured
-        /// is 1.5e-7 (the Titanic's bending); the test writes each ship's.
-        /// </summary>
-        private const double ShipShare = 1e-6;
-
-        /// <summary>
-        /// The share a real ship's implicit step and turn to rest may differ by: the worst
-        /// measured is 3e-7 (the trawler's roll to rest).
-        /// </summary>
-        private const double StepShare = 1e-6;
-
-        /// <summary>
-        /// The share a real ship's implicit step may differ by where she has lost her
-        /// stability and the step is longer than her steady one (SteadyStep): step² × her
-        /// negative roll stiffness all but cancels her inertia, the step's system is nearly
-        /// singular, and a float's rounding comes out some hundred times larger. Five of the
-        /// lines are such steps; the worst is the steamer rolling over at 1.4 radians a second
-        /// across a 2 s step, her rotation 1.5e-5 off and her rates 1.7e-5 of themselves; the
-        /// Titanic's and the trawler's are within 2.6e-6.
-        /// </summary>
-        private const double RunawayShare = 5e-5;
-
         private static readonly Vec2[] House =
         {
             new Vec2(-5.0, -3.0),
@@ -135,29 +108,17 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void TheBargeAnswersAsGodotsToTheLastBit()
         {
-            Asked asked = new Asked("barge", Barge(), true);
+            Asked asked = new Asked("barge", Barge());
             Assert.That(asked.Run(), Is.EqualTo(118), "the lines were read");
         }
 
         [TestCase("steamer", 43)]
         [TestCase("titanic", 43)]
         [TestCase("trawler", 85)]
-        public void AShipAsGodotHoldsHerAnswersToTheLastBit(string ship, int lines)
+        public void AShipAsLoadedAnswersToTheLastBit(string ship, int lines)
         {
-            Asked asked = new Asked(ship, TestData.StructureAsGodotHolds(ship), true);
+            Asked asked = new Asked(ship, TestData.Structure(ship));
             Assert.That(asked.Run(), Is.EqualTo(lines), "the lines were read");
-        }
-
-        [TestCase("steamer", 43)]
-        [TestCase("titanic", 43)]
-        [TestCase("trawler", 85)]
-        public void AShipAnswersAsGodotsToAFloatsPrecision(string ship, int lines)
-        {
-            Asked asked = new Asked(ship, TestData.Structure(ship), false);
-            Assert.That(asked.Run(), Is.EqualTo(lines), "the lines were read");
-            TestContext.Out.WriteLine(ship + ": worst share off " + asked.Worst + " (" + asked.WorstWhat + ")");
-            TestContext.Out.WriteLine(ship + ": worst step share off " + asked.WorstStep + " (" + asked.WorstStepWhat + ")");
-            TestContext.Out.WriteLine(ship + ": worst runaway step share off " + asked.WorstRunaway + " in " + asked.Runaways);
         }
 
         /// <summary>
@@ -206,16 +167,8 @@ namespace SinkingShip.Core.Tests
         /// <summary>One hull asked everything the script asked of it, line by line.</summary>
         private sealed class Asked
         {
-            public double Worst;
-            public string WorstWhat = "";
-            public double WorstStep;
-            public string WorstStepWhat = "";
-            public double WorstRunaway;
-            public int Runaways;
-
             private readonly string _ship;
             private readonly ShipStructure _structure;
-            private readonly bool _exact;
             private readonly SeaPhysics _sea;
             private readonly List<double[]> _rotations = new List<double[]>();
             private LevelHull? _hull;
@@ -229,11 +182,10 @@ namespace SinkingShip.Core.Tests
             private double _own;
             private double _plan;
 
-            public Asked(string ship, ShipStructure structure, bool exact)
+            public Asked(string ship, ShipStructure structure)
             {
                 _ship = ship;
                 _structure = structure;
-                _exact = exact;
                 _sea = SeaPhysics.LoadDefault(TestData.Root);
             }
 
@@ -419,7 +371,6 @@ namespace SinkingShip.Core.Tests
                 FloodState next = state.Copy();
                 moved.Move(state, next, boxes, given[1]);
                 bool runaway = moved.SteadyStep(next) < given[1];
-                Runaways += runaway && !_exact ? 1 : 0;
                 for (int place = 0; place < 9; place++)
                 {
                     HoldStep(next.Rotation[place], given[8 + place], 1.0, line + ": rotation " + place, runaway);
@@ -509,57 +460,16 @@ namespace SinkingShip.Core.Tests
                 }
             }
 
-            /// <summary>The same bits where she is as Godot holds her; else within ShipShare of its size or its scale.</summary>
+            /// <summary>The same bits; scale is what the answer is measured against on her, kept for the reader.</summary>
             private void Hold(double actual, double expected, double scale, string what)
             {
-                if (_exact)
-                {
-                    GoldenText.Same(actual, expected, what);
-                    return;
-                }
-
-                GoldenText.Near(actual, expected, ShipShare, scale, what);
-                double off = Off(actual, expected, scale);
-                if (off > Worst)
-                {
-                    Worst = off;
-                    WorstWhat = what;
-                }
+                GoldenText.Same(actual, expected, what);
             }
 
-            /// <summary>
-            /// The same bits on the barge; on a ship, within StepShare of its size or its scale,
-            /// or RunawayShare where the step ran away with her.
-            /// </summary>
+            /// <summary>The same bits over an implicit step, a runaway one too.</summary>
             private void HoldStep(double actual, double expected, double scale, string what, bool runaway = false)
             {
-                if (_exact)
-                {
-                    GoldenText.Same(actual, expected, what);
-                    return;
-                }
-
-                GoldenText.Near(actual, expected, runaway ? RunawayShare : StepShare, scale, what);
-                double off = Off(actual, expected, scale);
-                if (runaway)
-                {
-                    WorstRunaway = Math.Max(WorstRunaway, off);
-                }
-                else if (off > WorstStep)
-                {
-                    WorstStep = off;
-                    WorstStepWhat = what;
-                }
-            }
-
-            private static double Off(double actual, double expected, double scale)
-            {
-                if (double.IsNaN(expected) || double.IsInfinity(expected))
-                {
-                    return 0.0;
-                }
-
-                return Math.Abs(actual - expected) / Math.Max(Math.Abs(expected), scale);
+                GoldenText.Same(actual, expected, what);
             }
         }
     }

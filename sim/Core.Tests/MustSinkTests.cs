@@ -10,9 +10,7 @@ namespace SinkingShip.Core.Tests
     /// (§5b.1, Q18): the must-sink rule draws, quick-checks, bakes, draws again within its
     /// bounds and falls back on heavier hits and her sure hit — bakes alone, no match played
     /// (§5b.4). Explicit hits bypass it. On the steamer as the sim loads her.
-    /// Left out: test_explicit_hits_bypass_the_rule waits for SinkSchedule and ShipLayout, and
-    /// test_a_hull_afloat_upside_down_at_the_cap_is_drawn_again for the wreck hulls
-    /// (tests/fixtures/wrecks, WreckHull), which are not exported.
+    /// Left out: test_explicit_hits_bypass_the_rule waits for SinkSchedule and ShipLayout.
     /// </summary>
     public class MustSinkTests
     {
@@ -75,7 +73,7 @@ namespace SinkingShip.Core.Tests
             Assert.That(damage.Openings, Is.Not.Empty, "the light hit holes her");
             Assert.That(Founders(damage), Is.False, "thrown out at once");
             Assert.That(
-                FixtureHits.Bake(Light()).End, Is.EqualTo(SinkTimeline.TimelineEnd.Afloat), "and she floats on it");
+                TestData.Bake(Light()).End, Is.EqualTo(SinkTimeline.TimelineEnd.Afloat), "and she floats on it");
         }
 
         [Test]
@@ -129,14 +127,14 @@ namespace SinkingShip.Core.Tests
             KeyValuePair<string, IcebergHit>[] sinking =
             {
                 new KeyValuePair<string, IcebergHit>("her sure hit", _structure.SureHit!),
-                new KeyValuePair<string, IcebergHit>("fast", FixtureHits.Fast()),
-                new KeyValuePair<string, IcebergHit>("show", FixtureHits.Show()),
-                new KeyValuePair<string, IcebergHit>("late", FixtureHits.Late()),
+                new KeyValuePair<string, IcebergHit>("fast", TestData.Hit("fast")),
+                new KeyValuePair<string, IcebergHit>("show", TestData.Hit("show")),
+                new KeyValuePair<string, IcebergHit>("late", TestData.Hit("late")),
             };
             foreach (KeyValuePair<string, IcebergHit> named in sinking)
             {
                 IcebergHit hit = named.Value;
-                Assert.That(FixtureHits.Bake(hit).IsGone(), Is.True, named.Key + ": the bake sinks her");
+                Assert.That(TestData.Bake(hit).IsGone(), Is.True, named.Key + ": the bake sinks her");
                 HitDamage damage = HitMapper.MapExplicit(hit, _structure, _scenario.Hit!);
                 Assert.That(Founders(damage), Is.True, named.Key + ": and the quick check keeps it");
             }
@@ -223,7 +221,7 @@ namespace SinkingShip.Core.Tests
         {
             IcebergHit sure = _structure.SureHit!;
             Assert.That(sure.Jammed.Count == 0 && sure.LeftOpen.Count == 0, Is.True, "every door and port shut");
-            SinkTimeline timeline = FixtureHits.Bake(sure);
+            SinkTimeline timeline = TestData.Bake(sure);
             Assert.That(timeline.IsGone(), Is.True, "she founders on her sure hit");
             Assert.That(timeline.GoneAt, Is.LessThanOrEqualTo(_scenario.BakeCap), "within the cap");
         }
@@ -379,7 +377,7 @@ namespace SinkingShip.Core.Tests
             Assert.That(drawn.Sure, Is.True, "no drawn hit sinks her in a minute");
             Assert.That(
                 drawn.Timeline!.End, Is.EqualTo(SinkTimeline.TimelineEnd.Gone), "her sure hit does, given the cap");
-            scenario.ExplicitHit = FixtureHits.Fast();
+            scenario.ExplicitHit = TestData.Hit("fast");
             MustSink.Choice given = MustSink.Given(_structure, scenario, _sea);
             Assert.That(given.Timeline!.End, Is.EqualTo(SinkTimeline.TimelineEnd.Gone), "the fast hit, as given");
             Assert.That(given.Timeline.GoneAt, Is.GreaterThan(60.0), "past the bound");
@@ -389,6 +387,23 @@ namespace SinkingShip.Core.Tests
         {
             double failing = _scenario.QuickFailing;
             return MustSink.Founders(_structure, damage, _hull, _sea, _scenario.SpareDeck, failing);
+        }
+
+        [Test]
+        public void AHullAfloatUpsideDownAtTheCapIsDrawnAgain()
+        {
+            // Upside down on air still leaking she is not gone (§5b.1): the bake follows her on
+            // to the cap rather than calling her afloat, and a match draws such a hit again.
+            WreckHull wreck = WreckHull.Load("sewol");
+            SeaPhysics sea = TestData.Sea();
+            SinkBake bake = new SinkBake(new SinkStepper(wreck.Structure(), new HitDamage(), sea), sea, 1800.0);
+            SinkTimeline timeline = bake.Timeline();
+            Assert.That(timeline.Rotations[((timeline.Count() - 1) * 9) + 4], Is.LessThan(0.0), "upside down at the cap");
+            Assert.That(timeline.End, Is.EqualTo(SinkTimeline.TimelineEnd.Capped), "followed to the cap");
+            Assert.That(MustSink.Played(timeline.End), Is.False, "drawn again");
+            Assert.That(MustSink.Played(SinkTimeline.TimelineEnd.Afloat), Is.False, "as afloat upright is");
+            Assert.That(MustSink.Played(SinkTimeline.TimelineEnd.Gone), Is.True, "gone, she is played");
+            Assert.That(MustSink.Played(SinkTimeline.TimelineEnd.Aground), Is.True, "and aground on a coast (Q21)");
         }
 
         /// <summary>The steamer's scenario with one throw allowed.</summary>
@@ -417,7 +432,7 @@ namespace SinkingShip.Core.Tests
         /// <summary>A light hit: a short slit into the hold's starboard side void alone.</summary>
         private static IcebergHit Light()
         {
-            return FixtureHits.Explicit(1, 6.0, 9.0, 0.5, 0.01, 0.4);
+            return TestData.ExplicitHit(1, 6.0, 9.0, 0.5, 0.01, 0.4);
         }
 
         private static List<MustSink.Choice> MatchHits()

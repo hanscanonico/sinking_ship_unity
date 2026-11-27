@@ -8,16 +8,12 @@ namespace SinkingShip.Core.Tests
     /// <summary>
     /// Ported from the Godot tests/unit/core/test_flood_stepper.gd. §5b.4 layer 1:
     /// SinkStepper against closed forms — two tanks levelling through an orifice, a tank
-    /// filling from the sea, a spill over a sill. The flows are checked with the attitude and
+    /// filling from the sea, a spill over a sill, a box barge with its middle flooded — and
+    /// the bake's two promises: water is never made or lost, and the same hit bakes the same
+    /// timeline twice. The flows are checked with the attitude and
     /// air stages off (§5b.3: the stages keep earlier tests meaningful), so the barge they
     /// float in stays level and its tanks fill as though open to the sky — their air is
-    /// AirTests'.
-    /// test_sure_hit_sinks_her_alike_at_a_second_and_a_twentieth, test_bake_is_pure_in_its_inputs,
-    /// test_box_barge_with_its_middle_flooded_settles_to_6_25_m,
-    /// test_box_barge_flooded_over_a_shallow_bottom_rests_on_it and
-    /// test_a_bottom_out_of_her_reach_changes_nothing read a SinkTimeline, and
-    /// test_water_is_never_made_or_lost a mapped hit (HitMapper, SinkScenario): their units are
-    /// ported since and these tests are not yet.
+    /// AirTests'; the barge and the steamer turn as the physics turns them.
     /// </summary>
     public class FloodStepperTests
     {
@@ -132,6 +128,26 @@ namespace SinkingShip.Core.Tests
         }
 
         [Test]
+        public void SureHitSinksHerAlikeAtASecondAndATwentieth()
+        {
+            // The flooding converges at the bake's step: a twentieth of it changes when she is
+            // gone by under a tenth.
+            ShipStructure structure = TestData.Structure("steamer");
+            SinkScenario scenario = TestData.Scenario("steamer_open_sea");
+            HitDamage damage = HitMapper.MapExplicit(structure.SureHit!, structure, scenario.Hit!);
+            List<double> gone = new List<double>();
+            foreach (double seconds in new[] { 1.0, 0.05 })
+            {
+                SeaPhysics sea = TestData.HeldAt(seconds);
+                SinkTimeline timeline = SinkTimeline.Bake(new SinkStepper(structure, damage, sea), sea, scenario.BakeCap);
+                Assert.That(timeline.IsGone(), Is.True, "gone at a " + seconds + " s step");
+                gone.Add(timeline.GoneAt);
+            }
+
+            Assert.That(gone[0], Is.EqualTo(gone[1]).Within(gone[1] * 0.1), "gone at 1 s within 10% of 0.05 s");
+        }
+
+        [Test]
         public void SpillOverASillMatchesTheWeirLaw()
         {
             List<FloodCell> cells = new List<FloodCell>
@@ -155,6 +171,138 @@ namespace SinkingShip.Core.Tests
                 Assert.That(
                     next.Moved[0] / seconds, Is.EqualTo(weir).Within(weir * 1e-3), depth + " m over the sill");
             }
+        }
+
+        [Test]
+        public void WaterIsNeverMadeOrLost()
+        {
+            ShipStructure structure = TestData.Structure("steamer");
+            SinkScenario scenario = TestData.Scenario("steamer_open_sea");
+            foreach (long seedValue in new long[] { 1701, 5 })
+            {
+                SimRng stream = SeedStreams.Derive(seedValue, "sink");
+                HitDamage damage = HitMapper.Map(IcebergHit.Draw(scenario.Hit!, stream), structure, scenario.Hit!, stream);
+                SinkStepper stepper = new SinkStepper(structure, damage, Sea());
+                FloodState state = stepper.Start();
+                double worst = 0.0;
+                for (int step = 0; step < 3600; step++)
+                {
+                    state = stepper.Step(state, 1.0);
+                    worst = Math.Max(worst, Math.Abs(state.Total() - state.SeaGiven) / Math.Max(state.Total(), 1.0));
+                }
+
+                Assert.That(worst, Is.LessThan(1e-9), "seed " + seedValue + ": her water is what the sea gave, to 10⁻⁹");
+                Assert.That(state.Total(), Is.GreaterThan(0.0), "seed " + seedValue + " took water");
+            }
+        }
+
+        [Test]
+        public void BakeIsPureInItsInputs()
+        {
+            ShipStructure structure = TestData.Structure("steamer");
+            SinkScenario scenario = TestData.Scenario("steamer_open_sea");
+            List<string> digests = new List<string>();
+            for (int bake = 0; bake < 2; bake++)
+            {
+                SimRng stream = SeedStreams.Derive(1701, "sink");
+                HitDamage damage = HitMapper.Map(IcebergHit.Draw(scenario.Hit!, stream), structure, scenario.Hit!, stream);
+                SinkTimeline timeline = SinkTimeline.Bake(new SinkStepper(structure, damage, Sea()), Sea(), 3600.0);
+                digests.Add(timeline.Digest());
+            }
+
+            Assert.That(digests[0], Is.EqualTo(digests[1]), "the same state hash twice");
+        }
+
+        [Test]
+        public void BoxBargeWithItsMiddleFloodedSettlesTo625M()
+        {
+            // 40 m long, 8 m wide, 10 m deep, floating 5 m deep; the middle 8 m holed at the
+            // keel, a hatch on deck letting its air out: lost buoyancy puts her 5 × 40 / 32 =
+            // 6.25 m deep — to the 10 µm her heave has left in it when she lies still, level, the
+            // hole in her middle.
+            SinkStepper stepper = new SinkStepper(MiddleHoledBarge(), new HitDamage(), Sea());
+            SinkTimeline timeline = SinkTimeline.Bake(stepper, Sea(), 3600.0);
+            Assert.That(timeline.End, Is.EqualTo(SinkTimeline.TimelineEnd.Afloat), "she floats once the water stops");
+            int last = timeline.Count() - 1;
+            double sea = timeline.Seas[last];
+            Assert.That(sea - -10.0, Is.EqualTo(6.25).Within(1e-5), "6.25 m deep");
+            Assert.That(timeline.Heads[last], Is.EqualTo(sea).Within(1e-5), "flooded to the sea");
+            double[] rotation = timeline.Rotations.GetRange(last * 9, 9).ToArray();
+            Assert.That(Attitude.Squareness(rotation), Is.LessThan(1e-12), "square");
+            for (int index = 0; index < 9; index++)
+            {
+                Assert.That(rotation[index], Is.EqualTo(Attitude.Level()[index]).Within(1e-12), "level, entry " + index);
+            }
+        }
+
+        [Test]
+        public void BoxBargeFloodedOverAShallowBottomRestsOnIt()
+        {
+            // The barge above over a bottom 5.8 m under the still sea, shallower than the 6.25 m
+            // her lost buoyancy would put her (Seabed, SH32): she comes down onto it level, the
+            // bottom takes the 115 m³ of weight her lift no longer holds — on her twenty keel
+            // corners, each pushed back 800 m³ for a metre sunk into it, so by 7 mm — and she
+            // rests there with her deck dry: aground, the match's to play (Q21).
+            HitDamage damage = new HitDamage();
+            damage.SeaDepth = 5.8;
+            SinkStepper stepper = new SinkStepper(MiddleHoledBarge(), damage, Sea());
+            SinkTimeline timeline = SinkTimeline.Bake(stepper, Sea(), 3600.0);
+            Assert.That(
+                timeline.End, Is.EqualTo(SinkTimeline.TimelineEnd.Aground), "at rest on the bottom, her deck dry");
+            bool touched = false;
+            foreach (SinkTimeline.Event happened in timeline.Events)
+            {
+                touched = touched || happened.Kind == SinkTimeline.EventKind.Grounded;
+            }
+
+            Assert.That(touched, Is.True, "she touches the bottom");
+            int last = timeline.Count() - 1;
+            Assert.That(timeline.Seas[last] - -10.0, Is.InRange(5.8, 5.81), "her keel on it, millimetres in");
+            double[] rotation = timeline.Rotations.GetRange(last * 9, 9).ToArray();
+            for (int index = 0; index < 9; index++)
+            {
+                Assert.That(rotation[index], Is.EqualTo(Attitude.Level()[index]).Within(1e-6), "level, entry " + index);
+            }
+        }
+
+        [Test]
+        public void ABottomOutOfHerReachChangesNothing()
+        {
+            // A bottom deeper than she ever reaches pushes on nothing: her bake over it is her
+            // bake over no bottom at all, state for state (D4).
+            List<string> digests = new List<string>();
+            foreach (double depth in new[] { double.PositiveInfinity, 200.0 })
+            {
+                HitDamage damage = new HitDamage();
+                damage.SeaDepth = depth;
+                SinkStepper stepper = new SinkStepper(MiddleHoledBarge(), damage, Sea());
+                digests.Add(SinkTimeline.Bake(stepper, Sea(), 3600.0).Digest());
+            }
+
+            Assert.That(digests[0], Is.EqualTo(digests[1]), "the same bake");
+        }
+
+        /// <summary>
+        /// The barge of BoxBargeWithItsMiddleFloodedSettlesTo625M: 40 m long, 8 m wide, 10 m
+        /// deep, floating 5 m deep, her middle 8 m holed at the keel and breathing through a
+        /// hatch on deck.
+        /// </summary>
+        private static ShipStructure MiddleHoledBarge()
+        {
+            List<FloodCell> middle = new List<FloodCell>
+            {
+                Cell("middle", new Vec3(-4.0, -10.0, -4.0), new Vec3(4.0, 0.0, 4.0)),
+            };
+            ShipOpening hole = Opening(
+                "hole", new[] { "middle", ShipOpening.Sea }, new Vec3(0.0, -10.0, 0.0), new Vec3(1.0, 0.0, 1.0));
+            ShipOpening hatch = Opening(
+                "hatch", new[] { "middle", ShipOpening.Sky }, new Vec3(0.0, 0.0, 0.0), new Vec3(1.0, 0.0, 1.0));
+            return Barge(40.0, 8.0, -10.0, 0.0, 5.0, middle, new List<ShipOpening> { hole, hatch }, 10);
+        }
+
+        private static SeaPhysics Sea()
+        {
+            return SeaPhysics.LoadDefault(TestData.Root);
         }
 
         /// <summary>

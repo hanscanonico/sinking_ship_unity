@@ -63,10 +63,125 @@ namespace SinkingShip.Core.Tests
             }
         }
 
+        /// <summary>
+        /// The Godot tests' fixtures as make export-fixtures wrote them
+        /// (tests/fixtures/**/*.tres of the Godot game): sim/Core.Tests/Fixtures.
+        /// </summary>
+        public static string FixtureRoot => Path.Combine(Path.GetDirectoryName(Root)!, "sim", "Core.Tests", "Fixtures");
+
+        /// <summary>A fixture's JSON, by its path under Fixtures.</summary>
+        public static JsonValue Fixture(string relative)
+        {
+            lock (Parsed)
+            {
+                string key = "fixtures:" + relative;
+                if (!Parsed.TryGetValue(key, out JsonValue? value))
+                {
+                    value = Json.Parse(System.IO.File.ReadAllText(Path.Combine(FixtureRoot, relative)));
+                    Parsed.Add(key, value);
+                }
+
+                return value;
+            }
+        }
+
+        /// <summary>A fixture hit (tests/fixtures/sinking/hits/NAME.tres), loaded anew.</summary>
+        public static IcebergHit Hit(string name)
+        {
+            string file = "sinking/hits/" + name + ".json";
+            return SinkingLoaders.ReadIcebergHit(Fixture(file), file);
+        }
+
+        /// <summary>
+        /// SimFixtures.explicit_hit: the explicit hit on the steamer's side from one x to
+        /// another along her, a depth under her waterline, a width as one even slit, biting in.
+        /// </summary>
+        public static IcebergHit ExplicitHit(int side, double from, double to, double depth, double width, double bite)
+        {
+            IcebergHit hit = new IcebergHit();
+            hit.Side = side;
+            hit.StartX = from;
+            hit.Length = to - from;
+            hit.DepthStart = depth;
+            hit.DepthEnd = depth;
+            hit.Width = width;
+            hit.Bite = bite;
+            return hit;
+        }
+
+        /// <summary>SimFixtures.bake: the bake of an explicit hit on the steamer, its area scaled.</summary>
+        public static SinkTimeline Bake(IcebergHit hit, double scale = 1.0)
+        {
+            IcebergHit struck = hit.Copy();
+            struck.Width = hit.Width * scale;
+            ShipStructure structure = Structure("steamer");
+            SinkScenario scenario = Scenario("steamer_open_sea");
+            SeaPhysics sea = Sea();
+            HitDamage damage = HitMapper.MapExplicit(struck, structure, scenario.Hit!);
+            return SinkTimeline.Bake(new SinkStepper(structure, damage, sea), sea, scenario.BakeCap);
+        }
+
+        /// <summary>A fixture scenario (tests/fixtures/sinking/NAME.tres), loaded anew.</summary>
+        public static SinkScenario FixtureScenario(string name)
+        {
+            string file = "sinking/" + name + ".json";
+            return SinkingLoaders.ReadSinkScenario(Fixture(file), file, new DataFiles(FixtureRoot));
+        }
+
+        /// <summary>
+        /// The structure of a test-only ship (tests/fixtures/ships/NAME.tres), loaded anew:
+        /// the fixtures hold her structure alone until ShipLayout is ported.
+        /// </summary>
+        public static ShipStructure FixtureStructure(string name)
+        {
+            string file = "ships/" + name + ".structure.json";
+            return SinkingLoaders.ReadShipStructure(Fixture(file), file);
+        }
+
+        /// <summary>A pinned seed by its name (tests/fixtures/pinned_seeds.tres, PinnedSeeds.seed_named).</summary>
+        public static long PinnedSeed(string name)
+        {
+            DataReader reader = new DataReader(Fixture("pinned_seeds.json"), "PinnedSeeds", "pinned_seeds.json");
+            foreach (JsonValue pair in reader.Items("seeds"))
+            {
+                if (pair.Items[0].Text == name)
+                {
+                    return long.Parse(pair.Items[1].Text, System.Globalization.CultureInfo.InvariantCulture);
+                }
+            }
+
+            throw new InvalidOperationException("no pinned seed called " + name);
+        }
+
+        /// <summary>
+        /// The rooms of a ship called a name, each its floor's area and height, read straight
+        /// off her exported layout: all a sinking test asks of her rooms until ShipRoom and
+        /// ShipLayout are ported.
+        /// </summary>
+        public static List<KeyValuePair<Rect2, double>> RoomFloors(string ship, string roomName)
+        {
+            List<KeyValuePair<Rect2, double>> found = new List<KeyValuePair<Rect2, double>>();
+            JsonValue? rooms = Ship(ship).Field("rooms");
+            Assert.That(rooms, Is.Not.Null, ship);
+            for (int index = 0; index < rooms!.Items.Count; index++)
+            {
+                DataReader reader = new DataReader(rooms.Items[index], "ShipRoom", "ships/" + ship + ".json.rooms[" + index + "]");
+                if (reader.ReadString("name") == roomName)
+                {
+                    found.Add(new KeyValuePair<Rect2, double>(reader.ReadRect2("area"), reader.ReadDouble("floor_height")));
+                }
+            }
+
+            return found;
+        }
+
         /// <summary>A ship's layout as it was exported; her layout's own loader comes with ShipLayout.</summary>
         public static JsonValue Ship(string name) => File("ships/" + name + ".json");
 
-        /// <summary>A ship's structure, loaded anew.</summary>
+        /// <summary>
+        /// A ship's structure, loaded anew: as the Godot game holds it, every component of a
+        /// vector the 32-bit float Godot's vectors keep (DataReader).
+        /// </summary>
         public static ShipStructure Structure(string name)
         {
             JsonValue? structure = Ship(name).Field("structure");
@@ -75,62 +190,8 @@ namespace SinkingShip.Core.Tests
         }
 
         /// <summary>
-        /// A ship's structure as the Godot game holds it, loaded anew: every component of a
-        /// vector — an outline's point, a cell's corner or shipping edge, a mass item's centre
-        /// and stretch, an opening's centre and size, a wall's span, a fitting's foot — rounded
-        /// to the 32-bit float Godot's vectors keep, where the sim keeps
-        /// the double nearest its text. What the sinking physics reads of her and no more:
-        /// from the same bits it answers as Godot's does, to the last one.
-        /// </summary>
-        public static ShipStructure StructureAsGodotHolds(string name)
-        {
-            ShipStructure structure = Structure(name);
-            foreach (HullSection section in structure.Sections)
-            {
-                for (int index = 0; index < section.Outline.Length; index++)
-                {
-                    section.Outline[index] = AsFloats(section.Outline[index]);
-                }
-            }
-
-            foreach (FloodCell cell in structure.Cells)
-            {
-                cell.Low = AsFloats(cell.Low);
-                cell.High = AsFloats(cell.High);
-                for (int index = 0; index < cell.ShippingEdges.Length; index++)
-                {
-                    cell.ShippingEdges[index] = AsFloats(cell.ShippingEdges[index]);
-                }
-            }
-
-            foreach (MassItem item in structure.Mass)
-            {
-                item.Centre = AsFloats(item.Centre);
-                item.Along = AsFloats(item.Along);
-            }
-
-            foreach (ShipOpening opening in structure.Openings)
-            {
-                opening.Centre = AsFloats(opening.Centre);
-                opening.Size = AsFloats(opening.Size);
-            }
-
-            foreach (ShipWall wall in structure.Walls)
-            {
-                wall.Span = AsFloats(wall.Span);
-            }
-
-            foreach (ShipFitting fitting in structure.Fittings)
-            {
-                fitting.Base = AsFloats(fitting.Base);
-            }
-
-            return structure;
-        }
-
-        /// <summary>
-        /// A ship's structure as the Godot game steps it (SinkStepper), loaded anew: as Godot
-        /// holds it, and with the panels of her watertight walls (SinkFailures.Panels) made
+        /// A ship's structure as the Godot game steps it (SinkStepper), loaded anew, with the
+        /// panels of her watertight walls (SinkFailures.Panels) made
         /// here, their centres and sizes rounded to the 32-bit floats Godot's vectors keep them
         /// as, and put among her openings, shut — where the stepper compiles them, after every
         /// other, in the same order. Her walls are left flat, bottom to top, so the stepper
@@ -139,7 +200,7 @@ namespace SinkingShip.Core.Tests
         /// </summary>
         public static ShipStructure StructureAsGodotSteps(string name)
         {
-            return WithPanelsAsGodotHolds(StructureAsGodotHolds(name));
+            return WithPanelsAsGodotHolds(Structure(name));
         }
 
         /// <summary>The panels of a structure's walls put among her openings, as StructureAsGodotSteps does.</summary>
@@ -182,36 +243,15 @@ namespace SinkingShip.Core.Tests
             return damage;
         }
 
-        /// <summary>A sinking scenario, loaded anew, by its file's name under Data/sinking.</summary>
+        /// <summary>
+        /// A sinking scenario, loaded anew, by its file's name under Data/sinking: as the Godot
+        /// game holds it, its pivot, its waves' band and every band its hit is drawn from the
+        /// 32-bit floats Godot keeps them as (DataReader).
+        /// </summary>
         public static SinkScenario Scenario(string name)
         {
             string file = "sinking/" + name + ".json";
             return SinkingLoaders.ReadSinkScenario(File(file), file, new DataFiles(Root));
-        }
-
-        /// <summary>
-        /// A sinking scenario as the Godot game holds it, loaded anew: its vectors — its
-        /// pivot, its waves' band and every band its hit is drawn from — rounded to the 32-bit
-        /// floats Godot keeps them as.
-        /// </summary>
-        public static SinkScenario ScenarioAsGodotHolds(string name)
-        {
-            SinkScenario scenario = Scenario(name);
-            scenario.Pivot = AsFloats(scenario.Pivot);
-            scenario.WaveHeight = AsFloats(scenario.WaveHeight);
-            HitBands? bands = scenario.Hit;
-            if (bands != null)
-            {
-                bands.Moment = AsFloats(bands.Moment);
-                bands.StartX = AsFloats(bands.StartX);
-                bands.Length = AsFloats(bands.Length);
-                bands.Depth = AsFloats(bands.Depth);
-                bands.Width = AsFloats(bands.Width);
-                bands.Bite = AsFloats(bands.Bite);
-                bands.Unevenness = AsFloats(bands.Unevenness);
-            }
-
-            return scenario;
         }
 
         /// <summary>The sea's constants, loaded anew.</summary>
@@ -249,8 +289,6 @@ namespace SinkingShip.Core.Tests
         }
 
         private static readonly Dictionary<long, MustSink.Choice> MatchHits = new Dictionary<long, MustSink.Choice>();
-
-        private static Vec2 AsFloats(Vec2 value) => new Vec2((float)value.X, (float)value.Y);
 
         private static Vec3 AsFloats(Vec3 value) => new Vec3((float)value.X, (float)value.Y, (float)value.Z);
 

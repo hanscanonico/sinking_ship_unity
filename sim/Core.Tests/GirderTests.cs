@@ -11,8 +11,6 @@ namespace SinkingShip.Core.Tests
     /// that grows toward it as a trimmed box's does, bends it by 4PL/27 a third of the way
     /// along from it — two-thirds of the way from the other end (Rawson &amp; Tupper); and
     /// what no lift meets is taken off along her, so her ends carry none.
-    /// Of test_uniform_box_has_no_bending only her start is here: that no state the bake
-    /// kept bends her either reads a SinkBake, ported since, and is not ported yet.
     /// </summary>
     public class GirderTests
     {
@@ -35,6 +33,9 @@ namespace SinkingShip.Core.Tests
             SinkStepper stepper = new SinkStepper(structure, new HitDamage(), sea);
             FloodState state = stepper.Start();
             Assert.That(state.Bending, Is.EqualTo(0.0).Within(1e-9), "no bending in her at rest");
+            SinkBake bake = new SinkBake(stepper, sea, 60.0);
+            bake.Run(SinkBake.EveryStep);
+            Assert.That(bake.Bending(), Is.EqualTo(0.0).Within(1e-9), "nor at any state the bake kept");
         }
 
         [Test]

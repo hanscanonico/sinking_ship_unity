@@ -24,31 +24,34 @@ namespace SinkingShip.Core.Tests
     /// of the run.
     /// One number is not: a cell's lamps hang at its middle, which Godot works out as a sum of
     /// 32-bit vectors and the sim in doubles, so her lamps' gaps are held within LampShare.
-    /// As the sim loads a real ship — the double nearest each component's text — her flood is
-    /// another flood a float's last digit away, and no tolerance holds it to Godot's state for
-    /// state to the end: what gives way does so at a threshold, a step sooner or later, and
-    /// from there the two take other steps. She is held to Godot's within LoadedShare at
-    /// every keyframe until one where another thing has given way in her than in Godot's —
-    /// the steamer for her first 150 steps, the Titanic for her first 250, the trawler for
-    /// all 2,400 — and, where Godot's goes down, to be gone within GoneShare of the second
-    /// Godot's is.
+    /// As the sim loads a real ship her data are Godot's bits (DataReader); what is left
+    /// between her flood and Godot's is her walls' panels, whose centres and sizes the stepper
+    /// works out and Godot keeps in 32-bit vectors (StructureAsGodotSteps rounds them, the
+    /// plain ship does not). No tolerance holds that flood to Godot's state for state to the
+    /// end: what gives way does so at a threshold, a step sooner or later, and from there the
+    /// two take other steps. She is held to Godot's within LoadedShare at every keyframe
+    /// until one where another thing has given way in her than in Godot's — the steamer for
+    /// her first 150 steps, the Titanic for her first 1,500, the trawler for all 2,400 — and,
+    /// where Godot's goes down, to be gone within GoneShare of the second Godot's is.
     /// </summary>
     public class SinkStepperGoldenTests
     {
         /// <summary>
         /// The share a real ship's state may differ by as the sim loads her, of each number's
         /// size or of its scale on her, while what has given way in her is what has in Godot's.
-        /// The worst measured is 1.8e-5 (the steamer's seconds at step 40: the step she chooses
-        /// hangs on her roll's rate); the Titanic's is 6e-8 and the trawler's 5e-6.
+        /// Measured: the steamer and the trawler are Godot's to the last bit at every keyframe
+        /// so held, and the Titanic's worst is 4.9e-5 (a cell's head at step 1,500). With her
+        /// vectors read as the doubles nearest their text the worst was 1.8e-5 (the steamer).
         /// </summary>
         private const double LoadedShare = 1e-4;
 
         /// <summary>
         /// The share of the second Godot's ship is gone that the ship as the sim loads her may
-        /// be gone sooner or later by. The worst measured is 3e-4 (the steamer, 0.6 s in 1,998);
-        /// the Titanic is gone within 0.02 s of Godot's 6,854.
+        /// be gone sooner or later by. The worst measured is 9.1e-6 (the Titanic, 0.06 s in
+        /// 6,854); the steamer is gone within 0.005 s of Godot's 1,998. It was 3e-4 with her
+        /// vectors read as doubles.
         /// </summary>
-        private const double GoneShare = 1e-2;
+        private const double GoneShare = 1e-4;
 
         /// <summary>
         /// The share of her length a lamp's gap may differ by where every other number is
@@ -76,7 +79,7 @@ namespace SinkingShip.Core.Tests
         }
 
         [TestCase("steamer", 9)]
-        [TestCase("titanic", 11)]
+        [TestCase("titanic", 12)]
         [TestCase("trawler", 19)]
         public void AShipAsLoadedFloodsAsGodotsWhileTheSameThingsGiveWay(string ship, int held)
         {
@@ -92,7 +95,7 @@ namespace SinkingShip.Core.Tests
         [TestCase("trawler")]
         public void HerPanelsAreGodotsToAFloatsPrecision(string ship)
         {
-            ShipStructure structure = TestData.StructureAsGodotHolds(ship);
+            ShipStructure structure = TestData.Structure(ship);
             List<ShipOpening> panels = SinkFailures.Panels(structure);
             HitDamage damage = Flood.DamageOf(ship);
             int read = 0;

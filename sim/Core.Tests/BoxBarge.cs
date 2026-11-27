@@ -10,6 +10,9 @@ namespace SinkingShip.Core.Tests
     /// rectangle cut in sections, her weight at a stated height over her keel, cells as
     /// boxes and holes to the sea. Ship-local metres: x toward the bow, z to starboard, y
     /// up, her keel at -Draught so the sea stands at 0 at rest.
+    /// Every vector she makes or is given — an outline's point, a cell's corner, an opening's
+    /// centre and size, her mass's centre and stretch — is kept as the 32-bit floats Godot's
+    /// Vector2 and Vector3 hold (Held), so a barge is the same numbers here as there.
     /// </summary>
     public sealed class BoxBarge
     {
@@ -58,8 +61,8 @@ namespace SinkingShip.Core.Tests
         {
             FloodCell made = new FloodCell();
             made.Name = cellName;
-            made.Low = low;
-            made.High = high;
+            made.Low = Held(low);
+            made.High = Held(high);
             made.Permeability = permeability;
             Cells.Add(made);
             return made;
@@ -75,9 +78,9 @@ namespace SinkingShip.Core.Tests
             made.Name = "hole_" + cellName + "_" + Openings.Count;
             made.Kind = ShipOpening.OpeningKind.Gash;
             made.Joins = new List<string> { cellName, ShipOpening.Sea };
-            made.Centre = centre;
+            made.Centre = Held(centre);
             double side = Math.Sqrt(area);
-            made.Size = inBottom ? new Vec3(side, 0.0, side) : new Vec3(side, side, 0.0);
+            made.Size = Held(inBottom ? new Vec3(side, 0.0, side) : new Vec3(side, side, 0.0));
             made.Area = area;
             Openings.Add(made);
         }
@@ -92,9 +95,9 @@ namespace SinkingShip.Core.Tests
             made.Name = "vent_" + cellName + "_" + Openings.Count;
             made.Kind = ShipOpening.OpeningKind.Vent;
             made.Joins = new List<string> { cellName, ShipOpening.Sky };
-            made.Centre = centre;
+            made.Centre = Held(centre);
             double side = Math.Sqrt(area);
-            made.Size = new Vec3(side, 0.0, side);
+            made.Size = Held(new Vec3(side, 0.0, side));
             made.Area = area;
             Openings.Add(made);
         }
@@ -116,10 +119,10 @@ namespace SinkingShip.Core.Tests
             int count = SimMath.CeilToInt((Length / SectionLength) - 1e-9);
             Vec2[] rectangle =
             {
-                new Vec2(-Beam * 0.5, Keel()),
-                new Vec2(Beam * 0.5, Keel()),
-                new Vec2(Beam * 0.5, Keel() + Depth),
-                new Vec2(-Beam * 0.5, Keel() + Depth),
+                Held(new Vec2(-Beam * 0.5, Keel())),
+                Held(new Vec2(Beam * 0.5, Keel())),
+                Held(new Vec2(Beam * 0.5, Keel() + Depth)),
+                Held(new Vec2(-Beam * 0.5, Keel() + Depth)),
             };
             for (int index = 0; index < count; index++)
             {
@@ -133,8 +136,8 @@ namespace SinkingShip.Core.Tests
             MassItem item = new MassItem();
             item.Name = "barge";
             item.Mass = Length * Beam * Draught * SeaDensity;
-            item.Centre = new Vec3(CentreX, Keel() + CentreHeight, 0.0);
-            item.Along = new Vec2(-Length * 0.5, Length * 0.5);
+            item.Centre = Held(new Vec3(CentreX, Keel() + CentreHeight, 0.0));
+            item.Along = Held(new Vec2(-Length * 0.5, Length * 0.5));
             made.Mass.Add(item);
             made.Cells = Cells;
             made.Openings = Openings;
@@ -148,6 +151,19 @@ namespace SinkingShip.Core.Tests
             made.PitchDamping = 0.5;
             made.RollDamping = 0.08;
             return made;
+        }
+
+        /// <summary>A vector as Godot's Vector2 holds it: each component the nearest 32-bit float.</summary>
+        public static Vec2 Held(Vec2 value)
+        {
+            return new Vec2(SimMath.RoundToSingle(value.X), SimMath.RoundToSingle(value.Y));
+        }
+
+        /// <summary>A vector as Godot's Vector3 holds it: each component the nearest 32-bit float.</summary>
+        public static Vec3 Held(Vec3 value)
+        {
+            return new Vec3(
+                SimMath.RoundToSingle(value.X), SimMath.RoundToSingle(value.Y), SimMath.RoundToSingle(value.Z));
         }
 
         /// <summary>

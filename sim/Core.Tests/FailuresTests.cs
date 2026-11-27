@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
 using SinkingShip.Core.Sinking;
 
@@ -10,23 +11,15 @@ namespace SinkingShip.Core.Tests
     /// give way (SinkFailures, §5b.1) — a collapse is one-way; her generator, stopped by a
     /// list, runs again only once she is back within its margin; her pumps lift water only
     /// while it runs; her mains stop once no boiler room stays dry; and a door in a wall the
-    /// hit weakened keeps the share of its heads the hit left it. Box barges broad and deep
+    /// hit weakened keeps the share of its heads the hit left it; a shut door leaks at one
+    /// head of water across it and gives way at another, landed on by the bake; a hinged door
+    /// opens with the flow at its leak head and holds against it; a funnel falls past a limit
+    /// of its stays along the world's down; and the generator's cell flooding puts her lights
+    /// out, her emergency power first. Box barges broad and deep
     /// enough that their tanks' water barely moves the sea up them, with the attitude and air
     /// stages off where the heads are the point (§5b.3).
-    /// Of test_a_collapse_is_one_way only what steps the SinkStepper is here: that it gives
-    /// way once is read off a SinkBake's events. Of
-    /// test_a_door_in_a_face_out_of_the_gash_s_reach_keeps_its_heads and
-    /// test_a_door_in_a_face_the_gash_ends_beside_is_weakened only what asks SinkFailures is
-    /// here, the wall the gash weakens named by hand: which wall a gash's end weakens is
-    /// HitMapper's to say.
-    /// test_door_leaks_then_collapses_at_its_heads,
-    /// test_a_door_that_never_gives_way_still_leaks_at_its_head,
-    /// test_hinged_door_opens_with_the_flow_and_holds_against_it,
-    /// test_funnel_falls_along_world_down, test_generator_cell_flooding_puts_the_lights_out and
-    /// test_a_pump_beats_a_hole_while_its_generator_runs read a bake (SinkBake, SinkTimeline,
-    /// ported since) and are not ported yet;
-    /// test_funnel_on_the_wheelhouse_collapses_its_roof for those and SinkSchedule, MustSink
-    /// and ShipLayout.
+    /// Left out: test_funnel_on_the_wheelhouse_collapses_its_roof waits for SinkSchedule and
+    /// ShipLayout.
     /// </summary>
     public class FailuresTests
     {
@@ -40,11 +33,85 @@ namespace SinkingShip.Core.Tests
         /// <summary>The tanks' floor.</summary>
         private const double Floor = -20.0;
 
+        /// <summary>
+        /// Heads across a door within this of its marks once the bake lands on them — the
+        /// timeline's millimetre, and its rounding — in metres.
+        /// </summary>
+        private const double Landed = 3e-3;
+
+        /// <summary>
+        /// The trim the trimming barge's funnel is stayed to, in degrees: a few compartments
+        /// flooded forward pass it.
+        /// </summary>
+        private const double TrimLimit = 2.0;
+
+        [Test]
+        public void DoorLeaksThenCollapsesAtItsHeads()
+        {
+            // The wet tank fills toward 5 m: the door weeps once 1 m stands across it and gives
+            // way at 3 m — the bake landing a step on each.
+            SinkStepper stepper = Tanks(5.0);
+            SinkBake bake = new SinkBake(stepper, Flows(), 7200.0);
+            bake.Run(SinkBake.EveryStep);
+            double leaks = When(bake, SinkTimeline.EventKind.Leaking, "door");
+            double gives = When(bake, SinkTimeline.EventKind.GaveWay, "door");
+            Assert.That(leaks, Is.GreaterThan(0.0), "it leaks");
+            Assert.That(gives, Is.GreaterThan(leaks), "then gives way");
+            Assert.That(AcrossAt(bake, leaks), Is.EqualTo(LeakHead).Within(Landed), "at its leak head");
+            Assert.That(AcrossAt(bake, gives), Is.EqualTo(CollapseHead).Within(Landed), "at its collapse head");
+            List<double> heads = bake.Heads();
+            List<double> times = bake.Times();
+            double weeping = 0.0;
+            for (int state = 0; state < times.Count; state++)
+            {
+                if (times[state] <= leaks)
+                {
+                    Assert.That(heads[(state * 2) + 1], Is.LessThanOrEqualTo(Floor + 1e-9), "the dry tank dry till it leaks");
+                }
+                else if (times[state] <= gives)
+                {
+                    weeping = heads[(state * 2) + 1] - Floor;
+                }
+            }
+
+            Assert.That(weeping, Is.GreaterThan(0.0), "a leak passes water");
+            Assert.That(weeping, Is.LessThan(0.5), "but little");
+        }
+
+        [Test]
+        public void ADoorThatNeverGivesWayStillLeaksAtItsHead()
+        {
+            // No collapse head: 5 m stand across it in the end, yet it only weeps from 1 m.
+            SinkBake bake = new SinkBake(Tanks(5.0, "", 0.0), Flows(), 7200.0);
+            bake.Run(SinkBake.EveryStep);
+            double leaks = When(bake, SinkTimeline.EventKind.Leaking, "door");
+            Assert.That(leaks, Is.GreaterThan(0.0), "it leaks");
+            Assert.That(AcrossAt(bake, leaks), Is.EqualTo(LeakHead).Within(Landed), "at its leak head");
+            Assert.That(When(bake, SinkTimeline.EventKind.GaveWay, "door"), Is.EqualTo(-1.0), "and never gives way");
+        }
+
+        [Test]
+        public void HingedDoorOpensWithTheFlowAndHoldsAgainstIt()
+        {
+            // Two metres stand across the same door, between its two heads: swinging open into
+            // the dry tank, the flow opens it at its leak head; swinging into the wet one, the
+            // flow presses it shut — it weeps, and holds.
+            SinkBake withFlow = new SinkBake(Tanks(2.0, "dry"), Flows(), 7200.0);
+            withFlow.Run(SinkBake.EveryStep);
+            double opened = When(withFlow, SinkTimeline.EventKind.GaveWay, "door");
+            Assert.That(opened, Is.GreaterThan(0.0), "pushed the way it opens, it opens");
+            Assert.That(AcrossAt(withFlow, opened), Is.EqualTo(LeakHead).Within(Landed), "at its leak head");
+            SinkBake against = new SinkBake(Tanks(2.0, "wet"), Flows(), 7200.0);
+            against.Run(SinkBake.EveryStep);
+            Assert.That(When(against, SinkTimeline.EventKind.Leaking, "door"), Is.GreaterThan(0.0), "pushed shut, it weeps");
+            Assert.That(When(against, SinkTimeline.EventKind.GaveWay, "door"), Is.EqualTo(-1.0), "and holds");
+        }
+
         [Test]
         public void ACollapseIsOneWay()
         {
             // Once given way the door stays open: the tanks come level through it, nothing stands
-            // across it any more, and it is still open.
+            // across it any more, and it is still open — and it gives way once.
             SinkStepper stepper = Tanks(5.0);
             FloodState state = stepper.Start();
             int door = stepper.OpeningNames().IndexOf("door");
@@ -64,6 +131,83 @@ namespace SinkingShip.Core.Tests
             }
 
             Assert.That(level, Is.True, "the tanks came level through it");
+            SinkBake bake = new SinkBake(Tanks(5.0), Flows(), 7200.0);
+            bake.Run(SinkBake.EveryStep);
+            int times = 0;
+            foreach (SinkTimeline.Event happened in bake.Timeline().Events)
+            {
+                times += happened.Kind == SinkTimeline.EventKind.GaveWay ? 1 : 0;
+            }
+
+            Assert.That(times, Is.EqualTo(1), "it gives way once");
+        }
+
+        [Test]
+        public void FunnelFallsAlongWorldDown()
+        {
+            // Holed forward she goes down by the head: once her trim passes its stays' 2° the
+            // funnel falls — toward her bow, the way the world's down runs along her deck then:
+            // no other way in her deck's plane drops faster.
+            ShipStructure structure = TrimmingBarge(-4.0, TrimLimit);
+            SeaPhysics sea = Sea();
+            SinkBake bake = new SinkBake(new SinkStepper(structure, new HitDamage(), sea), sea, 3600.0);
+            bake.Run(SinkBake.EveryStep);
+            SinkTimeline.Event? falling = null;
+            foreach (SinkTimeline.Event happened in bake.Events())
+            {
+                if (happened.Kind == SinkTimeline.EventKind.FunnelFalling)
+                {
+                    falling = happened;
+                }
+            }
+
+            Assert.That(falling, Is.Not.Null, "the funnel falls");
+            int state = bake.Times().IndexOf(falling!.Seconds);
+            double[] rotation = bake.Rotations().GetRange(state * 9, 9).ToArray();
+            double trim = BoxBarge.TrimDeg(rotation);
+            Assert.That(trim, Is.EqualTo(TrimLimit).Within(0.05), "as her trim passes its stays' limit");
+            Assert.That(falling.Along.X, Is.GreaterThan(0.99), "toward her bow");
+            Assert.That(falling.Along.Length(), Is.EqualTo(1.0).Within(1e-5), "a way, in her deck's plane");
+
+            // How fast a way in her deck's plane drops along the world's up: the fall's the most.
+            Func<Vec2, double> drop = way => (rotation[3] * way.X) + (rotation[5] * way.Y);
+            foreach (double turn in new[] { -0.2, 0.2 })
+            {
+                Vec2 other = new Vec2(
+                    (falling.Along.X * Math.Cos(turn)) - (falling.Along.Y * Math.Sin(turn)),
+                    (falling.Along.X * Math.Sin(turn)) + (falling.Along.Y * Math.Cos(turn)));
+                Assert.That(drop(falling.Along), Is.LessThan(drop(other)), "no way drops faster");
+            }
+
+            Assert.That(falling.Warned, Is.LessThan(falling.Seconds - sea.FallWarning + 1e-6), "creaking first");
+        }
+
+        [Test]
+        public void GeneratorCellFloodingPutsTheLightsOut()
+        {
+            // The room floods from its floor: as 0.5 m stands over the generator's foot it stops
+            // and the room goes dark — or, with a minute of emergency power, dim for that minute
+            // and dark after it.
+            SeaPhysics sea = Sea();
+            foreach (double minutes in new[] { 0.0, 1.0 })
+            {
+                string what = minutes + " min";
+                SinkStepper stepper = new SinkStepper(PoweredBarge(minutes), new HitDamage(), sea);
+                SinkBake bake = new SinkBake(stepper, sea, 3600.0);
+                bake.Run(SinkBake.EveryStep);
+                double stopped = When(bake, SinkTimeline.EventKind.PowerLost, "generator");
+                double dark = When(bake, SinkTimeline.EventKind.LightsOut, "");
+                Assert.That(stopped, Is.GreaterThan(0.0), what + ": the generator stops");
+                int state = bake.Times().IndexOf(stopped);
+                double depth = bake.Heads()[state] - (-3.0);
+                Assert.That(depth, Is.EqualTo(0.5).Within(Landed), what + ": as 0.5 m stands over its foot");
+                Assert.That(dark - stopped, Is.EqualTo(minutes * 60.0).Within(1e-3), what + ": dark after");
+                List<byte> lits = bake.Lits();
+                Assert.That((int)lits[state - 1], Is.EqualTo((int)ShipPower.Power.Main), what + ": lit till then");
+                ShipPower.Power after = minutes > 0.0 ? ShipPower.Power.Emergency : ShipPower.Power.Dark;
+                Assert.That((int)lits[state], Is.EqualTo((int)after), what + ": then on what is left");
+                Assert.That((int)lits[lits.Count - 1], Is.EqualTo((int)ShipPower.Power.Dark), what + ": and dark");
+            }
         }
 
         [Test]
@@ -118,12 +262,35 @@ namespace SinkingShip.Core.Tests
         }
 
         [Test]
+        public void APumpBeatsAHoleWhileItsGeneratorRuns()
+        {
+            // A hole a pump lifts faster than it lets water in — 0.05 m² under 3 m of sea, about
+            // 0.23 m³ a second, against 0.5 — never floods the generator: its lights stay on;
+            // without the pump the room floods and drowns it.
+            SeaPhysics sea = Sea();
+            SinkBake pumped = new SinkBake(
+                new SinkStepper(Pumped(PoweredBarge(0.0), 0.5), new HitDamage(), sea), sea, 3600.0);
+            pumped.Run(SinkBake.EveryStep);
+            Assert.That(When(pumped, SinkTimeline.EventKind.PowerLost, "generator"), Is.EqualTo(-1.0), "never drowned");
+            double deepest = double.NegativeInfinity;
+            foreach (double head in pumped.Heads())
+            {
+                deepest = Math.Max(deepest, head);
+            }
+
+            Assert.That(deepest, Is.LessThan(-3.0 + 0.5), "the water kept under its drowning depth");
+            SinkBake unpumped = new SinkBake(new SinkStepper(PoweredBarge(0.0), new HitDamage(), sea), sea, 3600.0);
+            unpumped.Run(SinkBake.EveryStep);
+            Assert.That(
+                When(unpumped, SinkTimeline.EventKind.PowerLost, "generator"), Is.GreaterThan(0.0), "unpumped, it drowns");
+        }
+
+        [Test]
         public void ADoorInAFaceOutOfTheGashsReachKeepsItsHeads()
         {
             ShipStructure structure = FacedBulkhead(out ShipOpening door);
-
-            // A gash ending at 54.6: the bulkhead beside its end, as HitMapper finds it.
-            HitDamage damage = GashWeakening("bulkhead_e");
+            HitDamage damage = GashEndingAt(structure, 54.6);
+            Assert.That(damage.Weakened, Is.EqualTo(new[] { "bulkhead_e" }), "the bulkhead beside its end");
             Assert.That(SinkFailures.KeptShare(structure, damage, door), Is.EqualTo(1.0), "3.1 m from it: all of them");
         }
 
@@ -131,9 +298,8 @@ namespace SinkingShip.Core.Tests
         public void ADoorInAFaceTheGashEndsBesideIsWeakened()
         {
             ShipStructure structure = FacedBulkhead(out ShipOpening door);
-
-            // A gash ending at 52.0: the face beside its end, as HitMapper finds it.
-            HitDamage damage = GashWeakening("bulkhead_e_face");
+            HitDamage damage = GashEndingAt(structure, 52.0);
+            Assert.That(damage.Weakened, Is.EqualTo(new[] { "bulkhead_e_face" }), "the face beside its end");
             Assert.That(SinkFailures.KeptShare(structure, damage, door), Is.EqualTo(0.5), "half its heads");
         }
 
@@ -309,13 +475,75 @@ namespace SinkingShip.Core.Tests
             return structure;
         }
 
-        /// <summary>The damage of a gash that weakened one wall to half.</summary>
-        private static HitDamage GashWeakening(string wall)
+        /// <summary>
+        /// The damage of a gash whose aft end is at endX on her starboard shell, its walls
+        /// within a metre of either end weakened to half (HitMapper.Weaken, private there as in
+        /// the Godot game, whose test calls it all the same).
+        /// </summary>
+        private static HitDamage GashEndingAt(ShipStructure structure, double endX)
         {
             HitDamage damage = new HitDamage();
             damage.WeakenedTo = 0.5;
-            damage.Weakened.Add(wall);
+            double[] ends = { endX, -17.0, 9.0, endX + 60.0, -17.0, 9.0 };
+            MethodInfo? weaken = typeof(HitMapper).GetMethod("Weaken", BindingFlags.NonPublic | BindingFlags.Static);
+            Assert.That(weaken, Is.Not.Null, "HitMapper.Weaken");
+            weaken!.Invoke(null, new object[] { structure, 1.0, ends, damage });
             return damage;
+        }
+
+        /// <summary>
+        /// The first second, in a bake run to its end, an event of a kind names a thing — a
+        /// state's own second, as the bake has it; -1 for none.
+        /// </summary>
+        private static double When(SinkBake bake, SinkTimeline.EventKind kind, string named)
+        {
+            foreach (SinkTimeline.Event happened in bake.Events())
+            {
+                if (happened.Kind == kind && happened.Name == named)
+                {
+                    return happened.Seconds;
+                }
+            }
+
+            return -1.0;
+        }
+
+        /// <summary>
+        /// The head of water across the door in a bake's state at a second: the wet tank's
+        /// over the dry one's, each no lower than the door's sill.
+        /// </summary>
+        private static double AcrossAt(SinkBake bake, double seconds)
+        {
+            int state = bake.Times().IndexOf(seconds);
+            Assert.That(state, Is.Not.EqualTo(-1), "a state stands at " + seconds + " s");
+            List<double> heads = bake.Heads();
+            return Math.Max(heads[state * 2], Floor) - Math.Max(heads[(state * 2) + 1], Floor);
+        }
+
+        /// <summary>
+        /// A barge 40 m long holed in a room across her forward of amidships, a funnel on her
+        /// deck funnelX along her stayed to trimDeg of trim, and — over her deck, forward of
+        /// the funnel — a roof too light for it.
+        /// </summary>
+        private static ShipStructure TrimmingBarge(double funnelX, double trimDeg)
+        {
+            BoxBarge barge = new BoxBarge(40.0, 10.0, 8.0, 3.0, 3.5);
+            barge.SectionLength = 1.0;
+            barge.Cell("bow_room", new Vec3(10.0, -3.0, -5.0), new Vec3(20.0, 5.0, 5.0));
+            barge.Hole("bow_room", new Vec3(15.0, -3.0, 0.0), 0.5, true);
+            barge.Vent("bow_room", new Vec3(15.0, 5.0, 0.0), 0.5);
+            ShipFitting funnel = new ShipFitting();
+            funnel.Kind = ShipFitting.FittingKind.Funnel;
+            funnel.Name = "funnel";
+            funnel.Base = new Vec3(funnelX, 5.0, 0.0);
+            funnel.Height = 5.0;
+            funnel.Radius = 0.5;
+            funnel.ListLimitDeg = 60.0;
+            funnel.TrimLimitDeg = trimDeg;
+            funnel.FallTime = 1.0;
+            funnel.Crushes = new List<string> { "roof" };
+            barge.Fittings.Add(funnel);
+            return barge.Structure();
         }
     }
 }

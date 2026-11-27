@@ -54,8 +54,13 @@ follows. `CLAUDE.md` holds the architecture; this file holds the mechanics.
 
 Godot's vectors hold 32-bit floats and its scalars 64-bit; the sim here is 64-bit
 throughout, because 64-bit arithmetic is the same on every C# runtime the game uses and
-32-bit is not. So results agree with Godot's to about a float's precision, never bit for
-bit, and a long match drifts apart. Parity is judged as below.
+32-bit is not. Data is held as Godot holds it: a loader rounds every number Godot keeps
+in a 32-bit float to that float (see Data), so a ship, a scenario or a hit as loaded is
+Godot's to the last bit. What it does not cover is a vector the Godot code works out and
+keeps while it runs — a wall's panels, a gash, a parted hull's pieces, a player's position —
+which is rounded to 32 bits there and stays a double here. So results agree with Godot's to
+about a float's precision, bit for bit only where a test says so, and a long match drifts
+apart. Parity is judged as below.
 
 Every Godot built-in the sim calls (`lerp`, `clamp`, `move_toward`, `snapped`, `wrapf`,
 `is_equal_approx`, `Vector3.slide`, …) is written once in `SimMath` or on the vector type
@@ -83,7 +88,11 @@ Each ported unit is checked three ways, strongest first:
 
 1. **Its Godot tests, ported.** `tests/unit/core/test_x.gd` → `sim/Core.Tests/XTests.cs`,
    test for test, with the same numbers. A test that needs a unit not ported yet is left
-   out and named in a comment at the top of the file.
+   out and named in a comment at the top of the file. A number the Godot test keeps in a
+   `Vector2` or `Vector3` is rounded as Godot rounds it where it reaches an assertion
+   (`BoxBarge.Held`; `BoxBarge` itself holds its vectors so). GUT's `pending(...)` is a
+   line on the test's output starting `pending: ` (`TestContext.Out`), the test passing
+   as it does in Godot.
 2. **Goldens from Godot.** For a pure function with a large input space, a script under
    `tools/godot_goldens/` prints inputs and outputs from the real engine and the C# test
    asserts them: exactly for whole numbers and RNG draws, within a stated tolerance for
@@ -99,10 +108,9 @@ Each ported unit is checked three ways, strongest first:
    - **Bit for bit where the inputs can be the same bits.** Arithmetic of +, −, ×, ÷ and
      square roots on 64-bit floats in the same order gives the same bits in GDScript and
      in C#, so a golden whose inputs are doubles, or vectors of numbers a 32-bit float
-     holds exactly, is asserted to the last bit. For a real ship,
-     `TestData.StructureAsGodotHolds` rounds her vectors to the 32-bit floats Godot keeps,
-     and she answers to the last bit too; the ship as the sim loads her is held within a
-     tolerance beside it, which measures what the double inputs change.
+     holds exactly, is asserted to the last bit. A real ship is loaded with her vectors
+     as the 32-bit floats Godot keeps, so she answers to the last bit too
+     (`SinkingPhysicsGoldenTests`, `TiltedBoxGoldenTests`).
    - **What Godot rounds on its own way.** A vector the Godot code works out itself and
      keeps (`SinkFailures.panels`: a panel's centre and size) is rounded to 32-bit floats
      there and not here, and no rounding of the ship's data stands in for it.
@@ -123,14 +131,16 @@ Each ported unit is checked three ways, strongest first:
      must-sink rule's choice and its bake for every ship and scenario. Godot draws a hit in
      32-bit floats (`SimRng.RandfRange` scales in them too, exactly), keeps a gash's centre
      and size in a `Vector3`, and cuts a parted hull's pieces (`PieceStructure`) into
-     32-bit vectors; the sim keeps all three as it works them out. So the test rounds the
-     scenario's bands (`TestData.ScenarioAsGodotHolds`) and the chosen damage
-     (`TestData.DamageAsGodotHolds`) and the choice and the whole bake are Godot's to the
+     32-bit vectors; the sim keeps all three as it works them out. A scenario's bands are
+     loaded as Godot holds them, so the rule's draws and its choice are Godot's to the last
+     bit as loaded; the test rounds the chosen damage (`TestData.DamageAsGodotHolds`) and
+     her panels (`TestData.StructureAsGodotSteps`) and the whole bake is Godot's to the
      last bit — until her hull parts, from where a bake is held to its outcome. Two numbers
      of an unbroken bake stay a float's last digit off: the way a funnel falls and the
-     second a cell's lamps short. As the sim loads a ship the rule still chooses Godot's
-     hit, to the last bit of its origin, and ends as Godot's does, gone within a share of
-     the same second; the test prints how far each bake then stands from Godot's.
+     second a cell's lamps short. With neither rounding — as a match here bakes her — the
+     rule still chooses Godot's hit, every number of it and of its damage but a gash's
+     centre and size (a float's last digit off), and ends as Godot's does, gone within a
+     share of the same second; the test prints how far each bake then stands from Godot's.
    - **A timeline's bytes are not Godot's.** Godot compresses each section of
      `SinkTimeline.to_bytes()` with Zstandard; the sim has no packages and no such
      compressor, so a section here is its length and its raw bytes. The numbers a timeline
@@ -159,8 +169,12 @@ field, so a renamed field fails a test and not a match.
   `Dictionary` an array of `[key, value]` pairs in its order, and a float that is no
   number the string `"inf"`, `"-inf"` or `"nan"` (`ShipLayout.white_above` is `"inf"`).
 - **Floats.** A vector's components are written as the shortest text that reads back to
-  the same 32-bit float (`0.1`), and read here as the double nearest that text: the value
-  the ship's generator meant, a float's precision away from the one Godot computes with.
+  the same 32-bit float (`0.1`), and read here as that float: `DataReader` rounds every
+  number of a `Vector2`, `Vector3`, `Rect2`, packed vector array or `PackedFloat32Array`
+  (`ReadFloat32Array`) to the nearest 32-bit float (`SimMath.RoundToSingle`), the value
+  Godot computes with. A scalar is a 64-bit float in Godot and is read as written. Nothing
+  32-bit reaches the sim through a plain number: `JsonTests` holds every vector of every
+  ship to it.
 - **A loader** is one static function per class in `Runtime/Data/` (`SinkingLoaders`,
   `ShipLoaders`), taking the `JsonValue` and where it is. It builds a `DataReader` for
   its class name, reads every field with the typed `Read…` calls, and ends on
@@ -171,10 +185,16 @@ field, so a renamed field fails a test and not a match.
   that may name a file of its own is read through `DataFiles.Read`, which takes the
   object inline or loads the file `{"external": …}` names from the `DataFiles` given
   (`ReadSinkScenario`: its hit's bands, its explicit hit, its pacing).
-- **Test fixtures are not exported.** `tests/fixtures/` of the Godot game (explicit hits,
-  wreck hulls, test ships, pinned seeds) is not under `data/`, so the exporter does not
-  write it. A fixture a ported test needs is written out in the test by hand, named for
-  its file (`FixtureHits`); a test whose fixture is too large for that waits.
+- **Test fixtures** (`tests/fixtures/` of the Godot game: explicit hits, wreck hulls,
+  scenarios, pinned seeds, test ships) are exported the same way into
+  `sim/Core.Tests/Fixtures/` by `make export-fixtures`, and read through
+  `TestData.Fixture`, `Hit`, `FixtureScenario`, `FixtureStructure` and `PinnedSeed`. The
+  exporter takes a source folder and an output folder, `skip=PATH` to leave a file out and
+  `part=FOLDER:PROPERTY` to write only one property's resource of each file of a folder,
+  as `NAME.PROPERTY.json`. The test ships are megabytes each, so only what a ported test
+  reads is written: the Titanic's sisters as their structures alone
+  (`ships/titanic_britannic.structure.json`), and no weak steamer until `test_breaking`
+  is ported. Drop the `part=` when `ShipLayout` loads.
 - **Goldens for data.** The export prints each file's array sizes and
   `tools/godot_goldens/ship_structure.gd` what the Godot classes answer on the loaded
   ships; `ShipDataTests` holds the loaded JSON to both.
