@@ -29,6 +29,10 @@ make format                              # dotnet format over the sim and its te
 make import UNITY="/path/to/Unity"       # import this checkout in batch mode and compile every assembly; ends on "import: PASS"
 ```
 
+CI (`.github/workflows/verify.yml`) runs `make verify` on every PR and on `main`; nothing
+merges until it is green on the PR head (`gh pr checks N --watch`). CI does not start Unity:
+that waits for a CI licence settled with the owner, so `make import` stays a local gate.
+
 `make verify` needs only the .NET SDK. Run `make import` as well whenever a `.cs`, `.asmdef`
 or package file is added, moved or removed under `Packages/` or `Assets/`: Unity writes the
 `.meta` files then, and it is the only compiler that proves the code builds for the game.
@@ -140,10 +144,8 @@ transcripts (who goes out, when, where), not on hashes.
 
 In order; each is its own PR.
 
-1. CI on GitHub Actions: `make verify` on every PR. Unity batch-mode steps wait until a
-   licence for CI is settled with the owner.
-2. Port the sim in the Godot plan's own order (SH1 onward): RNG, `InputFrame`,
+1. Port the sim in the Godot plan's own order (SH1 onward): RNG, `InputFrame`,
    ship data as JSON exported from `../sinking_ship/data/ships`, `Surfaces`,
    `SinkSchedule`, `MatchRunner`, then bots. A headless `match` command printing a
    transcript comes before any scene.
-3. The first scene: one ship drawn from her data under an HDRP sky and sea, first person.
+2. The first scene: one ship drawn from her data under an HDRP sky and sea, first person.
