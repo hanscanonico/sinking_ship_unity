@@ -217,6 +217,39 @@ namespace SinkingShip.Core.Tests
         /// <summary>The sea's constants, loaded anew.</summary>
         public static SeaPhysics Sea() => SeaPhysics.LoadDefault(Root);
 
+        /// <summary>
+        /// The sea's constants with the physics held to a step of some seconds (the Godot
+        /// tests' SimFixtures.held_at).
+        /// </summary>
+        public static SeaPhysics HeldAt(double seconds)
+        {
+            SeaPhysics held = Sea();
+            held.StepMin = seconds;
+            held.StepMax = seconds;
+            return held;
+        }
+
+        /// <summary>
+        /// The steamer's match hit on a seed in her open sea, as the must-sink rule chooses
+        /// it; worked out once (the Godot tests' SimFixtures.match_hit and match_hits).
+        /// </summary>
+        public static MustSink.Choice MatchHit(long seed)
+        {
+            lock (MatchHits)
+            {
+                if (!MatchHits.TryGetValue(seed, out MustSink.Choice? choice))
+                {
+                    choice = MustSink.Choose(
+                        Structure("steamer"), Scenario("steamer_open_sea"), SeedStreams.Derive(seed, "sink"), Sea());
+                    MatchHits.Add(seed, choice);
+                }
+
+                return choice;
+            }
+        }
+
+        private static readonly Dictionary<long, MustSink.Choice> MatchHits = new Dictionary<long, MustSink.Choice>();
+
         private static Vec2 AsFloats(Vec2 value) => new Vec2((float)value.X, (float)value.Y);
 
         private static Vec3 AsFloats(Vec3 value) => new Vec3((float)value.X, (float)value.Y, (float)value.Z);

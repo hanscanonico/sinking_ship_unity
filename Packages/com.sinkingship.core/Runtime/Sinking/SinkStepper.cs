@@ -595,7 +595,7 @@ namespace SinkingShip.Core.Sinking
         /// Gives a side — a cell, or the sea's account — an amount in m³ of a
         /// state's water, keeping its head in heads unless the step holds it.
         /// </summary>
-        private void GiveTo(int side, double amount, FloodState state, double[] heads)
+        protected virtual void GiveTo(int side, double amount, FloodState state, double[] heads)
         {
             if (side == Outside)
             {
@@ -1305,7 +1305,7 @@ namespace SinkingShip.Core.Sinking
         /// sweep's heads, stands them. Within a solve together, a flow asked again at the same two
         /// heads is the one worked out the first time (_flows).
         /// </summary>
-        private double Transfer(
+        protected virtual double Transfer(
             int index, double[] heads, double sea, double since, double seconds, double[]? following = null)
         {
             int first = _first[index];

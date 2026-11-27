@@ -9,7 +9,7 @@ namespace SinkingShip.Core.Sinking
     /// writes: a bake of it is the bake of a SinkStepper, step for step. The pieces she breaks
     /// into are watched by the same watch (HullBreak.Split).
     /// </summary>
-    public sealed class WatchedStepper : SinkStepper
+    public class WatchedStepper : SinkStepper
     {
         public FloodWatch Watch;
 
