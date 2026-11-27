@@ -161,6 +161,95 @@ namespace SinkingShip.Core.Tests
             return structure;
         }
 
+        /// <summary>
+        /// A hit's damage as the Godot game holds it: each gash's centre and size, and its
+        /// trace, rounded to the 32-bit floats Godot's vectors keep them as (HitMapper works
+        /// them out in doubles and keeps them in a Vector3). The same damage, changed in place.
+        /// </summary>
+        public static HitDamage DamageAsGodotHolds(HitDamage damage)
+        {
+            foreach (ShipOpening opening in damage.Openings)
+            {
+                opening.Centre = AsFloats(opening.Centre);
+                opening.Size = AsFloats(opening.Size);
+            }
+
+            for (int index = 0; index < damage.Trace.Length; index++)
+            {
+                damage.Trace[index] = AsFloats(damage.Trace[index]);
+            }
+
+            return damage;
+        }
+
+        /// <summary>A sinking scenario, loaded anew, by its file's name under Data/sinking.</summary>
+        public static SinkScenario Scenario(string name)
+        {
+            string file = "sinking/" + name + ".json";
+            return SinkingLoaders.ReadSinkScenario(File(file), file, new DataFiles(Root));
+        }
+
+        /// <summary>
+        /// A sinking scenario as the Godot game holds it, loaded anew: its vectors — its
+        /// pivot, its waves' band and every band its hit is drawn from — rounded to the 32-bit
+        /// floats Godot keeps them as.
+        /// </summary>
+        public static SinkScenario ScenarioAsGodotHolds(string name)
+        {
+            SinkScenario scenario = Scenario(name);
+            scenario.Pivot = AsFloats(scenario.Pivot);
+            scenario.WaveHeight = AsFloats(scenario.WaveHeight);
+            HitBands? bands = scenario.Hit;
+            if (bands != null)
+            {
+                bands.Moment = AsFloats(bands.Moment);
+                bands.StartX = AsFloats(bands.StartX);
+                bands.Length = AsFloats(bands.Length);
+                bands.Depth = AsFloats(bands.Depth);
+                bands.Width = AsFloats(bands.Width);
+                bands.Bite = AsFloats(bands.Bite);
+                bands.Unevenness = AsFloats(bands.Unevenness);
+            }
+
+            return scenario;
+        }
+
+        /// <summary>The sea's constants, loaded anew.</summary>
+        public static SeaPhysics Sea() => SeaPhysics.LoadDefault(Root);
+
+        /// <summary>
+        /// The sea's constants with the physics held to a step of some seconds (the Godot
+        /// tests' SimFixtures.held_at).
+        /// </summary>
+        public static SeaPhysics HeldAt(double seconds)
+        {
+            SeaPhysics held = Sea();
+            held.StepMin = seconds;
+            held.StepMax = seconds;
+            return held;
+        }
+
+        /// <summary>
+        /// The steamer's match hit on a seed in her open sea, as the must-sink rule chooses
+        /// it; worked out once (the Godot tests' SimFixtures.match_hit and match_hits).
+        /// </summary>
+        public static MustSink.Choice MatchHit(long seed)
+        {
+            lock (MatchHits)
+            {
+                if (!MatchHits.TryGetValue(seed, out MustSink.Choice? choice))
+                {
+                    choice = MustSink.Choose(
+                        Structure("steamer"), Scenario("steamer_open_sea"), SeedStreams.Derive(seed, "sink"), Sea());
+                    MatchHits.Add(seed, choice);
+                }
+
+                return choice;
+            }
+        }
+
+        private static readonly Dictionary<long, MustSink.Choice> MatchHits = new Dictionary<long, MustSink.Choice>();
+
         private static Vec2 AsFloats(Vec2 value) => new Vec2((float)value.X, (float)value.Y);
 
         private static Vec3 AsFloats(Vec3 value) => new Vec3((float)value.X, (float)value.Y, (float)value.Z);

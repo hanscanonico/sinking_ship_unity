@@ -77,6 +77,16 @@ namespace SinkingShip.Core.Sinking
         public string Cell = "";
         public double Rate;
 
+        /// <summary>Godot's duplicate(): another ShipFitting of the same numbers, its lists its own.</summary>
+        public ShipFitting Copy()
+        {
+            ShipFitting made = (ShipFitting)MemberwiseClone();
+            made.Crushes = new List<string>(Crushes);
+            made.EmergencyCells = new List<string>(EmergencyCells);
+            made.BoilerCells = new List<string>(BoilerCells);
+            return made;
+        }
+
         /// <summary>Every reason this fitting cannot be read; empty when it can.</summary>
         public List<string> Problems()
         {

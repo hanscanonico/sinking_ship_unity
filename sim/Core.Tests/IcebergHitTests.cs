@@ -11,7 +11,8 @@ namespace SinkingShip.Core.Tests
     /// is the draw alone: test_hit_stays_inside_its_bands and
     /// test_both_sides_and_both_ends_are_drawn, each without what it asks of the gash on
     /// the ship. Those halves and every other test there map the hit onto the steamer and
-    /// wait for HitMapper, HitDamage, SinkScenario, SinkSchedule and MatchSim.
+    /// are not ported yet: some need only HitMapper and SinkScenario, ported since, the rest
+    /// SinkSchedule and MatchSim.
     /// The drawn values are also held to what Godot 4.7.1 drew
     /// (tools/godot_goldens/ship_structure.gd).
     /// </summary>

@@ -12,7 +12,8 @@ namespace SinkingShip.Core.Tests
     /// Its freeing ports hold the well where shipping equals draining, and water loose on a
     /// wide deck heels her more than the same water in a narrow tank.
     /// test_the_sea_is_drawn_once_after_the_first_hits_draws and
-    /// test_a_still_sea_draws_nothing wait for HitMapper, SinkScenario, MustSink and ShipLayout.
+    /// test_a_still_sea_draws_nothing read the must-sink rule's draws (HitMapper, SinkScenario,
+    /// MustSink, ported since) and are not ported yet.
     /// </summary>
     public class ShippedWaterTests
     {
@@ -36,9 +37,6 @@ namespace SinkingShip.Core.Tests
 
         /// <summary>Long enough for the barges here to come to rest, in physics seconds.</summary>
         private const double Settle = 3600.0;
-
-        /// <summary>The Godot game's BakePiece.STILL_TURN: she turns slower than this once she lies still.</summary>
-        private const double StillTurn = 1e-6;
 
         [Test]
         public void AStillSeaShipsNothingUntilTheEdgeIsUnder()
@@ -165,7 +163,7 @@ namespace SinkingShip.Core.Tests
                 while (state.Seconds < Settle)
                 {
                     state = stepper.Advance(state);
-                    if (Math.Abs(state.RollRate) < StillTurn && state.Seconds > 60.0)
+                    if (Math.Abs(state.RollRate) < BakePiece.StillTurn && state.Seconds > 60.0)
                     {
                         break;
                     }

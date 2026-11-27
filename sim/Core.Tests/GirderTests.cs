@@ -12,7 +12,7 @@ namespace SinkingShip.Core.Tests
     /// along from it — two-thirds of the way from the other end (Rawson &amp; Tupper); and
     /// what no lift meets is taken off along her, so her ends carry none.
     /// Of test_uniform_box_has_no_bending only her start is here: that no state the bake
-    /// kept bends her either waits for SinkBake.
+    /// kept bends her either reads a SinkBake, ported since, and is not ported yet.
     /// </summary>
     public class GirderTests
     {

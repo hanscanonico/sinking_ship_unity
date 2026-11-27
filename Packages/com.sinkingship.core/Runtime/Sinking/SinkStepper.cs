@@ -88,7 +88,7 @@ namespace SinkingShip.Core.Sinking
         /// metre, on average up it, while it has a surface.
         /// </summary>
         private readonly string[] _cellNames;
-        private readonly List<TiltedBox> _boxes = new List<TiltedBox>();
+        protected readonly List<TiltedBox> _boxes = new List<TiltedBox>();
         private readonly double[] _floor;
         private readonly double[] _ceiling;
         private readonly double[] _area;
@@ -109,7 +109,7 @@ namespace SinkingShip.Core.Sinking
         private readonly int[] _kinds;
         private readonly int[] _first;
         private readonly int[] _second;
-        private readonly byte[] _inFloor;
+        protected readonly byte[] _inFloor;
         private readonly double[] _middle;
         private readonly double[] _half;
         private readonly double[] _flowArea;
@@ -123,16 +123,16 @@ namespace SinkingShip.Core.Sinking
         /// stiff cell whose head is held, as the sea's is, at the height solved for the step.
         /// </summary>
         private readonly int[][] _touching;
-        private readonly byte[] _held;
+        protected readonly byte[] _held;
 
         /// <summary>Her lifeboats, in her fittings' order (§5b.1, step 10 of the physics: fittings).</summary>
         private readonly List<ShipFitting> _lifeboats = new List<ShipFitting>();
 
         /// <summary>Her cells' air (§5b.1, step 5 of the physics).</summary>
-        private readonly SinkAir _air;
+        protected readonly SinkAir _air;
 
         /// <summary>What the sea brings over her open wells' edges (ShippedWater).</summary>
-        private readonly ShippedWater _shipped;
+        protected readonly ShippedWater _shipped;
 
         /// <summary>
         /// What gives way, with the failures stage on; and how far each opening's failure has
@@ -161,7 +161,7 @@ namespace SinkingShip.Core.Sinking
         /// worked out for; 1 for each cell whose water a pocket holds (SinkAir.Holding); and 1
         /// for each cell whose push hangs on its own head alone (SinkAir.Alone).
         /// </summary>
-        private readonly double[] _shares;
+        protected readonly double[] _shares;
         private double _sharesAt = double.NaN;
         private byte[] _holding = Array.Empty<byte>();
         private byte[] _alone = Array.Empty<byte>();
@@ -298,7 +298,7 @@ namespace SinkingShip.Core.Sinking
         /// StepSink) — never under StepMin — and the next one to try longer by as much as the
         /// turn left room for, at most twice, never over StepMax.
         /// </summary>
-        public FloodState Advance(FloodState state)
+        public virtual FloodState Advance(FloodState state)
         {
             double seconds = SimMath.Clamp(state.NextStep, _sea.StepMin, _sea.StepMax);
             if (_motion != null)
@@ -367,7 +367,7 @@ namespace SinkingShip.Core.Sinking
         }
 
         /// <summary>The state seconds of physics after a state.</summary>
-        public FloodState Step(FloodState state, double seconds)
+        public virtual FloodState Step(FloodState state, double seconds)
         {
             Turn(state.Rotation);
             if (!Same(state.Opened, _opened))
@@ -443,7 +443,7 @@ namespace SinkingShip.Core.Sinking
         /// at sea, in a fixed order turning round every step: each passes what it would at
         /// the heads standing, capped, its sides' heads following. Gives the heads it leaves.
         /// </summary>
-        private double[] Sweep(FloodState state, FloodState next, double[] heads, double sea, double seconds)
+        protected virtual double[] Sweep(FloodState state, FloodState next, double[] heads, double sea, double seconds)
         {
             int count = _names.Count;
 
@@ -595,7 +595,7 @@ namespace SinkingShip.Core.Sinking
         /// Gives a side — a cell, or the sea's account — an amount in m³ of a
         /// state's water, keeping its head in heads unless the step holds it.
         /// </summary>
-        private void GiveTo(int side, double amount, FloodState state, double[] heads)
+        protected virtual void GiveTo(int side, double amount, FloodState state, double[] heads)
         {
             if (side == Outside)
             {
@@ -749,7 +749,7 @@ namespace SinkingShip.Core.Sinking
         /// another each step, what one should have passed on left in its own water, past what its
         /// box holds.
         /// </summary>
-        private void Release(int[] group, FloodState state, double[] heads, double sea, double seconds)
+        protected virtual void Release(int[] group, FloodState state, double[] heads, double sea, double seconds)
         {
             foreach (int cell in group)
             {
@@ -1305,7 +1305,7 @@ namespace SinkingShip.Core.Sinking
         /// sweep's heads, stands them. Within a solve together, a flow asked again at the same two
         /// heads is the one worked out the first time (_flows).
         /// </summary>
-        private double Transfer(
+        protected virtual double Transfer(
             int index, double[] heads, double sea, double since, double seconds, double[]? following = null)
         {
             int first = _first[index];

@@ -12,11 +12,13 @@ namespace SinkingShip.Core.Tests
     /// negative stability falls to the loll angle on the side it was seeded toward — and the
     /// rotation's two promises: it stays square through a full roll, and a capsize keeps its
     /// history, never snapping back.
-    /// test_bow_room_flooded_trims_the_barge_to_7_41_and_3_70_m waits for SinkTimeline.
     /// </summary>
     public class StabilityTests
     {
         private const long Seed = 27;
+
+        /// <summary>Draughts within 2% (the plan's band).</summary>
+        private const double DraughtShare = 0.02;
 
         /// <summary>Lever arms and angles within these.</summary>
         private const double Lever = 1e-3;
@@ -25,12 +27,33 @@ namespace SinkingShip.Core.Tests
         /// <summary>Long enough for any barge here to come to rest, in physics seconds.</summary>
         private const double Settle = 3600.0;
 
-        /// <summary>
-        /// The Godot game's BakePiece.STILL_RISE and STILL_TURN: she rises and turns slower than
-        /// these once she lies still.
-        /// </summary>
-        private const double StillRise = 1e-6;
-        private const double StillTurn = 1e-6;
+        [Test]
+        public void BowRoomFloodedTrimsTheBargeTo741And370M()
+        {
+            // 20 m long, 12 m wide, 10 m deep, floating 5 m deep with her weight 4 m over her
+            // keel; the 1.5 m room at her bow holed at the keel, a hatch on deck letting its air
+            // out. The wall-sided equilibrium —
+            // the lift of what stays dry under a trimmed waterline straight over her weight —
+            // puts her bow 7.39 m and her stern 3.70 m deep (est. dimensions: the plan names the
+            // answer, not the barge).
+            BoxBarge barge = new BoxBarge(20.0, 12.0, 10.0, 5.0, 4.0);
+            barge.SectionLength = 0.5;
+            barge.Cell("bow_room", new Vec3(8.5, -5.0, -6.0), new Vec3(10.0, 5.0, 6.0));
+            barge.Hole("bow_room", new Vec3(9.25, -5.0, 0.0), 1.0, true);
+            barge.Vent("bow_room", new Vec3(9.25, 5.0, 0.0), 1.0);
+            ShipStructure structure = barge.Structure();
+            SinkStepper stepper = new SinkStepper(structure, new HitDamage(), Sea());
+            SinkTimeline timeline = SinkTimeline.Bake(stepper, Sea(), Settle);
+            Assert.That(timeline.End, Is.EqualTo(SinkTimeline.TimelineEnd.Afloat), "she floats once the water stops");
+            int last = timeline.Count() - 1;
+            double[] rotation = timeline.Rotations.GetRange(last * 9, 9).ToArray();
+            double sea = timeline.Seas[last];
+            double bow = BoxBarge.DraughtAt(rotation, sea, 10.0, barge.Keel());
+            double stern = BoxBarge.DraughtAt(rotation, sea, -10.0, barge.Keel());
+            Assert.That(bow, Is.EqualTo(7.41).Within(7.41 * DraughtShare), "her bow 7.41 m deep");
+            Assert.That(stern, Is.EqualTo(3.70).Within(3.70 * DraughtShare), "her stern 3.70 m deep");
+            Assert.That(BoxBarge.HeelDeg(rotation), Is.EqualTo(0.0).Within(1e-6), "and no list");
+        }
 
         [Test]
         public void FreeSurfaceLossMatchesItsFormula()
@@ -237,9 +260,9 @@ namespace SinkingShip.Core.Tests
             {
                 state = stepper.Advance(state);
                 kept?.Add(state);
-                bool still = Math.Abs(state.HeaveRate) < StillRise
-                    && Math.Abs(state.PitchRate) < StillTurn
-                    && Math.Abs(state.RollRate) < StillTurn;
+                bool still = Math.Abs(state.HeaveRate) < BakePiece.StillRise
+                    && Math.Abs(state.PitchRate) < BakePiece.StillTurn
+                    && Math.Abs(state.RollRate) < BakePiece.StillTurn;
                 if (still && state.Seconds > 60.0)
                 {
                     break;

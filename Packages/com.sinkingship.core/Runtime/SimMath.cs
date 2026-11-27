@@ -22,6 +22,37 @@ namespace SinkingShip.Core
         /// <summary>Godot's roundi.</summary>
         public static int RoundToInt(double value) => (int)RoundHalfAway(value);
 
+        /// <summary>Godot's roundi, whole: a 64-bit one.</summary>
+        public static long RoundToLong(double value) => (long)RoundHalfAway(value);
+
+        /// <summary>
+        /// The 32-bit float nearest a number, a tie going to the even one, as a cast to one
+        /// rounds it: worked in whole numbers of the float's last place, so every runtime
+        /// agrees. Past the greatest 32-bit float it is infinite.
+        /// </summary>
+        public static double RoundToSingle(double value)
+        {
+            if (value == 0.0 || double.IsNaN(value) || double.IsInfinity(value))
+            {
+                return value;
+            }
+
+            int exponent = (int)((BitConverter.DoubleToInt64Bits(value) >> 52) & 0x7FF) - 1023;
+            if (exponent < -126)
+            {
+                exponent = -126;
+            }
+
+            double place = PowerOfTwo(exponent - 23);
+            double rounded = Math.Round(value / place, MidpointRounding.ToEven) * place;
+            if (Math.Abs(rounded) >= PowerOfTwo(128))
+            {
+                return value > 0.0 ? double.PositiveInfinity : double.NegativeInfinity;
+            }
+
+            return rounded;
+        }
+
         public static double Sqrt(double value) => Math.Sqrt(value);
 
         public static double Sin(double angle) => Math.Sin(angle);

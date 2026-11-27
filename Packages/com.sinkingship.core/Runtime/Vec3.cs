@@ -82,6 +82,13 @@ namespace SinkingShip.Core
         /// <summary>This vector at another z.</summary>
         public Vec3 WithZ(double z) => new Vec3(X, Y, z);
 
+        /// <summary>Godot's lerp: each component from + (to - from) * weight.</summary>
+        public Vec3 Lerp(Vec3 to, double weight) =>
+            new Vec3(SimMath.Lerp(X, to.X, weight), SimMath.Lerp(Y, to.Y, weight), SimMath.Lerp(Z, to.Z, weight));
+
+        /// <summary>This vector at another x.</summary>
+        public Vec3 WithX(double x) => new Vec3(x, Y, Z);
+
         public bool Equals(Vec3 other) => X == other.X && Y == other.Y && Z == other.Z;
 
         public override bool Equals(object? obj) => obj is Vec3 other && Equals(other);

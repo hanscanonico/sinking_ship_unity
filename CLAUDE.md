@@ -23,12 +23,19 @@ her `ShipStructure` with everything it holds, `CellMap`, `SeaPhysics`, `HitBands
 `OpeningFlow` and `ShippedWater`; and the physics itself, `SinkStepper`, with her air
 (`SinkAir`), what gives way (`SinkFailures`, `FunnelStays`, `ShipPower`) and the openings it
 compiles (`SinkOpenings`): a hit's `HitDamage` and a `FloodState` in, the next `FloodState`
-out, to the last bit of the Godot game's on a ship as Godot holds her. What makes the hit
-and bakes the flood into a timeline (`HitMapper`, `Hydrostatics`, `FloodWatch`, the bake,
-`SinkTimeline`, `MustSink`) is not ported yet.
+out, to the last bit of the Godot game's on a ship as Godot holds her. And what makes the
+hit and bakes the flood into a timeline: `SinkScenario` with its `SinkKeyframe`s, `SinkEvent`s
+and `SinkPacing` (the `PacedClock`), `HitMapper`, `Hydrostatics`, `PieceStructure`, the bake
+(`SinkBake` over `BakePiece`s, parted by `HullBreak`), `SinkTimeline`, the must-sink rule
+(`MustSink`) and the flooding's invariants (`FloodWatch`, `WatchedStepper`): a ship, a
+scenario and a seed in, Godot's hit and Godot's timeline out, number for number on a ship as
+Godot holds her until her hull parts (`SinkBakeGoldenTests`). `SnapshotField` and
+`BonusState` are ported ahead of the match state that uses them. Not ported yet: what reads
+the timeline in a match (`SinkSchedule`), `ShipLayout`, `Surfaces` and the match itself.
 `Data/` holds every `data/**/*.tres` of the Godot game as JSON, and
-`Runtime/Data/` the JSON reader and the loaders of the classes ported so far; `ShipLayout`,
-rooms, props, scenarios and the rules are exported but not yet loaded.
+`Runtime/Data/` the JSON reader and the loaders of the classes ported so far (`DataFiles`
+reads a resource written as a file of its own); `ShipLayout`, rooms, props, the match's
+config and the rules but the sinking's pacing are exported but not yet loaded.
 `docs/porting.md` is the rulebook for the port; read it before porting a file. Nothing below `## Bootstrap`
 exists until that list is done, and each item is struck from the list by the PR that does
 it. Do not describe a command in this file before it runs.
@@ -39,6 +46,7 @@ it. Do not describe a command in this file before it runs.
 make verify                              # the bar for done on sim work: check, format-check, test; ends on "verify: PASS"
 make test                                # the sim suite under dotnet test, no Unity
 make test FILTER=TicksTests              # one test class (any dotnet test --filter expression)
+make test FILTER="TestCategory!=Slow"    # the suite without the tests in the Slow category (a whole bake of a Titanic)
 make check                               # the engine-free rule over Packages/com.sinkingship.core (tools/check_engine_free.sh)
 make format                              # dotnet format over the sim and its tests; format-check only verifies
 make import UNITY="/path/to/Unity"       # import this checkout in batch mode and compile every assembly; ends on "import: PASS"

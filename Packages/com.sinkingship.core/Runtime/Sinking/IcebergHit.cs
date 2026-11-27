@@ -83,6 +83,15 @@ namespace SinkingShip.Core.Sinking
             return value;
         }
 
+        /// <summary>Godot's duplicate(): another IcebergHit of the same numbers, its lists its own.</summary>
+        public IcebergHit Copy()
+        {
+            IcebergHit made = (IcebergHit)MemberwiseClone();
+            made.Jammed = new List<string>(Jammed);
+            made.LeftOpen = new List<string>(LeftOpen);
+            return made;
+        }
+
         public double EndX()
         {
             return StartX + Length;
