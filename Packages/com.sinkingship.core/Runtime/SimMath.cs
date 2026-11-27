@@ -4,7 +4,7 @@ namespace SinkingShip.Core
 {
     /// <summary>
     /// The sim's only door to System.Math. Rounding, roots and whole-number helpers give
-    /// the same bits on every platform; Sin and Cos are the runtime's, so they are kept
+    /// the same bits on every platform; Sin, Cos and Atan2 are the runtime's, so they are kept
     /// here to be replaced in one place if two machines ever disagree.
     /// </summary>
     public static class SimMath
@@ -58,6 +58,9 @@ namespace SinkingShip.Core
         public static double Sin(double angle) => Math.Sin(angle);
 
         public static double Cos(double angle) => Math.Cos(angle);
+
+        /// <summary>The runtime's, as Sin and Cos are: an angle read off a rotation, for a label or a pose.</summary>
+        public static double Atan2(double y, double x) => Math.Atan2(y, x);
 
         /// <summary>Two to a whole power, exact.</summary>
         public static double PowerOfTwo(int exponent)
