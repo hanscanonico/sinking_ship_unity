@@ -25,6 +25,13 @@ follows. `CLAUDE.md` holds the architecture; this file holds the mechanics.
   where the extension is loaded).
 - Subfolders are kept: `core/sinking/x.gd` → `Runtime/Sinking/X.cs`, namespace
   `SinkingShip.Core.Sinking`; `ai/x.gd` → `Runtime/Ai/X.cs`, namespace `SinkingShip.Core.Ai`.
+- A class a Godot test extends to put a function of its own in one's place
+  (`SinkStepper._solve_together`, `SinkAir.lift`) is not `sealed` here, and that function
+  is `virtual` (`protected` where it was private by its underscore); nothing else is opened
+  for a test. Where a Godot test sets a private field (`SinkFailures._air`), the C# test
+  reaches it by reflection and the field stays private.
+- A packed array compared with `==` in GDScript is compared number for number here
+  (`SinkStepper.Same`), and one the Godot code keeps by reference is kept by reference.
 
 ## Types
 
@@ -96,8 +103,25 @@ Each ported unit is checked three ways, strongest first:
      `TestData.StructureAsGodotHolds` rounds her vectors to the 32-bit floats Godot keeps,
      and she answers to the last bit too; the ship as the sim loads her is held within a
      tolerance beside it, which measures what the double inputs change.
-   - Turn the extension off in the script (`X.native_off = true`) so the GDScript path
-     answers.
+   - **What Godot rounds on its own way.** A vector the Godot code works out itself and
+     keeps (`SinkFailures.panels`: a panel's centre and size) is rounded to 32-bit floats
+     there and not here, and no rounding of the ship's data stands in for it.
+     `TestData.StructureAsGodotSteps` makes those panels in the test, rounds them and puts
+     them among her openings where the stepper compiles them, so a stepped flood is still
+     held to the last bit; a vector worked out and read at once (`ShipPower`: a cell's
+     middle, where its lamps hang) stays a float's last digit off, and its answers are held
+     within a tolerance beside the exact ones.
+   - **A long run is held by a digest.** A run of many states (`sink_stepper.gd`: a flood
+     stepped to its end) takes every number of every state into a running SHA-256, printed
+     every so many steps, and prints the state itself only at keyframes: the test holds
+     each digest, so every step is held to the last bit, and the pasted goldens stay small.
+     As the sim loads a ship no tolerance holds a flood to Godot's to its end — what gives
+     way does so at a threshold, a step sooner or later — so she is held within a share
+     until another thing has given way in her than in Godot's, and after that to her
+     outcome (the second she is gone).
+   - Turn the extension off in the script (`X.native_off = true`, and
+     `NativeVersion.expected = "off"` for a class with no switch of its own, such as
+     `SinkNative`) so the GDScript path answers.
 3. **Transcripts.** Once `MatchRunner` runs, a bots-only match for a seed is compared with
    `make match SEED=n` in the Godot repo: the same ship, scenario and hit, and the same
    kind of match (who is out roughly when and why). Not the same ticks.

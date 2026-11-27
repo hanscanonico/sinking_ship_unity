@@ -9,12 +9,10 @@ namespace SinkingShip.Core.Tests
     /// water (ShippedWater) against closed forms — an open well in a still sea takes nothing
     /// over its edge until the edge is under; in a seaway it ships the weir's depth^1.5 over
     /// an edge, level or sloping.
-    /// Of test_a_still_sea_ships_nothing_until_the_edge_is_under only what asks
-    /// ShippedWater itself is here: its first and last parts step a SinkStepper.
-    /// test_freeing_ports_hold_the_well_where_shipping_equals_draining and
-    /// test_water_on_a_wide_deck_heels_her_more_than_in_a_narrow_tank wait for SinkStepper;
+    /// Its freeing ports hold the well where shipping equals draining, and water loose on a
+    /// wide deck heels her more than the same water in a narrow tank.
     /// test_the_sea_is_drawn_once_after_the_first_hits_draws and
-    /// test_a_still_sea_draws_nothing for HitMapper, SinkScenario and ShipLayout.
+    /// test_a_still_sea_draws_nothing wait for HitMapper, SinkScenario, MustSink and ShipLayout.
     /// </summary>
     public class ShippedWaterTests
     {
@@ -36,10 +34,21 @@ namespace SinkingShip.Core.Tests
         /// <summary>Flows within this share of their closed forms.</summary>
         private const double Share = 1e-9;
 
+        /// <summary>Long enough for the barges here to come to rest, in physics seconds.</summary>
+        private const double Settle = 3600.0;
+
+        /// <summary>The Godot game's BakePiece.STILL_TURN: she turns slower than this once she lies still.</summary>
+        private const double StillTurn = 1e-6;
+
         [Test]
         public void AStillSeaShipsNothingUntilTheEdgeIsUnder()
         {
+            // No waves: the well's edges stand 0.25 m over the sea and nothing comes over them,
+            // however long she floats — as before there was green water.
             ShipStructure structure = BargeWithWell(false);
+            HitDamage damage = new HitDamage();
+            FloodState still = Stepped(new SinkStepper(structure, damage, Flows()), 10.0, 60);
+            Assert.That(still.Water[0], Is.EqualTo(0.0), "a still sea: the well stays dry");
 
             // The same edges under a still sea 0.25 m over them: a weir into the dry well.
             SeaPhysics sea = Flows();
@@ -53,6 +62,11 @@ namespace SinkingShip.Core.Tests
                 shipped.Into(0, WellDeck),
                 Is.EqualTo(expected).Within(expected * Share),
                 "the edge 0.25 m under: discharge × 2L × √(2g) × 0.25^1.5");
+
+            // A wave: the same dry edges now ship water.
+            damage.WaveHeight = WavesReaching(0.5);
+            FloodState seaway = Stepped(new SinkStepper(structure, damage, Flows()), 1.0, 10);
+            Assert.That(seaway.Water[0], Is.GreaterThan(0.0), "a seaway: green water over the edges");
         }
 
         [Test]
@@ -83,6 +97,87 @@ namespace SinkingShip.Core.Tests
             double sloping = 2.0 * rate * WellLength * (Math.Pow(u0, 2.5) - Math.Pow(u1, 2.5)) / (2.5 * (u0 - u1));
             Assert.That(
                 shipped.Into(0, WellDeck), Is.EqualTo(sloping).Within(sloping * 1e-6), "a sloping edge's integral");
+        }
+
+        [Test]
+        public void FreeingPortsHoldTheWellWhereShippingEqualsDraining()
+        {
+            // The crest 0.25 m over both 20 m edges ships discharge × 40 × √(2g) × 0.25^1.5; the
+            // ports, under the sea, drain discharge × 16 × √(2g h), h the well's water over the
+            // sea: they balance at h = (40 / 16)² × 0.25³ = 0.0977 m, under the edges — at a
+            // second's step or the bake's longest, its head solved for the step as a stiff
+            // cell's is.
+            double expected = Math.Pow(2.0 * WellLength / Ports, 2.0) * Math.Pow(0.25, 3.0);
+            HitDamage damage = new HitDamage();
+            damage.WaveHeight = WavesReaching(0.5);
+            SinkStepper stepper = new SinkStepper(BargeWithWell(true), damage, Flows());
+            foreach (double seconds in new[] { 1.0, 10.0 })
+            {
+                FloodState state = Stepped(stepper, seconds, SimMath.CeilToInt(600.0 / seconds));
+                double standing = state.Heads[0] - state.Sea;
+                string what = "at a " + seconds + " s step";
+                Assert.That(
+                    standing, Is.EqualTo(expected).Within(0.01 * expected), what + ": over the sea, ±1%");
+                FloodState later = stepper.Step(state, seconds);
+
+                // Within what the held solve leaves in the well's water (SurplusTolerance).
+                double still = 2.0 * SinkStepper.SurplusTolerance / (WellLength * WellBreadth);
+                Assert.That(later.Heads[0], Is.EqualTo(state.Heads[0]).Within(still), what + ": and stays there");
+                Assert.That(
+                    later.SeaGiven, Is.EqualTo(later.Total()).Within(1e-6), what + ": on the sea's account");
+            }
+        }
+
+        [Test]
+        public void WaterOnAWideDeckHeelsHerMoreThanInANarrowTank()
+        {
+            // The same 40 m³, its centre at the same height, a ton on her starboard rail: loose
+            // on a deck across her whole 12 m beam it runs to the low side and heels her more
+            // than in a tank 2 m wide — its surface's l b³ / 12 the larger by far (R23).
+            double[] heels = new double[2];
+            int which = 0;
+            foreach (bool wide in new[] { true, false })
+            {
+                BoxBarge barge = new BoxBarge(40.0, 12.0, 10.0, 4.0, 3.0);
+                barge.SectionLength = 2.0;
+                if (wide)
+                {
+                    FloodCell cell = barge.Cell("deck", new Vec3(-5.0, 1.0, -6.0), new Vec3(5.0, 2.0, 6.0));
+                    cell.Kind = FloodCell.CellKind.OpenWell;
+                }
+                else
+                {
+                    double floorY = 1.0 + (40.0 / 120.0 * 0.5) - 1.0;
+                    barge.Cell("tank", new Vec3(-5.0, floorY, -1.0), new Vec3(5.0, floorY + 3.0, 1.0));
+                }
+
+                ShipStructure structure = barge.Structure();
+                MassItem weight = new MassItem();
+                weight.Name = "weight";
+                weight.Mass = 1000.0;
+                weight.Centre = new Vec3(0.0, 2.0, 5.0);
+                weight.Along = new Vec2(-1.0, 1.0);
+                structure.Mass.Add(weight);
+                SinkStepper stepper = new SinkStepper(structure, new HitDamage(), SeaPhysics.LoadDefault(TestData.Root));
+                FloodState state = stepper.Start();
+                state.Water[0] = 40.0;
+                state.Heads[0] = stepper.Head(0, 40.0);
+                while (state.Seconds < Settle)
+                {
+                    state = stepper.Advance(state);
+                    if (Math.Abs(state.RollRate) < StillTurn && state.Seconds > 60.0)
+                    {
+                        break;
+                    }
+                }
+
+                heels[which] = BoxBarge.HeelDeg(state.Rotation);
+                which++;
+            }
+
+            Assert.That(heels[1], Is.GreaterThan(0.0), "the tank: heeled to the weight's side");
+            Assert.That(
+                heels[0], Is.GreaterThan(heels[1] * 1.3), "the wide deck: further (" + heels[0] + "° vs " + heels[1] + "°)");
         }
 
         /// <summary>
@@ -134,6 +229,18 @@ namespace SinkingShip.Core.Tests
             }
 
             return barge.Structure();
+        }
+
+        /// <summary>A stepper stepped from its start by seconds a step for so many steps.</summary>
+        private static FloodState Stepped(SinkStepper stepper, double seconds, int steps)
+        {
+            FloodState state = stepper.Start();
+            for (int step = 0; step < steps; step++)
+            {
+                state = stepper.Step(state, seconds);
+            }
+
+            return state;
         }
     }
 }

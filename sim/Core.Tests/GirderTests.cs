@@ -11,13 +11,31 @@ namespace SinkingShip.Core.Tests
     /// that grows toward it as a trimmed box's does, bends it by 4PL/27 a third of the way
     /// along from it — two-thirds of the way from the other end (Rawson &amp; Tupper); and
     /// what no lift meets is taken off along her, so her ends carry none.
-    /// test_uniform_box_has_no_bending waits for SinkStepper and SinkBake.
+    /// Of test_uniform_box_has_no_bending only her start is here: that no state the bake
+    /// kept bends her either waits for SinkBake.
     /// </summary>
     public class GirderTests
     {
         /// <summary>A girder cut into this many stations, and the share its moments come within.</summary>
         private const int Stations = 300;
         private const double Within = 0.01;
+
+        [Test]
+        public void UniformBoxHasNoBending()
+        {
+            // A box barge, her weight spread along her as evenly as her lift, nothing in her:
+            // afloat and at rest, every station carries no bending at all.
+            BoxBarge barge = new BoxBarge(40.0, 10.0, 8.0, 4.0, 3.0);
+            barge.SectionLength = 2.0;
+            ShipStructure structure = barge.Structure();
+            structure.Strength = new GirderStrength();
+            structure.Strength.Hog = 50e6;
+            structure.Strength.Sag = 50e6;
+            SeaPhysics sea = SeaPhysics.LoadDefault(TestData.Root);
+            SinkStepper stepper = new SinkStepper(structure, new HitDamage(), sea);
+            FloodState state = stepper.Start();
+            Assert.That(state.Bending, Is.EqualTo(0.0).Within(1e-9), "no bending in her at rest");
+        }
 
         [Test]
         public void LoadAmidshipsGivesPlOver8()

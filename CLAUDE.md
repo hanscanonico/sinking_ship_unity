@@ -20,7 +20,12 @@ maths kit (`Vec2`, `Vec3`, `Rect2`, `Aabb`, `Basis`); a ship's parts (`ShipPlatf
 her `ShipStructure` with everything it holds, `CellMap`, `SeaPhysics`, `HitBands`,
 `IcebergHit` and the sinking physics' leaves: `Attitude`, `FloodState`, `HitDamage`,
 `TiltedBox`, `ShipMotion` over a `Seabed`, `LevelHull`, `HullGirder`, `LinearSystem`,
-`OpeningFlow` and `ShippedWater` — what the sink stepper, not yet ported, steps with.
+`OpeningFlow` and `ShippedWater`; and the physics itself, `SinkStepper`, with her air
+(`SinkAir`), what gives way (`SinkFailures`, `FunnelStays`, `ShipPower`) and the openings it
+compiles (`SinkOpenings`): a hit's `HitDamage` and a `FloodState` in, the next `FloodState`
+out, to the last bit of the Godot game's on a ship as Godot holds her. What makes the hit
+and bakes the flood into a timeline (`HitMapper`, `Hydrostatics`, `FloodWatch`, the bake,
+`SinkTimeline`, `MustSink`) is not ported yet.
 `Data/` holds every `data/**/*.tres` of the Godot game as JSON, and
 `Runtime/Data/` the JSON reader and the loaders of the classes ported so far; `ShipLayout`,
 rooms, props, scenarios and the rules are exported but not yet loaded.
