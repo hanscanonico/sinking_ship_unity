@@ -18,8 +18,6 @@ namespace SinkingShip.Core.Tests
     /// out, her emergency power first. Box barges broad and deep
     /// enough that their tanks' water barely moves the sea up them, with the attitude and air
     /// stages off where the heads are the point (§5b.3).
-    /// The barges' corners are numbers a 32-bit float holds exactly, but the tanks' hole:
-    /// the side of a 0.1 m² square is kept in doubles here and in a Vector3 in Godot.
     /// Left out: test_funnel_on_the_wheelhouse_collapses_its_roof waits for SinkSchedule and
     /// ShipLayout.
     /// </summary>

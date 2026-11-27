@@ -92,6 +92,35 @@ namespace SinkingShip.Core.Tests
             return SinkingLoaders.ReadIcebergHit(Fixture(file), file);
         }
 
+        /// <summary>
+        /// SimFixtures.explicit_hit: the explicit hit on the steamer's side from one x to
+        /// another along her, a depth under her waterline, a width as one even slit, biting in.
+        /// </summary>
+        public static IcebergHit ExplicitHit(int side, double from, double to, double depth, double width, double bite)
+        {
+            IcebergHit hit = new IcebergHit();
+            hit.Side = side;
+            hit.StartX = from;
+            hit.Length = to - from;
+            hit.DepthStart = depth;
+            hit.DepthEnd = depth;
+            hit.Width = width;
+            hit.Bite = bite;
+            return hit;
+        }
+
+        /// <summary>SimFixtures.bake: the bake of an explicit hit on the steamer, its area scaled.</summary>
+        public static SinkTimeline Bake(IcebergHit hit, double scale = 1.0)
+        {
+            IcebergHit struck = hit.Copy();
+            struck.Width = hit.Width * scale;
+            ShipStructure structure = Structure("steamer");
+            SinkScenario scenario = Scenario("steamer_open_sea");
+            SeaPhysics sea = Sea();
+            HitDamage damage = HitMapper.MapExplicit(struck, structure, scenario.Hit!);
+            return SinkTimeline.Bake(new SinkStepper(structure, damage, sea), sea, scenario.BakeCap);
+        }
+
         /// <summary>A fixture scenario (tests/fixtures/sinking/NAME.tres), loaded anew.</summary>
         public static SinkScenario FixtureScenario(string name)
         {

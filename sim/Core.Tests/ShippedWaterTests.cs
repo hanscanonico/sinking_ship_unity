@@ -11,12 +11,11 @@ namespace SinkingShip.Core.Tests
     /// an edge, level or sloping.
     /// Its freeing ports hold the well where shipping equals draining, and water loose on a
     /// wide deck heels her more than the same water in a narrow tank.
-    /// test_the_sea_is_drawn_once_after_the_first_hits_draws and
-    /// test_a_still_sea_draws_nothing read the must-sink rule's draws (HitMapper, SinkScenario,
-    /// MustSink, ported since) and are not ported yet.
     /// </summary>
     public class ShippedWaterTests
     {
+        private const long Seed = 27;
+
         /// <summary>A barge so broad the water in her well barely moves the sea up her.</summary>
         private const double Broad = 1000.0;
 
@@ -182,6 +181,69 @@ namespace SinkingShip.Core.Tests
         /// The sea's constants with the attitude and air stages off: water moves, every cell's
         /// air goes free, and she only heaves.
         /// </summary>
+        [Test]
+        public void TheSeaIsDrawnOnceAfterTheFirstHitsDraws()
+        {
+            // The trawler's sea: drawn from her scenario's band right after the first hit's draws
+            // — gash, doors, openings — and the same however often the rule redraws; a client
+            // draws it again from the timeline's origin.
+            ShipStructure structure = TestData.Structure("trawler");
+            SinkScenario scenario = TestData.Scenario("trawler_open_sea");
+            SeaPhysics sea = TestData.Sea();
+            Assert.That(scenario.HasWaves(), Is.True, "her open sea has waves");
+            SimRng stream = SeedStreams.Derive(Seed, "sink");
+            MustSink.Choice choice = MustSink.Choose(structure, scenario, stream, sea);
+            SimRng again = SeedStreams.Derive(Seed, "sink");
+            IcebergHit first = IcebergHit.Draw(scenario.Hit!, again);
+            HitMapper.Map(first, structure, scenario.Hit!, again);
+            double drawn = scenario.DrawWaveHeight(again);
+            Assert.That(choice.Damage!.WaveHeight, Is.EqualTo(drawn), "drawn after the first hit's draws");
+            Assert.That(drawn, Is.InRange(scenario.WaveHeight.X, scenario.WaveHeight.Y), "within her band");
+            long[] origin = choice.Timeline!.Origin;
+            Assert.That(origin.Length, Is.EqualTo(Enum.GetValues(typeof(MustSink.Origin)).Length), "her timeline's origin keeps it");
+            MustSink.Choice? client = MustSink.Replay(structure, scenario, SeedStreams.Derive(Seed, "sink"), choice.Timeline);
+            Assert.That(client, Is.Not.Null, "a client draws her hit again");
+            if (client != null)
+            {
+                Assert.That(client.Damage!.WaveHeight, Is.EqualTo(drawn), "and her sea");
+            }
+
+            // An origin whose sea is not the one her stream draws is refused, as is one that
+            // leaves her sea out.
+            long[] forged = (long[])origin.Clone();
+            forged[(int)MustSink.Origin.WaveHeight] = BitConverter.DoubleToInt64Bits(drawn + 0.25);
+            long[] cut = new long[(int)MustSink.Origin.WaveHeight];
+            Array.Copy(origin, cut, cut.Length);
+            foreach (long[] kept in new[] { forged, cut })
+            {
+                choice.Timeline.Origin = kept;
+                Assert.That(
+                    MustSink.Replay(structure, scenario, SeedStreams.Derive(Seed, "sink"), choice.Timeline),
+                    Is.Null,
+                    "a client refuses an origin of " + kept.Length + " with another sea");
+            }
+        }
+
+        [Test]
+        public void AStillSeaDrawsNothing()
+        {
+            // The steamer's open sea declares no waves: the rule draws nothing for it, her
+            // timelines' origins end at the hit's width as they always did, and her bakes — the
+            // golden match's among them (test_determinism) — are byte for byte what they were.
+            SinkScenario scenario = TestData.Scenario("steamer_open_sea");
+            Assert.That(scenario.HasWaves(), Is.False, "a still sea");
+            SimRng stream = SeedStreams.Derive(Seed, "sink");
+            long before = stream.State;
+            Assert.That(scenario.DrawWaveHeight(stream), Is.EqualTo(0.0), "no waves");
+            Assert.That(stream.State, Is.EqualTo(before), "and nothing drawn");
+            for (long seedValue = 1; seedValue <= 3; seedValue++)
+            {
+                MustSink.Choice choice = TestData.MatchHit(seedValue);
+                Assert.That(choice.Damage!.WaveHeight, Is.EqualTo(0.0), "struck in a still sea");
+                Assert.That(choice.Timeline!.Origin.Length, Is.EqualTo((int)MustSink.Origin.WaveHeight), "no wave kept");
+            }
+        }
+
         private static SeaPhysics Flows()
         {
             SeaPhysics flows = SeaPhysics.LoadDefault(TestData.Root);

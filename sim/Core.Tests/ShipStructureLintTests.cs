@@ -10,16 +10,41 @@ namespace SinkingShip.Core.Tests
     /// lint, run over every ship under Data/ships/ that has a structure: the shape of the
     /// physics' view of a ship, not any one ship's numbers.
     /// Left out until their units are ported: test_every_room_lies_in_exactly_one_cell
-    /// (ShipLayout, ShipRoom), test_every_enclosed_volume_is_in_a_cell (Hydrostatics) and
-    /// test_every_wall_top_is_at_or_under_the_deck_above (ShipLayout, ShipRoom).
+    /// and test_every_wall_top_is_at_or_under_the_deck_above (ShipLayout, ShipRoom).
     /// </summary>
     public class ShipStructureLintTests
     {
         /// <summary>How far apart two faces or a point and a face may stand and still meet, in metres.</summary>
         private const double Touch = 0.01;
 
+        /// <summary>How much the cells' volume may differ from the sections' (est.).</summary>
+        private const double Enclosed = 0.02;
+
         /// <summary>How far past an opening a point is out of its cell.</summary>
         private const double StepOut = 0.05;
+
+        [Test]
+        public void EveryEnclosedVolumeIsInACell()
+        {
+            Hydrostatics.Sea everything = Hydrostatics.Level(double.PositiveInfinity);
+            foreach (string path in TestData.Structured)
+            {
+                ShipStructure structure = TestData.Structure(path);
+                double enclosed = Hydrostatics.CutHull(structure.Sections, everything).Volume;
+                double inCells = 0.0;
+                foreach (FloodCell cell in structure.Cells)
+                {
+                    inCells += cell.Volume();
+                }
+
+                double off = (inCells - enclosed) / enclosed;
+                TestContext.Out.WriteLine(
+                    path + ": sections " + enclosed.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)
+                    + " m³, cells " + inCells.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " m³ ("
+                    + (off * 100.0).ToString("+0.000;-0.000", System.Globalization.CultureInfo.InvariantCulture) + "%)");
+                Assert.That(off, Is.EqualTo(0.0).Within(Enclosed), path + ": the cells hold what the hull encloses");
+            }
+        }
 
         [Test]
         public void TheSteamerHasAStructure()

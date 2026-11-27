@@ -57,14 +57,14 @@ namespace SinkingShip.Core.Tests
             Assert.That(slicedTimeline.ToBytes(), Is.EqualTo(straight.ToBytes()), "byte for byte");
             Assert.That(Chosen(Seed + 1, _scenario).Digest(), Is.Not.EqualTo(straight.Digest()), "another seed");
             SinkScenario given = TestData.Scenario("steamer_open_sea");
-            given.ExplicitHit = FixtureHits.Fast();
+            given.ExplicitHit = TestData.Hit("fast");
             Assert.That(Chosen(Seed, given).Digest(), Is.Not.EqualTo(straight.Digest()), "another scenario");
         }
 
         [Test]
         public void CompactionStaysWithinTolerance()
         {
-            SinkBake bake = Bake(FixtureHits.Steep());
+            SinkBake bake = Bake(TestData.Hit("steep"));
             SinkTimeline timeline = bake.Timeline();
             SinkTimeline every = bake.Uncompacted();
             Assert.That(timeline.Count(), Is.LessThan(every.Count()), "states dropped");
@@ -135,7 +135,7 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void EventsKeepTheirExactTimes()
         {
-            SinkBake bake = Bake(FixtureHits.Steep());
+            SinkBake bake = Bake(TestData.Hit("steep"));
             bake.Run(SinkBake.EveryStep);
             List<double> baked = new List<double>();
             foreach (SinkTimeline.Event happened in bake.Events())
@@ -180,7 +180,7 @@ namespace SinkingShip.Core.Tests
             SeaPhysics level = TestData.Sea();
             level.Attitude = false;
             level.Failures = false;
-            SinkBake bake = Bake(FixtureHits.Fast(), level);
+            SinkBake bake = Bake(TestData.Hit("fast"), level);
             bake.Run(SinkBake.EveryStep);
 
             // Level, each cell's ceiling stays put: how far its water is from full is read off
@@ -211,7 +211,7 @@ namespace SinkingShip.Core.Tests
         {
             int lurches = 0;
             int falls = 0;
-            List<SinkTimeline> timelines = new List<SinkTimeline> { Bake(FixtureHits.Steep()).Timeline() };
+            List<SinkTimeline> timelines = new List<SinkTimeline> { Bake(TestData.Hit("steep")).Timeline() };
             for (int seedValue = 1; seedValue < 13; seedValue++)
             {
                 timelines.Add(TestData.MatchHit(seedValue).Timeline!);
@@ -279,7 +279,7 @@ namespace SinkingShip.Core.Tests
         public void BytesRoundTripExactly()
         {
             SinkTimeline timeline = Chosen(Seed, _scenario);
-            foreach (SinkTimeline made in new[] { timeline, Bake(FixtureHits.Steep()).Timeline() })
+            foreach (SinkTimeline made in new[] { timeline, Bake(TestData.Hit("steep")).Timeline() })
             {
                 byte[] bytes = made.ToBytes();
                 SinkTimeline? back = SinkTimeline.FromBytes(bytes);
@@ -331,7 +331,7 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void HashChangesWithAnyByte()
         {
-            byte[] bytes = Bake(FixtureHits.Fast()).Timeline().ToBytes();
+            byte[] bytes = Bake(TestData.Hit("fast")).Timeline().ToBytes();
             string digest = SinkTimeline.DigestOfBytes(bytes);
             int same = 0;
             for (int index = 0; index < bytes.Length; index++)
@@ -358,7 +358,7 @@ namespace SinkingShip.Core.Tests
             // The second she first holds each fortieth of the most water she holds by the time she
             // goes — her cells fill on as she goes down, past what sank her: rising, each the first
             // state that holds that much, the last no later than her going.
-            SinkBake bake = Bake(FixtureHits.Fast());
+            SinkBake bake = Bake(TestData.Hit("fast"));
             SinkTimeline timeline = bake.Timeline();
             Assert.That(timeline.End, Is.EqualTo(SinkTimeline.TimelineEnd.Gone), "the fast hit sinks her");
             Assert.That(timeline.Sunk.Length, Is.EqualTo(SinkTimeline.SunkSteps));
@@ -419,10 +419,10 @@ namespace SinkingShip.Core.Tests
             // Per opening the stepper sweeps, by name, how fast water passed it on average over
             // each kept stretch: over the stretches together, what the bake found passing it in
             // every step, to the hundredth of a m³ a second each stretch is kept to.
-            SinkBake bake = Bake(FixtureHits.Fast());
+            SinkBake bake = Bake(TestData.Hit("fast"));
             SinkTimeline timeline = bake.Timeline();
             SinkStepper stepper = new SinkStepper(
-                _structure, HitMapper.MapExplicit(FixtureHits.Fast(), _structure, _scenario.Hit!), _sea);
+                _structure, HitMapper.MapExplicit(TestData.Hit("fast"), _structure, _scenario.Hit!), _sea);
             Assert.That(timeline.Passages, Is.EqualTo(stepper.OpeningNames()), "the stepper's openings, in order");
             int countOf = timeline.Passages.Count;
             Assert.That(timeline.Flows.Count, Is.EqualTo(timeline.Count() * countOf));
