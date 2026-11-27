@@ -13,8 +13,9 @@ never edit that repo from a session working here.
 ## Status
 
 The repo holds the Unity project as the HDRP blank template left it (Unity 6000.6.11f1,
-one `SampleScene`, the three HDRP quality assets in `Assets/Settings/`) and the sim's
-first two types, `Ticks` and `SimMath`, with their tests. Nothing below `## Bootstrap`
+one `SampleScene`, the three HDRP quality assets in `Assets/Settings/`) and the first
+sim types (`Ticks`, `SimMath`, `SimRng`, `SeedStreams`, `InputFrame`, `Vec2`) with their
+tests. `docs/porting.md` is the rulebook for the port; read it before porting a file. Nothing below `## Bootstrap`
 exists until that list is done, and each item is struck from the list by the PR that does
 it. Do not describe a command in this file before it runs.
 
@@ -82,9 +83,10 @@ transcripts (who goes out, when, where), not on hashes.
   admits only functions that give the same bits on every platform. `make check` enforces it.
 - **The sim is written in C# 9**, the language this editor's compiler accepts; the .NET
   projects pin `LangVersion` 9.0 so a newer feature fails `make test` and not only Unity.
-- **Sim scalars are `double`**, as GDScript's are: durations in seconds, and every number
-  read from data.
-- **Sim maths types are the sim's own** (`Vec3` and the like, added as the port needs them),
+- **Sim numbers are `double`**, scalars and vector components alike: 64-bit arithmetic is
+  the same on Mono, IL2CPP and .NET, and 32-bit is not.
+- **Sim maths types are the sim's own** (`Vec2`, `Vec3` and the like, added as the port
+  needs them),
   never `UnityEngine.Vector3`: the asmdef forbids it and the server build does not load
   the engine's.
 - **One scripting backend for everything that simulates.** Player builds and the server
@@ -144,8 +146,7 @@ transcripts (who goes out, when, where), not on hashes.
 
 In order; each is its own PR.
 
-1. Port the sim in the Godot plan's own order (SH1 onward): RNG, `InputFrame`,
-   ship data as JSON exported from `../sinking_ship/data/ships`, `Surfaces`,
+1. Port the sim by the rules in `docs/porting.md`, one issue per slice: ship data as JSON exported from `../sinking_ship/data/ships`, `Surfaces`,
    `SinkSchedule`, `MatchRunner`, then bots. A headless `match` command printing a
    transcript comes before any scene.
 2. The first scene: one ship drawn from her data under an HDRP sky and sea, first person.

@@ -1,0 +1,82 @@
+# Porting the sim from the Godot game
+
+The sim here is a translation of `../sinking_ship/core` and `../sinking_ship/ai` (about
+34,000 lines of GDScript in 150 files), not a redesign. These are the rules every port PR
+follows. `CLAUDE.md` holds the architecture; this file holds the mechanics.
+
+## Translate, do not redesign
+
+- One GDScript file becomes one C# file of the same name in PascalCase
+  (`sink_schedule.gd` → `SinkSchedule.cs`), with the same functions in the same order, the
+  same branches and the same arithmetic in the same order of operations. A reader should
+  be able to hold the two side by side.
+- Carry the doc comments over, reworded only where they name a Godot type.
+- A rule that looks wrong is ported as it is and reported in an issue on the Godot repo's
+  behaviour; it is not fixed in passing.
+- Do not port `native/` (the C++ GDExtension) or the `*_native.gd` shims that call it: the
+  GDScript paths they replace are the reference, and C# is fast enough to be the only path.
+- Subfolders are kept: `core/sinking/x.gd` → `Runtime/Sinking/X.cs`, namespace
+  `SinkingShip.Core.Sinking`; `ai/x.gd` → `Runtime/Ai/X.cs`, namespace `SinkingShip.Core.Ai`.
+
+## Types
+
+| GDScript | Here |
+| --- | --- |
+| `float` | `double` |
+| `int` | `int`; `long` for ticks-times-rates, seeds, RNG state and anything hashed |
+| `Vector2`, `Vector3`, `Vector2i` | `Vec2`, `Vec3`, `Vec2i`: the sim's own, components `double` |
+| `Rect2`, `AABB`, `Basis`, `Transform3D`, `Plane` | the sim's own, added by the first PR that needs one, with only the methods the sim calls |
+| `PackedFloat64Array`, `PackedInt32Array`, `PackedByteArray` | `double[]`, `int[]`, `byte[]` (or `List<T>` where it grows) |
+| `PackedVector3Array` | `Vec3[]` |
+| `Array[T]`, `Dictionary` | `List<T>`, `Dictionary<K, V>`; a dictionary that is iterated must keep insertion order, as Godot's does, so iterate a `List` of keys or use the sim's ordered map |
+| `Resource` with `@export` fields | a plain class with public fields of the same names in PascalCase, loaded from JSON |
+| `RefCounted` class | `sealed class`; a small immutable one may be a `readonly struct` |
+| `RandomNumberGenerator` | `SimRng` (the same PCG32, draw for draw) |
+| `StringName`, `String` | `string` |
+| `enum` | `enum` with the same values |
+
+Godot's vectors hold 32-bit floats and its scalars 64-bit; the sim here is 64-bit
+throughout, because 64-bit arithmetic is the same on every C# runtime the game uses and
+32-bit is not. So results agree with Godot's to about a float's precision, never bit for
+bit, and a long match drifts apart. Parity is judged as below.
+
+Every Godot built-in the sim calls (`lerp`, `clamp`, `move_toward`, `snapped`, `wrapf`,
+`is_equal_approx`, `Vector3.slide`, …) is written once in `SimMath` or on the vector type
+with Godot's own formula; read Godot's source for it, do not guess. `Math`/`MathF` are
+called nowhere else (`make check`).
+
+## Order and determinism
+
+- Anything Godot iterates in a defined order is iterated in that order here. Never iterate
+  a `Dictionary<K, V>` or `HashSet<T>` where the order can reach the sim state.
+- `Array.sort()` in Godot is not stable; `List<T>.Sort` is not either, and they do not
+  agree on ties. Where the Godot code sorts, give the comparison a total order (add the
+  tiebreak the data offers) and note it in the PR.
+- No LINQ in the sim's tick path: it allocates and hides order. Loops.
+- No `static` mutable state in the sim. Caches live on the object that owns them.
+
+## Parity with Godot
+
+Each ported unit is checked three ways, strongest first:
+
+1. **Its Godot tests, ported.** `tests/unit/core/test_x.gd` → `sim/Core.Tests/XTests.cs`,
+   test for test, with the same numbers. A test that needs a unit not ported yet is left
+   out and named in a comment at the top of the file.
+2. **Goldens from Godot.** For a pure function with a large input space, a script under
+   `tools/godot_goldens/` prints inputs and outputs from the real engine and the C# test
+   asserts them: exactly for whole numbers and RNG draws, within a stated tolerance for
+   anything that passed through a 32-bit float. Run one with
+   `"$GODOT" --headless --path <an empty project> -s tools/godot_goldens/x.gd`; the Godot
+   repo is read, never written. The expected values are pasted into the test, and the
+   script is committed so they can be regenerated.
+3. **Transcripts.** Once `MatchRunner` runs, a bots-only match for a seed is compared with
+   `make match SEED=n` in the Godot repo: the same ship, scenario and hit, and the same
+   kind of match (who is out roughly when and why). Not the same ticks.
+
+## Data
+
+Ships and balance numbers are exported from the Godot `.tres` files to JSON under `Data/`
+by a script in `tools/` that runs in Godot against `../sinking_ship`; the JSON is committed
+and the Godot files stay the source until this game changes a number on purpose. The
+loader refuses a file with a missing or unknown field, so a renamed field fails a test and
+not a match.
