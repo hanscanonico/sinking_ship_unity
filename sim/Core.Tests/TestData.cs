@@ -153,6 +153,28 @@ namespace SinkingShip.Core.Tests
             throw new InvalidOperationException("no pinned seed called " + name);
         }
 
+        /// <summary>
+        /// The rooms of a ship called a name, each its floor's area and height, read straight
+        /// off her exported layout: all a sinking test asks of her rooms until ShipRoom and
+        /// ShipLayout are ported.
+        /// </summary>
+        public static List<KeyValuePair<Rect2, double>> RoomFloors(string ship, string roomName)
+        {
+            List<KeyValuePair<Rect2, double>> found = new List<KeyValuePair<Rect2, double>>();
+            JsonValue? rooms = Ship(ship).Field("rooms");
+            Assert.That(rooms, Is.Not.Null, ship);
+            for (int index = 0; index < rooms!.Items.Count; index++)
+            {
+                DataReader reader = new DataReader(rooms.Items[index], "ShipRoom", "ships/" + ship + ".json.rooms[" + index + "]");
+                if (reader.ReadString("name") == roomName)
+                {
+                    found.Add(new KeyValuePair<Rect2, double>(reader.ReadRect2("area"), reader.ReadDouble("floor_height")));
+                }
+            }
+
+            return found;
+        }
+
         /// <summary>A ship's layout as it was exported; her layout's own loader comes with ShipLayout.</summary>
         public static JsonValue Ship(string name) => File("ships/" + name + ".json");
 
