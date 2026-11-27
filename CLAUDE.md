@@ -49,7 +49,7 @@ it. Do not describe a command in this file before it runs.
 
 ```sh
 make verify                              # the bar for done on sim work: check, format-check, test; ends on "verify: PASS"
-make test                                # the sim suite under dotnet test, no Unity
+make test                                # the sim suite under dotnet test, no Unity; built optimised (CONFIG=Debug for a debugger)
 make test FILTER=TicksTests              # one test class (any dotnet test --filter expression)
 make test-quick                          # the suite without the tests in the Slow category (a whole bake of a Titanic)
 make test-slow                           # only those

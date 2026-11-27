@@ -1,6 +1,8 @@
 # The sim's gates need only the .NET SDK; `import` is the one target that starts Unity.
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo "/c/Program Files/dotnet/dotnet.exe")
 SLN := sim/Sim.slnx
+# The tests run optimised: the suite takes under half the time, to the same bits. CONFIG=Debug for a debugger.
+CONFIG ?= Release
 # The Godot game the data is exported from, and the engine that reads it.
 GODOT_REPO ?= ../sinking_ship
 HERE := $(shell cygpath -m "$(CURDIR)" 2>/dev/null || echo "$(CURDIR)")
@@ -8,14 +10,14 @@ HERE := $(shell cygpath -m "$(CURDIR)" 2>/dev/null || echo "$(CURDIR)")
 .PHONY: test test-quick test-slow format format-check check verify import export-data export-fixtures
 
 test:
-	"$(DOTNET)" test $(SLN) --nologo $(if $(FILTER),--filter "$(FILTER)")
+	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) $(if $(FILTER),--filter "$(FILTER)")
 
 # The suite in the two halves CI runs side by side: every test but the Titanic's bakes, and those.
 test-quick:
-	"$(DOTNET)" test $(SLN) --nologo --filter "TestCategory!=Slow"
+	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory!=Slow"
 
 test-slow:
-	"$(DOTNET)" test $(SLN) --nologo --filter "TestCategory=Slow"
+	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory=Slow"
 
 format:
 	"$(DOTNET)" format $(SLN)
