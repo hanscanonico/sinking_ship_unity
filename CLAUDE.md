@@ -14,8 +14,14 @@ never edit that repo from a session working here.
 
 The repo holds the Unity project as the HDRP blank template left it (Unity 6000.6.11f1,
 one `SampleScene`, the three HDRP quality assets in `Assets/Settings/`) and the first
-sim types (`Ticks`, `SimMath`, `SimRng`, `SeedStreams`, `InputFrame`, `Vec2`) with their
-tests. `docs/porting.md` is the rulebook for the port; read it before porting a file. Nothing below `## Bootstrap`
+sim types with their tests: `Ticks`, `SimMath`, `SimRng`, `SeedStreams`, `InputFrame`; the
+maths kit (`Vec2`, `Vec3`, `Rect2`, `Aabb`, `Basis`); a ship's parts (`ShipPlatform`,
+`ShipRamp`, `ShipBlocker`, `ShipRailing`, `ShipLadder`, `ShipBonusSpot`) and, in `Sinking/`,
+her `ShipStructure` with everything it holds, `CellMap`, `SeaPhysics`, `HitBands` and
+`IcebergHit`. `Data/` holds every `data/**/*.tres` of the Godot game as JSON, and
+`Runtime/Data/` the JSON reader and the loaders of the classes ported so far; `ShipLayout`,
+rooms, props, scenarios and the rules are exported but not yet loaded.
+`docs/porting.md` is the rulebook for the port; read it before porting a file. Nothing below `## Bootstrap`
 exists until that list is done, and each item is struck from the list by the PR that does
 it. Do not describe a command in this file before it runs.
 
@@ -28,11 +34,17 @@ make test FILTER=TicksTests              # one test class (any dotnet test --fil
 make check                               # the engine-free rule over Packages/com.sinkingship.core (tools/check_engine_free.sh)
 make format                              # dotnet format over the sim and its tests; format-check only verifies
 make import UNITY="/path/to/Unity"       # import this checkout in batch mode and compile every assembly; ends on "import: PASS"
+make export-data GODOT="/path/to/godot"  # rewrite Data/ from the Godot game's data/**/*.tres (GODOT_REPO=../sinking_ship); ends on "export: PASS"
 ```
 
 CI (`.github/workflows/verify.yml`) runs `make verify` on every PR and on `main`; nothing
 merges until it is green on the PR head (`gh pr checks N --watch`). CI does not start Unity:
 that waits for a CI licence settled with the owner, so `make import` stays a local gate.
+
+`make export-data` needs the Godot engine the game runs on and its imported checkout,
+which it only reads; unchanged data re-exports with no diff. From a worktree, give
+`GODOT_REPO` as an absolute path. `tools/godot_goldens/` holds the scripts that print what
+the real engine answers, for the tests that hold the sim to it.
 
 `make verify` needs only the .NET SDK. Run `make import` as well whenever a `.cs`, `.asmdef`
 or package file is added, moved or removed under `Packages/` or `Assets/`: Unity writes the

@@ -15,6 +15,12 @@ follows. `CLAUDE.md` holds the architecture; this file holds the mechanics.
   behaviour; it is not fixed in passing.
 - Do not port `native/` (the C++ GDExtension) or the `*_native.gd` shims that call it: the
   GDScript paths they replace are the reference, and C# is fast enough to be the only path.
+- An enum declared in a class is nested in it here too, named for what it is of where
+  C# would not let a field take the enum's own name (`ShipOpening.Kind` →
+  `ShipOpening.OpeningKind`, field `Kind`), with a `KindCount` beside it where a loader
+  or a loop needs how many there are.
+- A function that only hands data to the extension (`CellMap.chains_under`, `_flattened`)
+  is not ported, nor a switch that only picks the extension over GDScript.
 - Subfolders are kept: `core/sinking/x.gd` → `Runtime/Sinking/X.cs`, namespace
   `SinkingShip.Core.Sinking`; `ai/x.gd` → `Runtime/Ai/X.cs`, namespace `SinkingShip.Core.Ai`.
 
@@ -29,7 +35,9 @@ follows. `CLAUDE.md` holds the architecture; this file holds the mechanics.
 | `PackedFloat64Array`, `PackedInt32Array`, `PackedByteArray` | `double[]`, `int[]`, `byte[]` (or `List<T>` where it grows) |
 | `PackedVector3Array` | `Vec3[]` |
 | `Array[T]`, `Dictionary` | `List<T>`, `Dictionary<K, V>`; a dictionary that is iterated must keep insertion order, as Godot's does, so iterate a `List` of keys or use the sim's ordered map |
-| `Resource` with `@export` fields | a plain class with public fields of the same names in PascalCase, loaded from JSON |
+| `Resource` with `@export` fields | a plain class with public fields of the same names in PascalCase and the same defaults, loaded from JSON |
+| `Array[SomeResource]` | `List<SomeResource>`, not `List<SomeResource?>`: a null in one is a fault `Problems()` tells, and a test puts one there with `null!` |
+| `PackedStringArray` of problems | `List<string>`; a float in a message goes through `SimText.Num` |
 | `RefCounted` class | `sealed class`; a small immutable one may be a `readonly struct` |
 | `RandomNumberGenerator` | `SimRng` (the same PCG32, draw for draw) |
 | `StringName`, `String` | `string` |
@@ -53,7 +61,12 @@ called nowhere else (`make check`).
   agree on ties. Where the Godot code sorts, give the comparison a total order (add the
   tiebreak the data offers) and note it in the PR.
 - No LINQ in the sim's tick path: it allocates and hides order. Loops.
-- No `static` mutable state in the sim. Caches live on the object that owns them.
+- No `static` mutable state in the sim. Caches live on the object that owns them. Where
+  the Godot code keeps a static counter to know a cache is stale (`HullSection.edits`),
+  the cache here keeps what it was built from and is held to it when read
+  (`ShipStructure.SectionEnds`).
+- A cache a bot's thread may read is one immutable object swapped whole, never a
+  structure changed in place: the sim takes no locks.
 
 ## Parity with Godot
 
@@ -76,7 +89,28 @@ Each ported unit is checked three ways, strongest first:
 ## Data
 
 Ships and balance numbers are exported from the Godot `.tres` files to JSON under `Data/`
-by a script in `tools/` that runs in Godot against `../sinking_ship`; the JSON is committed
-and the Godot files stay the source until this game changes a number on purpose. The
-loader refuses a file with a missing or unknown field, so a renamed field fails a test and
-not a match.
+by `tools/export_godot_data.gd` (`make export-data`), which runs in Godot against
+`../sinking_ship`; the JSON is committed and the Godot files stay the source until this
+game changes a number on purpose. The loader refuses a file with a missing or unknown
+field, so a renamed field fails a test and not a match.
+
+- **The format.** One object per resource: `"class"` (its `class_name`) first, then every
+  stored script property by its Godot name in declaration order, defaults included. A
+  sub-resource is inline where it is used (one used twice is written twice); a resource
+  with a file of its own is `{"external": "rules/brawl.json"}`. `Vector2` is `[x, y]`,
+  `Vector3` `[x, y, z]`, `Rect2` `[x, y, width, height]`, an enum its number, a
+  `Dictionary` an array of `[key, value]` pairs in its order, and a float that is no
+  number the string `"inf"`, `"-inf"` or `"nan"` (`ShipLayout.white_above` is `"inf"`).
+- **Floats.** A vector's components are written as the shortest text that reads back to
+  the same 32-bit float (`0.1`), and read here as the double nearest that text: the value
+  the ship's generator meant, a float's precision away from the one Godot computes with.
+- **A loader** is one static function per class in `Runtime/Data/` (`SinkingLoaders`,
+  `ShipLoaders`), taking the `JsonValue` and where it is. It builds a `DataReader` for
+  its class name, reads every field with the typed `Read…` calls, and ends on
+  `reader.End()`, which refuses a field nobody read. A class holding another's calls
+  that loader (`reader.ReadObjects("cells", ReadFloodCell)`, `reader.ReadObject(…)`).
+  A new slice adds its classes' functions the same way; a field whose class is not
+  ported yet is passed over by name with `reader.Skip`, never by ending early.
+- **Goldens for data.** The export prints each file's array sizes and
+  `tools/godot_goldens/ship_structure.gd` what the Godot classes answer on the loaded
+  ships; `ShipDataTests` holds the loaded JSON to both.
