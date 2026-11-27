@@ -1,8 +1,11 @@
 # The sim's gates need only the .NET SDK; `import` is the one target that starts Unity.
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo "/c/Program Files/dotnet/dotnet.exe")
 SLN := sim/Sim.slnx
+# The Godot game the data is exported from, and the engine that reads it.
+GODOT_REPO ?= ../sinking_ship
+HERE := $(shell cygpath -m "$(CURDIR)" 2>/dev/null || echo "$(CURDIR)")
 
-.PHONY: test format format-check check verify import
+.PHONY: test format format-check check verify import export-data
 
 test:
 	"$(DOTNET)" test $(SLN) --nologo $(if $(FILTER),--filter "$(FILTER)")
@@ -25,3 +28,7 @@ import:
 	"$(UNITY)" -batchmode -quit -projectPath "$$(cygpath -w . 2>/dev/null || pwd)" -logFile Logs/import.log; \
 	status=$$?; grep -E "error CS" Logs/import.log | sort -u; \
 	[ $$status -eq 0 ] && echo "import: PASS" || { echo "import: FAIL (Logs/import.log)"; exit 1; }
+
+export-data:
+	@test -n "$(GODOT)" || { echo "export-data: set GODOT to the Godot 4 engine the game in GODOT_REPO runs on"; exit 1; }
+	"$(GODOT)" --headless --path "$(GODOT_REPO)" -s "$(HERE)/tools/export_godot_data.gd" -- "$(HERE)/Data"
