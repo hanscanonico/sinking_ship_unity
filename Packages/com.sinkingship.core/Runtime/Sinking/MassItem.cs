@@ -17,6 +17,13 @@ namespace SinkingShip.Core.Sinking
         /// <summary>The x it bears on the hull from and to.</summary>
         public Vec2 Along;
 
+        /// <summary>Godot's duplicate(): another MassItem of the same numbers, its lists its own.</summary>
+        public MassItem Copy()
+        {
+            MassItem made = (MassItem)MemberwiseClone();
+            return made;
+        }
+
         /// <summary>Every reason this item cannot be read; empty when it can.</summary>
         public List<string> Problems()
         {

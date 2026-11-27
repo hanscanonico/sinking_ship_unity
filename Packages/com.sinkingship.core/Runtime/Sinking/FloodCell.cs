@@ -72,6 +72,15 @@ namespace SinkingShip.Core.Sinking
             return Permeability >= 0.0 ? Permeability : sea.Permeability(Kind);
         }
 
+        /// <summary>Godot's duplicate(): another FloodCell of the same numbers, its lists its own.</summary>
+        public FloodCell Copy()
+        {
+            FloodCell made = (FloodCell)MemberwiseClone();
+            made.Rooms = new List<string>(Rooms);
+            made.ShippingEdges = (Vec3[])ShippingEdges.Clone();
+            return made;
+        }
+
         /// <summary>Every reason this cell cannot be read; empty when it can.</summary>
         public List<string> Problems()
         {

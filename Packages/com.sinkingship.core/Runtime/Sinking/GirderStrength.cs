@@ -17,6 +17,14 @@ namespace SinkingShip.Core.Sinking
         /// <summary>Where along her she can break (WeakSpot), aft to fore: none for a hull that cannot.</summary>
         public List<WeakSpot> Weak = new List<WeakSpot>();
 
+        /// <summary>Godot's duplicate(): another GirderStrength of the same numbers, its lists its own.</summary>
+        public GirderStrength Copy()
+        {
+            GirderStrength made = (GirderStrength)MemberwiseClone();
+            made.Weak = new List<WeakSpot>(Weak);
+            return made;
+        }
+
         /// <summary>Every reason this strength cannot be read; empty when it can.</summary>
         public List<string> Problems()
         {

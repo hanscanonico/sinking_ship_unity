@@ -96,6 +96,14 @@ namespace SinkingShip.Core.Sinking
         /// </summary>
         public string OpensToward = "";
 
+        /// <summary>Godot's duplicate(): another ShipOpening of the same numbers, its lists its own.</summary>
+        public ShipOpening Copy()
+        {
+            ShipOpening made = (ShipOpening)MemberwiseClone();
+            made.Joins = new List<string>(Joins);
+            return made;
+        }
+
         /// <summary>The axis (0 x, 1 y, 2 z) it is flat across; -1 when it is not flat across one.</summary>
         public int Facing()
         {

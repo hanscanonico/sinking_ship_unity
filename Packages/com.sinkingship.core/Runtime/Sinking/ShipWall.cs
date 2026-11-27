@@ -41,6 +41,14 @@ namespace SinkingShip.Core.Sinking
         /// <summary>The cells it parts, by name, on either side.</summary>
         public List<string> Cells = new List<string>();
 
+        /// <summary>Godot's duplicate(): another ShipWall of the same numbers, its lists its own.</summary>
+        public ShipWall Copy()
+        {
+            ShipWall made = (ShipWall)MemberwiseClone();
+            made.Cells = new List<string>(Cells);
+            return made;
+        }
+
         /// <summary>Every reason this wall cannot be read; empty when it can.</summary>
         public List<string> Problems()
         {
