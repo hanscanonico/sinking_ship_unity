@@ -13,6 +13,12 @@ MonoBehaviour:
   m_Name: ModelKit
   m_EditorClassIdentifier: SinkingShip.Game::SinkingShip.Game.ModelKit
   meshes:
+  - {fileID: -2636859264158030265, guid: 1bbee7c6ca6fb5f4a940cd5d680f4b34, type: 3}
+  - {fileID: 8376513942542008299, guid: 1bbee7c6ca6fb5f4a940cd5d680f4b34, type: 3}
+  - {fileID: -1982278112928987326, guid: 1bbee7c6ca6fb5f4a940cd5d680f4b34, type: 3}
+  - {fileID: 6419536926491571075, guid: 1bbee7c6ca6fb5f4a940cd5d680f4b34, type: 3}
+  - {fileID: 7543068522931733042, guid: 1bbee7c6ca6fb5f4a940cd5d680f4b34, type: 3}
+  - {fileID: 81843659682803125, guid: 1bbee7c6ca6fb5f4a940cd5d680f4b34, type: 3}
   - {fileID: 8325844363111238931, guid: 6758a784954bc7944b03858a3decef93, type: 3}
   - {fileID: 6344832113399745068, guid: 6758a784954bc7944b03858a3decef93, type: 3}
   - {fileID: -6246998596376244256, guid: 6758a784954bc7944b03858a3decef93, type: 3}
@@ -68,4 +74,5 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 82b127f8767291144a05c47494801981, type: 2}
   - {fileID: 2100000, guid: eee2c1db41f542449ab28ece2660a9cb, type: 2}
   - {fileID: 2100000, guid: d8d9276aaf9d2f34fb06ea60898c16ab, type: 2}
+  - {fileID: 2100000, guid: 5257eef20687b294ca0476ea4f2c3f52, type: 2}
   excluder: {fileID: 2100000, guid: 1e520c84f7fd17c46af5586f6632155c, type: 2}
