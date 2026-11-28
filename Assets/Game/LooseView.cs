@@ -13,7 +13,9 @@ namespace SinkingShip.Game
     /// holder's chest, out ahead of it where it looks, facing that way — before the eyes of
     /// the player holding it —; lying flat where it lies loose, afloat or not; and hidden
     /// once lost. A bonus is an upright cylinder of its kind's size in its kind's colour, lit
-    /// from within so it shows in a dark room, standing on its spot. The Godot game's
+    /// from within so it shows in a dark room, standing on its spot. Inside one of her cells
+    /// each is copied in the sea's excluder (StructureView.Twin), so the sea is never drawn
+    /// over it there, below her waterline or not. The Godot game's
     /// PropPlacing (its rings) and BonusGreybox. It decides nothing of the match.
     ///
     /// Not drawn yet: a bonus's badge over it, the marks a seat wearing a bonus has, and —
@@ -62,6 +64,8 @@ namespace SinkingShip.Game
 
         private readonly List<(int Prop, MeshRenderer Drawn)> _rings = new List<(int, MeshRenderer)>();
         private readonly List<MeshRenderer> _bonuses = new List<MeshRenderer>();
+        private readonly Dictionary<MeshRenderer, MeshRenderer> _twins = new Dictionary<MeshRenderer, MeshRenderer>();
+        private Material? _excluder;
         private Mesh _cylinder = null!;
         private CellMap? _cells;
         private bool _made;
@@ -90,6 +94,8 @@ namespace SinkingShip.Game
         private void Make(MatchConfig config)
         {
             _made = true;
+            StructureView? structure = GetComponent<StructureView>();
+            _excluder = structure != null ? structure.Excluder : null;
             ShipLayout layout = config.Ship;
             if (layout.Structure != null)
             {
@@ -183,7 +189,15 @@ namespace SinkingShip.Game
                 Vector3 normal = Axes.Point(facing);
                 Vector3 across = Mathf.Abs(normal.y) > 0.9f ? Vector3.forward : Vector3.up;
                 drawn.transform.SetLocalPositionAndRotation(Axes.Point(middle), Quaternion.LookRotation(normal, across));
-                drawn.renderingLayerMask = LayersAt(middle);
+                Place(drawn, middle);
+            }
+
+            foreach ((int _, MeshRenderer drawn) in _rings)
+            {
+                if (!drawn.enabled && _twins.TryGetValue(drawn, out MeshRenderer twin))
+                {
+                    twin.enabled = false;
+                }
             }
         }
 
@@ -208,6 +222,11 @@ namespace SinkingShip.Game
                 drawn.enabled = kindAt >= 0 && kindAt < kinds.Count && spotAt >= 0 && spotAt < spots.Count;
                 if (!drawn.enabled)
                 {
+                    if (_twins.TryGetValue(drawn, out MeshRenderer twin))
+                    {
+                        twin.enabled = false;
+                    }
+
                     continue;
                 }
 
@@ -224,14 +243,31 @@ namespace SinkingShip.Game
                 coat.SetColor(BaseColor, mark);
                 coat.SetColor(EmissiveColor, mark.linear * BonusGlow);
                 drawn.SetPropertyBlock(coat);
-                drawn.renderingLayerMask = LayersAt(middle);
+                Place(drawn, middle);
             }
         }
 
-        /// <summary>The rendering layers of a thing at a point of her: inside one of her cells, those the sky does not light.</summary>
-        private uint LayersAt(Vec3 point)
+        /// <summary>
+        /// A thing drawn at a point of her, sorted as her body's faces are: inside one of her
+        /// cells, on the rendering layers the sky does not light, and with a copy in the sea's
+        /// excluder, so that the sea is not drawn over it there.
+        /// </summary>
+        private void Place(MeshRenderer drawn, Vec3 point)
         {
-            return _cells != null && _cells.CellAt(point) != CellMap.None ? MatchView.Indoors : MatchView.OpenAir;
+            bool inside = _cells != null && _cells.CellAt(point) != CellMap.None;
+            drawn.renderingLayerMask = inside ? MatchView.Indoors : MatchView.OpenAir;
+            if (!_twins.TryGetValue(drawn, out MeshRenderer twin))
+            {
+                if (_excluder == null)
+                {
+                    return;
+                }
+
+                twin = StructureView.Twin(drawn, _excluder);
+                _twins[drawn] = twin;
+            }
+
+            twin.enabled = inside;
         }
 
         private MeshRenderer Made(string named, Mesh mesh, Material[] materials)
