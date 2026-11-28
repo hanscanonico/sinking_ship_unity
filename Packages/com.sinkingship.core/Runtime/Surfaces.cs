@@ -430,7 +430,10 @@ namespace SinkingShip.Core
                 return Ramps[surface - FirstRamp].HeightAt(shipPoint.X, shipPoint.Z);
             }
 
-            return Platforms[surface].Height;
+            // Asked of no surface (None, -1) — a body stood by hand over nothing and still
+            // called grounded, in water — the Godot game reads its array from the end, her
+            // last platform: so does this, where a List would throw (WetMatchGoldenTests).
+            return Platforms[surface < 0 ? Platforms.Count + surface : surface].Height;
         }
 
         /// <summary>
