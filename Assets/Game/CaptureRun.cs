@@ -541,6 +541,22 @@ namespace SinkingShip.Game
                     + (whole - median[0]).ToString("F1", plain) + ")" + (char)10);
             }
 
+            // The lamps' shadows apart from the sun's: the match is held, so no tick sets them again.
+            List<Light> shadowing = new List<Light>();
+            foreach (Light light in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            {
+                if (light.type != LightType.Directional && light.shadows != LightShadows.None)
+                {
+                    shadowing.Add(light);
+                }
+            }
+
+            shadowing.ForEach(light => light.shadows = LightShadows.None);
+            yield return Median(median);
+            shadowing.ForEach(light => light.shadows = LightShadows.Soft);
+            told.Append("    no lamps' shadows (" + shadowing.Count.ToString(plain) + " lamps) " + median[0].ToString("F1", plain)
+                + " ms (they cost " + (whole - median[0]).ToString("F1", plain) + ")" + (char)10);
+
             yield return Median(median);
             told.Append("    everything on again " + median[0].ToString("F1", plain) + " ms" + (char)10);
             QualitySettings.vSyncCount = vSync;

@@ -429,6 +429,9 @@ namespace SinkingShip.Game
             drawn.sharedMaterials = _kit.Materials;
             drawn.renderingLayerMask = layers;
             drawn.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+
+            // What is gathered here never moves within her: a lamp's shadow keeps it (ShipLamps.ShadowTurn).
+            drawn.staticShadowCaster = true;
             if (inside)
             {
                 StructureView.Twin(drawn, _kit.Excluder).enabled = true;
