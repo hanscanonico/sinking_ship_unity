@@ -79,7 +79,8 @@ namespace SinkingShip.Core
         /// <summary>
         /// For tests: every crate stepped every tick, none passed over at rest — what proves
         /// that passing over changes nothing. One hazards' own here, where the Godot game
-        /// keeps one switch for all of them: the sim has no static state.
+        /// keeps one switch for all of them: the sim has no static state, and a match hands
+        /// its own to each piece's hazards (MatchSim.NeverRest).
         /// </summary>
         public bool NeverRest = false;
 
@@ -573,9 +574,13 @@ namespace SinkingShip.Core
         private bool SpanGone(PropState crate, ShipPose pose)
         {
             int span = _props[crate.Prop].Railing;
+
+            // A prop hung on no span (-1: only a test hangs one so, test_grab) reads her last
+            // railing's deck, as GDScript's railings[-1] does: ported as it is.
+            int hungOn = span < 0 ? _layout.Railings.Count + span : span;
             return _broken.Contains(span)
                 || pose.BrokenRailings.Contains(span)
-                || pose.Collapsed.Contains(_layout.Platforms[_layout.Railings[span].Platform].Name);
+                || pose.Collapsed.Contains(_layout.Platforms[_layout.Railings[hungOn].Platform].Name);
         }
 
         /// <summary>
@@ -1234,7 +1239,12 @@ namespace SinkingShip.Core
             double total = mass + _rules.BodyMass;
             Vec3 apart = new Vec3(normal.X, 0.0, normal.Y) * overlap;
             player.Pos += apart * (mass / total);
-            crate.Pos -= apart * (_rules.BodyMass / total);
+
+            // Held as a Godot Vector3 holds it: a body leaning on a laden crate at rest presses
+            // it back a few billionths of a metre a tick, which a 32-bit point never takes and
+            // a double adds up — the crate crept a tenth of a micron a second under a walker
+            // (test_cargo_momentum: a walk does not move a laden crate).
+            crate.Pos = (crate.Pos - (apart * (_rules.BodyMass / total))).Held();
             Vec3 moving = player.IsFrozen() ? player.HeldVel : player.Vel;
             Vec2 bodyPlanar = new Vec2(moving.X, moving.Z);
             Vec2 cratePlanar = new Vec2(crate.Vel.X, crate.Vel.Z);
