@@ -9,7 +9,6 @@ namespace SinkingShip.Core.Tests
     /// and bots) without a bake: the steamer level, sunk so far, some of her cells holding
     /// water and some of those a pocket over it, every other cell dry. Test data, never a
     /// match's: a match's pose is its bake's (D7).
-    /// Its hold(match_sim, pose) waits for MatchSim.
     /// </summary>
     public sealed class HeldPose : SinkSchedule
     {
@@ -24,6 +23,13 @@ namespace SinkingShip.Core.Tests
         protected override ShipPose Posed(int tick)
         {
             return _held;
+        }
+
+        /// <summary>A match's sinking held at a pose, its surfaces honouring it.</summary>
+        public static void Hold(MatchSim matchSim, ShipPose pose)
+        {
+            matchSim.Schedule = new HeldPose(pose);
+            matchSim.Surfaces.Honour(pose);
         }
 
         /// <summary>

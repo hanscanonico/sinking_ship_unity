@@ -362,7 +362,8 @@ namespace SinkingShip.Core
 
                 if (player.Body == PlayerState.PlayerBody.Airborne)
                 {
-                    player.Vel += gravity * dt;
+                    // Held as Godot holds a falling body's speed: see Move.
+                    player.Vel = (player.Vel + (gravity.Held() * SimMath.RoundToSingle(dt)).Held()).Held();
                     SteerInAir(player);
                     continue;
                 }
@@ -591,7 +592,19 @@ namespace SinkingShip.Core
                 for (int index = 0; index < live.Count; index++)
                 {
                     steppedFrom[index] = live[index].Pos;
-                    live[index].Pos += live[index].Vel * dt;
+                    if (live[index].Body == PlayerState.PlayerBody.Airborne)
+                    {
+                        // A body in the air is moved as Godot's 32-bit vectors move it (Held, and
+                        // in Forces): a fall that ends level with a deck to the last digit — eight
+                        // ticks from under the steamer's deck head — lands on the tick the floats
+                        // say (MatchSimGoldens).
+                        live[index].Pos =
+                            (live[index].Pos + (live[index].Vel * SimMath.RoundToSingle(dt)).Held()).Held();
+                    }
+                    else
+                    {
+                        live[index].Pos += live[index].Vel * dt;
+                    }
                 }
 
                 for (int contactPass = 0; contactPass < ContactPasses; contactPass++)
@@ -700,8 +713,10 @@ namespace SinkingShip.Core
         /// cannot pass through a deck. In the Godot game the feet are a float32 that may round
         /// up past highest, leaving the head a hair inside the underside: the next tick would
         /// hold the body as in that deck or slab and throw it out past its nearest edge, through
-        /// every wall between. So they go down a float32 step until the head is clear — a step
-        /// never taken here, where the feet are the very number.
+        /// every wall between. So they go down a float32 step until the head is clear. The feet
+        /// are held here as Godot holds them (Held): the height a body hangs at under a deck
+        /// says which tick it lands on — from 0.8 m under the steamer's it falls to her deck in
+        /// eight ticks to the last digit, and MatchSimGoldens has it down in the eighth.
         /// </summary>
         private void Ceilings(List<PlayerState> live, double[] feetBefore)
         {
@@ -716,11 +731,11 @@ namespace SinkingShip.Core
                 double highest = _surfaces.Ceiling(feet, _rules.StepHeight) - HeightOf(player);
                 if (player.Pos.Y > highest)
                 {
-                    player.Pos = player.Pos.WithY(highest);
+                    player.Pos = player.Pos.WithY(highest).Held();
                     while (player.Pos.Y > highest)
                     {
                         player.Pos = player.Pos.WithY(
-                            player.Pos.Y - (SimMath.Max(SimMath.Abs(highest), 1.0) * Float32Step));
+                            player.Pos.Y - (SimMath.Max(SimMath.Abs(highest), 1.0) * Float32Step)).Held();
                     }
 
                     player.Vel = player.Vel.WithY(0.0);

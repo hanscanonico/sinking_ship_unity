@@ -7,14 +7,23 @@ CONFIG ?= Release
 GODOT_REPO ?= ../sinking_ship
 HERE := $(shell cygpath -m "$(CURDIR)" 2>/dev/null || echo "$(CURDIR)")
 
-.PHONY: test test-quick test-slow format format-check check verify import export-data export-fixtures
+.PHONY: match test test-quick test-long test-slow format format-check check verify import export-data export-fixtures
+
+# One match, headless, as the Godot game's `make match` transcript: every seat stands idle until
+# the bots are ported. SEED=, SHIP=, SEATS=, SCENARIO=, HIT=, FAST=1, GOAL=, BONUSES=0, SECONDS=, STOP=.
+match:
+	@"$(DOTNET)" run --project sim/Match -c $(CONFIG) -v q -- --data=Data --fixtures=sim/Core.Tests/Fixtures 		$(if $(SEED),--seed=$(SEED)) $(if $(SHIP),--ship=$(SHIP)) $(if $(SEATS),--seats=$(SEATS)) 		$(if $(SCENARIO),--scenario=$(SCENARIO)) $(if $(HIT),--hit=$(HIT)) $(if $(FAST),--fast) 		$(if $(GOAL),--goal=$(GOAL)) $(if $(BONUSES),--bonuses=$(BONUSES)) 		$(if $(SECONDS),--seconds=$(SECONDS)) $(if $(STOP),--stop=$(STOP))
 
 test:
 	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) $(if $(FILTER),--filter "$(FILTER)")
 
-# The suite in the two halves CI runs side by side: every test but the Titanic's bakes, and those.
+# The suite in the three parts CI runs side by side: the tests of no category, those that play
+# a match or walk a whole ship (Long), and the Titanic's bakes (Slow, whatever else a test is).
 test-quick:
-	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory!=Slow"
+	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory!=Slow&TestCategory!=Long"
+
+test-long:
+	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory=Long&TestCategory!=Slow"
 
 test-slow:
 	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory=Slow"

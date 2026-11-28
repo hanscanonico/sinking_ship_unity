@@ -216,5 +216,16 @@ namespace SinkingShip.Core.Data
             reader.End();
             return made;
         }
+
+        public static ReplayRules ReadReplayRules(JsonValue value, string where)
+        {
+            DataReader reader = new DataReader(value, "ReplayRules", where);
+            ReplayRules made = new ReplayRules();
+            made.KeyframeEvery = reader.ReadInt("keyframe_every");
+            made.KeepNewest = reader.ReadInt("keep_newest");
+            made.Speeds = reader.ReadFloat32Array("speeds");
+            reader.End();
+            return made;
+        }
     }
 }
