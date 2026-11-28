@@ -60,6 +60,8 @@ SETS = {
 }
 
 MACRO_FROM = "rusty_metal_sheet"
+# How far either side of a half the slow blotches run, at most, out of 255.
+SPREAD = 48.0
 RUST_FROM = "rusty_metal_04"
 
 
@@ -137,7 +139,9 @@ def macro(cache, out):
     """The detail map of slow blotches: R albedo and B smoothness about a half, no normal (G, A a half)."""
     slow = blotches(cache, 512, 14)
     centre = mean(slow)
-    about = slow.point(lambda value: max(0, min(255, int(128 + (value - centre) * 0.9))))
+    # Rolled off softly to SPREAD either side of a half: a blotch the blur left at the scan's
+    # extreme is no plateau, which over a dark paint the detail map lightens to white.
+    about = slow.point(lambda value: int(round(128 + SPREAD * math.tanh((value - centre) / SPREAD))))
     half = Image.new("L", about.size, 128)
     folder = os.path.join(out, "macro")
     os.makedirs(folder, exist_ok=True)
