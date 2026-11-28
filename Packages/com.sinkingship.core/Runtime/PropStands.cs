@@ -230,6 +230,17 @@ namespace SinkingShip.Core
         public List<int> Near(double x, double z, double reach, int exceptProp = -1)
         {
             List<int> found = new List<int>();
+            NearInto(found, x, z, reach, exceptProp);
+            return found;
+        }
+
+        /// <summary>
+        /// Near, into a list of the asker's, emptied first: what a question asked at every step
+        /// a bot probes reads with nothing made.
+        /// </summary>
+        public void NearInto(List<int> found, double x, double z, double reach, int exceptProp = -1)
+        {
+            found.Clear();
             double @out = reach + _widest + Slack;
             if (@out <= Cell - Slack)
             {
@@ -238,7 +249,7 @@ namespace SinkingShip.Core
                 int row = Held((z - _origin.Y) / Cell, _rows - 1);
                 if (_round[(row * _columns) + column] == 0)
                 {
-                    return found;
+                    return;
                 }
             }
 
@@ -273,8 +284,6 @@ namespace SinkingShip.Core
             {
                 found.Sort();
             }
-
-            return found;
         }
 
         /// <summary>Whether the ship-plane point x, z is within a prop's circle.</summary>

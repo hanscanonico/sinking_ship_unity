@@ -393,7 +393,7 @@ namespace SinkingShip.Core.Ai
         /// </summary>
         public bool Walled(Vec3 point)
         {
-            List<Surfaces.Contact> contacts = _surfaces.ObstacleContacts(
+            return _surfaces.AnyObstacle(
                 point,
                 _rules.BodyRadius * 0.1,
                 _rules.BodyHeight,
@@ -401,7 +401,6 @@ namespace SinkingShip.Core.Ai
                 Core.Surfaces.None,
                 _rules.CrawlHeight,
                 _rules.BodyRadius);
-            return contacts.Count != 0;
         }
 
         /// <summary>

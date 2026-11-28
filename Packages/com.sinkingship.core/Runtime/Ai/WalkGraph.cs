@@ -80,6 +80,13 @@ namespace SinkingShip.Core.Ai
                 return Zones.Count == 0;
             }
 
+            /// <summary>Empties it, for a search to begin again with what room it had.</summary>
+            public void Clear()
+            {
+                Costs.Clear();
+                Zones.Clear();
+            }
+
             public void Push(double cost, int zone)
             {
                 int at = Zones.Count;

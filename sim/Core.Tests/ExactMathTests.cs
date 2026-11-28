@@ -197,6 +197,30 @@ namespace SinkingShip.Core.Tests
         }
 
         /// <summary>
+        /// Two to every whole power is what doubling or halving one that many times comes to,
+        /// written in its bits or not: down through the subnormals to nothing, up to infinity.
+        /// </summary>
+        [Test]
+        public void ThePowersOfTwoAreTheDoublingsAndHalvings()
+        {
+            for (int exponent = -1100; exponent <= 1100; exponent++)
+            {
+                double halved = 1.0;
+                for (int i = 0; i < exponent; i++)
+                {
+                    halved *= 2.0;
+                }
+
+                for (int i = 0; i > exponent; i--)
+                {
+                    halved *= 0.5;
+                }
+
+                Assert.That(Hex(SimMath.PowerOfTwo(exponent)), Is.EqualTo(Hex(halved)), "two to the " + exponent);
+            }
+        }
+
+        /// <summary>
         /// The sim counts on a * b + c being a product rounded and then a sum rounded, which
         /// is what .NET and Mono compile it to. A compiler that fuses the two (a C++ one may,
         /// under IL2CPP, where the processor has the instruction: every ARM64 one) answers
