@@ -42,6 +42,12 @@ namespace SinkingShip.Game
         public const string SeatShot = "09_out_of_a_seat";
         public const int TimedFrames = 600;
 
+        /// <summary>A frame longer than this is counted as slow, and looked into: was it the sim's step?</summary>
+        public const float SlowMs = 20f;
+
+        /// <summary>How far ahead of a seat its line of sight is tried, in metres, nearest first.</summary>
+        private static readonly double[] Reaches = { 2.0, 4.0, 7.0, 11.0, 16.0, 24.0, 40.0 };
+
         [SerializeField]
         private MatchLoop loop = null!;
 
@@ -56,6 +62,7 @@ namespace SinkingShip.Game
             public readonly int Spawn;
             public readonly double YawDeg;
             public readonly double PitchDeg;
+            public readonly bool Aboard;
 
             /// <summary>A shot from where a seat spawns.</summary>
             public Shot(string name, bool late, int spawn, double yawDeg, double pitchDeg)
@@ -66,6 +73,19 @@ namespace SinkingShip.Game
                 Spawn = spawn;
                 YawDeg = yawDeg;
                 PitchDeg = pitchDeg;
+                Aboard = true;
+            }
+
+            /// <summary>A shot from feet at a point of ship space: a place aboard her no seat spawns at.</summary>
+            public Shot(string name, bool late, Vec3 feet, double yawDeg, double pitchDeg)
+            {
+                Name = name;
+                Late = late;
+                Feet = feet;
+                Spawn = -1;
+                YawDeg = yawDeg;
+                PitchDeg = pitchDeg;
+                Aboard = true;
             }
 
             /// <summary>
@@ -80,12 +100,15 @@ namespace SinkingShip.Game
                 Spawn = -1;
                 YawDeg = SimMath.RadToDeg(System.Math.Atan2(-feet.Z, -feet.X));
                 PitchDeg = pitchDeg;
+                Aboard = false;
             }
         }
 
         /// <summary>
-        /// The sweep, by the steamer's spawns: 7 her main deck forward to starboard, 5 her poop,
-        /// 0 her forward hold. A yaw is from her bow toward starboard.
+        /// The sweep, by the steamer's spawns — 7 her main deck forward to starboard, 5 her poop,
+        /// 0 her forward hold, 1 her engine room, 3 her saloon — and by places of hers: a yard
+        /// of planks at a rail, a cabin, her deckhouse from aft, her plating at the waterline.
+        /// A yaw is from her bow toward starboard.
         /// </summary>
         private static readonly Shot[] Shots =
         {
@@ -97,12 +120,21 @@ namespace SinkingShip.Game
             new Shot("06_off_her_port_quarter", false, new Vec3(-38.0, 2.4, -22.0), -3.0),
             new Shot("07_over_her_port_quarter", false, new Vec3(-34.0, 15.0, -18.0), -28.0),
             new Shot("08_over_her_starboard_side", false, new Vec3(2.0, 19.0, 26.0), -35.0),
+            new Shot("16_planks_and_a_rail", false, new Vec3(9.5, 0.0, 3.6), 35.0, -32.0),
+            new Shot("17_her_plating_at_the_waterline", false, new Vec3(3.0, 0.2, 13.0), 0.0),
+            new Shot("18_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -6.0),
+            new Shot("19_the_engine_room", false, 1, 60.0, -6.0),
+            new Shot("20_the_saloon", false, 3, 80.0, -4.0),
+            new Shot("21_her_deckhouse_from_aft", false, new Vec3(-12.5, 0.0, 3.2), -8.0, 9.0),
+            new Shot("22_off_her_starboard_quarter", false, new Vec3(-34.0, 3.0, 20.0), 0.0),
             new Shot("10_listing_along_the_deck", true, 5, 0.0, -4.0),
             new Shot("11_listing_on_deck", true, 7, 0.0, 0.0),
             new Shot("12_water_below_decks", true, 0, 40.0, -20.0),
             new Shot("13_listing_over_the_side", true, 7, 90.0, -18.0),
             new Shot("14_listing_off_her_starboard_bow", true, new Vec3(36.0, 2.4, 24.0), -3.0),
             new Shot("15_listing_over_her_starboard_side", true, new Vec3(2.0, 19.0, 26.0), -35.0),
+            new Shot("23_water_in_her_hold", true, new Vec3(5.0, -2.6, -2.8), 25.0, -12.0),
+            new Shot("24_listing_off_her_starboard_quarter", true, new Vec3(-34.0, 3.0, 20.0), 0.0),
         };
 
         private IEnumerator Start()
@@ -132,8 +164,10 @@ namespace SinkingShip.Game
                 {
                     played = true;
                     List<float> frames = new List<float>();
-                    yield return Played(folder, frames);
-                    told.Append(Timed(frames));
+                    List<float> steps = new List<float>();
+                    int collections = System.GC.CollectionCount(0);
+                    yield return Played(folder, frames, steps);
+                    told.Append(Timed(frames, steps, System.GC.CollectionCount(0) - collections));
                     told.Append(Told(SeatShot, runner));
                     loop.Hold = true;
                 }
@@ -148,7 +182,7 @@ namespace SinkingShip.Game
                 view.Station = shot.Spawn < 0 ? shot.Feet : layout.Spawns[Mathf.Min(shot.Spawn, layout.Spawns.Count - 1)];
                 view.StationYaw = SimMath.DegToRad(shot.YawDeg);
                 view.StationPitch = SimMath.DegToRad(shot.PitchDeg);
-                view.StationInWorld = shot.Spawn < 0;
+                view.StationInWorld = !shot.Aboard;
                 yield return new WaitForSecondsRealtime(SettleSeconds);
 
                 ScreenCapture.CaptureScreenshot(Path.Combine(folder, shot.Name + ".png"));
@@ -169,12 +203,13 @@ namespace SinkingShip.Game
         /// The match played as a player has it — stepped at 30 Hz, looked at out of a seat's
         /// eyes — with the frame cap off: every frame's time, and at the end a shot.
         /// </summary>
-        private IEnumerator Played(string folder, List<float> frames)
+        private IEnumerator Played(string folder, List<float> frames, List<float> steps)
         {
             int vSync = QualitySettings.vSyncCount;
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
             view.Station = null;
+            view.Watched = Clearest();
             loop.Hold = false;
             for (int frame = 0; frame < SettleFrames; frame++)
             {
@@ -185,6 +220,14 @@ namespace SinkingShip.Game
             {
                 yield return null;
                 frames.Add(Time.unscaledDeltaTime * 1000f);
+                steps.Add(loop.SteppedMs);
+            }
+
+            // The shot is out of the eyes of whoever sees furthest by now, not of a seat at a wall.
+            view.Watched = Clearest();
+            for (int frame = 0; frame < SettleFrames; frame++)
+            {
+                yield return null;
             }
 
             ScreenCapture.CaptureScreenshot(Path.Combine(folder, SeatShot + ".png"));
@@ -194,20 +237,79 @@ namespace SinkingShip.Game
             }
 
             QualitySettings.vSyncCount = vSync;
+            view.Watched = -1;
+        }
+
+        /// <summary>
+        /// The seat still in that sees furthest the way it faces, by the sim's own line of
+        /// sight (Surfaces.LineOfSight) from its eyes: the one whose view is worth a shot.
+        /// </summary>
+        private int Clearest()
+        {
+            MatchRunner runner = loop.Runner!;
+            ShipPose pose = runner.Sim.Pose();
+            List<Dictionary<string, object>> seats = (List<Dictionary<string, object>>)runner.Snapshot["seats"];
+            int clearest = -1;
+            double furthest = -1.0;
+            for (int seat = 0; seat < seats.Count; seat++)
+            {
+                if ((bool)seats[seat]["out"])
+                {
+                    continue;
+                }
+
+                Vec3 eye = (Vec3)seats[seat]["pos"] + new Vec3(0.0, MatchView.EyeHeight, 0.0);
+                Vec3 ahead = Axes.Ahead((double)seats[seat]["facing"]);
+                double seen = 0.0;
+                foreach (double reach in Reaches)
+                {
+                    if (!runner.Sim.Surfaces.LineOfSight(eye, eye + (ahead * reach), pose))
+                    {
+                        break;
+                    }
+
+                    seen = reach;
+                }
+
+                if (seen > furthest)
+                {
+                    furthest = seen;
+                    clearest = seat;
+                }
+            }
+
+            return clearest;
         }
 
         /// <summary>The line of captures.txt for the frames timed: the median, the hundredth worst and the worst.</summary>
-        private static string Timed(List<float> frames)
+        private static string Timed(List<float> frames, List<float> steps, int collections)
         {
             List<float> sorted = new List<float>(frames);
             sorted.Sort();
             CultureInfo plain = CultureInfo.InvariantCulture;
+            int slow = 0;
+            int slowOnStep = 0;
+            float worstStep = 0f;
+            for (int frame = 0; frame < frames.Count; frame++)
+            {
+                worstStep = Mathf.Max(worstStep, steps[frame]);
+                if (frames[frame] > SlowMs)
+                {
+                    slow++;
+                    slowOnStep += steps[frame] > frames[frame] * 0.5f ? 1 : 0;
+                }
+            }
+
             return "frames · " + sorted.Count.ToString(plain) + " played with the cap off at "
                 + Screen.width.ToString(plain) + "×" + Screen.height.ToString(plain) + " · median "
                 + sorted[sorted.Count / 2].ToString("F1", plain) + " ms · 99th "
                 + sorted[sorted.Count * 99 / 100].ToString("F1", plain) + " ms · worst "
                 + sorted[sorted.Count - 1].ToString("F1", plain) + " ms · "
-                + SystemInfo.graphicsDeviceName + (char)10;
+                + SystemInfo.graphicsDeviceName + (char)10
+                + "    " + slow.ToString(plain) + " frames over " + SlowMs.ToString("F0", plain) + " ms, "
+                + slowOnStep.ToString(plain) + " of them more than half spent stepping the sim · worst step "
+                + worstStep.ToString("F1", plain) + " ms · " + collections.ToString(plain) + " garbage collections"
+                + (char)10;
         }
 
         /// <summary>What the sim has at a shot: the lines of captures.txt for it.</summary>

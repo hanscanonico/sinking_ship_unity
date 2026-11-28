@@ -68,6 +68,10 @@ namespace SinkingShip.Game
         /// <summary>While set the match stands still between Advance calls: the capture sweep's.</summary>
         public bool Hold { get; set; }
 
+        /// <summary>How long the last frame's ticks took to step, in milliseconds; 0 for a frame that stepped none.</summary>
+        public float SteppedMs { get; private set; }
+
+        private readonly System.Diagnostics.Stopwatch _watch = new System.Diagnostics.Stopwatch();
         private double _accumulator;
         private int _localUp;
 
@@ -159,6 +163,7 @@ namespace SinkingShip.Game
 
             _accumulator += Time.deltaTime;
             int steps = 0;
+            _watch.Restart();
             while (_accumulator >= Ticks.SecondsPerTick && steps < MaxStepsPerFrame && !Runner.IsOver())
             {
                 _accumulator -= Ticks.SecondsPerTick;
@@ -166,6 +171,7 @@ namespace SinkingShip.Game
                 Step();
             }
 
+            SteppedMs = steps == 0 ? 0f : (float)_watch.Elapsed.TotalMilliseconds;
             if (steps == MaxStepsPerFrame)
             {
                 _accumulator = Math.Min(_accumulator, Ticks.SecondsPerTick);

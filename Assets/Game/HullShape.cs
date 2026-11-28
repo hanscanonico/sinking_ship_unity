@@ -12,7 +12,9 @@ namespace SinkingShip.Game
     /// (HullDrawing). A section's outline holds her deckhouses too; its side is the part from
     /// where the outline starts, or ends, for as long as it climbs — a counter's tumblehome
     /// with it — or stands out without falling: it stops where it turns in level, onto a
-    /// deck, or down. Drawing only: the sim's own answer is ShipStructure.HalfBreadth.
+    /// deck, or down. Her ends are drawn as a ship's, not as her data's pods (Lift): her
+    /// counter rounds in to her centreline under her poop, and her bow stands up to her
+    /// forecastle. Drawing only: the sim's own answer is ShipStructure.HalfBreadth.
     /// </summary>
     public sealed class HullShape
     {
@@ -25,29 +27,154 @@ namespace SinkingShip.Game
         /// <summary>Per side — 0 starboard, 1 port — and station, the line up it in (z, y), keel to sheer.</summary>
         public readonly List<Vec2[]>[] Lines = { new List<Vec2[]>(), new List<Vec2[]>() };
 
+        /// <summary>
+        /// How much of the way out to the sheer of the section inboard of it a lifted end
+        /// section's side flares, from its widest point up.
+        /// </summary>
+        public const double Flare = 0.25;
+
+        /// <summary>
+        /// Where her drawn stern rounds in to her centreline under a counter: the shares of
+        /// the way from her aft end to her first section a station stands at.
+        /// </summary>
+        private static readonly double[] Round = { 0.0, 0.15, 0.4, 0.7 };
+
         public HullShape(ShipStructure structure)
         {
             List<HullSection> sections = structure.Sections;
             HullSection first = sections[0];
             HullSection last = sections[sections.Count - 1];
-            for (int index = -1; index <= sections.Count; index++)
+            double aftEnd = first.X - (first.Length * 0.5);
+            for (int side = 0; side < 2; side++)
             {
-                HullSection held = sections[Math.Min(Math.Max(index, 0), sections.Count - 1)];
-                Stations.Add(
-                    index < 0
-                        ? first.X - (first.Length * 0.5)
-                        : index == sections.Count ? last.X + (last.Length * 0.5) : held.X);
-                for (int side = 0; side < 2; side++)
+                double way = side == 0 ? 1.0 : -1.0;
+                Vec2[][] lines = new Vec2[sections.Count][];
+                for (int index = 0; index < sections.Count; index++)
                 {
-                    Vec2[] line = Side(held.Outline, side == 0 ? 1.0 : -1.0);
-                    for (int point = 0; index == sections.Count && point < line.Length; point++)
+                    lines[index] = Side(sections[index].Outline, way);
+                }
+
+                bool counter = Lift(lines, way);
+                foreach (double share in counter ? Round : new[] { 0.0 })
+                {
+                    if (side == 0)
                     {
-                        line[point] = new Vec2(0.0, line[point].Y);
+                        Stations.Add(aftEnd + ((first.X - aftEnd) * share));
                     }
 
-                    Lines[side].Add(line);
+                    // A quarter of a circle in plan: nothing at her aft end, all of it at her section.
+                    Lines[side].Add(Narrowed(lines[0], counter ? Math.Sqrt(1.0 - ((1.0 - share) * (1.0 - share))) : 1.0));
+                }
+
+                for (int index = 0; index < sections.Count; index++)
+                {
+                    if (side == 0)
+                    {
+                        Stations.Add(sections[index].X);
+                    }
+
+                    Lines[side].Add(lines[index]);
+                }
+
+                if (side == 0)
+                {
+                    Stations.Add(last.X + (last.Length * 0.5));
+                }
+
+                Lines[side].Add(Narrowed(lines[sections.Count - 1], 0.0));
+            }
+        }
+
+        /// <summary>
+        /// Whether a side's line closes over itself onto her centreline: the section of a
+        /// counter or of a bow under her forecastle, which her data has as the pod it floats
+        /// by and no more.
+        /// </summary>
+        private static bool Closed(Vec2[] line)
+        {
+            Vec2 top = line[line.Length - 1];
+            return line.Length > 2 && Math.Abs(top.X) < Level && top.Y > line[0].Y + Level;
+        }
+
+        /// <summary>
+        /// Draws her ends as a ship has them: a run of closed sections at her stern, or at her
+        /// bow, has each one's side carried from its widest point straight up, flaring, to the
+        /// sheer of the first whole section inboard, so her counter and her bow stand under
+        /// her poop and her forecastle and not as a pod past a cut-off hull. Whether her
+        /// stern was lifted.
+        /// </summary>
+        private static bool Lift(Vec2[][] lines, double way)
+        {
+            int aft = 0;
+            while (aft < lines.Length && Closed(lines[aft]))
+            {
+                aft++;
+            }
+
+            if (aft == lines.Length)
+            {
+                return false;
+            }
+
+            int fore = lines.Length - 1;
+            while (fore > aft && Closed(lines[fore]))
+            {
+                fore--;
+            }
+
+            for (int index = 0; index < aft; index++)
+            {
+                lines[index] = Lifted(lines[index], lines[aft], way);
+            }
+
+            for (int index = fore + 1; index < lines.Length; index++)
+            {
+                lines[index] = Lifted(lines[index], lines[fore], way);
+            }
+
+            return aft > 0;
+        }
+
+        private static Vec2[] Lifted(Vec2[] line, Vec2[] inboard, double way)
+        {
+            int widest = 0;
+            for (int index = 1; index < line.Length; index++)
+            {
+                // The last of the points that stand as far out as any: the top of her side there.
+                if (Math.Abs(line[index].X) >= Math.Abs(line[widest].X) - Level)
+                {
+                    widest = index;
                 }
             }
+
+            Vec2 sheer = inboard[inboard.Length - 1];
+            if (sheer.Y <= line[widest].Y + Level)
+            {
+                return line;
+            }
+
+            double widestOut = Math.Abs(line[widest].X);
+            double top = widestOut + (Math.Max(0.0, Math.Abs(sheer.X) - widestOut) * Flare);
+            List<Vec2> points = new List<Vec2>();
+            for (int index = 0; index <= widest; index++)
+            {
+                points.Add(line[index]);
+            }
+
+            points.Add(new Vec2(top * way, sheer.Y));
+            return points.ToArray();
+        }
+
+        /// <summary>A side's line a share as far out from her centreline.</summary>
+        private static Vec2[] Narrowed(Vec2[] line, double share)
+        {
+            Vec2[] narrowed = new Vec2[line.Length];
+            for (int point = 0; point < line.Length; point++)
+            {
+                narrowed[point] = new Vec2(line[point].X * share, line[point].Y);
+            }
+
+            return narrowed;
         }
 
         /// <summary>One side of an outline — side 1 for starboard, -1 for port — from her keel up to her sheer.</summary>
@@ -133,7 +260,7 @@ namespace SinkingShip.Game
         }
 
         /// <summary>The outermost a side's line stands at a height; NaN where it does not reach it.</summary>
-        private static double At(Vec2[] line, double y, double side)
+        public static double At(Vec2[] line, double y, double side)
         {
             double outermost = double.NaN;
             for (int index = 0; index + 1 < line.Length; index++)

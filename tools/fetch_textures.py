@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""`make textures`: fetch the scanned CC0 material sets the ship is painted with and pack them
+for HDRP into Assets/Art/Textures/NAME/.
+
+Every set is a Poly Haven texture (polyhaven.com, CC0), listed in SETS below and recorded in
+Assets/Art/SOURCES.md. For each one this writes
+
+  NAME_base.jpg    base colour, sRGB
+  NAME_normal.jpg  tangent-space normal, OpenGL (Y up) as Unity reads it
+  NAME_mask.png    HDRP's mask map: R metallic, G ambient occlusion, B detail mask, A smoothness
+
+from the source's diffuse, nor_gl and arm (AO, roughness, metal) maps, and nothing else: no
+map is painted or generated. What the table can ask of a set:
+
+  size    the edge of the packed maps, in pixels
+  turn    a quarter turn, so the scan's seams run the way the ship's do (the normals turn too)
+  plain   the base colour as its luminance about a mean, so a paint's colour is the
+          material's tint and the scan gives only its wear
+  matte   no metal in the mask: a painted surface is its paint
+
+It also writes two maps derived from those scans: macro_detail.png, a detail map of slow
+blotches (the smoothness of rusty_metal_sheet, blurred) laid over large surfaces many metres
+to a tile so a deck does not repeat every two; and waterline_rust_base.png, the rust of
+rusty_metal_04 with an alpha that keeps it to a band, for the decal along her waterline.
+
+And one that is no scan and no picture: ripples_normal.png and ripples_detail.png, the slopes
+of a sum of sine waves that tile (RIPPLES below), for the water standing in her rooms. It is
+arithmetic, as her meshes are, and the only map here with no source.
+
+Needs Pillow (`pip install pillow`). Downloads are kept in CACHE (default: a folder in the
+system's temp directory) and fetched once. The requests carry a generic User-Agent and
+nothing of this project.
+"""
+
+import argparse
+import math
+import os
+import sys
+import tempfile
+import urllib.request
+
+from PIL import Image, ImageChops, ImageFilter, ImageOps
+
+AGENT = "texture-fetch/1.0"
+SOURCE = "https://dl.polyhaven.org/file/ph-assets/Textures/{kind}/{res}/{name}/{name}_{map}_{res}.{kind}"
+
+# name in Assets/Art/Textures: (Poly Haven asset, size, options)
+SETS = {
+    "deck_planks": ("wooden_planks", 2048, {}),
+    "painted_plate": ("blue_metal_plate", 2048, {"turn": True, "plain": 0.86, "matte": True}),
+    "painted_iron": ("green_metal_rust", 1024, {"plain": 0.86, "matte": True}),
+    "matchboard": ("white_planks_clean", 2048, {"matte": True}),
+    "cabin_floor": ("plank_flooring_04", 2048, {"turn": True, "matte": True}),
+    "worn_steel": ("metal_plate_02", 2048, {}),
+    "hold_planks": ("weathered_brown_planks", 2048, {"matte": True}),
+    "chequer_plate": ("metal_plate", 1024, {}),
+}
+
+MACRO_FROM = "rusty_metal_sheet"
+RUST_FROM = "rusty_metal_04"
+
+
+def fetch(cache, name, which, res, kind="jpg"):
+    """One map of a Poly Haven texture, downloaded once into the cache."""
+    path = os.path.join(cache, "{}_{}_{}.{}".format(name, which, res, kind))
+    if not os.path.exists(path):
+        url = SOURCE.format(kind=kind, res=res, name=name, map=which)
+        request = urllib.request.Request(url, headers={"User-Agent": AGENT})
+        with urllib.request.urlopen(request) as answer, open(path + ".part", "wb") as out:
+            out.write(answer.read())
+        os.replace(path + ".part", path)
+        print("fetched", url)
+    return Image.open(path)
+
+
+def sized(image, size):
+    return image if image.size == (size, size) else image.resize((size, size), Image.LANCZOS)
+
+
+def mean(band):
+    histogram = band.histogram()
+    return sum(level * count for level, count in enumerate(histogram)) / max(1, sum(histogram))
+
+
+def plain(base, level):
+    """
+    A base colour as its luminance about a level (0..1), its swings damped: a paint to tint,
+    the scan giving only where it is worn, chalked or stained.
+    """
+    grey = base.convert("L")
+    centre = max(1.0, mean(grey))
+    grey = grey.point(lambda value: max(0, min(255, int(255.0 * level * (1.0 + 0.4 * (value - centre) / centre) + 0.5))))
+    return Image.merge("RGB", (grey, grey, grey))
+
+
+def turned(image):
+    return image.transpose(Image.ROTATE_90)
+
+
+def turned_normal(normal):
+    """A normal map a quarter turn round with its picture: what pointed right points up."""
+    red, green, blue = turned(normal).split()
+    return Image.merge("RGB", (ImageChops.invert(green), red, blue))
+
+
+def pack(cache, out, name, source, size, options):
+    res = "2k" if size > 1024 else "1k"
+    base = sized(fetch(cache, source, "diff", res).convert("RGB"), size)
+    normal = sized(fetch(cache, source, "nor_gl", res).convert("RGB"), size)
+    arm = sized(fetch(cache, source, "arm", res).convert("RGB"), size)
+    if options.get("turn"):
+        base, normal, arm = turned(base), turned_normal(normal), turned(arm)
+    if "plain" in options:
+        base = plain(base, options["plain"])
+    occlusion, roughness, metal = arm.split()
+    if options.get("matte"):
+        metal = Image.new("L", arm.size, 0)
+
+    # Six bits of occlusion and of smoothness are all a scan's noise holds, and pack far smaller.
+    step = lambda value: (value // 4) * 4 + 2
+    mask = Image.merge(
+        "RGBA",
+        (metal.point(step), occlusion.point(step), Image.new("L", arm.size, 255), ImageChops.invert(roughness).point(step)),
+    )
+    folder = os.path.join(out, name)
+    os.makedirs(folder, exist_ok=True)
+    base.save(os.path.join(folder, name + "_base.jpg"), quality=92, subsampling=0)
+    normal.save(os.path.join(folder, name + "_normal.jpg"), quality=95, subsampling=0)
+    mask.save(os.path.join(folder, name + "_mask.png"), optimize=True)
+    print("packed", name, "from", source, size)
+
+
+def macro(cache, out):
+    """The detail map of slow blotches: R albedo and B smoothness about a half, no normal (G, A a half)."""
+    slow = blotches(cache, 512, 14)
+    centre = mean(slow)
+    about = slow.point(lambda value: max(0, min(255, int(128 + (value - centre) * 0.9))))
+    half = Image.new("L", about.size, 128)
+    folder = os.path.join(out, "macro")
+    os.makedirs(folder, exist_ok=True)
+    Image.merge("RGBA", (about, half, about, half)).save(os.path.join(folder, "macro_detail.png"), optimize=True)
+    print("packed macro from", MACRO_FROM)
+
+
+def blotches(cache, size, blur):
+    """The slow blotches of a scan's smoothness, as a tile: blurred so the blur leaves no seam."""
+    rough = sized(fetch(cache, MACRO_FROM, "rough", "1k").convert("L"), size)
+    wide = Image.new("L", (size * 3, size * 3))
+    for row in range(3):
+        for column in range(3):
+            wide.paste(rough, (column * size, row * size))
+    blurred = wide.filter(ImageFilter.GaussianBlur(blur)).crop((size, size, size * 2, size * 2))
+    return ImageOps.autocontrast(blurred, cutoff=1)
+
+
+def rust(cache, out):
+    """
+    The waterline's rust: the scan's colour, and an alpha that is its rust — where the scan is
+    brown and not paint — kept to the patches the slow blotches of another scan leave it, and
+    thinned up the band from her waterline, six tenths of the way up it, to nothing at its
+    top and to a wash at its foot.
+    """
+    size = 1024
+    base = sized(fetch(cache, RUST_FROM, "diff", "1k").convert("RGB"), size)
+    red, green, blue = base.split()
+    rusty = ImageChops.subtract(red, blue).point(lambda value: min(255, value * 4))
+    rusty = rusty.filter(ImageFilter.GaussianBlur(1.2))
+    patches = blotches(cache, size, 22).point(lambda value: max(0, min(255, (value - 120) * 4)))
+    rusty = ImageChops.multiply(rusty, patches)
+    ramp = Image.new("L", (1, size))
+    line = 0.62
+    for row in range(size):
+        height = 1.0 - row / (size - 1.0)
+        if height > line:
+            weight = max(0.0, 1.0 - (height - line) / (1.0 - line)) ** 2.5
+        else:
+            weight = 0.5 + 0.5 * (height / line) ** 0.6
+        ramp.putpixel((0, row), int(255 * weight))
+    ramp = ramp.resize((size, size))
+    alpha = ImageChops.multiply(rusty, ramp).point(lambda value: min(255, int(value * 1.2)))
+    folder = os.path.join(out, "waterline_rust")
+    os.makedirs(folder, exist_ok=True)
+    Image.merge("RGBA", (red, green, blue, alpha)).save(os.path.join(folder, "waterline_rust_base.png"), optimize=True)
+    print("packed waterline_rust from", RUST_FROM)
+
+
+# The waves of the ripples, each (turns across the tile, turns up it, height, phase): whole
+# turns, so the map tiles.
+RIPPLES = [
+    (3, 1, 1.00, 0.3), (-2, 4, 0.80, 1.7), (5, -3, 0.55, 4.1), (1, 6, 0.50, 2.9),
+    (-7, 2, 0.34, 5.3), (4, 7, 0.30, 0.9), (9, -5, 0.20, 3.6), (-6, -9, 0.18, 1.1),
+    (11, 4, 0.12, 4.7), (-3, 13, 0.11, 2.2), (14, -8, 0.07, 0.5), (-12, -11, 0.06, 5.9),
+]
+
+
+def ripples(out):
+    """The slopes of RIPPLES as a normal map, and the same as a detail map's normal (G its y, A its x)."""
+    size = 256
+    steep = 0.02
+    normal = Image.new("RGB", (size, size))
+    detail = Image.new("RGBA", (size, size))
+    for row in range(size):
+        v = row / size
+        for column in range(size):
+            u = column / size
+            slope_u = 0.0
+            slope_v = 0.0
+            for across, up, height, phase in RIPPLES:
+                swing = math.cos(2.0 * math.pi * (across * u + up * v) + phase) * height
+                slope_u += swing * across
+                slope_v += swing * up
+            x = -slope_u * steep
+            y = slope_v * steep
+            length = math.sqrt(x * x + y * y + 1.0)
+            red = int(round((x / length * 0.5 + 0.5) * 255))
+            green = int(round((y / length * 0.5 + 0.5) * 255))
+            normal.putpixel((column, row), (red, green, int(round((1.0 / length * 0.5 + 0.5) * 255))))
+            detail.putpixel((column, row), (128, green, 128, red))
+    folder = os.path.join(out, "ripples")
+    os.makedirs(folder, exist_ok=True)
+    normal.save(os.path.join(folder, "ripples_normal.png"), optimize=True)
+    detail.save(os.path.join(folder, "ripples_detail.png"), optimize=True)
+    print("worked out ripples")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--out", default=os.path.join("Assets", "Art", "Textures"))
+    parser.add_argument("--cache", default=os.path.join(tempfile.gettempdir(), "texture-fetch"))
+    parser.add_argument("only", nargs="*", help="the sets to pack; all of them when none is named")
+    args = parser.parse_args()
+    os.makedirs(args.cache, exist_ok=True)
+    for name, (source, size, options) in SETS.items():
+        if not args.only or name in args.only:
+            pack(args.cache, args.out, name, source, size, options)
+    if not args.only or "macro" in args.only:
+        macro(args.cache, args.out)
+    if not args.only or "waterline_rust" in args.only:
+        rust(args.cache, args.out)
+    if not args.only or "ripples" in args.only:
+        ripples(args.out)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

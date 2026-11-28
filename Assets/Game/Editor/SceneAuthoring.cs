@@ -10,18 +10,30 @@ namespace SinkingShip.Game.Editor
 {
     /// <summary>
     /// `make scene`: writes Assets/Scenes/Match.unity and what it stands on — the paints in
-    /// Assets/Art/Materials, the sky's volume profile in Assets/Settings — from this code, so
-    /// the scene is never laid out by hand and a change to it is a diff here. The match scene
-    /// holds a sun in physical units, a sky and fog volume, the sea, the eyes, and the Match
-    /// object (MatchLoop, MatchView, CaptureRun); everything of the ship is made at run time
-    /// from her data. It also turns the Water System and its exclusion on in every HDRP
-    /// quality asset, and makes the scene the build's only one.
+    /// Assets/Art/Materials, the volume profiles of the look in Assets/Settings — from this
+    /// code, so the scene is never laid out by hand and a change to it is a diff here. The
+    /// match scene holds a sun in physical units, the volume of the open air's look and the
+    /// one of indoors', the sea, the eyes, and the Match object (MatchLoop, MatchView,
+    /// CaptureRun); everything of the ship is made at run time from her data. It also turns
+    /// on, in the HDRP assets, what the look needs of them, and makes the scene the build's
+    /// only one.
+    ///
+    /// A paint is HDRP's Lit over one of the scanned sets of Assets/Art/Textures (base
+    /// colour, normal, mask), laid a real size to the metre: the mesh's places are metres
+    /// (MeshBuilder), so a set's tiling is one over how wide its scan is. Paints stay in code
+    /// and not as assets edited by hand because what a paint is — which scan, how wide, what
+    /// colour over it — is a line here to read and to change.
     /// </summary>
     public static class SceneAuthoring
     {
         public const string ScenePath = "Assets/Scenes/Match.unity";
         public const string MaterialFolder = "Assets/Art/Materials";
+        public const string TextureFolder = "Assets/Art/Textures";
         public const string ProfilePath = "Assets/Settings/MatchSky.asset";
+        public const string IndoorsPath = "Assets/Settings/MatchIndoors.asset";
+
+        /// <summary>The HDRP asset the game runs on (the first quality level): the one given SSR, clouds and decal layers.</summary>
+        public const string FidelityPath = "Assets/Settings/HDRP High Fidelity.asset";
 
         private const string ExcluderMaterial =
             "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/Material/MaterialWaterExclusion.mat";
@@ -33,33 +45,57 @@ namespace SinkingShip.Game.Editor
         private static readonly Color SeaFromAbove = new Color(0.02f, 0.035f, 0.05f);
 
         /// <summary>How much of the sky's light reaches a face inside her, and the rendering layer such a face is on.</summary>
-        private const float IndoorSky = 0.003f;
-        private const uint IndoorLayer = MatchView.Indoors & ~MatchView.OpenAir;
+        private const float IndoorSky = 0.004f;
 
         /// <summary>The sun's width in the sky, in degrees.</summary>
         private const float SunDegrees = 0.53f;
 
+        /// <summary>How many metres a tile of the slow blotches over a large surface is: no multiple of a scan's width.</summary>
+        private const float MacroMetres = 13.7f;
+
+        /// <summary>How many metres a tile of the ripples on the water inside her is, and of the second layer over them.</summary>
+        private const float RippleMetres = 2.3f;
+        private const float RippleOverMetres = 0.9f;
+
+        private static readonly Color White = new Color(1f, 0.99f, 0.95f);
+        private static readonly Color Buff = new Color(0.86f, 0.66f, 0.36f);
+        private static readonly Color Black = new Color(0.035f, 0.035f, 0.04f);
+        private static readonly Color RedOxide = new Color(0.36f, 0.09f, 0.06f);
+        private static readonly Color DarkIron = new Color(0.10f, 0.10f, 0.11f);
+
         public static void Build()
         {
-            TurnWaterOn();
+            TurnOn();
             Directory.CreateDirectory(MaterialFolder);
             AssetDatabase.Refresh();
+
+            // One per ShipPaint, in its order.
             Material[] paints =
             {
-                Paint("Deck", new Color(0.50f, 0.39f, 0.27f), 0.25f),
-                Paint("Ceiling", new Color(0.80f, 0.80f, 0.76f), 0.4f),
-                Paint("House", new Color(0.84f, 0.83f, 0.78f), 0.5f),
-                Paint("Hull", new Color(0.05f, 0.05f, 0.06f), 0.45f),
-                Paint("HullBottom", new Color(0.40f, 0.12f, 0.09f), 0.3f),
-                Paint("Funnel", new Color(0.72f, 0.52f, 0.24f), 0.45f),
-                Paint("Steel", new Color(0.16f, 0.17f, 0.18f), 0.5f),
-                Paint("Tread", new Color(0.33f, 0.25f, 0.17f), 0.3f),
+                Surface("Deck", "deck_planks", 1.4f, Color.white, 1f, 0.9f),
+                Surface("Ceiling", "painted_plate", 2.5f, White, 0.7f, 0.2f),
+                Surface("House", "painted_plate", 2.5f, White, 0.8f, 0.25f),
+                Surface("Hull", "painted_plate", 2.5f, Black, 1f, 0.7f),
+                Surface("HullBottom", "painted_plate", 2.5f, RedOxide, 1f, 0.9f),
+                Surface("Funnel", "painted_plate", 2.5f, Buff, 0.8f, 0.3f),
+                Surface("FunnelTop", "painted_plate", 2.5f, Black, 0.8f, 0.6f),
+                Surface("Steel", "painted_iron", 1f, DarkIron, 1f, 0f),
+                Surface("Tread", "hold_planks", 0.9f, new Color(0.85f, 0.8f, 0.75f), 1f, 0f),
+                Surface("Rail", "painted_iron", 1f, White, 1f, 0f),
+                Surface("CabinWall", "matchboard", 1.8f, Color.white, 1f, 0.4f),
+                Surface("CabinFloor", "cabin_floor", 2f, Color.white, 1f, 0.5f),
+                Surface("HoldWall", "worn_steel", 2f, new Color(0.8f, 0.8f, 0.8f), 1f, 0.7f),
+                Surface("HoldFloor", "hold_planks", 1.8f, Color.white, 1f, 0.7f),
+                Surface("EngineFloor", "chequer_plate", 0.5f, new Color(0.75f, 0.75f, 0.75f), 1f, 0.6f),
             };
             Material body = Paint("Body", new Color(0.5f, 0.5f, 0.5f), 0.3f);
-            Material water = Paint("InnerWater", new Color(0.03f, 0.10f, 0.11f, 0.86f), 0.93f);
-            HDMaterial.SetSurfaceType(water, true);
-            HDMaterial.ValidateMaterial(water);
-            EditorUtility.SetDirty(water);
+            Material[] water =
+            {
+                Water("InnerWaterShallow", new Color(0.70f, 0.84f, 0.80f), 0.02f, 0.7f),
+                Water("InnerWater", new Color(0.22f, 0.42f, 0.42f), 0.04f, 1f),
+            };
+            Material globe = Paint("Globe", new Color(0.9f, 0.88f, 0.8f), 0.8f);
+            Material rust = Rust();
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -72,19 +108,57 @@ namespace SinkingShip.Game.Editor
             light.shadows = LightShadows.Soft;
             HDAdditionalLightData sunData = sun.AddComponent<HDAdditionalLightData>();
             sunData.angularDiameter = SunDegrees;
+            sunData.useContactShadow.useOverride = true;
+            sunData.useContactShadow.@override = true;
+            sunData.SetShadowResolutionLevel(3);
+            sunData.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Indoors;
 
             GameObject sky = new GameObject("Sky and Fog");
             Volume volume = sky.AddComponent<Volume>();
             volume.isGlobal = true;
             volume.sharedProfile = Profile();
 
+            GameObject within = new GameObject("Indoors");
+            Volume indoors = within.AddComponent<Volume>();
+            indoors.isGlobal = true;
+            indoors.priority = 1f;
+            indoors.weight = 0f;
+            indoors.sharedProfile = IndoorsProfile();
+
             GameObject sea = new GameObject("Sea");
             WaterSurface surface = sea.AddComponent<WaterSurface>();
             surface.surfaceType = WaterSurfaceType.OceanSeaLake;
             surface.geometryType = WaterGeometryType.Infinite;
-            surface.largeWindSpeed = 22f;
-            surface.ripplesWindSpeed = 8f;
+
+            // A fresh breeze over a long swell: sea state four, white horses here and there.
+            surface.repetitionSize = 500f;
+            surface.largeWindSpeed = 32f;
+            surface.largeChaos = 0.75f;
+            surface.largeBand0Multiplier = 0.85f;
+            surface.largeBand1Multiplier = 1f;
+            surface.ripples = true;
+            surface.ripplesWindSpeed = 12f;
+            surface.foam = true;
+            surface.simulationFoamAmount = 0.45f;
+            surface.foamTextureTiling = 0.12f;
+            surface.foamPersistenceMultiplier = 0.6f;
+
+            // The cold, clear water of the open North Atlantic: deep blue, little scattered back.
+            surface.refractionColor = new Color(0.08f, 0.32f, 0.38f);
+            surface.scatteringColor = new Color(0.0f, 0.10f, 0.14f);
+            surface.absorptionDistance = 7f;
+            surface.tessellation = true;
+            surface.caustics = false;
             surface.underWater = true;
+
+            // The foam where she meets the sea: a patch of it under her, which shows as a rim
+            // round her waterline. MatchView keeps it under her and gives it her size.
+            GameObject wash = new GameObject("Wash");
+            WaterDecal foam = wash.AddComponent<WaterDecal>();
+            foam.amplitude = 0f;
+            foam.surfaceFoamDimmer = 0.55f;
+            foam.deepFoamDimmer = 0.35f;
+            foam.regionSize = new Vector2(12f, 46f);
 
             GameObject eyes = new GameObject("Eyes");
             eyes.tag = "MainCamera";
@@ -92,7 +166,14 @@ namespace SinkingShip.Game.Editor
             camera.nearClipPlane = MatchView.Near;
             camera.farClipPlane = 20000f;
             eyes.AddComponent<AudioListener>();
-            eyes.AddComponent<HDAdditionalCameraData>();
+            HDAdditionalCameraData look = eyes.AddComponent<HDAdditionalCameraData>();
+            look.antialiasing = HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
+            look.TAAQuality = HDAdditionalCameraData.TAAQualityLevel.High;
+            look.taaSharpenStrength = 0.45f;
+            look.taaAntiFlicker = 0.6f;
+            look.dithering = true;
+            look.stopNaNs = true;
+            Frame(look);
             eyes.transform.position = new Vector3(0f, 6f, -30f);
 
             GameObject match = new GameObject("Match");
@@ -103,17 +184,15 @@ namespace SinkingShip.Game.Editor
             viewFields.FindProperty("loop").objectReferenceValue = loop;
             viewFields.FindProperty("eyes").objectReferenceValue = camera;
             viewFields.FindProperty("sea").objectReferenceValue = surface;
-            viewFields.FindProperty("innerWater").objectReferenceValue = water;
+            viewFields.FindProperty("wash").objectReferenceValue = foam;
             viewFields.FindProperty("body").objectReferenceValue = body;
+            viewFields.FindProperty("waterline").objectReferenceValue = rust;
+            viewFields.FindProperty("globe").objectReferenceValue = globe;
+            viewFields.FindProperty("indoors").objectReferenceValue = indoors;
             viewFields.FindProperty("excluder").objectReferenceValue =
                 AssetDatabase.LoadAssetAtPath<Material>(ExcluderMaterial);
-            SerializedProperty paintFields = viewFields.FindProperty("paints");
-            paintFields.arraySize = paints.Length;
-            for (int paint = 0; paint < paints.Length; paint++)
-            {
-                paintFields.GetArrayElementAtIndex(paint).objectReferenceValue = paints[paint];
-            }
-
+            Fill(viewFields.FindProperty("paints"), paints);
+            Fill(viewFields.FindProperty("innerWater"), water);
             viewFields.ApplyModifiedPropertiesWithoutUndo();
             SerializedObject captureFields = new SerializedObject(capture);
             captureFields.FindProperty("loop").objectReferenceValue = loop;
@@ -127,8 +206,57 @@ namespace SinkingShip.Game.Editor
             Debug.Log("scene: wrote " + ScenePath);
         }
 
+        private static void Fill(SerializedProperty list, Material[] materials)
+        {
+            list.arraySize = materials.Length;
+            for (int index = 0; index < materials.Length; index++)
+            {
+                list.GetArrayElementAtIndex(index).objectReferenceValue = materials[index];
+            }
+        }
+
+        /// <summary>
+        /// What the eyes draw with, whatever the project's default frame settings say: the
+        /// screen-space lighting of the look, the clouds, the decal of her waterline on its
+        /// own layer.
+        /// </summary>
+        private static void Frame(HDAdditionalCameraData look)
+        {
+            look.customRenderingSettings = true;
+            FrameSettingsField[] on =
+            {
+                FrameSettingsField.SSR, FrameSettingsField.TransparentSSR, FrameSettingsField.SSGI, FrameSettingsField.SSAO,
+                FrameSettingsField.ContactShadows, FrameSettingsField.ShadowMaps, FrameSettingsField.Volumetrics,
+                FrameSettingsField.ReprojectionForVolumetrics, FrameSettingsField.VolumetricClouds, FrameSettingsField.Water,
+                FrameSettingsField.WaterDecals, FrameSettingsField.WaterExclusion, FrameSettingsField.Decals,
+                FrameSettingsField.DecalLayers, FrameSettingsField.LightLayers, FrameSettingsField.Refraction,
+                FrameSettingsField.Bloom, FrameSettingsField.Tonemapping, FrameSettingsField.Antialiasing,
+            };
+            FrameSettingsOverrideMask mask = look.renderingPathCustomFrameSettingsOverrideMask;
+            foreach (FrameSettingsField field in on)
+            {
+                mask.mask[(uint)field] = true;
+                look.renderingPathCustomFrameSettings.SetEnabled(field, true);
+            }
+
+            mask.mask[(uint)FrameSettingsField.MotionBlur] = true;
+            look.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.MotionBlur, false);
+            look.renderingPathCustomFrameSettingsOverrideMask = mask;
+        }
+
         /// <summary>A plain painted surface: a colour and how smooth, nothing metal.</summary>
         private static Material Paint(string named, Color colour, float smoothness)
+        {
+            Material material = Lit(named);
+            material.SetColor("_BaseColor", colour);
+            material.SetFloat("_Smoothness", smoothness);
+            material.SetFloat("_Metallic", 0f);
+            HDMaterial.ValidateMaterial(material);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        private static Material Lit(string named)
         {
             string path = MaterialFolder + "/" + named + ".mat";
             Material? material = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -138,22 +266,116 @@ namespace SinkingShip.Game.Editor
                 AssetDatabase.CreateAsset(material, path);
             }
 
-            material.SetColor("_BaseColor", colour);
-            material.SetFloat("_Smoothness", smoothness);
-            material.SetFloat("_Metallic", 0f);
+            return material;
+        }
+
+        private static Texture2D Map(string set, string map)
+        {
+            foreach (string extension in new[] { ".jpg", ".png" })
+            {
+                string path = TextureFolder + "/" + set + "/" + set + "_" + map + extension;
+                Texture2D? texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                if (texture != null)
+                {
+                    return texture;
+                }
+            }
+
+            throw new FileNotFoundException("no " + map + " map of " + set + " in " + TextureFolder + ": make textures");
+        }
+
+        /// <summary>
+        /// A paint over a scanned set: its base colour under a tint, its normal, its mask
+        /// (metal, occlusion, smoothness), a tile of it so many metres wide; and the slow
+        /// blotches over it, as strong as told, for a surface large enough to show the tile.
+        /// </summary>
+        private static Material Surface(string named, string set, float metres, Color tint, float normal, float blotches)
+        {
+            Material material = Lit(named);
+            Vector2 tiling = Vector2.one / metres;
+            material.SetColor("_BaseColor", tint);
+            material.SetTexture("_BaseColorMap", Map(set, "base"));
+            material.SetTextureScale("_BaseColorMap", tiling);
+            material.SetTexture("_NormalMap", Map(set, "normal"));
+            material.SetFloat("_NormalScale", normal);
+            material.SetTexture("_MaskMap", Map(set, "mask"));
+            material.SetFloat("_Metallic", 1f);
+            material.SetFloat("_Smoothness", 1f);
+            material.SetFloat("_LinkDetailsWithBase", 0f);
+            material.SetTexture("_DetailMap", blotches > 0f ? Map("macro", "detail") : null);
+            material.SetTextureScale("_DetailMap", Vector2.one / MacroMetres);
+            material.SetFloat("_DetailAlbedoScale", blotches);
+            material.SetFloat("_DetailNormalScale", 0f);
+            material.SetFloat("_DetailSmoothnessScale", blotches * 0.6f);
+            HDMaterial.ValidateMaterial(material);
             EditorUtility.SetDirty(material);
             return material;
         }
 
         /// <summary>
-        /// The sky's volume profile: a physically based sky lighting the scene as it changes,
-        /// automatic exposure, a light volumetric fog, and the Water System on.
+        /// The water standing in her rooms: clear as glass and as smooth, its ripples two
+        /// layers of slopes that drift across each other (MatchView), what is under it seen
+        /// through it and bent a little — a thin sheet's bending, which stays on the screen
+        /// where a deep one's would run off it —, and tinted the more for the deep paint.
+        /// </summary>
+        private static Material Water(string named, Color through, float thickness, float ripples)
+        {
+            Material material = Lit(named);
+            material.SetColor("_BaseColor", new Color(1f, 1f, 1f, 0.08f));
+            material.SetTexture("_NormalMap", Map("ripples", "normal"));
+            material.SetTextureScale("_BaseColorMap", Vector2.one / RippleMetres);
+            material.SetFloat("_NormalScale", ripples);
+            material.SetFloat("_LinkDetailsWithBase", 0f);
+            material.SetTexture("_DetailMap", Map("ripples", "detail"));
+            material.SetTextureScale("_DetailMap", Vector2.one / RippleOverMetres);
+            material.SetFloat("_DetailAlbedoScale", 0f);
+            material.SetFloat("_DetailNormalScale", ripples * 0.7f);
+            material.SetFloat("_DetailSmoothnessScale", 0f);
+            material.SetFloat("_Metallic", 0f);
+            material.SetFloat("_Smoothness", 0.96f);
+            material.SetFloat("_RefractionModel", 3f);
+            material.SetFloat("_Ior", 1.333f);
+            material.SetFloat("_Thickness", thickness);
+            material.SetColor("_TransmittanceColor", through);
+            material.SetFloat("_ATDistance", thickness);
+            material.SetFloat("_ReceivesSSRTransparent", 1f);
+            HDMaterial.SetSurfaceType(material, true);
+            HDMaterial.ValidateMaterial(material);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>The decal of rust along her waterline: the scan's rust where its alpha has it, rough and matte.</summary>
+        private static Material Rust()
+        {
+            string path = MaterialFolder + "/WaterlineRust.mat";
+            Material? material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(Shader.Find("HDRP/Decal"));
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            material.SetTexture("_BaseColorMap", Map("waterline_rust", "base"));
+            material.SetColor("_BaseColor", new Color(0.8f, 0.8f, 0.8f, 1f));
+            material.SetFloat("_AffectAlbedo", 1f);
+            material.SetFloat("_AffectSmoothness", 1f);
+            material.SetFloat("_DecalSmoothness", 0.2f);
+            material.SetFloat("_DecalMaskMapBlueScale", 1f);
+            HDMaterial.ValidateMaterial(material);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>
+        /// The look of the open air: a clear, cold day on the North Atlantic. A physically
+        /// based sky lighting the scene as it changes, fair-weather cloud, the haze of the sea,
+        /// exposure from the scene; the light bounced and mirrored off what is on the screen,
+        /// shadows where things touch; and the film it is all seen through.
         /// </summary>
         private static VolumeProfile Profile()
         {
-            AssetDatabase.DeleteAsset(ProfilePath);
-            VolumeProfile profile = ScriptableObject.CreateInstance<VolumeProfile>();
-            AssetDatabase.CreateAsset(profile, ProfilePath);
+            VolumeProfile profile = Fresh(ProfilePath);
 
             VisualEnvironment environment = Add<VisualEnvironment>(profile);
             Set(environment.skyType, (int)SkyType.PhysicallyBased);
@@ -161,31 +383,113 @@ namespace SinkingShip.Game.Editor
             PhysicallyBasedSky sky = Add<PhysicallyBasedSky>(profile);
             Set(sky.groundTint, SeaFromAbove);
 
-            // The sky does not light what is inside her (MatchView.Indoors): her lamps do.
+            VolumetricClouds clouds = Add<VolumetricClouds>(profile);
+            clouds.cloudPreset = VolumetricClouds.CloudPresets.Sparse;
+            Set(clouds.enable, true);
+            Set(clouds.bottomAltitude, 900f);
+            Set(clouds.altitudeRange, 1400f);
+            Set(clouds.shadows, true);
+            Set(clouds.shadowOpacity, 0.6f);
+
+            // The sky does not light what is inside her (MatchView.Inside): her lamps do, and
+            // the sun down a hatch.
             IndirectLightingController indirect = Add<IndirectLightingController>(profile);
             Set(indirect.indirectDiffuseLightingMultiplier, IndoorSky);
-            Set(indirect.indirectDiffuseLightingLayers, (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)IndoorLayer);
+            Set(indirect.indirectDiffuseLightingLayers, (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside);
             Set(indirect.reflectionLightingMultiplier, IndoorSky);
-            Set(indirect.reflectionLightingLayers, (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)IndoorLayer);
+            Set(indirect.reflectionLightingLayers, (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside);
 
+            // The eye's own: metered over the whole view, never opened further than a bright
+            // overcast needs nor closed past full sun on white paint.
             Exposure exposure = Add<Exposure>(profile);
-            Set(exposure.mode, ExposureMode.Automatic);
-            Set(exposure.limitMin, 3f);
-            Set(exposure.limitMax, 15f);
-            Set(exposure.adaptationSpeedDarkToLight, 4f);
-            Set(exposure.adaptationSpeedLightToDark, 2.5f);
+            Set(exposure.mode, ExposureMode.AutomaticHistogram);
+            Set(exposure.meteringMode, MeteringMode.CenterWeighted);
+            Set(exposure.histogramPercentages, new Vector2(35f, 92f));
+            Set(exposure.limitMin, 12.4f);
+            Set(exposure.limitMax, 14.2f);
+            Set(exposure.adaptationSpeedDarkToLight, 3.5f);
+            Set(exposure.adaptationSpeedLightToDark, 2f);
 
             Fog fog = Add<Fog>(profile);
             Set(fog.enabled, true);
-            Set(fog.meanFreePath, 3000f);
+            Set(fog.meanFreePath, 9000f);
             Set(fog.baseHeight, 0f);
-            Set(fog.maximumHeight, 300f);
+            Set(fog.maximumHeight, 400f);
             Set(fog.enableVolumetricFog, true);
+            Set(fog.depthExtent, 96f);
+
+            HDShadowSettings shadows = Add<HDShadowSettings>(profile);
+            Set(shadows.maxShadowDistance, 160f);
+            Set(shadows.cascadeShadowSplitCount, 4);
+
+            ContactShadows contact = Add<ContactShadows>(profile);
+            Set(contact.enable, true);
+            Set(contact.length, 0.12f);
+            Set(contact.maxDistance, 60f);
+
+            GlobalIllumination bounced = Add<GlobalIllumination>(profile);
+            Set(bounced.enable, true);
+            Set(bounced.fullResolutionSS, false);
+
+            ScreenSpaceReflection mirrored = Add<ScreenSpaceReflection>(profile);
+            Set(mirrored.enabled, true);
+            Set(mirrored.enabledTransparent, true);
+            Set(mirrored.usedAlgorithm, ScreenSpaceReflectionAlgorithm.PBRAccumulation);
+
+            ScreenSpaceAmbientOcclusion occlusion = Add<ScreenSpaceAmbientOcclusion>(profile);
+            Set(occlusion.intensity, 0.8f);
+            Set(occlusion.radius, 1.2f);
+            Set(occlusion.directLightingStrength, 0.15f);
+
+            Tonemapping film = Add<Tonemapping>(profile);
+            Set(film.mode, TonemappingMode.ACES);
+
+            Bloom bloom = Add<Bloom>(profile);
+            Set(bloom.threshold, 1f);
+            Set(bloom.intensity, 0.08f);
+            Set(bloom.scatter, 0.5f);
 
             WaterRendering water = Add<WaterRendering>(profile);
             Set(water.enable, true);
 
             EditorUtility.SetDirty(profile);
+            return profile;
+        }
+
+        /// <summary>
+        /// The look indoors, over the open air's as far as the eye is inside her (MatchView):
+        /// the exposure of an eye used to lamplight, which opens as far as a lamp-lit room
+        /// needs and no further closed than a room with the sun in it — so a hatch seen from
+        /// below is bright and what is under it is not lost.
+        /// </summary>
+        private static VolumeProfile IndoorsProfile()
+        {
+            VolumeProfile profile = Fresh(IndoorsPath);
+            Exposure exposure = Add<Exposure>(profile);
+            Set(exposure.mode, ExposureMode.AutomaticHistogram);
+            Set(exposure.meteringMode, MeteringMode.Average);
+            Set(exposure.histogramPercentages, new Vector2(45f, 97f));
+            Set(exposure.limitMin, 3.5f);
+            Set(exposure.limitMax, 11.5f);
+            Set(exposure.compensation, -0.3f);
+
+            // An eye used to lamplight sees it less yellow than a film does, and a bare
+            // filament's glare is a point, not a haze over the room.
+            WhiteBalance balance = Add<WhiteBalance>(profile);
+            Set(balance.temperature, -28f);
+            Bloom bloom = Add<Bloom>(profile);
+            Set(bloom.threshold, 1f);
+            Set(bloom.intensity, 0.03f);
+            Set(bloom.scatter, 0.35f);
+            EditorUtility.SetDirty(profile);
+            return profile;
+        }
+
+        private static VolumeProfile Fresh(string path)
+        {
+            AssetDatabase.DeleteAsset(path);
+            VolumeProfile profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            AssetDatabase.CreateAsset(profile, path);
             return profile;
         }
 
@@ -203,16 +507,32 @@ namespace SinkingShip.Game.Editor
             parameter.value = value;
         }
 
-        /// <summary>The Water System and its exclusion, supported by every HDRP asset the project has.</summary>
-        private static void TurnWaterOn()
+        /// <summary>
+        /// What the look needs of the HDRP assets: the Water System and its exclusion in every
+        /// one of them; and in the one the game runs on, reflections off the screen — for
+        /// what is see-through too —, volumetric clouds, decals kept to a layer, and the sea
+        /// worked out at its finest.
+        /// </summary>
+        private static void TurnOn()
         {
             foreach (string guid in AssetDatabase.FindAssets("t:HDRenderPipelineAsset", new[] { "Assets/Settings" }))
             {
-                HDRenderPipelineAsset asset =
-                    AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>(AssetDatabase.GUIDToAssetPath(guid));
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                HDRenderPipelineAsset asset = AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>(path);
                 SerializedObject fields = new SerializedObject(asset);
                 fields.FindProperty("m_RenderPipelineSettings.supportWater").boolValue = true;
                 fields.FindProperty("m_RenderPipelineSettings.supportWaterExclusion").boolValue = true;
+                if (path == FidelityPath)
+                {
+                    fields.FindProperty("m_RenderPipelineSettings.supportSSR").boolValue = true;
+                    fields.FindProperty("m_RenderPipelineSettings.supportSSRTransparent").boolValue = true;
+                    fields.FindProperty("m_RenderPipelineSettings.supportSSGI").boolValue = true;
+                    fields.FindProperty("m_RenderPipelineSettings.supportVolumetricClouds").boolValue = true;
+                    fields.FindProperty("m_RenderPipelineSettings.supportDecalLayers").boolValue = true;
+                    fields.FindProperty("m_RenderPipelineSettings.supportWaterDecals").boolValue = true;
+                    fields.FindProperty("m_RenderPipelineSettings.waterSimulationResolution").intValue = 256;
+                }
+
                 fields.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(asset);
             }

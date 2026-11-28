@@ -10,7 +10,7 @@ UNITY_PROJECT = $$(cygpath -w . 2>/dev/null || pwd)
 PLAYER := Build/Windows/SinkingShip.exe
 CAPTURES ?= $(HERE)/captures
 
-.PHONY: scene test-unity build capture need-unity
+.PHONY: scene test-unity build capture need-unity textures
 .PHONY: match test test-quick test-long test-bots test-matches test-brains test-stairs test-walks test-slow format format-check check verify import export-data export-fixtures goldens
 
 # One match, headless, as the Godot game's `make match` transcript, every seat a bot of the
@@ -93,6 +93,12 @@ need-unity:
 	@test -n "$(UNITY)" || { echo "set UNITY to the editor named in ProjectSettings/ProjectVersion.txt"; exit 1; }
 	@mkdir -p Logs
 
+# The scanned CC0 sets her paints are made of, fetched from Poly Haven and packed for HDRP
+# into Assets/Art/Textures (tools/fetch_textures.py; Assets/Art/SOURCES.md records them).
+# Needs Pillow; PYTHON= the interpreter, SETS= to pack only some.
+textures:
+	$(or $(PYTHON),python3) tools/fetch_textures.py $(SETS) && echo "textures: PASS"
+
 # The match scene, its paints and its sky, written from Assets/Game/Editor/SceneAuthoring.cs.
 scene: need-unity
 	"$(UNITY)" -batchmode -quit -projectPath "$(UNITY_PROJECT)" -executeMethod SinkingShip.Game.Editor.SceneAuthoring.Build -logFile Logs/scene.log; \
@@ -114,11 +120,12 @@ build: need-unity
 
 # The capture sweep from the running game (CaptureRun): the built player, windowed, shoots
 # itself into captures/ with captures.txt beside the PNGs, and quits. Every seat a bot, the
-# match played for survival so it lasts to the later shots. SEED=, SHIP=, LATE= seconds, FAST=1.
+# match played for survival so it lasts to the later shots. SEED=, SHIP=, LATE= seconds, FAST=1,
+# W= and H= the window (1920 by 1080), CAPTURES= the folder.
 capture:
 	@test -f $(PLAYER) || { echo "capture: no $(PLAYER): make build UNITY=… first"; exit 1; }
 	@mkdir -p Logs
-	$(PLAYER) -screen-fullscreen 0 -screen-width 1600 -screen-height 900 -logFile "$(HERE)/Logs/capture.log" \
+	$(PLAYER) -screen-fullscreen 0 -screen-width $(or $(W),1920) -screen-height $(or $(H),1080) -logFile "$(HERE)/Logs/capture.log" \
 		--capture="$(CAPTURES)" --watch --goal=survival --seed=$(or $(SEED),1701) \
 		$(if $(SHIP),--ship=$(SHIP)) $(if $(LATE),--late=$(LATE)) $(if $(FAST),--fast); \
 	status=$$?; grep -E "^(match|capture): |Exception" Logs/capture.log | sort -u; \

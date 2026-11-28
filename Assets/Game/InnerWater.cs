@@ -8,9 +8,10 @@ namespace SinkingShip.Game
     /// The water inside her, from the sim and nothing else (D7): each cell's at the world
     /// height the pose has for it (ShipPose.Levels), a flat sheet level with the world
     /// however she lies, cut to the cell's box — where the level stands between its floor
-    /// and its ceiling — and to her shell. Crude: one sheet a cell, seen from above only; no
-    /// first water running across a floor (WaterFronts), no pour through an opening, and a
-    /// cell full to its ceiling shows nothing of its own.
+    /// and its ceiling — and to her shell, in one of two paints: shallow where the cell holds
+    /// less than Shallow of it at its deepest, and deep. One sheet a cell, seen from above
+    /// only; no first water running across a floor (WaterFronts), no pour through an opening,
+    /// and a cell full to its ceiling shows nothing of its own.
     /// </summary>
     public sealed class InnerWater
     {
@@ -20,11 +21,17 @@ namespace SinkingShip.Game
         /// <summary>How far inside her shell a sheet stops.</summary>
         public const double Inset = 0.03;
 
+        /// <summary>A cell with no more water than this over the lowest of its floor is in the shallow paint.</summary>
+        public const double Shallow = 0.4;
+
+        /// <summary>The paints of the sheets: one material each, in this order.</summary>
+        public const int Paints = 2;
+
         public readonly Mesh Mesh = new Mesh { name = "inner water" };
 
         private readonly ShipStructure _structure;
         private readonly CellMap _cells;
-        private readonly MeshBuilder _builder = new MeshBuilder(1);
+        private readonly MeshBuilder _builder = new MeshBuilder(Paints);
 
         public InnerWater(ShipStructure structure)
         {
@@ -62,6 +69,12 @@ namespace SinkingShip.Game
             double ceiling = box.End.Y;
             int strips = Math.Max(1, (int)Math.Ceiling(box.Size.X / Step));
             bool joined = false;
+
+            // How deep the cell is at its deepest: over the corner of its floor that lies lowest.
+            double lowest = Math.Min(
+                Math.Min(Height(up, box.Position.X, floor, box.Position.Z), Height(up, box.End.X, floor, box.Position.Z)),
+                Math.Min(Height(up, box.Position.X, floor, box.End.Z), Height(up, box.End.X, floor, box.End.Z)));
+            int paint = level - lowest < Shallow ? 0 : 1;
             Vector3 beforePort = Vector3.zero;
             Vector3 beforeStarboard = Vector3.zero;
             for (int strip = 0; strip <= strips; strip++)
@@ -114,13 +127,19 @@ namespace SinkingShip.Game
                 Vector3 nowStarboard = Axes.Point(bow, rest + (slope * starboard), starboard);
                 if (joined)
                 {
-                    _builder.Quad(0, beforePort, beforeStarboard, nowStarboard, nowPort, up);
+                    _builder.Quad(paint, beforePort, beforeStarboard, nowStarboard, nowPort, up);
                 }
 
                 joined = true;
                 beforePort = nowPort;
                 beforeStarboard = nowStarboard;
             }
+        }
+
+        /// <summary>How high a point of hers — toward her bow, up, to starboard — stands over her origin along the world's up.</summary>
+        private static double Height(Vector3 up, double bow, double height, double starboard)
+        {
+            return (up.z * bow) + (up.y * height) + (up.x * starboard);
         }
     }
 }
