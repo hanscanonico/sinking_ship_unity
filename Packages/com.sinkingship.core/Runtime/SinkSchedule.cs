@@ -530,7 +530,7 @@ namespace SinkingShip.Core
         /// sinking: where a tool jumps to a moment of the sinking (MatchJump), and by which a
         /// page of the timeline is due at a client (TimelineStream).
         /// </summary>
-        public int PhysicsTick(double seconds)
+        public virtual int PhysicsTick(double seconds)
         {
             return _timeline != null ? TickOf(seconds) : -1;
         }
@@ -1190,7 +1190,7 @@ namespace SinkingShip.Core
         /// those that start open or were left open, and the gash's — a door the ship shuts,
         /// while the pose has it open. Empty without a physical sinking.
         /// </summary>
-        public List<ShipOpening> Passages()
+        public virtual List<ShipOpening> Passages()
         {
             return _passages;
         }
@@ -1215,7 +1215,7 @@ namespace SinkingShip.Core
         }
 
         /// <summary>The bake, or null without a physical sinking.</summary>
-        public SinkTimeline? Timeline()
+        public virtual SinkTimeline? Timeline()
         {
             return _timeline;
         }
