@@ -73,6 +73,9 @@ namespace SinkingShip.Game
             public ShipOpening Door = null!;
             public MeshRenderer Drawn = null!;
             public MeshRenderer Twin = null!;
+
+            /// <summary>Whether it is drawn as the door's model (DoorFittings.Slide), not as a slab scaled to what of it shows.</summary>
+            public bool Modelled;
         }
 
         private sealed class Funnel
@@ -144,11 +147,15 @@ namespace SinkingShip.Game
             {
                 if (door.ShutsAtHit)
                 {
-                    MeshRenderer drawn = Made("Door " + door.Name, view.Ship!, leafMesh, paints, MatchView.Indoors);
+                    // Its model where the kit has one, else a plain slab.
+                    bool modelled = view.Kit != null && view.Kit.Has(DoorFittings.Sliding);
+                    MeshRenderer drawn = modelled
+                        ? Fittings.Loose(view.Kit!, DoorFittings.Sliding, view.Ship!, "Door " + door.Name).GetComponentInChildren<MeshRenderer>()
+                        : Made("Door " + door.Name, view.Ship!, leafMesh, paints, MatchView.Indoors);
                     drawn.enabled = false;
-                    MeshRenderer twin = Twin(drawn, excluder);
+                    MeshRenderer twin = modelled ? drawn.transform.GetChild(0).GetComponent<MeshRenderer>() : Twin(drawn, excluder);
                     twin.enabled = false;
-                    _leaves.Add(new Leaf { Door = door, Drawn = drawn, Twin = twin });
+                    _leaves.Add(new Leaf { Door = door, Drawn = drawn, Twin = twin, Modelled = modelled });
                 }
             }
 
@@ -232,8 +239,16 @@ namespace SinkingShip.Game
                 Aabb box = DoorLeaves.Leaf(leaf.Door, shut, LeafThickness);
                 Transform placed = leaf.Drawn.transform;
                 Vector3 size = Axes.Point(box.Size);
-                placed.SetLocalPositionAndRotation(Axes.Point(box.GetCenter()), Quaternion.identity);
-                placed.localScale = new Vector3(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z));
+                if (leaf.Modelled)
+                {
+                    DoorFittings.Slide(placed, leaf.Door, shut);
+                }
+                else
+                {
+                    placed.SetLocalPositionAndRotation(Axes.Point(box.GetCenter()), Quaternion.identity);
+                    placed.localScale = new Vector3(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z));
+                }
+
                 bool inside = _cells != null && _cells.CellAt(box.GetCenter()) != CellMap.None;
                 leaf.Drawn.renderingLayerMask = inside ? MatchView.Indoors : MatchView.OpenAir;
                 leaf.Twin.enabled = inside;

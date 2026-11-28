@@ -22,6 +22,7 @@ All fetched 2026-11-28, as the 2K (or 1K) JPG maps `diff`, `nor_gl` and `arm`.
 | `worn_steel` | [metal_plate_02](https://polyhaven.com/a/metal_plate_02) | Rob Tuytel | CC0 | 2048 | Sides, bulkheads and deckheads of holds, stores and tanks |
 | `hold_planks` | [weathered_brown_planks](https://polyhaven.com/a/weathered_brown_planks) | Dimitrios Savva, Rico Cilliers | CC0 | 2048 | Floors of holds and stores, stair treads, crates |
 | `chequer_plate` | [metal_plate](https://polyhaven.com/a/metal_plate) | Rob Tuytel | CC0 | 1024 | Floors of the engine room and stokehold, 0.5 m to a tile |
+| `joinery` | [rosewood_veneer1](https://polyhaven.com/a/rosewood_veneer1) | Jenelle van Heerden | CC0 | 2048 | The joinery of the rooms people live in: cabin doors and their casings, the treads, risers and stringers of their stairs, 2.4 m to a tile, its figure running up a door |
 | `macro` | [rusty_metal_sheet](https://polyhaven.com/a/rusty_metal_sheet) (roughness only) | Amal Kumar | CC0 | 512, blurred to slow blotches, as a detail map | Laid 13.7 m to a tile over the large surfaces, so a deck does not repeat every tile |
 | `waterline_rust` | [rusty_metal_04](https://polyhaven.com/a/rusty_metal_04) (diffuse only) | Amal Kumar | CC0 | 1024, with an alpha that keeps its rust to patches in a band | The decal along her waterline |
 
@@ -38,3 +39,18 @@ the slopes of twelve sine waves that tile, worked out by `tools/fetch_textures.p
 - 2K maps; 4K only for one of the two or three largest surfaces and only where it shows.
 - A new set is a line in `tools/fetch_textures.py` and a row here, in the PR that adds it.
 - Models are made in Blender, the `.blend` beside its export, and are recorded here too.
+
+## Models
+
+Made for this game in Blender 4.5 by the scripts of `tools/models/`, with no asset library,
+no generator and no store asset behind them; nothing here has a licence but the project's
+own. Each is `Assets/Art/Models/NAME/NAME.fbx`, exported by `tools/export_model.py` from
+`Assets/Art/Models/NAME/Source~/NAME.blend`, and carries no texture of its own: a part is
+drawn in a material of the game's (`Finish`), the scanned sets above among them.
+
+| Model | Parts | Made | Placed by |
+| --- | --- | --- | --- |
+| `lamps` | `bulkhead_light` (a caged well-glass fitting), `deckhead_light` (an opal globe in a brass gallery) | 2026-11-28 | `LampPlaces`, `LampFittings`: one to each room |
+| `doors` | `steel_leaf`, `steel_hinge`, `steel_frame_corner`, `steel_frame_bar`, `steel_sill` (a weathertight door and its frame), `wt_leaf` (a watertight door's sliding leaf), `wood_leaf`, `wood_frame_bar`, `wood_frame_block`, `wood_lining`, `wood_sill`, `wood_transom` (a panelled cabin door and its casing) | 2026-11-28 | `DoorFittings`: every doorway of her walls; `StructureView` slides the watertight leaf |
+| `stairs` | `stair_tread`, `stair_plate_tread`, `stair_riser`, `stair_stringer`, `stair_stanchion`, `stair_rail` | 2026-11-28 | `StairFittings`: every ramp, to its rise, run and width |
+| `ports` | `porthole_outer`, `porthole_inner`, `window_frame` | 2026-11-28 | `PortFittings`: every porthole and window of her structure |

@@ -14,8 +14,10 @@ namespace SinkingShip.Game
     /// lumens and colour, a globe's width — so what it shines on has no pin of a highlight —
     /// and a shadow, for the lamps near the eye; one further off than ShadowReach casts none,
     /// and one further than Reach is not lit at all. A lamp lights what is inside her and
-    /// nothing in the open air. Each has its globe, a small sphere that glows as bright as
-    /// the lamp is.
+    /// nothing in the open air. Each hangs in its fitting where her layout has something to
+    /// hang it from (LampPlaces) — the fitting's model set down by the Fittings given, and
+    /// what glows of it, the globe or the bulb, as bright as the lamp is —; with no Fittings
+    /// it is a small sphere that glows.
     /// </summary>
     public sealed class ShipLamps
     {
@@ -39,13 +41,15 @@ namespace SinkingShip.Game
         private static readonly int EmissiveColor = Shader.PropertyToID("_EmissiveColor");
 
         private readonly List<Light> _lamps = new List<Light>();
-        private readonly List<Renderer> _globes = new List<Renderer>();
+        private readonly List<Renderer?> _globes = new List<Renderer?>();
+        private readonly List<float> _widths = new List<float>();
         private readonly List<Vec3> _places = new List<Vec3>();
         private readonly MaterialPropertyBlock _glow = new MaterialPropertyBlock();
 
-        public ShipLamps(ShipLayout layout, Transform ship, Material globe, Material excluder)
+        public ShipLamps(ShipLayout layout, Transform ship, Material globe, Material excluder, Fittings? fittings = null)
         {
             Mesh sphere = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
+            CellMap? cells = layout.Structure != null ? new CellMap(layout.Structure) : null;
             foreach (ShipRoom room in layout.Rooms)
             {
                 if (room.CrawlSpace)
@@ -55,6 +59,13 @@ namespace SinkingShip.Game
 
                 Vec2 middle = room.Area.GetCenter();
                 Vec3 place = new Vec3(middle.X, room.FloorHeight + Height, middle.Y);
+                LampPlaces.Hung hung = default;
+                if (fittings != null)
+                {
+                    hung = LampPlaces.Of(layout, room, cells);
+                    place = hung.Light;
+                }
+
                 GameObject made = new GameObject("Lamp · " + room.Name);
                 made.transform.SetParent(ship, false);
                 made.transform.localPosition = Axes.Point(place);
@@ -74,7 +85,15 @@ namespace SinkingShip.Game
                 data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
                 _lamps.Add(lamp);
                 _places.Add(place);
+                if (fittings != null)
+                {
+                    // Its fitting, and what glows of it: as wide as the model's globe or bulb.
+                    _globes.Add(LampFittings.Hang(fittings, hung, made.transform));
+                    _widths.Add((float)hung.Radius * 2f);
+                    continue;
+                }
 
+                _widths.Add(Globe);
                 GameObject drawn = new GameObject("Globe", typeof(MeshFilter), typeof(MeshRenderer));
                 drawn.transform.SetParent(made.transform, false);
                 drawn.transform.localScale = Vector3.one * Globe;
@@ -112,10 +131,10 @@ namespace SinkingShip.Game
                 // candelas over the disc it shows, in nits.
                 float nits = lit == ShipPower.Power.Dark
                     ? 0f
-                    : lumens / (4f * Mathf.PI) / (Mathf.PI * Globe * Globe * 0.25f);
+                    : lumens / (4f * Mathf.PI) / (Mathf.PI * _widths[index] * _widths[index] * 0.25f);
                 Color colour = lit == ShipPower.Power.Emergency ? Emergency : Mathf.CorrelatedColorTemperatureToRGB(Kelvin);
                 _glow.SetColor(EmissiveColor, colour * nits);
-                _globes[index].SetPropertyBlock(_glow);
+                _globes[index]?.SetPropertyBlock(_glow);
             }
         }
     }

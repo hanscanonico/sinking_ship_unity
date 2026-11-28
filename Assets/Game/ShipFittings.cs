@@ -1,0 +1,17 @@
+namespace SinkingShip.Game
+{
+    /// <summary>
+    /// Everything a layout of hers is dressed with that never moves, but her lamps (ShipLamps
+    /// hangs those as it makes them): each family set down from the layout the Fittings were
+    /// made for — the whole ship's, or a piece's.
+    /// </summary>
+    public static class ShipFittings
+    {
+        public static void Dress(Fittings fittings)
+        {
+            DoorFittings.Dress(fittings);
+            StairFittings.Dress(fittings);
+            PortFittings.Dress(fittings);
+        }
+    }
+}

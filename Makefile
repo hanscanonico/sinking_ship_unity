@@ -10,7 +10,7 @@ UNITY_PROJECT = $$(cygpath -w . 2>/dev/null || pwd)
 PLAYER := Build/Windows/SinkingShip.exe
 CAPTURES ?= $(HERE)/captures
 
-.PHONY: scene test-unity build capture need-unity textures
+.PHONY: scene test-unity build capture need-unity textures models
 .PHONY: match test test-quick test-long test-bots test-matches test-brains test-stairs test-walks test-slow format format-check check verify import export-data export-fixtures goldens
 
 # One match, headless, as the Godot game's `make match` transcript, every seat a bot of the
@@ -98,6 +98,14 @@ need-unity:
 # Needs Pillow; PYTHON= the interpreter, SETS= to pack only some.
 textures:
 	$(or $(PYTHON),python3) tools/fetch_textures.py $(SETS) && echo "textures: PASS"
+
+# The models she is dressed with: each Assets/Art/Models/NAME/Source~/NAME.blend written out
+# again as the NAME.fbx beside it, the one way every export is made (tools/export_model.py).
+# BLENDER= the Blender 4.5 to run; MODELS="lamps doors" for some. An .fbx carries the time it
+# was written, so one re-exported unchanged still differs: commit only what was remodelled.
+models:
+	@test -n "$(BLENDER)" || { echo "models: set BLENDER to a Blender 4.5"; exit 1; }
+	@for source in $(if $(MODELS),$(foreach model,$(MODELS),Assets/Art/Models/$(model)/Source~/$(model).blend),Assets/Art/Models/*/Source~/*.blend); do 		"$(BLENDER)" -b "$$source" --python tools/export_model.py 2>&1 | grep -E "^export: |Error" || { echo "models: FAIL ($$source)"; exit 1; }; 	done; echo "models: PASS"
 
 # The match scene, its paints and its sky, written from Assets/Game/Editor/SceneAuthoring.cs.
 scene: need-unity

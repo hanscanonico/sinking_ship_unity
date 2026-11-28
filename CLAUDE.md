@@ -89,8 +89,11 @@ below): the steamer, or any ship of `Data/ships`, drawn from her data under a ph
 based sky and the HDRP ocean, a match of the sim's played in it in first person — you at
 seat 0, a bot at every other, each a capsule. Her generated meshes are painted in scanned
 CC0 materials at real size (`Assets/Art/Textures`, `Assets/Art/SOURCES.md`) and lit in
-HDRP's high-fidelity tier without ray tracing (Realistic look, below); no model yet —
-every form is still a box, a cylinder or her lofted shell —, no HUD, no sound. Not drawn
+HDRP's high-fidelity tier without ray tracing (Realistic look, below), and dressed with
+the first models (`Assets/Art/Models`, Architecture below): a lamp fitting to each room,
+her doors and their frames, her stairs, her portholes and deckhouse windows. Everything
+else is still a box, a cylinder or her lofted shell — a body is a capsule —, and there is
+no HUD and no sound. Not drawn
 yet: her lifebuoys and bonuses, a door leaf, a fallen funnel, a collapsed deck, the first
 water running over a floor, and the pieces of a hull that has parted (she is drawn whole,
 as her first piece lies).
@@ -124,7 +127,8 @@ make check                               # the engine-free rule over Packages/co
 make format                              # dotnet format over the sim and its tests; format-check only verifies
 make import UNITY="/path/to/Unity"       # import this checkout in batch mode and compile every assembly; ends on "import: PASS"
 make textures PYTHON=python              # fetch the CC0 sets of Assets/Art/SOURCES.md from Poly Haven and pack them for HDRP into Assets/Art/Textures (tools/fetch_textures.py; needs Pillow; SETS="deck_planks …" for some)
-make scene UNITY="/path/to/Unity"        # rewrite Assets/Scenes/Match.unity, its paints and its volume profiles from Assets/Game/Editor/SceneAuthoring.cs; ends on "scene: PASS"
+make models BLENDER="/path/to/blender"   # write every Assets/Art/Models/NAME/Source~/NAME.blend out again as its NAME.fbx (tools/export_model.py; Blender 4.5; MODELS="lamps doors" for some); ends on "models: PASS"
+make scene UNITY="/path/to/Unity"        # rewrite Assets/Scenes/Match.unity, its paints, its model kit and its volume profiles from Assets/Game/Editor/SceneAuthoring.cs; ends on "scene: PASS"
 make test-unity UNITY="/path/to/Unity"   # the edit-mode tests under the editor's Mono: the golden match, the maths table and the data's numbers against the goldens of every platform; ends on "test-unity: PASS"
 make build UNITY="/path/to/Unity"        # a Windows player in Build/Windows (Mono), Data copied into its StreamingAssets; ends on "build: PASS"
 make capture                             # that player shoots itself into captures/ at a few moments of a match, with captures.txt (SEED=, SHIP=, LATE=seconds, FAST=1, W= H= the window, CAPTURES=folder); ends on "capture: PASS"
@@ -309,6 +313,24 @@ transcripts (who goes out, when, where), not on hashes.
   waterline. The water inside her is `InnerWater`'s: each cell's at the level the pose
   has, from the sim and nothing else. As the eye goes into a cell the `Indoors` volume's
   weight comes up (`MatchView`): indoors' exposure and white balance, over the open air's.
+- **A model dresses a form her data declares, and is placed by code from that data**
+  (`Fittings`). `ModelKit` (an asset `make scene` writes) holds every mesh of every
+  `Assets/Art/Models/NAME/NAME.fbx`, each named `PART.FINISH`, and one material to each
+  `Finish` — her own paints where a finish is one of them. A part is set down at a place
+  in her ship space by the axes it was modelled along (`Fittings.Stand`), scaled along
+  them where the data's size is not the model's — a tread drawn out to its stair's width,
+  a frame laid from short pieces to its doorway's height — and laid out on its paint again
+  from where its corners come to lie, so nothing is stretched; everything that never moves
+  is gathered into a few meshes at load, sorted indoors or out and copied into the sea's
+  excluder as her body's faces are. One family to a file, each taking the `ShipLayout` it
+  dresses from the `Fittings` it is given and hanging under the node it is given — the
+  whole ship's or a piece's: `LampPlaces` and `LampFittings` (a lamp under its deckhead or
+  on a wall, as `ShipLamps` makes it), `DoorFittings` (a doorway is a gap between two
+  walls with a wall over it; steel to the weather and the working spaces, wood between
+  rooms people live in, the watertight ones' leaves `StructureView`'s to slide),
+  `StairFittings` (a stair to each ramp's rise, run and width), `PortFittings` (her
+  structure's portholes and windows: fittings on a wall, no hole cut). A model is never
+  read for the match, and nothing is placed where her data has nothing to carry it.
 - **The scene is code**: `Assets/Game/Editor/SceneAuthoring.cs` writes `Match.unity`, the
   paints in `Assets/Art/Materials/` — each a line: which scanned set, how many metres to a
   tile, what tint —, the volume profiles `MatchSky` and `MatchIndoors`, the camera's frame
@@ -336,8 +358,22 @@ transcripts (who goes out, when, where), not on hashes.
 - Texture budget: 2K maps, 4K only for the two or three largest surfaces if it shows; the
   whole of `Assets/Art/Textures` under about 250 MB of LFS (it is 35 MB). Texel density is
   real: a set is laid as wide as its scan was.
-- **Models are made in Blender**, the `.blend` the source and its export (`.fbx` or
-  `.glb`) beside it, dressing forms the ship data declares. None is in yet.
+- **Models are made in Blender** (4.5; its files open in 5.x), in the live Blender through
+  the Blender MCP and judged there with `look` before they are exported: no generator, no
+  asset library, no store asset. A model is `Assets/Art/Models/NAME/`: `Source~/NAME.blend`,
+  the source — in a folder Unity does not look into, since Unity imports a `.blend` it
+  sees by starting a Blender —, and `NAME.fbx` beside it, the only thing the game imports,
+  written by `tools/export_model.py` and never by hand (`make models` writes every one
+  again). The scripts that built the first of them are kept in `tools/models/` (`kit.py`
+  is what they share): exec one in Blender to rebuild its file, then export. A model's
+  file is its parts: a part is an Empty — its pivot, where the game places it: a leaf's
+  hinge pin, a lamp's mounting face — and under it a mesh to each finish, named
+  `PART.FINISH`; metres, Z up, a part on a wall standing out of it toward -Y. The export
+  leaves no scale and no turn on a node: a point (x, y, z) of a part in Blender is
+  (x, z, y) in the mesh the game reads (`FittingsTests` holds it to that). Every part is
+  modelled to the size most of her data has and fitted to the rest at placement, so a
+  model's dimensions are in its script and in the `…Fittings` class that places it, both.
+  `Assets/Art/SOURCES.md` lists the models; a model carries no texture of its own.
 - **Rendering is HDRP's high-fidelity tier without hardware ray tracing** (the owner's
   main machine is Apple silicon, where HDRP has none): screen-space global illumination
   and reflections, contact shadows, high-quality shadow filtering, volumetric clouds and
