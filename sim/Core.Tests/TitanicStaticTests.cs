@@ -17,9 +17,7 @@ namespace SinkingShip.Core.Tests
     /// waterline Wilding's flooding plans were drawn at ("The intended load waterline of the
     /// ship"); her watertight compartment is every cell between two of her bulkheads under
     /// their tops, her double bottom left intact.
-    /// Her sisters are read as their structures alone (TestData.FixtureStructure), and that
-    /// the fleet never lists them is asked of the Data folder, as Fleet.names() would: Fleet
-    /// is not ported.
+    /// Her sisters are read as their structures alone (TestData.FixtureStructure).
     /// </summary>
     public class TitanicStaticTests
     {

@@ -14,12 +14,8 @@ namespace SinkingShip.Core.Tests
     /// that cell from one behind it; and the doors that jam and the portholes left open drawn
     /// at their rates. Each seed's first draw, as a match draws it before the must-sink rule
     /// (MustSinkTests) has its say.
-    /// What waits: of test_hit_is_pure_in_ship_scenario_and_seed the matches' hits and the
-    /// schedules struck by nothing (MatchSim, SinkSchedule); of
-    /// test_shallow_bite_opens_the_wing_not_the_lower_hold and
-    /// test_a_gash_along_each_old_void_opens_a_place_people_can_be what asks her layout
-    /// whether an opening opens a place (ShipLayout.opens_place); and
-    /// test_the_transcript_tells_the_hit_first (MatchTranscript, SinkSchedule).
+    /// What waits: of test_hit_is_pure_in_ship_scenario_and_seed the matches' hits
+    /// (MatchSim); and test_the_transcript_tells_the_hit_first (MatchTranscript).
     /// The drawn values are also held to what Godot 4.7.1 drew
     /// (tools/godot_goldens/ship_structure.gd).
     /// </summary>
@@ -44,12 +40,14 @@ namespace SinkingShip.Core.Tests
         private const string Scenario = "steamer_open_sea";
 
         private ShipStructure _structure = null!;
+        private ShipLayout _layout = null!;
         private SinkScenario _sinking = null!;
 
         [OneTimeSetUp]
         public void BeforeAll()
         {
             _structure = TestData.Structure("steamer");
+            _layout = TestData.Layout("steamer");
             _sinking = TestData.Scenario(Scenario);
         }
 
@@ -65,6 +63,23 @@ namespace SinkingShip.Core.Tests
             }
 
             Assert.That(seen.Count, Is.EqualTo(4), "every seed strikes her somewhere of its own");
+
+            // Without a hit in the scenario, or a ship to strike, nothing is struck.
+            ShipLayout layout = _layout;
+            SinkScenario unstruck = TestData.FixtureScenario("steamer");
+            foreach (SinkSchedule schedule in new[]
+            {
+                new SinkSchedule(
+                    unstruck, layout.Freeboard, SeedStreams.Derive(Seed, "sink"), layout.Structure, null, null, TestData.Root),
+                new SinkSchedule(
+                    TestData.Scenario("steamer_open_sea"), layout.Freeboard, SeedStreams.Derive(Seed, "sink"), null, null, null,
+                    TestData.Root),
+            })
+            {
+                Assert.That(schedule.Hit(), Is.Null);
+                Assert.That(schedule.Damage(), Is.Null);
+                Assert.That(schedule.HitTick(), Is.EqualTo(-1));
+            }
         }
 
         [Test]
@@ -252,10 +267,10 @@ namespace SinkingShip.Core.Tests
         {
             // Low along her hold the wing is a wedge between her shell and the hold's wall, too
             // narrow for a body under its passage (#148): a bite no deeper than it opens the wing
-            // alone; a deeper one holes the lower hold behind it too. (That the wing's hole opens
-            // nowhere anyone can be, and the lower hold's a place, is her layout's to say.)
+            // alone, and nowhere anyone can be; a deeper one holes the lower hold behind it too.
             HitDamage shallow = Mapped(Hit(1, 6.0, 10.0, 0.3, 0.3));
             Assert.That(Opened(shallow), Is.EqualTo(new[] { "hold_wing_s" }));
+            Assert.That(_layout.OpensPlace(shallow.Openings[0]), Is.False, "under the wing's passage");
             HitDamage deep = Mapped(Hit(1, 6.0, 10.0, 0.3, 1.5));
             Assert.That(Opened(deep), Is.EqualTo(new[] { "hold_bilge", "hold_wing_s" }), "through the wing");
 
@@ -263,14 +278,15 @@ namespace SinkingShip.Core.Tests
             // sea.
             Assert.That(deep.Openings[0].Joins[1], Is.EqualTo("hold_wing_s"), "the lower hold holed into the wing");
             Assert.That(deep.Openings[1].Joins[1], Is.EqualTo(ShipOpening.Sea), "the wing holed to the sea");
+            Assert.That(_layout.OpensPlace(deep.Openings[0]), Is.True, "the lower hold is a place");
         }
 
         [Test]
-        public void AGashAlongEachOldVoidOpensIt()
+        public void AGashAlongEachOldVoidOpensAPlacePeopleCanBe()
         {
             // Every cell of hers that was a void is a place a body can be (#148): a gash along
-            // each, where gashes run, opens it. (That the hole is into a room of it, over its
-            // floor, is her layout's to say.)
+            // each, where gashes run, opens a room in it — over its floor — for someone there to
+            // see the sea come in. The wing's passage stands under her main deck, high in it.
             KeyValuePair<string, IcebergHit>[] gashes =
             {
                 new KeyValuePair<string, IcebergHit>("aft_peak", Hit(1, -17.0, -14.0, 1.6, 0.5)),
@@ -296,6 +312,10 @@ namespace SinkingShip.Core.Tests
                 }
 
                 Assert.That(into, Is.Not.Null, "the gash opens the " + gash.Key);
+                if (into != null)
+                {
+                    Assert.That(_layout.OpensPlace(into), Is.True, "into a place people can be in the " + gash.Key);
+                }
             }
         }
 
