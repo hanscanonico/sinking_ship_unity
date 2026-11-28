@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: ModelKit
   m_EditorClassIdentifier: SinkingShip.Game::SinkingShip.Game.ModelKit
   meshes:
+  - {fileID: 2933517155773861347, guid: afa0e25780d21a44ca945f0ea50a1664, type: 3}
+  - {fileID: 2626412930962820438, guid: afa0e25780d21a44ca945f0ea50a1664, type: 3}
   - {fileID: -2636859264158030265, guid: 1bbee7c6ca6fb5f4a940cd5d680f4b34, type: 3}
   - {fileID: 8376513942542008299, guid: 1bbee7c6ca6fb5f4a940cd5d680f4b34, type: 3}
   - {fileID: -1982278112928987326, guid: 1bbee7c6ca6fb5f4a940cd5d680f4b34, type: 3}

@@ -59,6 +59,7 @@ drawn in a material of the game's (`Finish`), the scanned sets above among them.
 | `boats` | `stowed_boat` (a double-ended lifeboat on two chocks under its canvas cover), `boat_davit` (a round-bar davit with its block and fall) | 2026-11-28 | `BoatFittings`: every boat her blockers stow at a boat station |
 | `propeller` | `propeller` (a four-bladed bronze screw on its boss) | 2026-11-29 | `SternGear`: under her stern, fitted to her run and scaled to her draft |
 | `vents` | `cowl_vent` (a trunk bent over into a flared cowl, white without and dark within), `mushroom_vent` | 2026-11-28 | `VentFittings`: every short, narrow cylinder of her blockers, scaled to its trunk and height |
+| `anchors` | `stowed_anchor` (a stockless bower anchor housed in its hawse) | 2026-11-29 | `HullGear`: either side of her bow, under her sheer, scaled to her draft |
 
 ## People
 

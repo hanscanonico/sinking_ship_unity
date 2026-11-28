@@ -332,6 +332,12 @@ namespace SinkingShip.Game
                     Vec3 feet = new Vec3(hub.X - off, hub.Y - 1.6, off);
                     placed.Add(new Shot("75_her_stern_gear", false, feet, Yaw(hub - feet), 0.0));
                 }
+
+                HullSection last = layout.Structure.Sections[layout.Structure.Sections.Count - 1];
+                double bow = last.X - (last.Length * 0.5);
+                Vec3 ahead = new Vec3(bow + 14.0, layout.Structure.WaterlineY + 3.0, 16.0);
+                Vec3 hawse = new Vec3(bow, layout.Structure.WaterlineY + 3.0, 0.0);
+                placed.Add(new Shot("76_her_bow", false, ahead, Yaw(hawse - ahead), 2.0));
             }
 
             return placed;
