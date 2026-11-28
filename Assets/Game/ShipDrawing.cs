@@ -61,7 +61,8 @@ namespace SinkingShip.Game
         /// does not light; and excluder, a copy of the indoor ones, which the sea is not drawn
         /// over. A ship with no structure has no cells, and is all open. What is drawn apart —
         /// a deck that collapses, a funnel — is left out (StructureView draws it), and her
-        /// stairs too where their models are drawn for them (StairFittings).
+        /// stairs and her boats too where their models are drawn for them (StairFittings,
+        /// BoatFittings).
         /// </summary>
         public static void Body(
             ShipLayout layout,
@@ -69,7 +70,8 @@ namespace SinkingShip.Game
             MeshBuilder indoor,
             MeshBuilder excluder,
             DrawnApart? apart = null,
-            bool stairs = true)
+            bool stairs = true,
+            bool boats = false)
         {
             MeshBuilder mesh = open;
             HullShape? shape = null;
@@ -102,7 +104,7 @@ namespace SinkingShip.Game
 
             foreach (ShipBlocker blocker in layout.Blockers)
             {
-                if (apart == null || !apart.Blockers.Contains(blocker))
+                if ((apart == null || !apart.Blockers.Contains(blocker)) && !(boats && BoatFittings.IsBoat(layout, blocker)))
                 {
                     Blocker(mesh, blocker);
                 }

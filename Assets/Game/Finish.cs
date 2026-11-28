@@ -35,5 +35,8 @@ namespace SinkingShip.Game
 
         /// <summary>Chequer plate: an engine room ladder's treads.</summary>
         Plate,
+
+        /// <summary>Weathered canvas and manila: a boat's cover, a davit's fall.</summary>
+        Canvas,
     }
 }

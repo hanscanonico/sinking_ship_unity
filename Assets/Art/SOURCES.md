@@ -25,6 +25,7 @@ All fetched 2026-11-28, as the 2K (or 1K) JPG maps `diff`, `nor_gl` and `arm`.
 | `joinery` | [rosewood_veneer1](https://polyhaven.com/a/rosewood_veneer1) | Jenelle van Heerden | CC0 | 2048 | The joinery of the rooms people live in: cabin doors and their casings, the treads, risers and stringers of their stairs, 2.4 m to a tile, its figure running up a door |
 | `macro` | [rusty_metal_sheet](https://polyhaven.com/a/rusty_metal_sheet) (roughness only) | Amal Kumar | CC0 | 512, blurred to slow blotches, as a detail map | Laid 13.7 m to a tile over the large surfaces, so a deck does not repeat every tile |
 | `waterline_rust` | [rusty_metal_04](https://polyhaven.com/a/rusty_metal_04) (diffuse only) | Amal Kumar | CC0 | 1024, with an alpha that keeps its rust to patches in a band | The decal along her waterline |
+| `canvas` | [rough_linen](https://polyhaven.com/a/rough_linen) | colormass, Rico Cilliers | CC0 | 1024, base colour as luminance | Her boats' covers and the falls of their davits, under a weathered canvas tint, 1 m to a tile |
 
 ## Not a scan
 
@@ -55,6 +56,7 @@ drawn in a material of the game's (`Finish`), the scanned sets above among them.
 | `stairs` | `stair_tread`, `stair_plate_tread`, `stair_riser`, `stair_stringer`, `stair_stanchion`, `stair_rail` | 2026-11-28 | `StairFittings`: every ramp, to its rise, run and width |
 | `ports` | `porthole_outer`, `porthole_inner`, `window_frame` | 2026-11-28 | `PortFittings`: every porthole and window of her structure |
 | `masts` | `mast_crosstree` (trestle trees, crosstrees, straps, braces and band), `masthead_light` (the steaming light on its shelf), `mast_cleat` | 2026-11-28 | `MastFittings`: every mast of hers, scaled across to its radius |
+| `boats` | `stowed_boat` (a double-ended lifeboat on two chocks under its canvas cover), `boat_davit` (a round-bar davit with its block and fall) | 2026-11-28 | `BoatFittings`: every boat her blockers stow at a boat station |
 
 ## People
 
