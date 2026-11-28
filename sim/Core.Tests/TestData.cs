@@ -128,14 +128,22 @@ namespace SinkingShip.Core.Tests
             return SinkingLoaders.ReadSinkScenario(Fixture(file), file, new DataFiles(FixtureRoot));
         }
 
-        /// <summary>
-        /// The structure of a test-only ship (tests/fixtures/ships/NAME.tres), loaded anew:
-        /// the fixtures hold her structure alone until ShipLayout is ported.
-        /// </summary>
+        /// <summary>The fleet of the Data folder, its test-only ships the fixtures' (tests/fixtures/ships).</summary>
+        public static Fleet Fleet() => new Fleet(Root, Path.Combine(FixtureRoot, "ships"));
+
+        /// <summary>A test-only ship's layout (tests/fixtures/ships/NAME.tres), whole and loaded anew.</summary>
+        public static ShipLayout FixtureLayout(string name)
+        {
+            string file = "ships/" + name + ".json";
+            ShipLayout layout = ShipLoaders.ReadShipLayout(Fixture(file), file, new PropKinds(Root));
+            layout.ResourceName = name;
+            return layout;
+        }
+
+        /// <summary>The structure of a test-only ship (tests/fixtures/ships/NAME.tres), loaded anew.</summary>
         public static ShipStructure FixtureStructure(string name)
         {
-            string file = "ships/" + name + ".structure.json";
-            return SinkingLoaders.ReadShipStructure(Fixture(file), file);
+            return FixtureLayout(name).Structure!;
         }
 
         /// <summary>A pinned seed by its name (tests/fixtures/pinned_seeds.tres, PinnedSeeds.seed_named).</summary>
@@ -154,28 +162,26 @@ namespace SinkingShip.Core.Tests
         }
 
         /// <summary>
-        /// The rooms of a ship called a name, each its floor's area and height, read straight
-        /// off her exported layout: all a sinking test asks of her rooms until ShipRoom and
-        /// ShipLayout are ported.
+        /// A ship's layout, whole and loaded anew, her props handed the kinds of the Data
+        /// folder: the Godot tests' load("res://data/ships/NAME.tres").
         /// </summary>
-        public static List<KeyValuePair<Rect2, double>> RoomFloors(string ship, string roomName)
+        public static ShipLayout Layout(string name)
         {
-            List<KeyValuePair<Rect2, double>> found = new List<KeyValuePair<Rect2, double>>();
-            JsonValue? rooms = Ship(ship).Field("rooms");
-            Assert.That(rooms, Is.Not.Null, ship);
-            for (int index = 0; index < rooms!.Items.Count; index++)
-            {
-                DataReader reader = new DataReader(rooms.Items[index], "ShipRoom", "ships/" + ship + ".json.rooms[" + index + "]");
-                if (reader.ReadString("name") == roomName)
-                {
-                    found.Add(new KeyValuePair<Rect2, double>(reader.ReadRect2("area"), reader.ReadDouble("floor_height")));
-                }
-            }
-
-            return found;
+            ShipLayout layout = ShipLoaders.ReadShipLayout(Ship(name), "ships/" + name + ".json", new PropKinds(Root));
+            layout.ResourceName = name;
+            return layout;
         }
 
-        /// <summary>A ship's layout as it was exported; her layout's own loader comes with ShipLayout.</summary>
+        /// <summary>The brawl's rules as the Data folder has them, loaded anew.</summary>
+        public static BrawlRules Rules() => BrawlRules.LoadDefault(Root);
+
+        /// <summary>The spatial indexes' cells as the Data folder has them (IndexRules.load_default).</summary>
+        public static IndexRules Grid() => IndexRules.LoadDefault(Root);
+
+        /// <summary>A ship's Surfaces over a layout, on the Data folder's grid: Surfaces.new(layout).</summary>
+        public static Surfaces Surfaces(ShipLayout layout) => new Surfaces(layout, Grid());
+
+        /// <summary>A ship's layout as it was exported, unread (Layout loads it).</summary>
         public static JsonValue Ship(string name) => File("ships/" + name + ".json");
 
         /// <summary>
@@ -291,6 +297,377 @@ namespace SinkingShip.Core.Tests
         private static readonly Dictionary<long, MustSink.Choice> MatchHits = new Dictionary<long, MustSink.Choice>();
 
         private static Vec3 AsFloats(Vec3 value) => new Vec3((float)value.X, (float)value.Y, (float)value.Z);
+
+        /// <summary>A number a Godot vector holds, as GDScript's %s writes it: the 32-bit float's own text.</summary>
+        public static string Text(double held)
+        {
+            float single = (float)held;
+            if (float.IsNaN(single))
+            {
+                return "nan";
+            }
+
+            if (float.IsInfinity(single))
+            {
+                return single > 0.0f ? "inf" : "-inf";
+            }
+
+            string text = single.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            return text.IndexOf('.') < 0 && text.IndexOf('E') < 0 ? text + ".0" : text;
+        }
+
+        /// <summary>A vector as GDScript's %s writes a Vector2.</summary>
+        public static string Text(Vec2 value) => "(" + Text(value.X) + ", " + Text(value.Y) + ")";
+
+        /// <summary>A vector as GDScript's %s writes a Vector3.</summary>
+        public static string Text(Vec3 value) => "(" + Text(value.X) + ", " + Text(value.Y) + ", " + Text(value.Z) + ")";
+
+        /// <summary>A rectangle as GDScript's %s writes a Rect2.</summary>
+        public static string Text(Rect2 value) => "[P: " + Text(value.Position) + ", S: " + Text(value.Size) + "]";
+
+        /// <summary>A number to two decimals: GDScript's %.2f.</summary>
+        public static string Hundredths(double value) =>
+            value.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>SimFixtures.platform_named: the index of a layout's platform by its name.</summary>
+        public static int PlatformNamed(ShipLayout layout, string platformName)
+        {
+            for (int index = 0; index < layout.Platforms.Count; index++)
+            {
+                if (layout.Platforms[index].Name == platformName)
+                {
+                    return index;
+                }
+            }
+
+            return Core.Surfaces.None;
+        }
+
+        /// <summary>SimFixtures.crate: a crate as the steamer carries them, its underside at a point.</summary>
+        public static ShipProp Crate(Vec3 at)
+        {
+            ShipProp first;
+            lock (Parsed)
+            {
+                crate ??= Layout("steamer").Props[0];
+                first = crate;
+            }
+
+            ShipProp made = new ShipProp();
+            made.Kinds = first.Kinds;
+            made.Kind = first.Kind;
+            made.Railing = first.Railing;
+            made.FacingDeg = first.FacingDeg;
+            made.Radius = first.Radius;
+            made.Height = first.Height;
+            made.Mass = first.Mass;
+            made.GripAngleDeg = first.GripAngleDeg;
+            made.Friction = first.Friction;
+            made.Pos = at;
+            return made;
+        }
+
+        /// <summary>The steamer's first prop as loaded, never handed out: what Crate copies.</summary>
+        private static ShipProp? crate;
+
+        /// <summary>
+        /// SimFixtures.lifebuoy: a lifebuoy (#273) at a point — its underside on the deck, or,
+        /// hung on a railing span, the point of the span it hangs from at its deck's height —
+        /// of its kind's size, as the ships carry them.
+        /// </summary>
+        public static ShipProp Lifebuoy(Vec3 at, int railing = -1)
+        {
+            PropKinds kinds = new PropKinds(Root);
+            PropKind kind = kinds.Named("lifebuoy")!;
+            ShipProp made = new ShipProp();
+            made.Kinds = kinds;
+            made.Kind = "lifebuoy";
+            made.Railing = railing;
+            made.Pos = at;
+            made.Radius = kind.Radius;
+            made.Height = kind.Height;
+            made.Mass = 2.5;
+            made.GripAngleDeg = 20.0;
+            made.Friction = 3.0;
+            return made;
+        }
+
+        /// <summary>SimFixtures.crated: a layout — the flat deck, when none is given — carrying some crates and no other.</summary>
+        public static ShipLayout Crated(List<ShipProp> crates, ShipLayout? layout = null)
+        {
+            ShipLayout loaded = layout ?? Layout("flat_deck");
+            loaded.Props = crates;
+            return loaded;
+        }
+
+        /// <summary>
+        /// A layout's props as a match starts with them, each at its place and one on a railing
+        /// hung: the Godot game's PropState.from_layout, which comes with the match's state,
+        /// stood in for here until it does.
+        /// </summary>
+        public static List<PropState> PropStates(ShipLayout layout)
+        {
+            List<PropState> props = new List<PropState>();
+            for (int index = 0; index < layout.Props.Count; index++)
+            {
+                PropState crate = new PropState(index);
+                crate.Pos = layout.Props[index].Pos;
+                if (layout.Props[index].Railing != -1)
+                {
+                    crate.Body = PropState.PropBody.Hung;
+                }
+
+                props.Add(crate);
+            }
+
+            return props;
+        }
+
+        /// <summary>SimFixtures.open_deck: the flat deck with its railings taken away, every side an open drop to the sea.</summary>
+        public static ShipLayout OpenDeck()
+        {
+            ShipLayout layout = Layout("flat_deck");
+            layout.Railings = new List<ShipRailing>();
+            return layout;
+        }
+
+        /// <summary>SimFixtures.scenario: a scenario from rows of at, sink, trim_deg, heel_deg.</summary>
+        public static SinkScenario ScenarioOf(double[][] rows, double startsAt = 0.0)
+        {
+            SinkScenario made = new SinkScenario();
+            made.StartsAt = startsAt;
+            List<SinkKeyframe> keyframes = new List<SinkKeyframe>();
+            foreach (double[] row in rows)
+            {
+                SinkKeyframe keyframe = new SinkKeyframe();
+                keyframe.At = row[0];
+                keyframe.Sink = row[1];
+                keyframe.TrimDeg = row[2];
+                keyframe.HeelDeg = row[3];
+                keyframes.Add(keyframe);
+            }
+
+            made.Keyframes = keyframes;
+            return made;
+        }
+
+        /// <summary>SimFixtures.calm: a ship that never moves.</summary>
+        public static SinkScenario Calm()
+        {
+            return ScenarioOf(new[] { new[] { 0.0, 0.0, 0.0, 0.0 } });
+        }
+
+        /// <summary>
+        /// SimFixtures.lurch: a lurch at some seconds swinging the heel by so many degrees and
+        /// back over a duration, telegraphed a warning ahead, unjittered.
+        /// </summary>
+        public static SinkEvent Lurch(double at, double heelDeg, double duration = 3.0, double warning = 1.0)
+        {
+            SinkEvent made = new SinkEvent();
+            made.Kind = SinkEvent.EventKind.Lurch;
+            made.At = at;
+            made.HeelDeg = heelDeg;
+            made.Duration = duration;
+            made.Warning = warning;
+            return made;
+        }
+
+        /// <summary>
+        /// SimFixtures.collapse: the platforms called a name collapsing at some seconds,
+        /// telegraphed a warning ahead, unjittered.
+        /// </summary>
+        public static SinkEvent Collapse(double at, string platform, double warning = 3.0)
+        {
+            SinkEvent made = new SinkEvent();
+            made.Kind = SinkEvent.EventKind.Collapse;
+            made.At = at;
+            made.Platform = platform;
+            made.Warning = warning;
+            return made;
+        }
+
+        /// <summary>SimFixtures.with_events: a scenario with some events.</summary>
+        public static SinkScenario WithEvents(SinkScenario scenario, List<SinkEvent> events)
+        {
+            scenario.Events = events;
+            return scenario;
+        }
+
+        /// <summary>
+        /// SimFixtures.surface_points: a point at every corner of every surface of a layout —
+        /// platforms, the ends of ramps, blocker tops — at its height there.
+        /// </summary>
+        public static List<Vec3> SurfacePoints(ShipLayout layout)
+        {
+            List<Vec3> points = new List<Vec3>();
+            List<Rect2> feet = new List<Rect2>();
+            List<double> heights = new List<double>();
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                feet.Add(platform.Area);
+                heights.Add(platform.Height);
+            }
+
+            foreach (ShipBlocker blocker in layout.Blockers)
+            {
+                Vec2 reach = new Vec2(blocker.Radius, blocker.Radius).Held();
+                Vec2 box = (blocker.Centre - reach).Held();
+                feet.Add(blocker.Shape == ShipBlocker.BlockerShape.Box ? blocker.Area : new Rect2(box, reach * 2.0));
+                heights.Add(blocker.Top);
+            }
+
+            for (int index = 0; index < feet.Count; index++)
+            {
+                Rect2 area = feet[index];
+                foreach (Vec2 corner in new[]
+                {
+                    area.Position,
+                    area.End,
+                    new Vec2(area.Position.X, area.End.Y),
+                    new Vec2(area.End.X, area.Position.Y),
+                })
+                {
+                    points.Add(new Vec3(corner.X, heights[index], corner.Y).Held());
+                }
+            }
+
+            foreach (ShipRamp ramp in layout.Ramps)
+            {
+                for (int end = 0; end < 2; end++)
+                {
+                    foreach (Vec2 corner in ramp.EndEdge(end))
+                    {
+                        points.Add(new Vec3(corner.X, ramp.EndPoint(end).Y, corner.Y).Held());
+                    }
+                }
+            }
+
+            return points;
+        }
+
+        /// <summary>SimFixtures.name_of: the name of a layout's platform by its surface, or "" for a ramp, a blocker top or nothing.</summary>
+        public static string NameOf(ShipLayout layout, int surface)
+        {
+            if (surface < 0 || surface >= layout.Platforms.Count)
+            {
+                return "";
+            }
+
+            return layout.Platforms[surface].Name;
+        }
+
+        /// <summary>
+        /// The schedule a match of a seed makes of a layout and a sinking — calm, when none is
+        /// given — as SinkSchedule.for_match does: its sink stream the seed's, her structure
+        /// the layout's, her funnels' falls placed on her decks. What a Godot test reads as
+        /// SimFixtures.sim(seats, sinking, layout).schedule without stepping the match.
+        /// A choice already made stands in for the must-sink rule's own.
+        /// </summary>
+        public static SinkSchedule MatchSchedule(
+            ShipLayout layout, SinkScenario? sinking = null, long seed = 1, MustSink.Choice? chosen = null)
+        {
+            SinkSchedule schedule = new SinkSchedule(
+                sinking ?? Calm(), layout.Freeboard, SeedStreams.Derive(seed, "sink"), layout.Structure, null, chosen, Root);
+            schedule.PlaceFalls(layout, Rules().RailingHeight, Grid());
+            return schedule;
+        }
+
+        /// <summary>
+        /// The weak hull's (steamer_weak) match hit on a pinned seed in her open sea, as the
+        /// must-sink rule chooses it: worked out once for every suite that reads it.
+        /// </summary>
+        public static MustSink.Choice WeakChoice(string seedName)
+        {
+            lock (WeakChoices)
+            {
+                if (!WeakChoices.TryGetValue(seedName, out MustSink.Choice? choice))
+                {
+                    choice = MustSink.Choose(
+                        FixtureStructure("steamer_weak"),
+                        Scenario("steamer_open_sea"),
+                        SeedStreams.Derive(PinnedSeed(seedName), "sink"),
+                        Sea());
+                    WeakChoices.Add(seedName, choice);
+                }
+
+                return choice;
+            }
+        }
+
+        private static readonly Dictionary<string, MustSink.Choice> WeakChoices = new Dictionary<string, MustSink.Choice>();
+
+        /// <summary>
+        /// SimFixtures.breaking's schedule: the weak hull's match on her pinned breaks_in_two
+        /// seed, which parts her in two, as a MatchConfig of her (MatchConfig.from_rules on
+        /// steamer_weak) has its schedule — over a layout of hers, her sinking baked once.
+        /// </summary>
+        public static SinkSchedule BreakingSchedule(ShipLayout layout)
+        {
+            return MatchSchedule(
+                layout, Fleet().Scenario("steamer_weak")!, PinnedSeed("breaks_in_two"), WeakChoice("breaks_in_two"));
+        }
+
+        /// <summary>SimFixtures.after_parting: the tick some seconds after a schedule's hull first parts.</summary>
+        public static int AfterParting(SinkSchedule schedule, double seconds)
+        {
+            foreach (SinkTimeline.Event happened in schedule.Timeline()!.Events)
+            {
+                if (happened.Kind == SinkTimeline.EventKind.Parted)
+                {
+                    return schedule.PhysicsTick(happened.Seconds) + Ticks.FromSeconds(seconds);
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>The pose such a match starts in: SimFixtures.sim(seats, sinking, layout).pose().</summary>
+        public static ShipPose MatchPose(ShipLayout layout, SinkScenario? sinking = null)
+        {
+            return MatchSchedule(layout, sinking).PoseAt(0);
+        }
+
+        /// <summary>
+        /// A layout's Surfaces as a match makes them and honours them at a pose: every prop
+        /// stood where it starts, no railing broken (MatchSim.create's surfaces).
+        /// </summary>
+        public static Surfaces MatchSurfaces(ShipLayout layout, ShipPose pose)
+        {
+            Surfaces surfaces = Surfaces(layout);
+            surfaces.Honour(pose, new List<int>(), PropStates(layout));
+            return surfaces;
+        }
+
+        /// <summary>
+        /// SimFixtures.copy_of: a pose of the test's own holding a pose's values, for a test to
+        /// change: the schedule's poses are shared and nobody changes them. Its doors,
+        /// failures, falls and collapses are its own lists; a piece's pose is the one it was handed.
+        /// </summary>
+        public static ShipPose CopyOf(ShipPose pose)
+        {
+            ShipPose made = new ShipPose(pose.Sink, pose.TrimDeg, pose.HeelDeg, pose.Transform);
+            made.Levels = pose.Levels;
+            made.Pockets = pose.Pockets;
+            made.Cells = pose.Cells;
+            pose.ShareFronts(made);
+            made.Lit = pose.Lit;
+            made.DoorsShut = new Dictionary<string, double>(pose.DoorsShut);
+            made.Opened = new Dictionary<string, int>(pose.Opened);
+            made.Falls = new List<FunnelFall>(pose.Falls);
+            made.Felled = new List<FunnelFall>(pose.Felled);
+            made.Collapsed = new List<string>(pose.Collapsed);
+            made.Collapsing = new List<string>(pose.Collapsing);
+            made.BrokenRailings = new List<int>(pose.BrokenRailings);
+            made.LurchWarning = pose.LurchWarning;
+            made.Lurch = pose.Lurch;
+            foreach (ShipPose piece in pose.Pieces)
+            {
+                made.Pieces.Add(ReferenceEquals(piece, pose) ? made : piece);
+            }
+
+            made.Standing = pose.Standing;
+            return made;
+        }
 
         /// <summary>A sinking scenario's hit bands, loaded anew.</summary>
         public static HitBands Bands(string scenario)

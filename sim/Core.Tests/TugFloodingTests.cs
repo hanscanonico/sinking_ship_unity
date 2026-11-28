@@ -15,8 +15,6 @@ namespace SinkingShip.Core.Tests
     /// the first three baked alone and again with its holes' area × 0.9 and × 1.1 to the same
     /// outcome, so they sit far from every threshold and a Mac and Linux agree (R21).
     /// Outcomes are labels and bands, never exact times.
-    /// Her wheelhouse's floor is read off her exported rooms (TestData.RoomFloors) until
-    /// ShipRoom and ShipLayout are ported.
     /// </summary>
     public class TugFloodingTests
     {
@@ -137,16 +135,21 @@ namespace SinkingShip.Core.Tests
         private static double ClearOfSea(SinkTimeline timeline, int frame, string roomName)
         {
             double lowest = double.PositiveInfinity;
-            foreach (KeyValuePair<Rect2, double> room in TestData.RoomFloors("tug", roomName))
+            foreach (ShipRoom room in TestData.Layout("tug").Rooms)
             {
-                Rect2 area = room.Key;
+                if (room.Name != roomName)
+                {
+                    continue;
+                }
+
+                Rect2 area = room.Area;
                 Vec2[] corners =
                 {
                     area.Position, area.End, new Vec2(area.Position.X, area.End.Y), new Vec2(area.End.X, area.Position.Y),
                 };
                 foreach (Vec2 corner in corners)
                 {
-                    Vec3 point = new Vec3(corner.X, room.Value, corner.Y);
+                    Vec3 point = new Vec3(corner.X, room.FloorHeight, corner.Y);
                     lowest = Math.Min(lowest, Flooding.UpHeight(timeline, frame, point));
                 }
             }

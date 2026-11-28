@@ -57,44 +57,34 @@ namespace SinkingShip.Core.Tests
         [TestCaseSource(nameof(Ships))]
         public void AShipLoadsPartForPart(string name, int[] parts, int[] structured)
         {
-            // Her layout's own fields, her rooms and her props wait for the slices that port
-            // ShipLayout, ShipRoom and ShipProp: skipped here by name, so a field the export
-            // gains still fails this test.
-            DataReader reader = new DataReader(TestData.Ship(name), "ShipLayout", "ships/" + name + ".json");
-            foreach (string later in new[]
+            // Whole: ReadShipLayout refuses a field it does not read (DataReader.End), so a field
+            // the export gains fails this test.
+            ShipLayout layout = TestData.Layout(name);
+            Assert.That(
+                new[]
+                {
+                    layout.Platforms.Count, layout.Ramps.Count, layout.Blockers.Count, layout.Railings.Count,
+                    layout.Ladders.Count, layout.BonusSpots.Count,
+                },
+                Is.EqualTo(parts));
+            foreach (ShipRailing railing in layout.Railings)
             {
-                "freeboard", "deck_thickness", "spawns", "min_seats", "max_seats", "props", "rooms", "dressed",
-                "white_above",
-            })
-            {
-                reader.Skip(later);
+                Assert.That(railing.Platform, Is.InRange(0, layout.Platforms.Count - 1));
             }
 
-            List<ShipPlatform> platforms = reader.ReadObjects("platforms", ShipLoaders.ReadShipPlatform);
-            List<ShipRamp> ramps = reader.ReadObjects("ramps", ShipLoaders.ReadShipRamp);
-            List<ShipBlocker> blockers = reader.ReadObjects("blockers", ShipLoaders.ReadShipBlocker);
-            List<ShipRailing> railings = reader.ReadObjects("railings", ShipLoaders.ReadShipRailing);
-            List<ShipLadder> ladders = reader.ReadObjects("ladders", ShipLoaders.ReadShipLadder);
-            List<ShipBonusSpot> spots = reader.ReadObjects("bonus_spots", ShipLoaders.ReadShipBonusSpot);
-            JsonValue? exported = reader.ReadObject("structure");
-            reader.End();
-
-            Assert.That(
-                new[] { platforms.Count, ramps.Count, blockers.Count, railings.Count, ladders.Count, spots.Count },
-                Is.EqualTo(parts));
-            foreach (ShipRailing railing in railings)
+            foreach (ShipProp prop in layout.Props)
             {
-                Assert.That(railing.Platform, Is.InRange(0, platforms.Count - 1));
+                Assert.That(prop.PropKind(), Is.Not.Null, name + ": a prop of the kind " + prop.Kind);
             }
 
             if (structured.Length == 0)
             {
-                Assert.That(exported, Is.Null, "a ship with no structure");
+                Assert.That(layout.Structure, Is.Null, "a ship with no structure");
                 return;
             }
 
-            Assert.That(exported, Is.Not.Null);
-            ShipStructure structure = SinkingLoaders.ReadShipStructure(exported!, reader.At("structure"));
+            Assert.That(layout.Structure, Is.Not.Null);
+            ShipStructure structure = layout.Structure!;
             Assert.That(
                 new[]
                 {

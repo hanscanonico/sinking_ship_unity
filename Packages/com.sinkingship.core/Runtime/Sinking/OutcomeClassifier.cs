@@ -241,25 +241,14 @@ namespace SinkingShip.Core.Sinking
         }
 
         /// <summary>
-        /// Her trim and heel at a kept state, in degrees (LeansOf): her aftmost piece's once
-        /// she has broken (SinkTimeline.LeafOf).
+        /// Her trim and heel at a kept state, in degrees (SinkSchedule.LeansOf): her aftmost
+        /// piece's once she has broken (SinkTimeline.LeafOf).
         /// </summary>
         public static double[] LeansAt(SinkTimeline timeline, int frame)
         {
-            return LeansOf(timeline.RotationOf(frame, timeline.LeafOf(0)));
-        }
-
-        /// <summary>
-        /// Her trim and heel in degrees — positive bow down and starboard down — in a rotation,
-        /// row-major: the one reading of a physics attitude's leans, for a pose and for every
-        /// label read off a timeline. In the Godot game this is SinkSchedule.leans_of, given a
-        /// Basis whose columns are the rotation's (and which keeps them as 32-bit floats; the
-        /// sim reads the rotation's own numbers); it moves there when SinkSchedule is ported.
-        /// </summary>
-        public static double[] LeansOf(double[] r)
-        {
-            double trim = SimMath.Atan2(-r[3], r[0]) * 180.0 / SimMath.Pi;
-            return new[] { trim, SimMath.Atan2(r[7], r[8]) * 180.0 / SimMath.Pi };
+            double[] r = timeline.RotationOf(frame, timeline.LeafOf(0));
+            Basis turn = new Basis(new Vec3(r[0], r[1], r[2]), new Vec3(r[3], r[4], r[5]), new Vec3(r[6], r[7], r[8]));
+            return SinkSchedule.LeansOf(turn);
         }
     }
 }

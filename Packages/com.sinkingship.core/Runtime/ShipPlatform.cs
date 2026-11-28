@@ -69,5 +69,11 @@ namespace SinkingShip.Core
 
             return false;
         }
+
+        /// <summary>A platform as this one is, its own: what a piece of her cuts (Pieces.Cut).</summary>
+        public ShipPlatform Copy()
+        {
+            return (ShipPlatform)MemberwiseClone();
+        }
     }
 }

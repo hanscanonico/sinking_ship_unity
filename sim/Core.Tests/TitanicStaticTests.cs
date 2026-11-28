@@ -17,9 +17,7 @@ namespace SinkingShip.Core.Tests
     /// waterline Wilding's flooding plans were drawn at ("The intended load waterline of the
     /// ship"); her watertight compartment is every cell between two of her bulkheads under
     /// their tops, her double bottom left intact.
-    /// Her sisters are read as their structures alone (TestData.FixtureStructure), and that
-    /// the fleet never lists them is asked of the Data folder, as Fleet.names() would: Fleet
-    /// is not ported.
+    /// Her sisters are read as their structures alone (TestData.FixtureStructure).
     /// </summary>
     public class TitanicStaticTests
     {
@@ -335,10 +333,7 @@ namespace SinkingShip.Core.Tests
                 Assert.That(bulkheads, Is.EqualTo(sister == "titanic_britannic" ? 16 : 15), sister + "'s bulkheads");
                 Assert.That(raised, Is.EqualTo(5), sister + ": five carried over C deck");
                 Assert.That(skin, Is.GreaterThan(0), sister + ": an inner skin");
-                Assert.That(
-                    File.Exists(Path.Combine(TestData.Root, "ships", sister + ".json")),
-                    Is.False,
-                    "the fleet never lists " + sister);
+                Assert.That(TestData.Fleet().Names(), Has.No.Member(sister), "the fleet never lists " + sister);
             }
         }
 

@@ -62,6 +62,26 @@ namespace SinkingShip.Core
         /// <summary>The runtime's, as Sin and Cos are: an angle read off a rotation, for a label or a pose.</summary>
         public static double Atan2(double y, double x) => Math.Atan2(y, x);
 
+        /// <summary>The runtime's, as Sin and Cos are.</summary>
+        public static double Tan(double angle) => Math.Tan(angle);
+
+        /// <summary>The runtime's, as Sin and Cos are: Godot's asin holds its argument within -1…1 first.</summary>
+        public static double Asin(double value) => value < -1.0 ? -Pi / 2.0 : (value > 1.0 ? Pi / 2.0 : Math.Asin(value));
+
+        /// <summary>The runtime's, as Sin and Cos are: a cube root of a flow, a share to a power.</summary>
+        public static double Pow(double value, double power) => Math.Pow(value, power);
+
+        /// <summary>Godot's deg_to_rad and rad_to_deg.</summary>
+        public static double DegToRad(double degrees) => degrees * (Pi / 180.0);
+
+        public static double RadToDeg(double radians) => radians * (180.0 / Pi);
+
+        /// <summary>Godot's signf: 1, -1 or 0.</summary>
+        public static double Sign(double value) => value > 0.0 ? 1.0 : (value < 0.0 ? -1.0 : 0.0);
+
+        /// <summary>Godot's is_zero_approx: nearer nothing than a hundred-thousandth.</summary>
+        public static bool IsZeroApprox(double value) => Math.Abs(value) < Epsilon;
+
         /// <summary>Two to a whole power, exact.</summary>
         public static double PowerOfTwo(int exponent)
         {

@@ -42,8 +42,7 @@ export-data:
 	@test -n "$(GODOT)" || { echo "export-data: set GODOT to the Godot 4 engine the game in GODOT_REPO runs on"; exit 1; }
 	"$(GODOT)" --headless --path "$(GODOT_REPO)" -s "$(HERE)/tools/export_godot_data.gd" -- res://data "$(HERE)/Data"
 
-# The Godot tests' fixtures the ported tests read: every one but the weak steamer, and of
-# the Titanic's sisters their structures alone (their layouts wait for ShipLayout).
+# The Godot tests' fixtures the ported tests read, the test-only ships whole (Fleet).
 export-fixtures:
 	@test -n "$(GODOT)" || { echo "export-fixtures: set GODOT to the Godot 4 engine the game in GODOT_REPO runs on"; exit 1; }
-	"$(GODOT)" --headless --path "$(GODOT_REPO)" -s "$(HERE)/tools/export_godot_data.gd" -- res://tests/fixtures "$(HERE)/sim/Core.Tests/Fixtures" skip=ships/steamer_weak.tres part=ships:structure
+	"$(GODOT)" --headless --path "$(GODOT_REPO)" -s "$(HERE)/tools/export_godot_data.gd" -- res://tests/fixtures "$(HERE)/sim/Core.Tests/Fixtures"
