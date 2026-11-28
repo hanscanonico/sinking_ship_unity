@@ -13,7 +13,7 @@ namespace SinkingShip.Game.Editor
     /// Assets/Art/Materials, the sky's volume profile in Assets/Settings — from this code, so
     /// the scene is never laid out by hand and a change to it is a diff here. The match scene
     /// holds a sun in physical units, a sky and fog volume, the sea, the eyes, and the Match
-    /// object (MatchLoop, MatchView, CaptureRun); everything of the ship is made at run time
+    /// object (MatchLoop, MatchView, LooseView, CaptureRun); everything of the ship is made at run time
     /// from her data. It also turns the Water System and its exclusion on in every HDRP
     /// quality asset, and makes the scene the build's only one.
     /// </summary>
@@ -119,6 +119,18 @@ namespace SinkingShip.Game.Editor
             captureFields.FindProperty("loop").objectReferenceValue = loop;
             captureFields.FindProperty("view").objectReferenceValue = view;
             captureFields.ApplyModifiedPropertiesWithoutUndo();
+            LooseView loose = match.AddComponent<LooseView>();
+            SerializedObject looseFields = new SerializedObject(loose);
+            looseFields.FindProperty("loop").objectReferenceValue = loop;
+            looseFields.FindProperty("view").objectReferenceValue = view;
+            SerializedProperty ringFields = looseFields.FindProperty("ring");
+            ringFields.arraySize = 2;
+            ringFields.GetArrayElementAtIndex(0).objectReferenceValue =
+                Paint("Lifebuoy", new Color(0.86f, 0.85f, 0.80f), 0.35f);
+            ringFields.GetArrayElementAtIndex(1).objectReferenceValue =
+                Paint("LifebuoyBand", new Color(0.70f, 0.10f, 0.07f), 0.35f);
+            looseFields.FindProperty("glow").objectReferenceValue = Paint("Glow", Color.white, 0.5f);
+            looseFields.ApplyModifiedPropertiesWithoutUndo();
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath)!);
             EditorSceneManager.SaveScene(scene, ScenePath);
