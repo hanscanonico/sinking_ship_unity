@@ -4,7 +4,9 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using SinkingShip.Core;
 using SinkingShip.Core.Ai;
@@ -96,6 +98,53 @@ namespace SinkingShip.Tests
             }
 
             Assert.That(parted, Is.Empty, "the sim's maths under this runtime against the table");
+        }
+
+        /// <summary>
+        /// Every number written in Data/, read as the sim's JSON reader reads one, against
+        /// what .NET read (sim/Core.Tests/DataNumbersTests wrote data_numbers.txt and works
+        /// the table this way): a file a line, its numbers' bits hashed.
+        /// </summary>
+        [Test]
+        public void EveryNumberOfTheDataIsReadAsDotNetReadsIt()
+        {
+            string dataRoot = Path.Combine(Path.GetFullPath(Path.Combine(UnityEngine.Application.dataPath, "..")), "Data");
+            Regex number = new Regex(@"-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?", RegexOptions.CultureInvariant);
+            List<string> files = new List<string>();
+            foreach (string path in Directory.GetFiles(dataRoot, "*.json", SearchOption.AllDirectories))
+            {
+                files.Add(path.Substring(dataRoot.Length).Replace('\\', '/').TrimStart('/'));
+            }
+
+            files.Sort(StringComparer.Ordinal);
+            List<string> told = new List<string>();
+            using (SHA256 hashing = SHA256.Create())
+            {
+                foreach (string file in files)
+                {
+                    MatchCollection numbers = number.Matches(File.ReadAllText(Path.Combine(dataRoot, file), Encoding.UTF8));
+                    byte[] bits = new byte[numbers.Count * 8];
+                    for (int i = 0; i < numbers.Count; i++)
+                    {
+                        long read = BitConverter.DoubleToInt64Bits(
+                            double.Parse(numbers[i].Value, NumberStyles.Float, CultureInfo.InvariantCulture));
+                        for (int part = 0; part < 8; part++)
+                        {
+                            bits[(i * 8) + part] = (byte)(read >> (8 * part));
+                        }
+                    }
+
+                    StringBuilder line = new StringBuilder(file + " " + numbers.Count.ToString(CultureInfo.InvariantCulture) + " ");
+                    foreach (byte part in hashing.ComputeHash(bits))
+                    {
+                        line.Append(part.ToString("x2", CultureInfo.InvariantCulture));
+                    }
+
+                    told.Add(line.ToString());
+                }
+            }
+
+            Assert.That(told, Is.EqualTo(Lines(File.ReadAllText(Golden("data_numbers"), Encoding.UTF8))), "the data's numbers under this runtime");
         }
 
         /// <summary>
