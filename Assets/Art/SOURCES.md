@@ -54,6 +54,7 @@ drawn in a material of the game's (`Finish`), the scanned sets above among them.
 | `doors` | `steel_leaf`, `steel_hinge`, `steel_frame_corner`, `steel_frame_bar`, `steel_sill` (a weathertight door and its frame), `wt_leaf` (a watertight door's sliding leaf), `wood_leaf`, `wood_frame_bar`, `wood_frame_block`, `wood_lining`, `wood_sill`, `wood_transom` (a panelled cabin door and its casing) | 2026-11-28 | `DoorFittings`: every doorway of her walls; `StructureView` slides the watertight leaf |
 | `stairs` | `stair_tread`, `stair_plate_tread`, `stair_riser`, `stair_stringer`, `stair_stanchion`, `stair_rail` | 2026-11-28 | `StairFittings`: every ramp, to its rise, run and width |
 | `ports` | `porthole_outer`, `porthole_inner`, `window_frame` | 2026-11-28 | `PortFittings`: every porthole and window of her structure |
+| `masts` | `mast_crosstree` (trestle trees, crosstrees, straps, braces and band), `masthead_light` (the steaming light on its shelf), `mast_cleat` | 2026-11-28 | `MastFittings`: every mast of hers, scaled across to its radius |
 
 ## People
 
