@@ -457,6 +457,81 @@ namespace SinkingShip.Core.Tests
             return ScenarioOf(new[] { new[] { 0.0, 0.0, 0.0, 0.0 } });
         }
 
+        /// <summary>SimFixtures.name_of: the name of a layout's platform by its surface, or "" for a ramp, a blocker top or nothing.</summary>
+        public static string NameOf(ShipLayout layout, int surface)
+        {
+            if (surface < 0 || surface >= layout.Platforms.Count)
+            {
+                return "";
+            }
+
+            return layout.Platforms[surface].Name;
+        }
+
+        /// <summary>
+        /// The schedule a match of a seed makes of a layout and a sinking — calm, when none is
+        /// given — as SinkSchedule.for_match does: its sink stream the seed's, her structure
+        /// the layout's, her funnels' falls placed on her decks. What a Godot test reads as
+        /// SimFixtures.sim(seats, sinking, layout).schedule without stepping the match.
+        /// A choice already made stands in for the must-sink rule's own.
+        /// </summary>
+        public static SinkSchedule MatchSchedule(
+            ShipLayout layout, SinkScenario? sinking = null, long seed = 1, MustSink.Choice? chosen = null)
+        {
+            SinkSchedule schedule = new SinkSchedule(
+                sinking ?? Calm(), layout.Freeboard, SeedStreams.Derive(seed, "sink"), layout.Structure, null, chosen, Root);
+            schedule.PlaceFalls(layout, Rules().RailingHeight, Grid());
+            return schedule;
+        }
+
+        /// <summary>The pose such a match starts in: SimFixtures.sim(seats, sinking, layout).pose().</summary>
+        public static ShipPose MatchPose(ShipLayout layout, SinkScenario? sinking = null)
+        {
+            return MatchSchedule(layout, sinking).PoseAt(0);
+        }
+
+        /// <summary>
+        /// A layout's Surfaces as a match makes them and honours them at a pose: every prop
+        /// stood where it starts, no railing broken (MatchSim.create's surfaces).
+        /// </summary>
+        public static Surfaces MatchSurfaces(ShipLayout layout, ShipPose pose)
+        {
+            Surfaces surfaces = Surfaces(layout);
+            surfaces.Honour(pose, new List<int>(), PropStates(layout));
+            return surfaces;
+        }
+
+        /// <summary>
+        /// SimFixtures.copy_of: a pose of the test's own holding a pose's values, for a test to
+        /// change: the schedule's poses are shared and nobody changes them. Its doors,
+        /// failures, falls and collapses are its own lists; a piece's pose is the one it was handed.
+        /// </summary>
+        public static ShipPose CopyOf(ShipPose pose)
+        {
+            ShipPose made = new ShipPose(pose.Sink, pose.TrimDeg, pose.HeelDeg, pose.Transform);
+            made.Levels = pose.Levels;
+            made.Pockets = pose.Pockets;
+            made.Cells = pose.Cells;
+            pose.ShareFronts(made);
+            made.Lit = pose.Lit;
+            made.DoorsShut = new Dictionary<string, double>(pose.DoorsShut);
+            made.Opened = new Dictionary<string, int>(pose.Opened);
+            made.Falls = new List<FunnelFall>(pose.Falls);
+            made.Felled = new List<FunnelFall>(pose.Felled);
+            made.Collapsed = new List<string>(pose.Collapsed);
+            made.Collapsing = new List<string>(pose.Collapsing);
+            made.BrokenRailings = new List<int>(pose.BrokenRailings);
+            made.LurchWarning = pose.LurchWarning;
+            made.Lurch = pose.Lurch;
+            foreach (ShipPose piece in pose.Pieces)
+            {
+                made.Pieces.Add(ReferenceEquals(piece, pose) ? made : piece);
+            }
+
+            made.Standing = pose.Standing;
+            return made;
+        }
+
         /// <summary>A sinking scenario's hit bands, loaded anew.</summary>
         public static HitBands Bands(string scenario)
         {

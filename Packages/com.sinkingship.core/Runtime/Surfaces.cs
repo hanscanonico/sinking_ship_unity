@@ -1100,7 +1100,9 @@ namespace SinkingShip.Core
             }
 
             Vec2 middle = area.GetCenter();
-            return pose.WetAt(lowest, lowestWorld, pose.CellAt(new Vec3(middle.X, height, middle.Y)));
+
+            // Held as Godot's Vector3 holds it: a floor at its cell's own floor lies in that cell, not the one under it.
+            return pose.WetAt(lowest, lowestWorld, pose.CellAt(new Vec3(middle.X, height, middle.Y).Held()));
         }
 
         /// <summary>How high the middle of a surface stands in the world under a pose.</summary>
@@ -1432,8 +1434,9 @@ namespace SinkingShip.Core
                         return Vec3.Inf;
                     }
 
+                    // Held as Godot's Vector3 holds it: moved off a railing, it stands clear of it, not a last digit in.
                     at = new Vec3(
-                        at.X + (contact.Normal.X * contact.Depth), at.Y, at.Z + (contact.Normal.Y * contact.Depth));
+                        at.X + (contact.Normal.X * contact.Depth), at.Y, at.Z + (contact.Normal.Y * contact.Depth)).Held();
                 }
             }
 
