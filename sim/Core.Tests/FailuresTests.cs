@@ -18,8 +18,6 @@ namespace SinkingShip.Core.Tests
     /// out, her emergency power first. Box barges broad and deep
     /// enough that their tanks' water barely moves the sea up them, with the attitude and air
     /// stages off where the heads are the point (§5b.3).
-    /// Left out: test_funnel_on_the_wheelhouse_collapses_its_roof waits for SinkSchedule and
-    /// ShipLayout.
     /// </summary>
     public class FailuresTests
     {
@@ -180,6 +178,68 @@ namespace SinkingShip.Core.Tests
             }
 
             Assert.That(falling.Warned, Is.LessThan(falling.Seconds - sea.FallWarning + 1e-6), "creaking first");
+        }
+
+        [Test]
+        public void FunnelOnTheWheelhouseCollapsesItsRoof()
+        {
+            // The same fall placed on her decks: the roof forward of the funnel, under its strip,
+            // is telegraphed from its creak and collapses on the tick it lands; a funnel standing
+            // aft of nothing in its way crushes nothing.
+            ShipLayout layout = new ShipLayout();
+            List<ShipPlatform> platforms = new List<ShipPlatform>
+            {
+                Platform("deck", new Rect2(-20.0, -5.0, 40.0, 10.0), 5.0),
+                Platform("roof", new Rect2(-2.0, -2.0, 4.0, 4.0), 7.5),
+            };
+            layout.Platforms = platforms;
+            Dictionary<double, List<string>> outcomes = new Dictionary<double, List<string>>();
+            foreach (double funnelX in new[] { -4.0, 4.0 })
+            {
+                ShipStructure structure = TrimmingBarge(funnelX, TrimLimit);
+                layout.Structure = structure;
+                SinkSchedule schedule = Schedule(structure, layout);
+                FunnelFall fall = schedule.PoseAt(1 << 30).Falls[0];
+                ShipPose landed = schedule.PoseAt(fall.LandsAt);
+                ShipPose before = schedule.PoseAt(fall.LandsAt - 1);
+                outcomes[funnelX] = new List<string>(landed.Collapsed);
+                if (funnelX < 0.0)
+                {
+                    Assert.That(before.Collapsing.Contains("roof"), Is.True, "the roof telegraphed as it falls");
+                    Assert.That(before.Collapsed.Contains("roof"), Is.False, "still standing a tick before");
+                }
+            }
+
+            Assert.That(outcomes[-4.0], Is.EqualTo(new List<string> { "roof" }), "the roof in its way collapses as it lands");
+            Assert.That(outcomes[4.0], Is.Empty, "nothing in its way, nothing collapses");
+        }
+
+        private static ShipPlatform Platform(string platformName, Rect2 area, double height)
+        {
+            ShipPlatform platform = new ShipPlatform();
+            platform.Name = platformName;
+            platform.Area = area;
+            platform.Height = height;
+            return platform;
+        }
+
+        /// <summary>
+        /// The schedule of a structure's sinking from no hit at all — holed as her data has
+        /// her — on a layout's decks.
+        /// </summary>
+        private static SinkSchedule Schedule(ShipStructure structure, ShipLayout layout)
+        {
+            SeaPhysics sea = Sea();
+            MustSink.Choice choice = new MustSink.Choice();
+            choice.Hit = new IcebergHit();
+            choice.Damage = new HitDamage();
+            choice.Timeline = SinkTimeline.Bake(new SinkStepper(structure, choice.Damage, sea), sea, 3600.0);
+            SinkScenario scenario = TestData.Scenario("steamer_open_sea");
+            SimRng stream = new SimRng();
+            stream.Seed = 1;
+            SinkSchedule schedule = new SinkSchedule(scenario, 3.0, stream, structure, sea, choice, TestData.Root);
+            schedule.PlaceFalls(layout, 1.0, TestData.Grid());
+            return schedule;
         }
 
         [Test]

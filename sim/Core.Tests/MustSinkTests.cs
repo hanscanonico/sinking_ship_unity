@@ -10,7 +10,6 @@ namespace SinkingShip.Core.Tests
     /// (§5b.1, Q18): the must-sink rule draws, quick-checks, bakes, draws again within its
     /// bounds and falls back on heavier hits and her sure hit — bakes alone, no match played
     /// (§5b.4). Explicit hits bypass it. On the steamer as the sim loads her.
-    /// Left out: test_explicit_hits_bypass_the_rule waits for SinkSchedule and ShipLayout.
     /// </summary>
     public class MustSinkTests
     {
@@ -224,6 +223,21 @@ namespace SinkingShip.Core.Tests
             SinkTimeline timeline = TestData.Bake(sure);
             Assert.That(timeline.IsGone(), Is.True, "she founders on her sure hit");
             Assert.That(timeline.GoneAt, Is.LessThanOrEqualTo(_scenario.BakeCap), "within the cap");
+        }
+
+        [Test]
+        public void ExplicitHitsBypassTheRule()
+        {
+            SinkScenario given = TestData.Scenario("steamer_open_sea");
+            given.ExplicitHit = Light();
+            ShipLayout layout = TestData.Layout("steamer");
+            SinkSchedule schedule = new SinkSchedule(
+                given, layout.Freeboard, SeedStreams.Derive(1, "sink"), _structure, null, null, TestData.Root);
+            Assert.That(schedule.Hit(), Is.SameAs(given.ExplicitHit), "struck as given");
+            Assert.That(schedule.Choice()!.Thrown, Is.EqualTo(0), "nothing drawn");
+            Assert.That(schedule.Choice()!.Bakes, Is.EqualTo(1), "baked once");
+            Assert.That(schedule.Timeline()!.End, Is.EqualTo(SinkTimeline.TimelineEnd.Afloat), "and she stays afloat");
+            Assert.That(schedule.GoneTick(), Is.EqualTo(-1), "never gone");
         }
 
         [Test]

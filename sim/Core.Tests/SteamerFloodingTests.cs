@@ -14,8 +14,6 @@ namespace SinkingShip.Core.Tests
     /// and again with its holes' area × 0.9 and × 1.1 to the same outcome, so the seeds sit
     /// far from every threshold and a Mac and Linux agree (R21). Outcomes are labels and
     /// bands, never exact times.
-    /// One thing waits: where funnel_on_the_bridge's funnel lands (FunnelFall, Surfaces,
-    /// ShipLayout) — that it falls, toward her bow, past its trim, is here.
     /// </summary>
     public class SteamerFloodingTests
     {
@@ -428,11 +426,12 @@ namespace SinkingShip.Core.Tests
         }
 
         [Test]
-        public void FunnelOnTheBridgeFallsForward()
+        public void FunnelOnTheBridgeFallsForwardOntoTheWheelhouseRoof()
         {
             // Down by the head past her funnel's stays' 15° of trim, it falls toward her bow —
             // onto the wheelhouse roof, the bridge, which collapses under it — before she goes.
-            // (Where it lands is FunnelFall's to say, over her layout: not ported yet.)
+            ShipLayout layout = TestData.Layout("steamer");
+            Surfaces surfaces = TestData.Surfaces(layout);
             ShipFitting funnel = null!;
             foreach (ShipFitting fitting in _structure.Fittings)
             {
@@ -458,6 +457,9 @@ namespace SinkingShip.Core.Tests
                 int frame = timeline.FrameAt(falling.Seconds);
                 Assert.That(
                     Trim(timeline, frame), Is.GreaterThanOrEqualTo(funnel.TrimLimitDeg - 0.1), what + ": past its trim");
+                FunnelFall fall = new FunnelFall(funnel, falling.Along, 0, 0, 1);
+                Assert.That(
+                    fall.LandsOn(layout, surfaces), Is.EqualTo(new List<string> { "bridge" }), what + ": onto the bridge");
             }
         }
 
