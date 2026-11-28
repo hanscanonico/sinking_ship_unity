@@ -12,9 +12,9 @@ never edit that repo from a session working here.
 
 ## Status
 
-The repo holds the Unity project as the HDRP blank template left it (Unity 6000.6.11f1,
-one `SampleScene`, the three HDRP quality assets in `Assets/Settings/`) and the first
-sim types with their tests: `Ticks`, `SimMath`, `SimRng`, `SeedStreams`, `InputFrame`; the
+The repo holds the Unity project (Unity 6000.6.11f1, HDRP, the three HDRP quality assets
+in `Assets/Settings/`), the first scene (below), and the sim
+with its tests: `Ticks`, `SimMath`, `SimRng`, `SeedStreams`, `InputFrame`; the
 maths kit (`Vec2`, `Vec3`, `Vec4`, `Rect2`, `Aabb`, `Basis`, `Quat`, `Transform3D`,
 `Geometry2D`); a ship's parts (`ShipPlatform`,
 `ShipRamp`, `ShipBlocker`, `ShipRailing`, `ShipLadder`, `ShipBonusSpot`) and, in `Sinking/`,
@@ -78,9 +78,20 @@ reads a resource written as a file of its own); a number Godot keeps in a 32-bit
 is loaded as that float.
 `sim/Core.Tests/Fixtures/` holds the Godot tests' fixtures the same way, the test-only
 ships whole.
-`docs/porting.md` is the rulebook for the port; read it before porting a file. Nothing below `## Bootstrap`
-exists until that list is done, and each item is struck from the list by the PR that does
-it. Do not describe a command in this file before it runs.
+And the first scene, `Assets/Scenes/Match.unity`, the build's only one, with the
+presentation layer that draws it, `Assets/Game/` (asmdef `SinkingShip.Game`; Architecture
+below): the steamer, or any ship of `Data/ships`, drawn from her data under a physically
+based sky and the HDRP ocean, a match of the sim's played in it in first person — you at
+seat 0, a bot at every other, each a capsule. A greybox in plain paint: no texture, no
+model, no HUD, no sound. Not drawn yet: her lifebuoys and bonuses, a door leaf, a fallen
+funnel, a collapsed deck, the first water running over a floor, and the pieces of a hull
+that has parted (she is drawn whole, as her first piece lies). The template's
+`SampleScene` is still in `Assets/Scenes/`, in no build: delete it.
+`Assets/Tests/EditMode` plays the golden match under the editor's Mono
+(`make test-unity`): on the Windows machine Mono gives .NET's transcript and digest. It
+also holds what is drawn to her data's box, and the axes to their handedness.
+`docs/porting.md` is the rulebook for the port; read it before porting a file. The
+bootstrap list at the end is done. Do not describe a command in this file before it runs.
 
 ## Commands
 
@@ -104,6 +115,10 @@ make goldens PYTHON=python               # write this machine's sim/Core.Tests/G
 make check                               # the engine-free rule over Packages/com.sinkingship.core (tools/check_engine_free.sh)
 make format                              # dotnet format over the sim and its tests; format-check only verifies
 make import UNITY="/path/to/Unity"       # import this checkout in batch mode and compile every assembly; ends on "import: PASS"
+make scene UNITY="/path/to/Unity"        # rewrite Assets/Scenes/Match.unity, its paints and its sky from Assets/Game/Editor/SceneAuthoring.cs; ends on "scene: PASS"
+make test-unity UNITY="/path/to/Unity"   # the edit-mode tests under the editor's Mono: the golden match against .NET's transcript; ends on "test-unity: PASS"
+make build UNITY="/path/to/Unity"        # a Windows player in Build/Windows (Mono), Data copied into its StreamingAssets; ends on "build: PASS"
+make capture                             # that player shoots itself into captures/ at a few moments of a match, with captures.txt (SEED=, SHIP=, LATE=seconds, FAST=1); ends on "capture: PASS"
 make export-data GODOT="/path/to/godot"  # rewrite Data/ from the Godot game's data/**/*.tres (GODOT_REPO=../sinking_ship); ends on "export: PASS"
 make export-fixtures GODOT="/path/to/godot"  # rewrite sim/Core.Tests/Fixtures/ from the Godot game's tests/fixtures the same way
 ```
@@ -140,6 +155,21 @@ or package file is added, moved or removed under `Packages/` or `Assets/`: Unity
 machine `C:\Program Files\Unity\Hub\Editor\6000.6.11f1\Editor\Unity.exe`. That machine
 has the Windows and WebGL build modules only: add the macOS and Linux modules in Unity
 Hub before the first build for them. The .NET SDK there is 10.0 (`C:\Program Files\dotnet`).
+
+To play: press Play on `Match.unity` in the editor, or run `Build/Windows/SinkingShip.exe`
+(`--seed=N --ship=NAME --seats=N --fast --goal=survival --watch`; the scene's `Match`
+object has the same choices as fields). A click takes the pointer and Escape gives it
+back; WASD or the arrows walk, Space jumps, F or the left button shoves, Shift or the right
+button braces, G grabs; a pad works too.
+
+`make capture` is how a look is judged: it needs a `make build` of the head it shoots
+(seven minutes the first time, two after), takes two minutes, and writes fifteen PNGs and
+`captures/captures.txt` — what the sim has at each shot (trim, list, the water in each
+cell, where the eye is) and the frame times of a stretch played with the cap off. Read the
+PNGs; hold each to its line. `make scene` rewrites the scene from code: the scene is never
+edited by hand, so a change to it is a diff in `SceneAuthoring.cs`. `make scene`,
+`make test-unity` and `make build` each start an editor on this folder, so run them one
+at a time and with no editor open on it.
 
 `Packages/manifest.json` is kept to what the game uses. When the editor adds packages on
 its own (it added analytics, purchasing and the 2D set at creation), remove them in the
@@ -196,6 +226,41 @@ transcripts (who goes out, when, where), not on hashes.
   data. A model only dresses that envelope: never read gameplay from a mesh, a collider
   or a `Transform`, and the presentation layer uses no Unity physics for gameplay.
 
+## Architecture: the presentation layer
+
+`Assets/Game/` draws the match and decides nothing of it.
+
+- **`MatchLoop` is the only thing that steps the match**: it makes it as `make match`
+  does, seats `LocalInputSource` at seat 0 and a `BotInputSource` at every other, and
+  steps `MatchRunner` at 30 Hz on an accumulator, keeping the last two snapshots.
+  `LocalInputSource` is the only place a key, a mouse or a pad is read (the Input System),
+  one quantized `InputFrame` a tick; the pitch never leaves it.
+- **`MatchView` reads snapshots and the schedule's pose, nothing live**: her meshes follow
+  the pose between two ticks, a seat stands in the space of its piece of her and up the
+  frame its piece stands in (`Faces.Up`), and the camera is a seat's eyes, 1.6 m over its
+  feet along the world's up with the horizon level. No collider, no `Rigidbody`, no
+  raycast: a spatial question is `Surfaces`' or the pose's.
+- **`Axes` is the one place the sim's axes become Unity's.** The sim is right-handed (x to
+  her bow, y up, z to starboard) and Unity left-handed, so the sim's x and z change places:
+  Unity's +z is her bow and +x her starboard side. Never convert a vector anywhere else.
+- **Every mesh is made from her data at load** (`ShipDrawing`, `HullDrawing`) through
+  `MeshBuilder`, which is told the way each face looks and winds it itself. Nothing is
+  placed by hand, and no mesh is built on a tick but her railings', when one goes, and the
+  props' and the inner water's few quads. `HullShape` is her drawn shell — each section's
+  side, keel to sheer, lofted through every corner — and a deck or a wall that stands past
+  it is cut small and brought in onto it (`MeshBuilder.Fit`), so nothing of her inside
+  shows through her plating.
+- **A face that looks into one of her cells is indoors**: `MeshBuilder` sorts it into a
+  second mesh on rendering layer 2, which the sky does not light (the volume profile's
+  indirect lighting controller) — `ShipLamps` light her rooms, as the pose has each lit —,
+  and copies it into the sea's excluder, so the HDRP ocean is not drawn inside her. The
+  water inside her is `InnerWater`'s: each cell's at the level the pose has, from the sim
+  and nothing else.
+- **The scene is code**: `Assets/Game/Editor/SceneAuthoring.cs` writes `Match.unity`, the
+  paints in `Assets/Art/Materials/` and the sky's volume profile (`make scene`).
+- The Godot game's `scenes/match/` is the reference for what a presenter reads from a
+  snapshot; its art code is not ported.
+
 ## Realistic look
 
 - Real units: 1 unit = 1 m, real-world sizes for doors, rails, steps and people.
@@ -246,4 +311,4 @@ In order; each is its own PR.
 
 1. ~~Port the sim by the rules in `docs/porting.md`, one issue per slice: ship data as JSON exported from `../sinking_ship/data/ships`, `Surfaces`,
    `SinkSchedule`, `MatchRunner`, then bots, which `make match` seats.~~ Done.
-2. The first scene: one ship drawn from her data under an HDRP sky and sea, first person.
+2. ~~The first scene: one ship drawn from her data under an HDRP sky and sea, first person.~~ Done.

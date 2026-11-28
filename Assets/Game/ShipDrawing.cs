@@ -1,0 +1,318 @@
+using System;
+using System.Collections.Generic;
+using SinkingShip.Core;
+using SinkingShip.Core.Sinking;
+using UnityEngine;
+
+namespace SinkingShip.Game
+{
+    /// <summary>
+    /// A ship's meshes, generated from her ShipLayout and nothing else (D6): a plank top on
+    /// every platform over a painted underside, treads up every ramp, a box or a cylinder for
+    /// every blocker — her walls among them, the gaps between them her doorways —, a ladder
+    /// down her side from every boarding ladder, and her shell (HullDrawing). In her own
+    /// space, in Unity's axes (Axes). Drawn only: the sim never reads a mesh, and no collider
+    /// is made of one.
+    /// </summary>
+    public static class ShipDrawing
+    {
+        public const int Paints = 8;
+
+        /// <summary>A deck's planks and the plating under them, together.</summary>
+        public const float DeckThickness = 0.1f;
+
+        /// <summary>A blocker stops this far short of its top, so a deck standing on it shows.</summary>
+        public const float BlockerShort = 0.06f;
+
+        /// <summary>A blocker's box lower than this is deck gear — a hatch, a coaming, a bench — not a wall.</summary>
+        public const float GearHeight = 1.2f;
+
+        /// <summary>A prop's box is this share of its radius to a side: a square within its circle.</summary>
+        public const double CrateSide = 0.85;
+        public const string Lifebuoy = "lifebuoy";
+
+        /// <summary>How far inside her shell a corner that stood past it is drawn.</summary>
+        public const float ShellInset = 0.02f;
+
+        public const float StepRise = 0.2f;
+        public const float TreadThickness = 0.04f;
+        public const float StringerDepth = 0.25f;
+        public const float RailThickness = 0.05f;
+        public const float PostSpacing = 1.5f;
+        public const float LadderThickness = 0.05f;
+        public const float RungSpacing = 0.35f;
+
+        /// <summary>How far a ladder hangs under its deck when her freeboard does not say.</summary>
+        public const float LadderDraft = 2.0f;
+
+        /// <summary>A funnel is a cylinder at least this wide; a narrower one is a mast or a post.</summary>
+        public const float FunnelRadius = 0.5f;
+
+        /// <summary>
+        /// Her body — everything but her railings — into three builders: open, the faces that
+        /// look at the open air; indoor, those that look into one of her cells, which the sky
+        /// does not light; and excluder, a copy of the indoor ones, which the sea is not drawn
+        /// over. A ship with no structure has no cells, and is all open.
+        /// </summary>
+        public static void Body(ShipLayout layout, MeshBuilder open, MeshBuilder indoor, MeshBuilder excluder)
+        {
+            MeshBuilder mesh = open;
+            HullShape? shape = null;
+            if (layout.Structure != null && layout.Structure.Sections.Count > 1)
+            {
+                HullShape shell = new HullShape(layout.Structure);
+                shape = shell;
+                mesh.Indoors = Indoors(layout);
+                mesh.Indoor = indoor;
+                mesh.Excluder = excluder;
+                mesh.Fit = point => Fitted(shell, point);
+            }
+
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                Rect2 area = platform.Area;
+                mesh.Box(
+                    (int)ShipPaint.Ceiling,
+                    (int)ShipPaint.Deck,
+                    Axes.Point(area.Position.X, platform.Height - DeckThickness, area.Position.Y),
+                    Axes.Point(area.End.X, platform.Height, area.End.Y));
+            }
+
+            foreach (ShipRamp ramp in layout.Ramps)
+            {
+                Stair(mesh, ramp);
+            }
+
+            foreach (ShipBlocker blocker in layout.Blockers)
+            {
+                Blocker(mesh, blocker);
+            }
+
+            // Her ladders hang outside her shell, and her shell is where it is.
+            mesh.Fit = null;
+            mesh.Outdoors = true;
+            foreach (ShipLadder ladder in layout.Ladders)
+            {
+                Ladder(mesh, layout, ladder);
+            }
+
+            mesh.Outdoors = false;
+            if (shape != null)
+            {
+                HullDrawing.Into(mesh, layout, shape);
+            }
+        }
+
+        /// <summary>
+        /// Whether a point of her space, in Unity's axes, is inside her drawn shell by an inset:
+        /// between her ends, over her keel, and no further out than her side — or over her
+        /// sheer, where she has no side.
+        /// </summary>
+        public static bool Within(HullShape shell, Vector3 point, float inset)
+        {
+            double keel = shell.Keel(point.z);
+            if (double.IsNaN(keel) || point.y < keel + inset)
+            {
+                return false;
+            }
+
+            double breadth = shell.Breadth(point.z, point.y, point.x >= 0f ? 1 : -1);
+            return double.IsNaN(breadth) || Math.Abs(point.x) <= breadth - inset;
+        }
+
+        /// <summary>
+        /// A corner brought in onto her shell, a plate's thickness inside it, where it stands
+        /// past it: up onto her keel, and in onto her side. A corner past her ends stays.
+        /// </summary>
+        private static Vector3 Fitted(HullShape shell, Vector3 point)
+        {
+            double keel = shell.Keel(point.z);
+            if (double.IsNaN(keel))
+            {
+                return point;
+            }
+
+            point.y = Mathf.Max(point.y, (float)keel + ShellInset);
+            double breadth = shell.Breadth(point.z, point.y, point.x >= 0f ? 1 : -1);
+            if (!double.IsNaN(breadth) && Math.Abs(point.x) > breadth - ShellInset)
+            {
+                point.x = Mathf.Sign(point.x) * Mathf.Max(0f, (float)breadth - ShellInset);
+            }
+
+            return point;
+        }
+
+        /// <summary>The sorting of a builder's faces into those that look into a cell of hers, inside her shell, and the rest.</summary>
+        public static Func<Vector3, bool>? Indoors(ShipLayout layout)
+        {
+            if (layout.Structure == null || layout.Structure.Sections.Count < 2)
+            {
+                return null;
+            }
+
+            CellMap cells = new CellMap(layout.Structure);
+            HullShape shell = new HullShape(layout.Structure);
+            return point => cells.CellAt(Axes.ToSim(point)) != CellMap.None && Within(shell, point, 0f);
+        }
+
+        /// <summary>
+        /// Her railings but those gone: a top rail and one halfway up on posts along every span,
+        /// as high as the rules have a railing stand.
+        /// </summary>
+        public static void Railings(MeshBuilder mesh, ShipLayout layout, double railingHeight, ICollection<int> gone)
+        {
+            int paint = (int)ShipPaint.Steel;
+            for (int index = 0; index < layout.Railings.Count; index++)
+            {
+                if (gone.Contains(index))
+                {
+                    continue;
+                }
+
+                ShipRailing railing = layout.Railings[index];
+                double deck = layout.Platforms[railing.Platform].Height;
+                Vector3 from = Axes.Point(railing.From.X, deck, railing.From.Y);
+                Vector3 to = Axes.Point(railing.To.X, deck, railing.To.Y);
+                Vector3 top = Vector3.up * ((float)railingHeight - (RailThickness * 0.5f));
+                mesh.Bar(paint, from + top, to + top, RailThickness);
+                mesh.Bar(paint, from + (top * 0.5f), to + (top * 0.5f), RailThickness * 0.6f);
+                int posts = Mathf.Max(1, Mathf.CeilToInt((to - from).magnitude / PostSpacing));
+                for (int post = 0; post <= posts; post++)
+                {
+                    Vector3 at = Vector3.Lerp(from, to, (float)post / posts);
+                    mesh.Bar(paint, at, at + top, RailThickness);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Her loose props where two snapshots' entries have them: a box for each crate of cargo
+        /// and each piece of furniture that is aboard and in nobody's hands, unturned. Her
+        /// lifebuoys are not drawn.
+        /// </summary>
+        public static void Props(
+            MeshBuilder mesh,
+            ShipLayout layout,
+            List<Dictionary<string, object>> then,
+            List<Dictionary<string, object>> now,
+            float alpha)
+        {
+            for (int index = 0; index < now.Count && index < layout.Props.Count; index++)
+            {
+                ShipProp prop = layout.Props[index];
+                PropState.PropBody state = (PropState.PropBody)(int)now[index]["state"];
+                if (prop.Kind == Lifebuoy
+                    || state == PropState.PropBody.Lost
+                    || state == PropState.PropBody.Hung
+                    || state == PropState.PropBody.Held)
+                {
+                    continue;
+                }
+
+                Vec3 pos = ((Vec3)then[index]["pos"]).Lerp((Vec3)now[index]["pos"], alpha);
+                double half = prop.Radius * CrateSide;
+                mesh.Box(
+                    (int)ShipPaint.Tread,
+                    Axes.Point(pos.X - half, pos.Y, pos.Z - half),
+                    Axes.Point(pos.X + half, pos.Y + prop.Height, pos.Z + half));
+            }
+        }
+
+        /// <summary>A stair up a ramp: treads at the heights the ramp has under their middles, between two stringers.</summary>
+        private static void Stair(MeshBuilder mesh, ShipRamp ramp)
+        {
+            bool alongX = ramp.Axis == ShipRamp.RampAxis.X;
+            Rect2 area = ramp.Area;
+            double run = alongX ? area.Size.X : area.Size.Y;
+            double rise = Math.Abs(ramp.EndHeight - ramp.StartHeight);
+            int steps = Mathf.Max(2, Mathf.CeilToInt((float)rise / StepRise));
+            int paint = (int)ShipPaint.Tread;
+            for (int step = 0; step < steps; step++)
+            {
+                double from = run * step / steps;
+                double to = run * (step + 1) / steps;
+                double height = SimMath.Lerp(ramp.StartHeight, ramp.EndHeight, (step + 0.5) / steps);
+                Vector3 low = alongX
+                    ? Axes.Point(area.Position.X + from, height - TreadThickness, area.Position.Y)
+                    : Axes.Point(area.Position.X, height - TreadThickness, area.Position.Y + from);
+                Vector3 high = alongX
+                    ? Axes.Point(area.Position.X + to, height, area.End.Y)
+                    : Axes.Point(area.End.X, height, area.Position.Y + to);
+                mesh.Box(paint, Vector3.Min(low, high), Vector3.Max(low, high));
+            }
+
+            for (int side = 0; side < 2; side++)
+            {
+                double across = side == 0
+                    ? (alongX ? area.Position.Y : area.Position.X)
+                    : (alongX ? area.End.Y : area.End.X);
+                Vector3 foot = alongX
+                    ? Axes.Point(area.Position.X, ramp.StartHeight, across)
+                    : Axes.Point(across, ramp.StartHeight, area.Position.Y);
+                Vector3 head = alongX
+                    ? Axes.Point(area.End.X, ramp.EndHeight, across)
+                    : Axes.Point(across, ramp.EndHeight, area.End.Y);
+                Vector3 drop = Vector3.down * StringerDepth;
+                Vector3 facing = Vector3.Cross(head - foot, Vector3.up);
+                mesh.Sheet((int)ShipPaint.Steel, (int)ShipPaint.Steel, foot, head, head + drop, foot + drop, facing);
+            }
+        }
+
+        private static void Blocker(MeshBuilder mesh, ShipBlocker blocker)
+        {
+            float top = (float)blocker.Top - BlockerShort;
+            float bottom = (float)blocker.Bottom;
+            if (top <= bottom)
+            {
+                return;
+            }
+
+            if (blocker.Shape == ShipBlocker.BlockerShape.Box)
+            {
+                Rect2 area = blocker.Area;
+                int paint = top - bottom < GearHeight && bottom > -0.01f ? (int)ShipPaint.Steel : (int)ShipPaint.House;
+                Vector3 low = Axes.Point(area.Position.X, bottom, area.Position.Y);
+                Vector3 high = Axes.Point(area.End.X, top, area.End.Y);
+                mesh.Box(paint, Vector3.Min(low, high), Vector3.Max(low, high));
+                return;
+            }
+
+            int coat = blocker.Radius >= FunnelRadius ? (int)ShipPaint.Funnel : (int)ShipPaint.Steel;
+            mesh.Cylinder(
+                coat,
+                Axes.Point(blocker.Centre.X, bottom, blocker.Centre.Y),
+                (float)blocker.Radius,
+                top - bottom,
+                blocker.Radius >= FunnelRadius ? 32 : 12);
+        }
+
+        /// <summary>
+        /// Two stiles and their rungs just outboard of where a ladder hangs at each height
+        /// (ShipLayout.LadderAt): down her side, on her shell, from its deck to under her waterline.
+        /// </summary>
+        private static void Ladder(MeshBuilder mesh, ShipLayout layout, ShipLadder ladder)
+        {
+            double top = layout.Platforms[ladder.Platform].Height;
+            double bottom = top - layout.Freeboard - LadderDraft;
+            Vec2 off = layout.LadderOutward(ladder) * LadderThickness;
+            int paint = (int)ShipPaint.Steel;
+            List<Vector3[]> lines = new List<Vector3[]>();
+            for (double height = top; height > bottom; height -= RungSpacing)
+            {
+                Vec2[] hangs = layout.LadderAt(ladder, height);
+                lines.Add(new[]
+                {
+                    Axes.Point(hangs[0].X + off.X, height, hangs[0].Y + off.Y),
+                    Axes.Point(hangs[1].X + off.X, height, hangs[1].Y + off.Y),
+                });
+            }
+
+            for (int index = 1; index < lines.Count; index++)
+            {
+                mesh.Bar(paint, lines[index - 1][0], lines[index][0], LadderThickness);
+                mesh.Bar(paint, lines[index - 1][1], lines[index][1], LadderThickness);
+                mesh.Bar(paint, lines[index][0], lines[index][1], LadderThickness * 0.6f);
+            }
+        }
+    }
+}
