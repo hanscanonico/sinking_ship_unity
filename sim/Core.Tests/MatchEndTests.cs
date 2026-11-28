@@ -12,8 +12,6 @@ namespace SinkingShip.Core.Tests
     /// the bake's cap — bakes alone, MustSinkTests'; a match on an explicit fast hit ends by
     /// the brawl or the cold; a body inside her as she goes is out with her; and a match
     /// follows her past any attitude (SH32), standing on whichever of her faces turn up.
-    /// The Godot test's first match is the bots'; until they are ported (#12) its seats are
-    /// scripted (ScriptedSeat).
     /// </summary>
     [Category("Long")]
     public class MatchEndTests
@@ -44,7 +42,7 @@ namespace SinkingShip.Core.Tests
         public void MatchAlwaysEnds()
         {
             MatchConfig config = FastConfig(1);
-            MatchRunner runner = new MatchRunner(MatchSim.Create(config), ScriptedSeat.Fill(config));
+            MatchRunner runner = TestData.BotsOnly(config);
             SinkSchedule schedule = runner.Sim.Schedule;
             int gone = schedule.GoneTick();
             Assert.That(schedule.Timeline()!.GoneAt, Is.InRange(0.0, 300.0), "the fast hit: gone in 5 min of physics");

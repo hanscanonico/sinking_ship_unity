@@ -8,8 +8,7 @@ namespace SinkingShip.Core.Tests
     /// Ported from the Godot tests/unit/core/test_replay_timeline.gd: a replay timeline
     /// sought to a tick stands exactly where stepping straight to it stands (D5), steps on
     /// from there with the match's own events, and clamps to the replay (R2, #210). The
-    /// keyframe interval is the replay data's, not a constant. The Godot tests' matches are
-    /// the bots'; until they are ported (#12) their seats are scripted (ScriptedSeat).
+    /// keyframe interval is the replay data's, not a constant. The matches are the bots'.
     /// </summary>
     [Category("Long")]
     public class ReplayTimelineTests
@@ -27,7 +26,7 @@ namespace SinkingShip.Core.Tests
                     MatchChoices chosen = new MatchChoices();
                     chosen.SeedText = "1701";
                     MatchConfig config = chosen.Config(rules)!;
-                    MatchRunner played = new MatchRunner(MatchSim.Create(config), ScriptedSeat.Fill(config));
+                    MatchRunner played = TestData.BotsOnly(config);
                     played.Run(PlayedSeconds * Ticks.Rate);
                     return (ReplayFile.Record(chosen, played.InputLog, 1_760_000_000, rules), rules);
                 });
@@ -117,7 +116,7 @@ namespace SinkingShip.Core.Tests
             chosen.Seats = 2;
             chosen.Fast = true;
             MatchConfig config = chosen.Config(rules)!;
-            MatchRunner played = new MatchRunner(MatchSim.Create(config), ScriptedSeat.Fill(config));
+            MatchRunner played = TestData.BotsOnly(config);
             played.Run(20 * 60 * Ticks.Rate);
             Assert.That(played.IsOver(), Is.True, "the match ended");
             int endedAt = played.Tick();

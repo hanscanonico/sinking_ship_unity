@@ -9,8 +9,7 @@ namespace SinkingShip.Core.Tests
     /// Ported from the Godot tests/unit/core/test_replay_file.gd: a replay file carries a
     /// match's choices and its input log through bytes and back, and plays the same match
     /// again, digest for digest (D4). Garbage is refused, and so is a file whose data changed
-    /// or whose match did not start at tick 0 (R1, #209). The Godot tests' matches are the
-    /// bots'; until they are ported (#12) their seats are scripted (ScriptedSeat).
+    /// or whose match did not start at tick 0 (R1, #209). The matches are the bots'.
     /// </summary>
     [Category("Long")]
     public class ReplayFileTests
@@ -31,11 +30,11 @@ namespace SinkingShip.Core.Tests
             return chosen;
         }
 
-        /// <summary>The match some choices make under rules, its seats scripted, played PlayedSeconds.</summary>
+        /// <summary>The match some choices make under rules, every seat a bot, played PlayedSeconds.</summary>
         private static MatchRunner Played(MatchRules rules, MatchChoices? chosen = null)
         {
             MatchConfig made = (chosen ?? Choices()).Config(rules)!;
-            MatchRunner played = new MatchRunner(MatchSim.Create(made), ScriptedSeat.Fill(made));
+            MatchRunner played = TestData.BotsOnly(made);
             played.Run(PlayedSeconds * Ticks.Rate);
             return played;
         }

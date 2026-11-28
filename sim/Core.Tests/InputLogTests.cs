@@ -7,8 +7,7 @@ namespace SinkingShip.Core.Tests
     /// Ported from the Godot tests/unit/core/test_input_log.gd: the input log keeps every
     /// frame as received, packed: each comes back field for field, a frame that never came
     /// comes back as none, and a match replayed from it is the same match, digest for digest
-    /// (D4). The Godot test's replayed match is the bots'; until they are ported (#12) its
-    /// seats are scripted (ScriptedSeat).
+    /// (D4). The replayed match is the bots'.
     /// </summary>
     [Category("Long")]
     public class InputLogTests
@@ -102,7 +101,7 @@ namespace SinkingShip.Core.Tests
         public void AMatchReplayedFromItsLogIsTheSameMatch()
         {
             MatchConfig config = MatchConfig.FromRules(TestData.MatchRules(), Seed);
-            MatchRunner played = new MatchRunner(MatchSim.Create(config), ScriptedSeat.Fill(config));
+            MatchRunner played = TestData.BotsOnly(config);
             played.Run(30 * Ticks.Rate);
             MatchRunner replay = new MatchRunner(MatchSim.Create(config), played.InputLog.ReplaySources());
             replay.Run(30 * Ticks.Rate);

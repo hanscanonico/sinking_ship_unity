@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
 using SinkingShip.Core.Data;
+using SinkingShip.Core.Ai;
 using SinkingShip.Core.Sinking;
 
 namespace SinkingShip.Core.Tests
@@ -174,6 +175,16 @@ namespace SinkingShip.Core.Tests
 
         /// <summary>The brawl's rules as the Data folder has them, loaded anew.</summary>
         public static BrawlRules Rules() => BrawlRules.LoadDefault(Root);
+
+        /// <summary>The bots' profile of a tier, the data's (the Godot tests' load of data/bots).</summary>
+        public static BotProfile Bot(string tier = "normal") => BotProfile.ForTier(Root, tier)!;
+
+        /// <summary>One bot of a config's tier per seat (the Godot game's BotInputSource.fill).</summary>
+        public static List<InputSource> Bots(MatchConfig config) =>
+            BotInputSource.Fill(config, BotProfile.ForTier(config.DataRoot, config.BotTier)!);
+
+        /// <summary>A config's match with every seat a bot of its tier (tools/run_match.gd's bots_only).</summary>
+        public static MatchRunner BotsOnly(MatchConfig config) => new MatchRunner(MatchSim.Create(config), Bots(config));
 
         /// <summary>The spatial indexes' cells as the Data folder has them (IndexRules.load_default).</summary>
         public static IndexRules Grid() => IndexRules.LoadDefault(Root);
