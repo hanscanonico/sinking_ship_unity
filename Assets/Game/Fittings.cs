@@ -67,10 +67,26 @@ namespace SinkingShip.Game
 
         private readonly ModelKit _kit;
         private readonly Func<Vector3, bool>? _indoors;
-        private readonly Gathered _open = new Gathered();
-        private readonly Gathered _inside = new Gathered();
-        private readonly Gathered _openGlass = new Gathered();
-        private readonly Gathered _insideGlass = new Gathered();
+
+        /// <summary>
+        /// What is gathered, a mesh to each stretch of her (Along of her length by Deck of
+        /// her height) and to each way of drawing it — indoors or out, glass or not, casting
+        /// a shadow or not —, so what is out of sight or out of a lamp's reach is not drawn.
+        /// </summary>
+        private readonly SortedDictionary<(bool Inside, bool Glass, bool Casts, int Along, int Up), Gathered> _gathered
+            = new SortedDictionary<(bool Inside, bool Glass, bool Casts, int Along, int Up), Gathered>();
+
+        public const float Along = 6f;
+        public const float Deck = 2.6f;
+
+        /// <summary>
+        /// The parts big enough for their shadow to be seen: a stair's treads and stringers, a
+        /// door's leaf. A rim, a hinge, a rail or a lamp's guard casts none.
+        /// </summary>
+        private static readonly HashSet<string> Casting = new HashSet<string>
+        {
+            "stair_tread", "stair_plate_tread", "stair_riser", "stair_stringer", "steel_leaf", "wood_leaf",
+        };
 
         public Fittings(ModelKit kit, ShipLayout layout)
         {
@@ -175,6 +191,10 @@ namespace SinkingShip.Game
             bool stretched = cut || largest > smallest * 1.001f;
             bool mirrored = place.determinant < 0f;
             Matrix4x4 turned = place.inverse.transpose;
+            bool casts = Casting.Contains(part);
+            Vector4 at = place.GetColumn(3);
+            int stretch = Mathf.FloorToInt(at.z / Along);
+            int level = Mathf.FloorToInt(at.y / Deck);
             foreach (ModelKit.Piece piece in pieces)
             {
                 if (piece.Finish == but)
@@ -186,9 +206,9 @@ namespace SinkingShip.Game
                     && (piece.Finish == Finish.White || piece.Finish == Finish.Wood || piece.Finish == Finish.Tread)
                     ? painted.Value
                     : piece.Finish;
-                Gathered into = finish == Finish.Glass
-                    ? (inside ? _insideGlass : _openGlass)
-                    : (inside ? _inside : _open);
+                var key = (inside, finish == Finish.Glass, casts && finish != Finish.Glass, stretch, level);
+                Gathered into = _gathered.TryGetValue(key, out Gathered? found) ? found : (_gathered[key] = new Gathered());
+
                 List<int> corners = into.Corners[(int)finish];
                 Triangles += piece.Corners.Length / 3;
                 if (stretched)
@@ -384,10 +404,14 @@ namespace SinkingShip.Game
         /// <summary>What was gathered, as renderers under a node of hers: nothing is gathered after it.</summary>
         public void Into(Transform parent)
         {
-            Draw(parent, "Fittings", _open, MatchView.OpenAir, true, false);
-            Draw(parent, "Fittings' glass", _openGlass, MatchView.OpenAir, false, false);
-            Draw(parent, "Fittings indoors", _inside, MatchView.Indoors, true, true);
-            Draw(parent, "Fittings' glass indoors", _insideGlass, MatchView.Indoors, false, true);
+            GameObject holder = new GameObject("Fittings");
+            holder.transform.SetParent(parent, false);
+            foreach (KeyValuePair<(bool Inside, bool Glass, bool Casts, int Along, int Up), Gathered> held in _gathered)
+            {
+                string named = "Fittings" + (held.Key.Glass ? "' glass" : string.Empty) + (held.Key.Inside ? " indoors" : string.Empty)
+                    + " " + held.Key.Along + " " + held.Key.Up;
+                Draw(holder.transform, named, held.Value, held.Key.Inside ? MatchView.Indoors : MatchView.OpenAir, held.Key.Casts, held.Key.Inside);
+            }
         }
 
         private void Draw(Transform parent, string named, Gathered gathered, uint layers, bool shadows, bool inside)

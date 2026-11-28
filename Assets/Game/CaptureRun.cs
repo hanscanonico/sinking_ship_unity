@@ -138,7 +138,7 @@ namespace SinkingShip.Game
             new Shot("25_her_port_side_in_the_sun", false, new Vec3(2.0, 0.4, -12.0), 2.0),
             new Shot("26_her_stern_close", false, new Vec3(-31.0, 1.0, -9.0), 0.0),
             new Shot("27_a_cabin_lamp", false, new Vec3(-11.5, -2.6, -2.75), 0.0, 40.0),
-            new Shot("28_an_engine_room_lamp", false, new Vec3(-1.0, -2.6, 2.6), -159.0, 12.0),
+            new Shot("28_an_engine_room_lamp", false, new Vec3(0.7, -2.4, -3.0), 0.0, 25.0),
             new Shot("29_her_deckhouse_door", false, new Vec3(0.6, 0.0, -4.5), 143.0, 0.0),
             new Shot("30_her_deckhouse_door_from_inside", false, new Vec3(-1.9, 0.0, -1.4), -62.0, 0.0),
             new Shot("31_a_cabin_door", false, new Vec3(-7.4, -2.6, 0.3), -149.0, 0.0),

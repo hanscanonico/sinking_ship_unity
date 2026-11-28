@@ -90,9 +90,6 @@ namespace SinkingShip.Tests
                 Assert.That(doorway.Width, Is.InRange(DoorFittings.Narrowest, DoorFittings.Widest));
                 Assert.That(doorway.Head - doorway.Sill, Is.GreaterThanOrEqualTo(DoorFittings.Lowest));
                 watertight += doorway.Kind == DoorFittings.Kind.Watertight ? 1 : 0;
-                Debug.Log("models: doorway " + doorway.Kind + " " + (doorway.AlongX ? "along x " : "along z ") + doorway.From + "…" + doorway.To
-                    + " at " + doorway.Low + "…" + doorway.High + " sill " + doorway.Sill + " head " + doorway.Head
-                    + " wall before " + doorway.Before + " after " + doorway.After);
             }
 
             // Each of her doors that shuts at the hit stands in a doorway found as watertight.
@@ -139,7 +136,6 @@ namespace SinkingShip.Tests
                     {
                         lamps++;
                         LampPlaces.Hung hung = LampPlaces.Of(layout, room, cells);
-                        Debug.Log("models: lamp of " + room.Name + (hung.Globe ? " globe" : " caged") + " mount " + hung.Mount + " out " + hung.Out);
                         Assert.That(hung.Fitted, Is.True, "the lamp of " + room.Name + " has nothing to hang from");
                         Assert.That(hung.Light.Y, Is.GreaterThan(room.FloorHeight + 1.5), "the lamp of " + room.Name + " is in a body's way");
                     }

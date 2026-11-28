@@ -34,12 +34,12 @@ MID, TOP = 0.45, 0.90
 def stair_tread(at):
     owner = part("stair_tread", at)
     section = [(0.0, DEPTH), (0.0, -0.01)]
-    for step in range(1, 8):
-        angle = math.radians(90 + 180 * step / 8)
+    for step in range(1, 4):
+        angle = math.radians(90 + 180 * step / 4)
         section.append((-(-0.02 + 0.02 * math.sin(angle)), -0.01 + 0.02 * math.cos(angle)))
     section += [(THICK, -0.01), (THICK, DEPTH)]
     mesh(owner, "Tread", move(prism(section, 1.0, "X"), (0.5, 0.0, 0.0)), 50.0)
-    mesh(owner, "Brass", box((1.0, 0.032, 0.006), (0.5, 0.036, -0.0005), 0.0012))
+    mesh(owner, "Brass", box((1.0, 0.032, 0.006), (0.5, 0.036, -0.0005)))
     return owner
 
 
@@ -48,8 +48,8 @@ def stair_plate_tread(at):
     plate = join(box((1.0, DEPTH + 0.012, 0.006), (0.5, DEPTH / 2 - 0.006, -0.003)),
                  box((1.0, 0.006, 0.03), (0.5, DEPTH - 0.003, -0.015)))
     mesh(owner, "Plate", plate)
-    nose = join(box((1.0, 0.007, 0.046), (0.5, -0.0115, -0.023), 0.002),
-                move(cylinder(0.008, 1.0, 8, "X"), (0.0, -0.011, -0.001)))
+    nose = join(box((1.0, 0.007, 0.046), (0.5, -0.0115, -0.023)),
+                move(cylinder(0.008, 1.0, 6, "X"), (0.0, -0.011, -0.001)))
     mesh(owner, "Iron", nose)
     return owner
 
@@ -74,9 +74,7 @@ def stair_stanchion(at):
     ball = [(0.0, -0.030), (0.022, -0.020), (0.029, 0.0), (0.022, 0.020), (0.0, 0.030)]
     for height in (MID, TOP):
         bits.append(move(lathe(ball, 8), (0.0, -POST, height)))
-    bits.append(box((0.06, WEB - POST - 0.004, 0.14), (0.0, -(WEB + POST) / 2 + 0.003, -0.07), 0.003))
-    for height in (-0.03, -0.11):
-        bits.append(rivet((0.0, -WEB - 0.005, height), 0.008))
+    bits.append(box((0.06, WEB - POST - 0.004, 0.14), (0.0, -(WEB + POST) / 2 + 0.003, -0.07)))
     bits.append(move(lathe([(0.021, 0.0), (0.021, 0.008), (0.016, 0.012)], 8), (0.0, -POST, OVER)))
     mesh(owner, "White", join(*bits))
     return owner
@@ -84,7 +82,7 @@ def stair_stanchion(at):
 
 def stair_rail(at):
     owner = part("stair_rail", at)
-    mesh(owner, "White", tube([(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)], 0.019, 10, caps=True))
+    mesh(owner, "White", tube([(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)], 0.019, 8, caps=True))
     return owner
 
 

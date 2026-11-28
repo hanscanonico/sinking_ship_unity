@@ -45,22 +45,22 @@ def porthole_outer(at):
 
 def porthole_inner(at):
     owner = part("porthole_inner", at)
-    brass = [ring([(0.166, 0.0), (0.236, 0.0), (0.236, 0.010), (0.228, 0.018), (0.196, 0.020), (0.188, 0.016), (0.166, 0.016)], 28)]
+    brass = [ring([(0.166, 0.0), (0.236, 0.0), (0.236, 0.010), (0.228, 0.018), (0.196, 0.020), (0.188, 0.016), (0.166, 0.016)], 24)]
     brass += [rivet((0.214 * math.cos(math.radians(30 + 60 * step)), -0.018, 0.214 * math.sin(math.radians(30 + 60 * step))), 0.008)
               for step in range(6)]
     # The glazed ring that swings in the frame.
-    brass.append(ring([(0.150, 0.016), (0.186, 0.016), (0.186, 0.036), (0.180, 0.042), (0.160, 0.042), (0.150, 0.034)], 28))
+    brass.append(ring([(0.150, 0.016), (0.186, 0.016), (0.186, 0.036), (0.180, 0.042), (0.160, 0.042), (0.150, 0.034)], 24))
     # Its hinge, to the left: two lugs on the frame, one on the ring, a pin through them.
     brass.append(move(cylinder(0.008, 0.11, 8, "Z", 0.001, -0.055), (-0.212, -0.034, 0.0)))
     for height in (-0.04, 0.04):
-        brass.append(box((0.03, 0.03, 0.022), (-0.212, -0.022, height), 0.003))
-    brass.append(box((0.045, 0.014, 0.03), (-0.195, -0.034, 0.0), 0.003))
+        brass.append(box((0.03, 0.03, 0.022), (-0.212, -0.022, height)))
+    brass.append(box((0.045, 0.014, 0.03), (-0.195, -0.034, 0.0)))
     # Two swing bolts to the right, each with its wing nut.
     for angle in (38, -38):
         turn_ = Matrix.Rotation(math.radians(-angle), 4, "Y")
-        bolt = join(box((0.05, 0.016, 0.022), (0.215, -0.022, 0.0), 0.003),
-                    move(cylinder(0.006, 0.05, 8, "-Y", 0.0, 0.0), (0.198, -0.012, 0.0)),
-                    box((0.012, 0.012, 0.05), (0.198, -0.058, 0.0), 0.004),
+        bolt = join(box((0.05, 0.016, 0.022), (0.215, -0.022, 0.0)),
+                    move(cylinder(0.006, 0.05, 6, "-Y", 0.0, 0.0), (0.198, -0.012, 0.0)),
+                    box((0.012, 0.012, 0.05), (0.198, -0.058, 0.0), 0.004, 1),
                     move(cylinder(0.011, 0.012, 8, "-Y", 0.002, 0.0), (0.198, -0.046, 0.0)))
         brass.append(move(bolt, matrix=turn_))
     mesh(owner, "Brass", join(*brass))
@@ -68,10 +68,10 @@ def porthole_inner(at):
 
     # The deadlight, swung up on its hinge over the port and hooked there.
     lid = join(lathe([(0.0, 0.0), (0.176, 0.0), (0.180, 0.004), (0.180, 0.012), (0.170, 0.016), (0.0, 0.016)], 24, "-Y"),
-               box((0.03, 0.012, 0.30), (0.0, -0.020, 0.0), 0.003),
-               box((0.30, 0.012, 0.03), (0.0, -0.020, 0.0), 0.003))
+               box((0.03, 0.012, 0.30), (0.0, -0.020, 0.0)),
+               box((0.30, 0.012, 0.03), (0.0, -0.020, 0.0)))
     move(lid, (0.0, -0.030, 0.236 + 0.182))
-    hinge = join(box((0.07, 0.03, 0.026), (0.0, -0.018, 0.236), 0.003), move(cylinder(0.008, 0.09, 8, "X", 0.001, -0.045), (0.0, -0.034, 0.238)))
+    hinge = join(box((0.07, 0.03, 0.026), (0.0, -0.018, 0.236)), move(cylinder(0.008, 0.09, 8, "X", 0.001, -0.045), (0.0, -0.034, 0.238)))
     hook = tube([(0.0, -0.004, 0.650), (0.0, -0.058, 0.650), (0.0, -0.058, 0.600)], 0.005, 6)
     mesh(owner, "White", join(lid, hinge, hook))
     return owner
