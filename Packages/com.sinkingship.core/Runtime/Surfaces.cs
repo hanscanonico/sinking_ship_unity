@@ -1638,7 +1638,10 @@ namespace SinkingShip.Core
         {
             Vec2 middle = Area(surface).GetCenter();
             Vec3 point = new Vec3(middle.X, 0.0, middle.Y);
-            return point.WithY(HeightAt(surface, point));
+
+            // As Godot's Vector3 holds it: a top's height rounds to the 32-bit float nearest it,
+            // which decides the cell a middle lying on a cell's floor is in (Vec3.Held).
+            return point.WithY(HeightAt(surface, point)).Held();
         }
 
         /// <summary>Whether two lists hold the same numbers in the same order: Godot's == of two packed arrays.</summary>
