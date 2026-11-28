@@ -1,0 +1,299 @@
+using System;
+using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
+using UnityEngine.Rendering;
+
+namespace SinkingShip.Game
+{
+    /// <summary>
+    /// One seat, drawn: the person of the kit dressed as its look has it, standing where it
+    /// is put and posed by the move it is told — every clip of the kit under one mixer, the
+    /// move told brought in over the one before; its strides as long as the ground it covers,
+    /// a walk and a run in step with each other and blended by how fast it goes. Nothing of a
+    /// clip moves it: the sim owns where a body is, and the figure only stands there.
+    /// </summary>
+    public sealed class SeatFigure
+    {
+        /// <summary>The ground a stride of the library's walk and of its run covers, in metres, as the library's own figure walks them.</summary>
+        public const float WalkStride = 1.3f;
+        public const float RunStride = 5.0f;
+
+        /// <summary>Seconds the library's walk and run take a stride in.</summary>
+        public const float WalkSeconds = 1.3333f;
+        public const float RunSeconds = 0.9333f;
+
+        /// <summary>A walk is never played slower than this share of its own pace: under it the feet would hang.</summary>
+        public const float SlowestWalk = 0.6f;
+
+        /// <summary>How far under the sea's face the origin of a swimmer's clips rides: the sea at its collar.</summary>
+        public const float SwimLine = 0.10f;
+
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+
+        private static readonly int Moves = Enum.GetValues(typeof(FigureMove)).Length;
+
+        private readonly GameObject _root;
+        private readonly Renderer[] _drawn;
+        private PlayableGraph _graph;
+        private AnimationMixerPlayable _mixer;
+        private readonly AnimationClipPlayable[] _clips = new AnimationClipPlayable[Moves];
+        private readonly bool[] _has = new bool[Moves];
+        private readonly float[] _lengths = new float[Moves];
+        private readonly float[] _weights = new float[Moves];
+        private readonly float[] _wanted = new float[Moves];
+        private readonly float[] _times = new float[Moves];
+        private readonly float _walkStride;
+        private readonly float _runStride;
+        private FigureMove _move = FigureMove.Idle;
+        private float _stride;
+        private uint _layers;
+        private bool _shown = true;
+
+        public Transform Root => _root.transform;
+
+        public SeatFigure(FigureKit kit, FigureLook look, Transform parent, string named)
+        {
+            _root = UnityEngine.Object.Instantiate(kit.Person, parent, false);
+            _root.name = named;
+            _root.transform.localScale = Vector3.one * look.Height;
+            Animator animator = _root.GetComponent<Animator>();
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+            // The library's figure is taller: its strides cover less ground on this one.
+            float scale = look.Height / Mathf.Max(kit.LibraryScale, 0.01f);
+            _walkStride = WalkStride * scale;
+            _runStride = RunStride * scale;
+
+            SkinnedMeshRenderer[] meshes = _root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            System.Collections.Generic.List<Renderer> drawn = new System.Collections.Generic.List<Renderer>();
+            foreach (SkinnedMeshRenderer mesh in meshes)
+            {
+                string part = mesh.name;
+                bool worn = part == "Body" || part == look.Outfit || part == look.Feet
+                    || (part == "Cap" && look.Cap) || (part == "Braces" && look.Braces);
+                if (!worn)
+                {
+                    UnityEngine.Object.Destroy(mesh.gameObject);
+                    continue;
+                }
+
+                Material[] slots = mesh.sharedMaterials;
+                Material[] given = new Material[slots.Length];
+                for (int slot = 0; slot < slots.Length; slot++)
+                {
+                    string name = slots[slot] != null ? slots[slot].name : "";
+                    given[slot] = kit.Of(name, look.Skin) ?? slots[slot];
+                    MaterialPropertyBlock tint = new MaterialPropertyBlock();
+                    tint.SetColor(BaseColor, look.Tint(name));
+                    mesh.SetPropertyBlock(tint, slot);
+                }
+
+                mesh.sharedMaterials = given;
+                mesh.updateWhenOffscreen = false;
+
+                // A swimmer lies along the sea and a crawler along the floor: its box is the reach of a person, any way up.
+                mesh.localBounds = new Bounds(Vector3.zero, Vector3.one * 2.6f);
+                mesh.shadowCastingMode = ShadowCastingMode.On;
+                mesh.skinnedMotionVectors = true;
+                drawn.Add(mesh);
+            }
+
+            _drawn = drawn.ToArray();
+            _graph = PlayableGraph.Create(named);
+            _graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+            _mixer = AnimationMixerPlayable.Create(_graph, Moves);
+            for (int move = 0; move < Moves; move++)
+            {
+                AnimationClip? clip = kit.Clip((FigureMove)move);
+                if (clip == null)
+                {
+                    continue;
+                }
+
+                AnimationClipPlayable playable = AnimationClipPlayable.Create(_graph, clip);
+                playable.SetApplyFootIK(false);
+                playable.SetApplyPlayableIK(false);
+                playable.SetSpeed(0.0);
+                _graph.Connect(playable, 0, _mixer, move);
+                _clips[move] = playable;
+                _has[move] = true;
+                _lengths[move] = clip.length;
+            }
+
+            AnimationPlayableOutput output = AnimationPlayableOutput.Create(_graph, "figure", animator);
+            output.SetSourcePlayable(_mixer);
+            _weights[(int)FigureMove.Idle] = 1f;
+            _graph.Play();
+        }
+
+        public void Destroy()
+        {
+            if (_graph.IsValid())
+            {
+                _graph.Destroy();
+            }
+
+            UnityEngine.Object.Destroy(_root);
+        }
+
+        /// <summary>Whether it is drawn at all: a seat that is out, or the one looked out of, is not.</summary>
+        public void Shown(bool shown)
+        {
+            if (shown != _shown)
+            {
+                _shown = shown;
+                _root.SetActive(shown);
+            }
+        }
+
+        /// <summary>
+        /// Stands it with its feet at a place in the world, turned as given, on the rendering
+        /// layers of where it is, and moves it on a frame: the move told comes in, and its
+        /// clips go on by the ground it covers at a speed across the deck, m/s. A swimmer
+        /// rides with the sea's face that far over its feet.
+        /// </summary>
+        public void Show(Vector3 feet, Quaternion stands, uint layers, FigureMove move, float speed, float sea, float seconds)
+        {
+            Shown(true);
+            Place(feet, stands, layers, move, sea);
+            if (move != _move)
+            {
+                _move = move;
+                if (FigureMoves.Once(move))
+                {
+                    _times[(int)move] = 0f;
+                }
+            }
+
+            Want(move, speed, out float pace);
+            float step = seconds / Mathf.Max(FigureMoves.Blend(move), 0.01f);
+            float sum = 0f;
+            for (int at = 0; at < Moves; at++)
+            {
+                _weights[at] = _has[at] ? Mathf.MoveTowards(_weights[at], _wanted[at], step) : 0f;
+                sum += _weights[at];
+            }
+
+            // The strides: a walk's and a run's at one place in their step, as far on as the ground covered.
+            _stride = Mathf.Repeat(_stride + (pace * seconds), 1f);
+            for (int at = 0; at < Moves; at++)
+            {
+                if (!_has[at])
+                {
+                    continue;
+                }
+
+                FigureMove of = (FigureMove)at;
+                if (of == FigureMove.Walk || of == FigureMove.Run)
+                {
+                    _times[at] = _stride * _lengths[at];
+                }
+                else if (of == FigureMove.Swim)
+                {
+                    _times[at] = Mathf.Repeat(_times[at] + (seconds * Mathf.Clamp(speed / 2.2f, 0.6f, 1.4f)), _lengths[at]);
+                }
+                else if (of == FigureMove.Crawl)
+                {
+                    // A crawler lying still holds its pose: the clip goes on only as it moves.
+                    _times[at] = Mathf.Repeat(_times[at] + (seconds * Mathf.Clamp(speed / 1.5f, 0f, 1.5f)), _lengths[at]);
+                }
+                else if (FigureMoves.Once(of))
+                {
+                    _times[at] = Mathf.Min(_times[at] + seconds, Hold(of, _lengths[at]));
+                }
+                else
+                {
+                    _times[at] = Mathf.Repeat(_times[at] + seconds, _lengths[at]);
+                }
+            }
+
+            Evaluate(sum);
+        }
+
+        /// <summary>
+        /// Stands it as Show does, in one move's pose at a share of the way through its clip,
+        /// with nothing brought in or gone on: a still, for a picture.
+        /// </summary>
+        public void Pose(Vector3 feet, Quaternion stands, uint layers, FigureMove move, float share, float sea)
+        {
+            Shown(true);
+            Place(feet, stands, layers, move, sea);
+            _move = move;
+            float sum = 0f;
+            for (int at = 0; at < Moves; at++)
+            {
+                _weights[at] = _has[at] && at == (int)move ? 1f : 0f;
+                sum += _weights[at];
+                _times[at] = share * _lengths[at];
+            }
+
+            Evaluate(sum);
+        }
+
+        /// <summary>Where a once-played move's clip is held: a stagger at its recoil, the rest at their end.</summary>
+        private static float Hold(FigureMove move, float length)
+        {
+            return move == FigureMove.Stagger ? length * 0.45f : length - (1f / 30f);
+        }
+
+        private void Place(Vector3 feet, Quaternion stands, uint layers, FigureMove move, float sea)
+        {
+            bool afloat = move == FigureMove.Swim || move == FigureMove.Tread;
+            Vector3 at = afloat ? feet + (stands * Vector3.up * (sea - SwimLine)) : feet;
+            _root.transform.SetPositionAndRotation(at, stands);
+            if (layers != _layers)
+            {
+                _layers = layers;
+                foreach (Renderer drawn in _drawn)
+                {
+                    drawn.renderingLayerMask = layers;
+                }
+            }
+        }
+
+        /// <summary>The weight each clip is wanted at for a move, and how many strides a second the feet take.</summary>
+        private void Want(FigureMove move, float speed, out float pace)
+        {
+            Array.Clear(_wanted, 0, Moves);
+            pace = 0f;
+            if (move != FigureMove.Idle || !_has[(int)FigureMove.Walk] || !_has[(int)FigureMove.Run])
+            {
+                _wanted[_has[(int)move] ? (int)move : (int)FigureMove.Idle] = 1f;
+                return;
+            }
+
+            float walk = _walkStride / WalkSeconds;
+            float run = _runStride / RunSeconds;
+            if (speed < (float)FigureMoves.WalkFrom)
+            {
+                _wanted[(int)FigureMove.Idle] = 1f;
+                return;
+            }
+
+            // Between a walk's pace and a run's, both at once, each stride as long as the mix of theirs.
+            float share = Mathf.InverseLerp(walk, run, speed);
+            _wanted[(int)FigureMove.Walk] = 1f - share;
+            _wanted[(int)FigureMove.Run] = share;
+            float stride = Mathf.Lerp(_walkStride, _runStride, share);
+            pace = Mathf.Max(speed, walk * SlowestWalk) / stride;
+        }
+
+        private void Evaluate(float sum)
+        {
+            for (int at = 0; at < Moves; at++)
+            {
+                if (!_has[at])
+                {
+                    continue;
+                }
+
+                _mixer.SetInputWeight(at, sum > 1e-4f ? _weights[at] / sum : (at == (int)FigureMove.Idle ? 1f : 0f));
+                _clips[at].SetTime(_times[at]);
+            }
+
+            _graph.Evaluate(0f);
+        }
+    }
+}

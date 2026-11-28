@@ -129,13 +129,13 @@ build: need-unity
 # The capture sweep from the running game (CaptureRun): the built player, windowed, shoots
 # itself into captures/ with captures.txt beside the PNGs, and quits. Every seat a bot, the
 # match played for survival so it lasts to the later shots. SEED=, SHIP=, LATE= seconds, FAST=1,
-# W= and H= the window (1920 by 1080), CAPTURES= the folder.
+# W= and H= the window (1920 by 1080), CAPTURES= the folder, SHOTS=50,51 only the shots whose names begin so (no frames timed).
 capture:
 	@test -f $(PLAYER) || { echo "capture: no $(PLAYER): make build UNITY=… first"; exit 1; }
 	@mkdir -p Logs
 	$(PLAYER) -screen-fullscreen 0 -screen-width $(or $(W),1920) -screen-height $(or $(H),1080) -logFile "$(HERE)/Logs/capture.log" \
 		--capture="$(CAPTURES)" --watch --goal=survival --seed=$(or $(SEED),1701) \
-		$(if $(SHIP),--ship=$(SHIP)) $(if $(LATE),--late=$(LATE)) $(if $(FAST),--fast); \
+		$(if $(SHIP),--ship=$(SHIP)) $(if $(LATE),--late=$(LATE)) $(if $(FAST),--fast) $(if $(SHOTS),--shots=$(SHOTS)); \
 	status=$$?; grep -E "^(match|capture): |Exception" Logs/capture.log | sort -u; \
 	[ $$status -eq 0 ] && test -f "$(CAPTURES)/captures.txt" && cat "$(CAPTURES)/captures.txt" && echo "capture: PASS" \
 		|| { echo "capture: FAIL (Logs/capture.log)"; exit 1; }

@@ -24,6 +24,9 @@ namespace SinkingShip.Game
         public string Capture = "";
         public double Late = -1.0;
 
+        /// <summary>The beginnings of the names of the only shots a capture takes, by commas; empty for every one.</summary>
+        public string Shots = "";
+
         public static MatchArguments Parse(IReadOnlyList<string> args)
         {
             MatchArguments parsed = new MatchArguments();
@@ -63,6 +66,9 @@ namespace SinkingShip.Game
                         break;
                     case "--capture":
                         parsed.Capture = value;
+                        break;
+                    case "--shots":
+                        parsed.Shots = value;
                         break;
                     case "--late":
                         double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed.Late);

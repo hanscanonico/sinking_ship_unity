@@ -1,0 +1,66 @@
+using System;
+using UnityEngine;
+
+namespace SinkingShip.Game
+{
+    /// <summary>
+    /// What a seat's figure is made of (Assets/Art/Figures), as FigureAuthoring gathers it:
+    /// the person — a rigged model whose meshes are its body and everything it may wear —,
+    /// the clip of each FigureMove, and the material of each of its material slots by the
+    /// slot's name. A figure only draws a seat: nothing here is read for the match.
+    /// </summary>
+    public sealed class FigureKit : ScriptableObject
+    {
+        [SerializeField]
+        [Tooltip("The person as imported: a humanoid, its meshes named for what they are.")]
+        private GameObject person = null!;
+
+        [SerializeField]
+        [Tooltip("One clip per FigureMove, in its order; none, and the move is drawn as standing.")]
+        private AnimationClip[] moves = Array.Empty<AnimationClip>();
+
+        [SerializeField]
+        [Tooltip("The first word of a material slot's name — Suit of Suit.Coat — for each of materials.")]
+        private string[] slots = Array.Empty<string>();
+
+        [SerializeField]
+        private Material[] materials = Array.Empty<Material>();
+
+        [SerializeField]
+        [Tooltip("The skins a body may have, in FigureLook.Skin's order.")]
+        private Material[] skins = Array.Empty<Material>();
+
+        [SerializeField]
+        [Tooltip("How tall the library's own figure stands against the person, hips over the ground: its strides are that much longer.")]
+        private float libraryScale = 1f;
+
+        public GameObject Person => person;
+
+        public float LibraryScale => libraryScale;
+
+        public AnimationClip? Clip(FigureMove move)
+        {
+            return (int)move < moves.Length ? moves[(int)move] : null;
+        }
+
+        /// <summary>The material of a slot of the person's, a body of that skin; null for a slot the kit has none for.</summary>
+        public Material? Of(string slot, int skin)
+        {
+            if (slot == FigureLook.SkinSlot)
+            {
+                return skins.Length != 0 ? skins[Mathf.Clamp(skin, 0, skins.Length - 1)] : null;
+            }
+
+            string set = FigureLook.SetOf(slot);
+            for (int index = 0; index < slots.Length && index < materials.Length; index++)
+            {
+                if (slots[index] == set)
+                {
+                    return materials[index];
+                }
+            }
+
+            return null;
+        }
+    }
+}
