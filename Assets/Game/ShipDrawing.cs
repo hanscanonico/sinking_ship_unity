@@ -125,6 +125,7 @@ namespace SinkingShip.Game
                 HullDrawing.Into(mesh, layout, shape);
                 mesh.Outdoors = true;
                 SternGear.Of(layout, shape)?.Draw(mesh);
+                HullGear.Of(layout, shape)?.Draw(mesh);
                 mesh.Outdoors = false;
             }
         }
