@@ -247,7 +247,8 @@ by a unit in the last place being enough. What keeps the answer one:
     inconsistencies between mono and il2cpp". Take an IL2CPP build on ARM64 to part from
     the goldens until it is seen not to.
   - *Not looked at:* Mono's JIT on ARM64 (the editor on a Mac).
-  - Before a replay or an online match crosses to an IL2CPP build or to Apple silicon, run
+  - macOS is not a target, so ARM64 matters only if a target is added on it. Before a
+    replay or an online match crosses to an IL2CPP build or to another architecture, run
     `MonoMatchTests` there (the table, the product, the data's numbers, the golden match):
     they are written to fail loudly. If a compiler fuses, the cure is its flag
     (`-ffp-contract=off`), not a change to the sim.
