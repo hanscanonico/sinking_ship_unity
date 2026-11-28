@@ -71,8 +71,12 @@ holds it, used only at the expression a golden showed to decide an answer, with 
 comment: the points either side of a wall's top that say which deck it is walked as
 (`Surfaces.Footing`), a surface's middle that says which cell it lies in
 (`Surfaces.Centre`), and the stretches a line crosses blockers over, which leave no gap
-between two walls that meet (`PlaneShapes.SegmentInRect`, `Surfaces.ClearStretches`). A
-new one is added the same way — pinned by a golden, never on a guess.
+between two walls that meet (`PlaneShapes.SegmentInRect`, `Surfaces.ClearStretches`),
+the point on a room's floor that says which cell wets it (`Surfaces.FloorWet`), the
+point moved off a railing, which then stands clear of it (`Surfaces.OffRailings`), and
+the solids, door leaves and cut edges of `Faces`, `Pieces.CutEdge` and
+`PropStands.Covers`. A new one is added the same way — pinned by a golden or a ported
+test, never on a guess.
 
 Every Godot built-in the sim calls (`lerp`, `clamp`, `move_toward`, `snapped`, `wrapf`,
 `is_equal_approx`, `Vector3.slide`, …) is written once in `SimMath` or on the vector type
