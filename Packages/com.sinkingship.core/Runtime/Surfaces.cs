@@ -618,7 +618,7 @@ namespace SinkingShip.Core
                     continue;
                 }
 
-                if (height == top && !(Contains(below, at - across) && Contains(below, at + across)))
+                if (height == top && !(Contains(below, (at - across).Held()) && Contains(below, (at + across).Held())))
                 {
                     continue;
                 }
@@ -888,7 +888,9 @@ namespace SinkingShip.Core
         {
             Vec2 start = new Vec2(fromPoint.X, fromPoint.Z);
             Vec2 end = new Vec2(toPoint.X, toPoint.Z);
-            double length = start.DistanceTo(end);
+            // The stretches are Godot's 32-bit vectors: two walls that meet leave no gap between
+            // them only as those round (Vec2.Held).
+            double length = SimMath.RoundToSingle(start.DistanceTo(end));
             List<Vec2> covered = new List<Vec2>();
 
             // A blocker the line meets twice covers the same stretch twice: no gap more or less.
@@ -910,7 +912,7 @@ namespace SinkingShip.Core
                     : PlaneShapes.SegmentInRect(start, end, blocker.Area);
                 if (span.X <= span.Y)
                 {
-                    covered.Add(span * length);
+                    covered.Add((span * length).Held());
                 }
             }
 

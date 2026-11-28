@@ -105,6 +105,13 @@ namespace SinkingShip.Core
             return a.X < b.X ? -1 : 1;
         }
 
+        /// <summary>
+        /// This vector as a Godot vector holds it: each number the 32-bit float nearest it.
+        /// For the few places a rounding of Godot's decides something of the ship's own shape
+        /// — which deck a wall's top is walked as — never a body's place (docs/porting.md).
+        /// </summary>
+        public Vec2 Held() => new Vec2(SimMath.RoundToSingle(X), SimMath.RoundToSingle(Y));
+
         public bool Equals(Vec2 other) => X == other.X && Y == other.Y;
 
         public override bool Equals(object? obj) => obj is Vec2 other && Equals(other);

@@ -154,28 +154,26 @@ namespace SinkingShip.Core.Tests
         }
 
         /// <summary>
-        /// The rooms of a ship called a name, each its floor's area and height, read straight
-        /// off her exported layout: all a sinking test asks of her rooms until ShipRoom and
-        /// ShipLayout are ported.
+        /// A ship's layout, whole and loaded anew, her props handed the kinds of the Data
+        /// folder: the Godot tests' load("res://data/ships/NAME.tres").
         /// </summary>
-        public static List<KeyValuePair<Rect2, double>> RoomFloors(string ship, string roomName)
+        public static ShipLayout Layout(string name)
         {
-            List<KeyValuePair<Rect2, double>> found = new List<KeyValuePair<Rect2, double>>();
-            JsonValue? rooms = Ship(ship).Field("rooms");
-            Assert.That(rooms, Is.Not.Null, ship);
-            for (int index = 0; index < rooms!.Items.Count; index++)
-            {
-                DataReader reader = new DataReader(rooms.Items[index], "ShipRoom", "ships/" + ship + ".json.rooms[" + index + "]");
-                if (reader.ReadString("name") == roomName)
-                {
-                    found.Add(new KeyValuePair<Rect2, double>(reader.ReadRect2("area"), reader.ReadDouble("floor_height")));
-                }
-            }
-
-            return found;
+            ShipLayout layout = ShipLoaders.ReadShipLayout(Ship(name), "ships/" + name + ".json", new PropKinds(Root));
+            layout.ResourceName = name;
+            return layout;
         }
 
-        /// <summary>A ship's layout as it was exported; her layout's own loader comes with ShipLayout.</summary>
+        /// <summary>The brawl's rules as the Data folder has them, loaded anew.</summary>
+        public static BrawlRules Rules() => BrawlRules.LoadDefault(Root);
+
+        /// <summary>The spatial indexes' cells as the Data folder has them (IndexRules.load_default).</summary>
+        public static IndexRules Grid() => IndexRules.LoadDefault(Root);
+
+        /// <summary>A ship's Surfaces over a layout, on the Data folder's grid: Surfaces.new(layout).</summary>
+        public static Surfaces Surfaces(ShipLayout layout) => new Surfaces(layout, Grid());
+
+        /// <summary>A ship's layout as it was exported, unread (Layout loads it).</summary>
         public static JsonValue Ship(string name) => File("ships/" + name + ".json");
 
         /// <summary>

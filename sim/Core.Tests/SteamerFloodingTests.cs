@@ -15,8 +15,7 @@ namespace SinkingShip.Core.Tests
     /// far from every threshold and a Mac and Linux agree (R21). Outcomes are labels and
     /// bands, never exact times.
     /// One thing waits: where funnel_on_the_bridge's funnel lands (FunnelFall, Surfaces,
-    /// ShipLayout) — that it falls, toward her bow, past its trim, is here. The engine
-    /// room's galleries' height is read off her exported rooms (TestData.RoomFloors).
+    /// ShipLayout) — that it falls, toward her bow, past its trim, is here.
     /// </summary>
     public class SteamerFloodingTests
     {
@@ -200,9 +199,12 @@ namespace SinkingShip.Core.Tests
 
             FloodCell engine = _structure.Cells[_structure.CellNamed("engine_room")];
             double galleries = double.PositiveInfinity;
-            foreach (KeyValuePair<Rect2, double> room in TestData.RoomFloors("steamer", "engine room"))
+            foreach (ShipRoom room in TestData.Layout("steamer").Rooms)
             {
-                galleries = Math.Min(galleries, room.Value);
+                if (room.Name == "engine room")
+                {
+                    galleries = Math.Min(galleries, room.FloorHeight);
+                }
             }
 
             Vec3 gallery = new Vec3((engine.Low.X + engine.High.X) * 0.5, galleries, 0.0);

@@ -128,6 +128,13 @@ namespace SinkingShip.Core
         public Vec3 With(int axis, double value) =>
             axis == 0 ? new Vec3(value, Y, Z) : (axis == 1 ? new Vec3(X, value, Z) : new Vec3(X, Y, value));
 
+        /// <summary>
+        /// This vector as a Godot vector holds it: each number the 32-bit float nearest it.
+        /// For the few places a rounding of Godot's decides something of the ship's own shape
+        /// — which deck a wall's top is walked as — never a body's place (docs/porting.md).
+        /// </summary>
+        public Vec3 Held() => new Vec3(SimMath.RoundToSingle(X), SimMath.RoundToSingle(Y), SimMath.RoundToSingle(Z));
+
         public bool Equals(Vec3 other) => X == other.X && Y == other.Y && Z == other.Z;
 
         public override bool Equals(object? obj) => obj is Vec3 other && Equals(other);

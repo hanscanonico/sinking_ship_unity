@@ -207,7 +207,7 @@ namespace SinkingShip.Core
                 high = SimMath.Min(high, SimMath.Max(first, second));
             }
 
-            return low <= high ? new Vec2(low, high) : new Vec2(double.PositiveInfinity, double.NegativeInfinity);
+            return low <= high ? new Vec2(low, high).Held() : new Vec2(double.PositiveInfinity, double.NegativeInfinity);
         }
 
         /// <summary>
@@ -229,7 +229,7 @@ namespace SinkingShip.Core
             double root = SimMath.Sqrt(discriminant);
             double low = SimMath.Max(0.0, (-b - root) / a);
             double high = SimMath.Min(1.0, (-b + root) / a);
-            return low <= high ? new Vec2(low, high) : new Vec2(double.PositiveInfinity, double.NegativeInfinity);
+            return low <= high ? new Vec2(low, high).Held() : new Vec2(double.PositiveInfinity, double.NegativeInfinity);
         }
 
         /// <summary>
