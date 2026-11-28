@@ -17,6 +17,7 @@ namespace SinkingShip.Core.Tests
     /// her open sea, and MustSink.Choosing worked a few steps a slice for the config's
     /// bake_some.
     /// </summary>
+    [Category("Long")]
     public class SinkTimelineTests
     {
         private const long Seed = 1701;

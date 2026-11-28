@@ -17,6 +17,7 @@ namespace SinkingShip.Core.Tests
     /// Left out until the bots are (#12): test_golden_for_this_platform, the bots' match's
     /// transcript recorded per platform.
     /// </summary>
+    [Category("Long")]
     public class DeterminismTests
     {
         private const long GoldenSeed = 1701;

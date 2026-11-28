@@ -9,6 +9,7 @@ namespace SinkingShip.Core.Tests
     /// still around or not. The Godot test's played match is the bots'; until they are ported
     /// (#12) its seats are scripted (ScriptedSeat).
     /// </summary>
+    [Category("Long")]
     public class MatchStatsTests
     {
         private const PlayerState.Cause Cold = PlayerState.Cause.Cold;

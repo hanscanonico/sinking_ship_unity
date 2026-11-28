@@ -11,6 +11,7 @@ namespace SinkingShip.Core.Tests
     /// its own snapshot (D5). The Godot test plays the jumped match with bots; until they are
     /// ported (#12) its seats are scripted (ScriptedSeat).
     /// </summary>
+    [Category("Long")]
     public class MatchJumpTests
     {
         /// <summary>A seed whose match sinks her slowly by the head (seed 9, gone in 43 minutes of physics).</summary>

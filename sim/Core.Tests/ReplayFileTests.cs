@@ -12,6 +12,7 @@ namespace SinkingShip.Core.Tests
     /// or whose match did not start at tick 0 (R1, #209). The Godot tests' matches are the
     /// bots'; until they are ported (#12) their seats are scripted (ScriptedSeat).
     /// </summary>
+    [Category("Long")]
     public class ReplayFileTests
     {
         private const long Seed = 1701;

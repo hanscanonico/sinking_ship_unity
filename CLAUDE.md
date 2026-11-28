@@ -78,8 +78,9 @@ it. Do not describe a command in this file before it runs.
 make verify                              # the bar for done on sim work: check, format-check, test; ends on "verify: PASS"
 make test                                # the sim suite under dotnet test, no Unity; built optimised (CONFIG=Debug for a debugger)
 make test FILTER=TicksTests              # one test class (any dotnet test --filter expression)
-make test-quick                          # the suite without the tests in the Slow category (a whole bake of a Titanic)
-make test-slow                           # only those
+make test-quick                          # the suite without the tests in the Long and Slow categories
+make test-long                           # the Long category: a match played, a whole ship walked
+make test-slow                           # the Slow category: a whole bake of a Titanic
 make match SEED=1701                     # one match, headless, as a transcript in the Godot game's format; its seats stand idle until the bots are ported
 make match SEED=7 SHIP=trawler FAST=1    # another ship, her sinking on the fast clock (SEATS=, SCENARIO=, HIT=, GOAL=survival, BONUSES=0, SECONDS=, STOP=mm:ss)
 make check                               # the engine-free rule over Packages/com.sinkingship.core (tools/check_engine_free.sh)
@@ -89,10 +90,12 @@ make export-data GODOT="/path/to/godot"  # rewrite Data/ from the Godot game's d
 make export-fixtures GODOT="/path/to/godot"  # rewrite sim/Core.Tests/Fixtures/ from the Godot game's tests/fixtures the same way
 ```
 
-CI (`.github/workflows/verify.yml`) runs `make verify` on every PR and on `main` as three
-jobs side by side — `gates` (check, format-check), `quick` (`make test-quick`) and `slow`
-(`make test-slow`) — so a test that bakes a Titanic takes the `Slow` category; nothing
-merges until all three are green on the PR head (`gh pr checks N --watch`). CI does not start Unity:
+CI (`.github/workflows/verify.yml`) runs `make verify` on every PR and on `main` as four
+jobs side by side — `gates` (check, format-check), `quick` (`make test-quick`), `long`
+(`make test-long`) and `slow` (`make test-slow`) — each kept to about two minutes: a test
+class that plays whole matches or walks a whole ship takes `[Category("Long")]`, a test
+that bakes a Titanic `[Category("Slow")]`; nothing
+merges until all four are green on the PR head (`gh pr checks N --watch`). CI does not start Unity:
 that waits for a CI licence settled with the owner, so `make import` stays a local gate.
 
 `make export-data` and `make export-fixtures` need the Godot engine the game runs on and

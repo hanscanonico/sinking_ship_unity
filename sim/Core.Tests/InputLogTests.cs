@@ -10,6 +10,7 @@ namespace SinkingShip.Core.Tests
     /// (D4). The Godot test's replayed match is the bots'; until they are ported (#12) its
     /// seats are scripted (ScriptedSeat).
     /// </summary>
+    [Category("Long")]
     public class InputLogTests
     {
         private const long Seed = 1701;

@@ -11,6 +11,7 @@ namespace SinkingShip.Core.Tests
     /// keyframe interval is the replay data's, not a constant. The Godot tests' matches are
     /// the bots'; until they are ported (#12) their seats are scripted (ScriptedSeat).
     /// </summary>
+    [Category("Long")]
     public class ReplayTimelineTests
     {
         private const int PlayedSeconds = 25;

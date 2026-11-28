@@ -18,6 +18,7 @@ namespace SinkingShip.Core.Tests
     /// test_lifebuoys_hang_on_sea_facing_spans_fewer_than_her_seats (ShipSpace, RailBuoys,
     /// ShipArt).
     /// </summary>
+    [Category("Long")]
     public class ShipLayoutLintTests
     {
         private const string Ships = "ships";

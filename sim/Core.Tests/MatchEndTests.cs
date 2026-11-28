@@ -15,6 +15,7 @@ namespace SinkingShip.Core.Tests
     /// The Godot test's first match is the bots'; until they are ported (#12) its seats are
     /// scripted (ScriptedSeat).
     /// </summary>
+    [Category("Long")]
     public class MatchEndTests
     {
         private const int Seats = 8;

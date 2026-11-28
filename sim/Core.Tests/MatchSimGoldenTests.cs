@@ -29,6 +29,7 @@ namespace SinkingShip.Core.Tests
     /// ticks 0, 9, 29, 59 and 89, every brawl telling Godot's events, and the match all 61 of
     /// its events and all fifteen seats and props at its 750th tick within 6e-6.
     /// </summary>
+    [Category("Long")]
     public class MatchSimGoldenTests
     {
         private const long Seed = 1701;
