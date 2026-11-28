@@ -45,5 +45,11 @@ namespace SinkingShip.Core
         /// which the art reads from its shape and where it stands. No rule reads it.
         /// </summary>
         public string Name = "";
+
+        /// <summary>A blocker as this one is, its own: what a piece of her cuts (Pieces.Cut).</summary>
+        public ShipBlocker Copy()
+        {
+            return (ShipBlocker)MemberwiseClone();
+        }
     }
 }

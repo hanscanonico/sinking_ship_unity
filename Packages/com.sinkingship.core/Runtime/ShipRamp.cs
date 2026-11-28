@@ -74,5 +74,11 @@ namespace SinkingShip.Core
             Vec2 middle = (edge[0] + edge[1]) * 0.5;
             return new Vec3(middle.X, end == 0 ? StartHeight : EndHeight, middle.Y);
         }
+
+        /// <summary>A ramp as this one is, its own: what a piece of her cuts (Pieces.Cut).</summary>
+        public ShipRamp Copy()
+        {
+            return (ShipRamp)MemberwiseClone();
+        }
     }
 }

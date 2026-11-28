@@ -15,5 +15,11 @@ namespace SinkingShip.Core
         /// <summary>The span's ends in the ship's x/z plane, both on that platform's edge.</summary>
         public Vec2 From;
         public Vec2 To;
+
+        /// <summary>A railing as this one is, its own: what a piece of her cuts (Pieces.Cut).</summary>
+        public ShipRailing Copy()
+        {
+            return (ShipRailing)MemberwiseClone();
+        }
     }
 }
