@@ -79,7 +79,8 @@ namespace SinkingShip.Game
         /// The ports a porthole opening stands for, each an opening of its own: a ship's data
         /// may make one opening of a row of them, its area a whole number of ports, and the
         /// row is so many ports Glass across spread evenly along it — the Godot game's
-        /// ShipFittings.glass_of.
+        /// ShipFittings.glass_of —, and a lone port in an opening longer than it is one port
+        /// at its middle, never a port as long as the opening.
         /// </summary>
         public static List<ShipOpening> Ports(ShipOpening opening)
         {
@@ -94,12 +95,6 @@ namespace SinkingShip.Game
             int along = 2 - across;
             double port = Math.PI * Glass * Glass * 0.25;
             int count = Math.Max(1, (int)Math.Round(opening.FlowArea() / port));
-            if (count == 1)
-            {
-                ports.Add(opening);
-                return ports;
-            }
-
             double length = opening.Size[along];
             double wide = Math.Min(opening.Size.Y, length / count);
             for (int index = 0; index < count; index++)
