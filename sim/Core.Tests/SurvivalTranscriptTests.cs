@@ -43,8 +43,10 @@ namespace SinkingShip.Core.Tests
             Assert.That(outs.Length, Is.EqualTo(8), "every seat goes out with its place");
         }
 
+        // Brains: the CI job with room for a second whole match (CLAUDE.md, Commands).
         [Test]
         [Category("Golden")]
+        [Category("Brains")]
         public void TheSurvivalTranscriptForThisPlatform()
         {
             Goldens.Check("survival_1_8", Told.Value, "survival transcript");
