@@ -160,8 +160,15 @@ this machine wrote. A golden test whose text is not the golden fails and prints 
 worked out, which the run's log carries: when CI fails on a golden that passes here, two
 platforms have parted — a determinism bug to find (`make goldens RUN=<that run>` writes
 CI's text to diff, `make match TRACE=` finds the tick; `docs/porting.md`, One answer on
-every machine), never a second golden to record. CI does not start Unity:
-that waits for a CI licence settled with the owner, so `make import` stays a local gate.
+every machine), never a second golden to record.
+
+The gates that start Unity run in `.github/workflows/unity.yml`, one job `editor` on the
+owner's Windows machine as a self-hosted runner (labels `self-hosted`, `windows`, `unity`;
+its licensed editor, its own checkout and `Library` kept between runs): `make import`, then
+`make test-unity`, then a check that the editor left the checkout as it found it — the
+emptied `m_RuntimeSettings`, a dropped line of `GraphicsSettings.asset`, a `.meta` nobody
+committed. It runs only while that machine is on, one job at a time; its logs are the
+run's `unity-logs`.
 
 `make export-data` and `make export-fixtures` need the Godot engine the game runs on and
 its imported checkout, which they only read; unchanged data re-exports with no diff. From a worktree, give

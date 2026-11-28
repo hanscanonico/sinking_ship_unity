@@ -1,0 +1,50 @@
+name: unity
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: unity-${{ github.ref }}
+  cancel-in-progress: true
+
+# The gates that start Unity, on the owner's Windows machine as a self-hosted runner
+# (labels self-hosted, windows, unity): its editor is the licensed one, so no licence is a
+# secret here, and its checkout keeps its Library between runs, so an import is minutes and
+# not the quarter hour a cold HDRP import takes. The runner runs as the owner's account, so
+# Git Bash, make, git-lfs and Unity Hub's editor are on its PATH as they are at a prompt.
+# One job at a time: a Unity run holds the project folder.
+jobs:
+  editor:
+    runs-on: [self-hosted, windows, unity]
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # clean: false keeps the Library; the clean below drops everything else untracked.
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          clean: false
+      - run: git clean -ffdx -e /Library/
+      - run: make import
+      - run: make test-unity
+      # A batch run empties m_RuntimeSettings in the HDRP global settings and can drop
+      # lines from GraphicsSettings.asset: the editor's quirk, restored here with a warning
+      # as CLAUDE.md has a session restore them. Anything else changed — a .meta nobody
+      # committed, an asset rewritten — is something to commit or undo.
+      - name: unchanged by Unity
+        run: |
+          for quirk in Assets/Settings/HDRPDefaultResources/HDRenderPipelineGlobalSettings.asset ProjectSettings/GraphicsSettings.asset; do
+            git diff --quiet -- "$quirk" || { echo "::warning file=$quirk::the batch run rewrote it; restored"; git checkout -- "$quirk"; }
+          done
+          git status --porcelain
+          test -z "$(git status --porcelain)" || { echo "unity: the editor changed the checkout"; git diff --stat; exit 1; }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-logs
+          path: Logs/
+          if-no-files-found: ignore
