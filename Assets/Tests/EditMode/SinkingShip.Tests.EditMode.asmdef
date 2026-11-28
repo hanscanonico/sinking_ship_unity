@@ -3,6 +3,7 @@
   "rootNamespace": "SinkingShip.Tests",
   "references": [
     "SinkingShip.Core",
+    "SinkingShip.Game",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"
   ],

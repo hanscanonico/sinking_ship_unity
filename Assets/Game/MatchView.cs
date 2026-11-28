@@ -35,6 +35,14 @@ namespace SinkingShip.Game
         private const float CapsuleHeight = 2f;
         private const float CapsuleRadius = 0.5f;
 
+        /// <summary>
+        /// The rendering layers of what stands in the open air, and of what is inside her: the
+        /// second layer is the one the sky does not light (the volume profile's indirect
+        /// lighting controller), so her rooms are as dark as their lamps leave them.
+        /// </summary>
+        public const uint OpenAir = 1;
+        public const uint Indoors = 3;
+
         private static readonly Color[] Coats =
         {
             new Color(0.55f, 0.16f, 0.12f), new Color(0.13f, 0.25f, 0.45f), new Color(0.62f, 0.50f, 0.18f),
@@ -77,11 +85,22 @@ namespace SinkingShip.Game
 
         public double StationPitch { get; set; }
 
+        /// <summary>Whether the station is a point of the world — the observer's, off her — and not of ship space.</summary>
+        public bool StationInWorld { get; set; }
+
         private Transform _ship = null!;
         private Mesh _railings = null!;
+        private Mesh _railingsIndoors = null!;
         private readonly MeshBuilder _railingBuilder = new MeshBuilder(ShipDrawing.Paints);
+        private readonly MeshBuilder _railingIndoorBuilder = new MeshBuilder(ShipDrawing.Paints);
         private readonly HashSet<int> _gone = new HashSet<int>();
         private bool _railingsDrawn;
+        private Mesh _props = null!;
+        private Mesh _propsIndoors = null!;
+        private readonly MeshBuilder _propBuilder = new MeshBuilder(ShipDrawing.Paints);
+        private readonly MeshBuilder _propIndoorBuilder = new MeshBuilder(ShipDrawing.Paints);
+        private ShipLamps? _lamps;
+        private int _lampsTick = -1;
         private InnerWater? _water;
         private CellMap? _cells;
         private Renderer[] _bodies = Array.Empty<Renderer>();
@@ -100,22 +119,35 @@ namespace SinkingShip.Game
             ShipLayout layout = config.Ship;
             _ship = new GameObject("Ship").transform;
             _ship.SetParent(transform, false);
-            MeshBuilder inside = new MeshBuilder(1);
-            Draw("Body", ShipDrawing.Body(layout, inside), paints);
-            if (!inside.IsEmpty())
-            {
-                Draw("Sea excluder", inside.ToMesh("sea excluder"), new[] { excluder });
-            }
-
+            MeshBuilder open = new MeshBuilder(ShipDrawing.Paints);
+            MeshBuilder indoor = new MeshBuilder(ShipDrawing.Paints);
+            MeshBuilder unsea = new MeshBuilder(1);
+            ShipDrawing.Body(layout, open, indoor, unsea);
+            Draw("Body", open.ToMesh("body"), paints, OpenAir);
+            Draw("Body indoors", indoor.ToMesh("body indoors"), paints, Indoors);
+            Draw("Sea excluder", unsea.ToMesh("sea excluder"), new[] { excluder }, OpenAir);
             _railings = new Mesh { name = "railings" };
-            Draw("Railings", _railings, paints);
+            Draw("Railings", _railings, paints, OpenAir);
+            _railingsIndoors = new Mesh { name = "railings indoors" };
+            Draw("Railings indoors", _railingsIndoors, paints, Indoors);
+            _props = new Mesh { name = "props" };
+            _props.MarkDynamic();
+            Draw("Props", _props, paints, OpenAir);
+            _propsIndoors = new Mesh { name = "props indoors" };
+            _propsIndoors.MarkDynamic();
+            Draw("Props indoors", _propsIndoors, paints, Indoors);
             if (layout.Structure != null)
             {
                 _water = new InnerWater(layout.Structure);
                 _cells = new CellMap(layout.Structure);
-                Draw("Inner water", _water.Mesh, new[] { innerWater });
+                _propBuilder.Indoors = ShipDrawing.Indoors(layout);
+                _propBuilder.Indoor = _propIndoorBuilder;
+                _railingBuilder.Indoors = _propBuilder.Indoors;
+                _railingBuilder.Indoor = _railingIndoorBuilder;
+                Draw("Inner water", _water.Mesh, new[] { innerWater }, Indoors);
             }
 
+            _lamps = new ShipLamps(layout, _ship);
             Mesh capsule = Resources.GetBuiltinResource<Mesh>("Capsule.fbx");
             _bodies = new Renderer[config.Seats];
             for (int seat = 0; seat < config.Seats; seat++)
@@ -162,6 +194,22 @@ namespace SinkingShip.Game
                 _water.Show(levels, shipAt, shipTurn);
             }
 
+            _propBuilder.Clear();
+            _propIndoorBuilder.Clear();
+            ShipDrawing.Props(
+                _propBuilder,
+                runner.Sim.Config.Ship,
+                (List<Dictionary<string, object>>)previous["props"],
+                (List<Dictionary<string, object>>)current["props"],
+                alpha);
+            _propBuilder.Into(_props);
+            _propIndoorBuilder.Into(_propsIndoors);
+            if (_lamps != null && _lampsTick != (int)current["tick"])
+            {
+                _lampsTick = (int)current["tick"];
+                _lamps.Show(now);
+            }
+
             ShowSeats(runner.Sim.Config.Rules, previous, current, then, now, alpha);
         }
 
@@ -185,8 +233,10 @@ namespace SinkingShip.Game
 
             _railingsDrawn = true;
             _railingBuilder.Clear();
+            _railingIndoorBuilder.Clear();
             ShipDrawing.Railings(_railingBuilder, layout, railingHeight, _gone);
             _railingBuilder.Into(_railings);
+            _railingIndoorBuilder.Into(_railingsIndoors);
         }
 
         /// <summary>
@@ -208,7 +258,9 @@ namespace SinkingShip.Game
             Vector3 eye = eyes.transform.position;
             if (Station is { } station)
             {
-                eye = Look(_ship.position, _ship.rotation, (int)Faces.Up.Deck, station, StationYaw, StationPitch);
+                eye = StationInWorld
+                    ? Look(Vector3.zero, Quaternion.identity, (int)Faces.Up.Deck, station, StationYaw, StationPitch)
+                    : Look(_ship.position, _ship.rotation, (int)Faces.Up.Deck, station, StationYaw, StationPitch);
             }
 
             for (int index = 0; index < seatsNow.Count && index < _bodies.Length; index++)
@@ -239,6 +291,8 @@ namespace SinkingShip.Game
 
                 Renderer drawn = _bodies[index];
                 drawn.enabled = !(bool)entryNow["out"] && index != eyeSeat;
+                bool within = _cells != null && _cells.CellAt(feet + new Vec3(0.0, rules.BodyHeight * 0.5, 0.0)) != CellMap.None;
+                drawn.renderingLayerMask = within ? Indoors : OpenAir;
                 Quaternion stands = pieceTurn * Axes.Rotation(Faces.ToShip(up) * new Basis(Vec3.Up, -facing));
                 Transform placed = drawn.transform;
                 placed.SetPositionAndRotation(
@@ -300,16 +354,18 @@ namespace SinkingShip.Game
             Vector3 eye = pieceAt + (pieceTurn * Axes.Point(feet)) + (Vector3.up * EyeHeight);
             eyes.transform.SetPositionAndRotation(eye, Quaternion.Euler(-(float)pitch * Mathf.Rad2Deg, heading, 0f));
             eyes.fieldOfView = Camera.HorizontalToVerticalFieldOfView(HorizontalFov, eyes.aspect);
-            EyeInShip = Axes.ToSim(Quaternion.Inverse(pieceTurn) * (eye - pieceAt));
+            EyeInShip = Axes.ToSim(Quaternion.Inverse(_ship.rotation) * (eye - _ship.position));
             return eye;
         }
 
-        private void Draw(string named, Mesh mesh, Material[] materials)
+        private void Draw(string named, Mesh mesh, Material[] materials, uint layers)
         {
             GameObject made = new GameObject(named, typeof(MeshFilter), typeof(MeshRenderer));
             made.transform.SetParent(_ship, false);
             made.GetComponent<MeshFilter>().sharedMesh = mesh;
-            made.GetComponent<MeshRenderer>().sharedMaterials = materials;
+            MeshRenderer drawn = made.GetComponent<MeshRenderer>();
+            drawn.sharedMaterials = materials;
+            drawn.renderingLayerMask = layers;
         }
     }
 }

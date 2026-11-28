@@ -29,6 +29,13 @@ namespace SinkingShip.Game.Editor
         /// <summary>Lux at the top of the atmosphere: the sky dims it on the way down.</summary>
         private const float SunLux = 120000f;
 
+        /// <summary>What the sky has under its horizon, lighting her from below: the open sea, not land.</summary>
+        private static readonly Color SeaFromAbove = new Color(0.02f, 0.035f, 0.05f);
+
+        /// <summary>How much of the sky's light reaches a face inside her, and the rendering layer such a face is on.</summary>
+        private const float IndoorSky = 0.003f;
+        private const uint IndoorLayer = MatchView.Indoors & ~MatchView.OpenAir;
+
         /// <summary>The sun's width in the sky, in degrees.</summary>
         private const float SunDegrees = 0.53f;
 
@@ -151,12 +158,22 @@ namespace SinkingShip.Game.Editor
             VisualEnvironment environment = Add<VisualEnvironment>(profile);
             Set(environment.skyType, (int)SkyType.PhysicallyBased);
             Set(environment.skyAmbientMode, SkyAmbientMode.Dynamic);
-            Add<PhysicallyBasedSky>(profile);
+            PhysicallyBasedSky sky = Add<PhysicallyBasedSky>(profile);
+            Set(sky.groundTint, SeaFromAbove);
+
+            // The sky does not light what is inside her (MatchView.Indoors): her lamps do.
+            IndirectLightingController indirect = Add<IndirectLightingController>(profile);
+            Set(indirect.indirectDiffuseLightingMultiplier, IndoorSky);
+            Set(indirect.indirectDiffuseLightingLayers, (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)IndoorLayer);
+            Set(indirect.reflectionLightingMultiplier, IndoorSky);
+            Set(indirect.reflectionLightingLayers, (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)IndoorLayer);
 
             Exposure exposure = Add<Exposure>(profile);
             Set(exposure.mode, ExposureMode.Automatic);
-            Set(exposure.limitMin, 4f);
+            Set(exposure.limitMin, 3f);
             Set(exposure.limitMax, 15f);
+            Set(exposure.adaptationSpeedDarkToLight, 4f);
+            Set(exposure.adaptationSpeedLightToDark, 2.5f);
 
             Fog fog = Add<Fog>(profile);
             Set(fog.enabled, true);

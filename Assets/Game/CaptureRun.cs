@@ -16,12 +16,19 @@ namespace SinkingShip.Game
     /// moment, holds it there while the exposure and the sea settle, and writes NAME.png; and
     /// captures.txt says what the sim has at each shot — her trim, list and sinking, the water
     /// in each cell, where the eye is — to hold the picture to. The early shots are before her
-    /// hit; the later ones at --late seconds of match time. Without --capture it does nothing.
+    /// hit, two of them the observer's, from off her; then the match is played for a while as
+    /// a player has it, out of a seat's eyes, and its frames timed; the later shots are at
+    /// --late seconds of match time. Without --capture it does nothing.
     /// </summary>
     [DefaultExecutionOrder(-100)]
     public sealed class CaptureRun : MonoBehaviour
     {
-        /// <summary>Frames a shot is held before it is taken, and after, for the file to be written.</summary>
+        /// <summary>
+        /// Seconds a shot is held before it is taken, for the exposure to come to it from the
+        /// last one's and the sea to settle; frames the match is played before its frames are
+        /// timed; and frames after a shot, for the file to be written.
+        /// </summary>
+        public const float SettleSeconds = 6f;
         public const int SettleFrames = 120;
         public const int WriteFrames = 5;
 
@@ -30,6 +37,10 @@ namespace SinkingShip.Game
 
         public const double EarlySeconds = 2.0;
         public const double LateSeconds = 150.0;
+
+        /// <summary>The shot out of a seat's own eyes, the match playing, and how many frames of it are timed.</summary>
+        public const string SeatShot = "09_out_of_a_seat";
+        public const int TimedFrames = 600;
 
         [SerializeField]
         private MatchLoop loop = null!;
@@ -41,16 +52,33 @@ namespace SinkingShip.Game
         {
             public readonly string Name;
             public readonly bool Late;
+            public readonly Vec3 Feet;
             public readonly int Spawn;
             public readonly double YawDeg;
             public readonly double PitchDeg;
 
+            /// <summary>A shot from where a seat spawns.</summary>
             public Shot(string name, bool late, int spawn, double yawDeg, double pitchDeg)
             {
                 Name = name;
                 Late = late;
+                Feet = Vec3.Zero;
                 Spawn = spawn;
                 YawDeg = yawDeg;
+                PitchDeg = pitchDeg;
+            }
+
+            /// <summary>
+            /// A shot from feet at a point of the world off her — x toward her bow, y over the
+            /// sea, z to starboard —, looking at her middle: the observer's.
+            /// </summary>
+            public Shot(string name, bool late, Vec3 feet, double pitchDeg)
+            {
+                Name = name;
+                Late = late;
+                Feet = feet;
+                Spawn = -1;
+                YawDeg = SimMath.RadToDeg(System.Math.Atan2(-feet.Z, -feet.X));
                 PitchDeg = pitchDeg;
             }
         }
@@ -65,10 +93,16 @@ namespace SinkingShip.Game
             new Shot("02_along_the_deck", false, 5, 0.0, -4.0),
             new Shot("03_over_the_side", false, 7, 90.0, -18.0),
             new Shot("04_below_decks", false, 0, 180.0, -5.0),
-            new Shot("05_listing_along_the_deck", true, 5, 0.0, -4.0),
-            new Shot("06_listing_on_deck", true, 7, 0.0, 0.0),
-            new Shot("07_water_below_decks", true, 0, 180.0, -12.0),
-            new Shot("08_listing_over_the_side", true, 7, 90.0, -18.0),
+            new Shot("05_off_her_starboard_bow", false, new Vec3(36.0, 2.4, 24.0), -3.0),
+            new Shot("06_off_her_port_quarter", false, new Vec3(-38.0, 2.4, -22.0), -3.0),
+            new Shot("07_over_her_port_quarter", false, new Vec3(-34.0, 15.0, -18.0), -28.0),
+            new Shot("08_over_her_starboard_side", false, new Vec3(2.0, 19.0, 26.0), -35.0),
+            new Shot("10_listing_along_the_deck", true, 5, 0.0, -4.0),
+            new Shot("11_listing_on_deck", true, 7, 0.0, 0.0),
+            new Shot("12_water_below_decks", true, 0, 40.0, -20.0),
+            new Shot("13_listing_over_the_side", true, 7, 90.0, -18.0),
+            new Shot("14_listing_off_her_starboard_bow", true, new Vec3(36.0, 2.4, 24.0), -3.0),
+            new Shot("15_listing_over_her_starboard_side", true, new Vec3(2.0, 19.0, 26.0), -35.0),
         };
 
         private IEnumerator Start()
@@ -91,8 +125,19 @@ namespace SinkingShip.Game
             ShipLayout layout = runner.Sim.Config.Ship;
             double late = loop.Arguments.Late > 0.0 ? loop.Arguments.Late : LateSeconds;
             StringBuilder told = new StringBuilder();
+            bool played = false;
             foreach (Shot shot in Shots)
             {
+                if (shot.Late && !played)
+                {
+                    played = true;
+                    List<float> frames = new List<float>();
+                    yield return Played(folder, frames);
+                    told.Append(Timed(frames));
+                    told.Append(Told(SeatShot, runner));
+                    loop.Hold = true;
+                }
+
                 int tick = Ticks.FromSeconds(shot.Late ? late : EarlySeconds);
                 while (runner.Tick() < tick && !runner.IsOver())
                 {
@@ -100,13 +145,11 @@ namespace SinkingShip.Game
                     yield return null;
                 }
 
-                view.Station = layout.Spawns[Mathf.Min(shot.Spawn, layout.Spawns.Count - 1)];
+                view.Station = shot.Spawn < 0 ? shot.Feet : layout.Spawns[Mathf.Min(shot.Spawn, layout.Spawns.Count - 1)];
                 view.StationYaw = SimMath.DegToRad(shot.YawDeg);
                 view.StationPitch = SimMath.DegToRad(shot.PitchDeg);
-                for (int frame = 0; frame < SettleFrames; frame++)
-                {
-                    yield return null;
-                }
+                view.StationInWorld = shot.Spawn < 0;
+                yield return new WaitForSecondsRealtime(SettleSeconds);
 
                 ScreenCapture.CaptureScreenshot(Path.Combine(folder, shot.Name + ".png"));
                 for (int frame = 0; frame < WriteFrames; frame++)
@@ -118,8 +161,53 @@ namespace SinkingShip.Game
             }
 
             File.WriteAllText(Path.Combine(folder, "captures.txt"), told.ToString(), new UTF8Encoding(false));
-            Debug.Log("capture: " + Shots.Length + " shots in " + folder);
+            Debug.Log("capture: " + (Shots.Length + 1) + " shots in " + folder);
             Application.Quit(0);
+        }
+
+        /// <summary>
+        /// The match played as a player has it — stepped at 30 Hz, looked at out of a seat's
+        /// eyes — with the frame cap off: every frame's time, and at the end a shot.
+        /// </summary>
+        private IEnumerator Played(string folder, List<float> frames)
+        {
+            int vSync = QualitySettings.vSyncCount;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            view.Station = null;
+            loop.Hold = false;
+            for (int frame = 0; frame < SettleFrames; frame++)
+            {
+                yield return null;
+            }
+
+            for (int frame = 0; frame < TimedFrames; frame++)
+            {
+                yield return null;
+                frames.Add(Time.unscaledDeltaTime * 1000f);
+            }
+
+            ScreenCapture.CaptureScreenshot(Path.Combine(folder, SeatShot + ".png"));
+            for (int frame = 0; frame < WriteFrames; frame++)
+            {
+                yield return null;
+            }
+
+            QualitySettings.vSyncCount = vSync;
+        }
+
+        /// <summary>The line of captures.txt for the frames timed: the median, the hundredth worst and the worst.</summary>
+        private static string Timed(List<float> frames)
+        {
+            List<float> sorted = new List<float>(frames);
+            sorted.Sort();
+            CultureInfo plain = CultureInfo.InvariantCulture;
+            return "frames · " + sorted.Count.ToString(plain) + " played with the cap off at "
+                + Screen.width.ToString(plain) + "×" + Screen.height.ToString(plain) + " · median "
+                + sorted[sorted.Count / 2].ToString("F1", plain) + " ms · 99th "
+                + sorted[sorted.Count * 99 / 100].ToString("F1", plain) + " ms · worst "
+                + sorted[sorted.Count - 1].ToString("F1", plain) + " ms · "
+                + SystemInfo.graphicsDeviceName + (char)10;
         }
 
         /// <summary>What the sim has at a shot: the lines of captures.txt for it.</summary>
@@ -138,7 +226,8 @@ namespace SinkingShip.Game
             line.Append(" · eye x ").Append(eye.X.ToString("F1", plain));
             line.Append(" y ").Append(eye.Y.ToString("F1", plain));
             line.Append(" z ").Append(eye.Z.ToString("F1", plain));
-            line.Append(" (").Append(pose.WorldHeight(eye).ToString("F1", plain)).Append(" m over the sea)\n");
+            line.Append(" (").Append(pose.WorldHeight(eye).ToString("F1", plain)).Append(" m over the sea)");
+            line.Append((char)10);
             List<string> wet = new List<string>();
             for (int cell = 0; structure != null && cell < pose.Levels.Length; cell++)
             {
@@ -152,7 +241,7 @@ namespace SinkingShip.Game
             }
 
             line.Append("    water over the middle of the floor of: ");
-            line.Append(wet.Count != 0 ? string.Join(", ", wet) : "no cell").Append('\n');
+            line.Append(wet.Count != 0 ? string.Join(", ", wet) : "no cell").Append((char)10);
             return line.ToString();
         }
     }

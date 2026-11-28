@@ -27,6 +27,13 @@ namespace SinkingShip.Game
         /// <summary>A blocker's box lower than this is deck gear — a hatch, a coaming, a bench — not a wall.</summary>
         public const float GearHeight = 1.2f;
 
+        /// <summary>A prop's box is this share of its radius to a side: a square within its circle.</summary>
+        public const double CrateSide = 0.85;
+        public const string Lifebuoy = "lifebuoy";
+
+        /// <summary>How far inside her shell a corner that stood past it is drawn.</summary>
+        public const float ShellInset = 0.02f;
+
         public const float StepRise = 0.2f;
         public const float TreadThickness = 0.04f;
         public const float StringerDepth = 0.25f;
@@ -42,17 +49,23 @@ namespace SinkingShip.Game
         public const float FunnelRadius = 0.5f;
 
         /// <summary>
-        /// Her body — everything but her railings — and, in inside, a copy of every face of it
-        /// that looks into one of her cells: what the sea is not drawn over (the excluder).
+        /// Her body — everything but her railings — into three builders: open, the faces that
+        /// look at the open air; indoor, those that look into one of her cells, which the sky
+        /// does not light; and excluder, a copy of the indoor ones, which the sea is not drawn
+        /// over. A ship with no structure has no cells, and is all open.
         /// </summary>
-        public static Mesh Body(ShipLayout layout, MeshBuilder inside)
+        public static void Body(ShipLayout layout, MeshBuilder open, MeshBuilder indoor, MeshBuilder excluder)
         {
-            MeshBuilder mesh = new MeshBuilder(Paints);
-            if (layout.Structure != null)
+            MeshBuilder mesh = open;
+            HullShape? shape = null;
+            if (layout.Structure != null && layout.Structure.Sections.Count > 1)
             {
-                CellMap cells = new CellMap(layout.Structure);
-                mesh.Indoors = point => cells.CellAt(Axes.ToSim(point)) != CellMap.None;
-                mesh.Inside = inside;
+                HullShape shell = new HullShape(layout.Structure);
+                shape = shell;
+                mesh.Indoors = Indoors(layout);
+                mesh.Indoor = indoor;
+                mesh.Excluder = excluder;
+                mesh.Fit = point => Fitted(shell, point);
             }
 
             foreach (ShipPlatform platform in layout.Platforms)
@@ -75,17 +88,71 @@ namespace SinkingShip.Game
                 Blocker(mesh, blocker);
             }
 
+            // Her ladders hang outside her shell, and her shell is where it is.
+            mesh.Fit = null;
+            mesh.Outdoors = true;
             foreach (ShipLadder ladder in layout.Ladders)
             {
                 Ladder(mesh, layout, ladder);
             }
 
-            if (layout.Structure != null)
+            mesh.Outdoors = false;
+            if (shape != null)
             {
-                HullDrawing.Into(mesh, layout);
+                HullDrawing.Into(mesh, layout, shape);
+            }
+        }
+
+        /// <summary>
+        /// Whether a point of her space, in Unity's axes, is inside her drawn shell by an inset:
+        /// between her ends, over her keel, and no further out than her side — or over her
+        /// sheer, where she has no side.
+        /// </summary>
+        public static bool Within(HullShape shell, Vector3 point, float inset)
+        {
+            double keel = shell.Keel(point.z);
+            if (double.IsNaN(keel) || point.y < keel + inset)
+            {
+                return false;
             }
 
-            return mesh.ToMesh(layout.ResourceName + " body");
+            double breadth = shell.Breadth(point.z, point.y, point.x >= 0f ? 1 : -1);
+            return double.IsNaN(breadth) || Math.Abs(point.x) <= breadth - inset;
+        }
+
+        /// <summary>
+        /// A corner brought in onto her shell, a plate's thickness inside it, where it stands
+        /// past it: up onto her keel, and in onto her side. A corner past her ends stays.
+        /// </summary>
+        private static Vector3 Fitted(HullShape shell, Vector3 point)
+        {
+            double keel = shell.Keel(point.z);
+            if (double.IsNaN(keel))
+            {
+                return point;
+            }
+
+            point.y = Mathf.Max(point.y, (float)keel + ShellInset);
+            double breadth = shell.Breadth(point.z, point.y, point.x >= 0f ? 1 : -1);
+            if (!double.IsNaN(breadth) && Math.Abs(point.x) > breadth - ShellInset)
+            {
+                point.x = Mathf.Sign(point.x) * Mathf.Max(0f, (float)breadth - ShellInset);
+            }
+
+            return point;
+        }
+
+        /// <summary>The sorting of a builder's faces into those that look into a cell of hers, inside her shell, and the rest.</summary>
+        public static Func<Vector3, bool>? Indoors(ShipLayout layout)
+        {
+            if (layout.Structure == null || layout.Structure.Sections.Count < 2)
+            {
+                return null;
+            }
+
+            CellMap cells = new CellMap(layout.Structure);
+            HullShape shell = new HullShape(layout.Structure);
+            return point => cells.CellAt(Axes.ToSim(point)) != CellMap.None && Within(shell, point, 0f);
         }
 
         /// <summary>
@@ -115,6 +182,39 @@ namespace SinkingShip.Game
                     Vector3 at = Vector3.Lerp(from, to, (float)post / posts);
                     mesh.Bar(paint, at, at + top, RailThickness);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Her loose props where two snapshots' entries have them: a box for each crate of cargo
+        /// and each piece of furniture that is aboard and in nobody's hands, unturned. Her
+        /// lifebuoys are not drawn.
+        /// </summary>
+        public static void Props(
+            MeshBuilder mesh,
+            ShipLayout layout,
+            List<Dictionary<string, object>> then,
+            List<Dictionary<string, object>> now,
+            float alpha)
+        {
+            for (int index = 0; index < now.Count && index < layout.Props.Count; index++)
+            {
+                ShipProp prop = layout.Props[index];
+                PropState.PropBody state = (PropState.PropBody)(int)now[index]["state"];
+                if (prop.Kind == Lifebuoy
+                    || state == PropState.PropBody.Lost
+                    || state == PropState.PropBody.Hung
+                    || state == PropState.PropBody.Held)
+                {
+                    continue;
+                }
+
+                Vec3 pos = ((Vec3)then[index]["pos"]).Lerp((Vec3)now[index]["pos"], alpha);
+                double half = prop.Radius * CrateSide;
+                mesh.Box(
+                    (int)ShipPaint.Tread,
+                    Axes.Point(pos.X - half, pos.Y, pos.Z - half),
+                    Axes.Point(pos.X + half, pos.Y + prop.Height, pos.Z + half));
             }
         }
 
