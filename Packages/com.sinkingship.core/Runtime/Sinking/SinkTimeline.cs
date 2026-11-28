@@ -694,8 +694,15 @@ namespace SinkingShip.Core.Sinking
         /// <summary>
         /// A leaf's rotation some weight of the way from one kept state to the next: the two
         /// quaternions blended and made a unit again — what the compaction holds every dropped
-        /// state to, so the one way of reading between states. Four 64-bit numbers, w x y z.
+        /// state to, so the one way of reading between states.
         /// </summary>
+        public Quat Blend(int frame, int next, double weight, int leaf = 0)
+        {
+            double[] q = Blended(frame, next, weight, leaf);
+            return new Quat(q[1], q[2], q[3], q[0]);
+        }
+
+        /// <summary>The same blend, as four 64-bit numbers, w x y z.</summary>
         public double[] Blended(int frame, int next, double weight, int leaf = 0)
         {
             int count = Leaves.Length;
