@@ -89,12 +89,13 @@ make verify                              # the bar for done on sim work: check, 
 make test                                # the sim suite under dotnet test, no Unity; built optimised (CONFIG=Debug for a debugger)
 make test FILTER=TicksTests              # one test class (any dotnet test --filter expression)
 make test-quick                          # the suite without the tests of any category below
-make test-long                           # the Long category: a whole ship walked or linted, a replay read
-make test-matches                        # the Matches category: whole matches played, their digests and stats
 make test-bots                           # the Bots category: the bots' own tests
-make test-brains                         # the Brains category: the bots' brains, bonuses and lanes
-make test-walks                          # the Walks category: the bots walked up and down the Titanic
-make test-slow                           # the Slow category: a whole bake of a Titanic, her decks walked
+make test-long                           # the Long category: a whole ship walked or linted
+make test-matches                        # the Matches category: whole matches played, their digests and stats
+make test-brains                         # the Brains category: the bots' brains and bonuses
+make test-stairs                         # the Stairs category: the bots down the Titanic's stairs and through her doorways
+make test-walks                          # the Walks category: the bots up her ladders and along her shell
+make test-slow                           # the Slow category: a whole bake of a Titanic
 make test-long TIMES=1                   # any of them with each test's time printed, as CI runs them
 make match SEED=1701                     # one bots-only match, headless, as a transcript in the Godot game's format; how fast it stepped goes to stderr
 make match SEED=7 SHIP=trawler FAST=1    # another ship, her sinking on the fast clock (SEATS=, SCENARIO=, HIT=, GOAL=survival, BONUSES=0, SECONDS=, STOP=mm:ss)
@@ -107,17 +108,19 @@ make export-data GODOT="/path/to/godot"  # rewrite Data/ from the Godot game's d
 make export-fixtures GODOT="/path/to/godot"  # rewrite sim/Core.Tests/Fixtures/ from the Godot game's tests/fixtures the same way
 ```
 
-CI (`.github/workflows/verify.yml`) runs `make verify` on every PR and on `main` as eight
-jobs side by side — `gates` (check, format-check), `quick`, `long`, `matches`, `bots`,
-`brains`, `walks` and `slow` (each its `make test-…`) — each kept to about two minutes,
-of which checkout and build are one: a test of the bots takes `[Category("Bots")]`, a
-test class that walks or lints a whole ship `[Category("Long")]`, one that plays whole
-matches `[Category("Matches")]`, the bots' brains, bonuses and lanes
-`[Category("Brains")]`, the bots walked up and down the Titanic `[Category("Walks")]`,
-a test that bakes a Titanic or walks her decks `[Category("Slow")]`. A test of two of
-them runs in the later as this list has them. The jobs print each test's time (`TIMES=1`): when one grows past two
-minutes, move a class to a job with room, or add a job. Nothing
-merges until all eight are green on the PR head (`gh pr checks N --watch`). A match's
+CI (`.github/workflows/verify.yml`) runs `make verify` on every PR and on `main` as nine
+jobs side by side — `gates` (check, format-check), `quick`, `bots`, `long`, `matches`,
+`brains`, `stairs`, `walks` and `slow` (each its `make test-…`) — each kept to about two
+minutes, of which checkout and build are one: a test of the bots takes
+`[Category("Bots")]`, a test class that walks or lints a whole ship `[Category("Long")]`,
+one that plays whole matches `[Category("Matches")]`, the bots' brains and bonuses
+`[Category("Brains")]`, the bots down the Titanic's stairs and through her doorways
+`[Category("Stairs")]`, up her ladders and along her shell `[Category("Walks")]`, a
+test that bakes a Titanic `[Category("Slow")]`. A test of two of them runs in the later
+as this list has them. The jobs print each test's time (`TIMES=1`), and a runner takes half
+as long again on a bad day: when a job stays past two minutes, move a class to a job with
+room, or add a job. Nothing merges until all nine are green on the PR head
+(`gh pr checks N --watch`). A match's
 digests are recorded per platform (`sim/Core.Tests/Golden/`, `[Category("Golden")]`): a
 change that moves them re-records this machine's with `make goldens` and CI's with
 `make goldens RUN=<the PR's verify run>`: a golden test whose text is no longer its

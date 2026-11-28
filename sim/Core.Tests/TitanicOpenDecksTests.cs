@@ -24,7 +24,7 @@ namespace SinkingShip.Core.Tests
     /// stood across the orlop's landing at the head of the CO2 evaporator room's ladder, its
     /// forward side 4.5 m over the reciprocating engine room's floor.
     /// </summary>
-    [Category("Slow")]
+    [Category("Brains")]
     public class TitanicOpenDecksTests
     {
         private static readonly string[] Ships = { "titanic", "titanic_britannic", "titanic_olympic_1913" };

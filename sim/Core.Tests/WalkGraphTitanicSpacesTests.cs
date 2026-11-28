@@ -16,7 +16,7 @@ namespace SinkingShip.Core.Tests
     /// rooms' aisles reads her machinery off ShipSpace, which is the Godot game's art side
     /// (scenes/art) and no part of the sim: it is not here.
     /// </summary>
-    [Category("Walks")]
+    [Category("Stairs")]
     public class WalkGraphTitanicSpacesTests
     {
         private const double TankTop = -18.1875;
@@ -319,7 +319,7 @@ namespace SinkingShip.Core.Tests
     /// held by its railings, or in the zone of a stair's end (WalkDoors, WayThrough), and there
     /// the graph and the sim parted.
     /// </summary>
-    [Category("Walks")]
+    [Category("Stairs")]
     public class DoorwayWaysTests
     {
         /// <summary>

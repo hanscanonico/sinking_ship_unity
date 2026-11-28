@@ -10,7 +10,6 @@ namespace SinkingShip.Core.Tests
     /// from there with the match's own events, and clamps to the replay (R2, #210). The
     /// keyframe interval is the replay data's, not a constant. The matches are the bots'.
     /// </summary>
-    [Category("Long")]
     public class ReplayTimelineTests
     {
         private const int PlayedSeconds = 25;

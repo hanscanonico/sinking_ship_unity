@@ -16,7 +16,7 @@ namespace SinkingShip.Core.Tests
     /// and forth for seconds on end; and between a doorway and the head of the stair beyond it,
     /// on a strip of floor no room holds, it went round by another stair 22 m forward.
     /// </summary>
-    [Category("Walks")]
+    [Category("Stairs")]
     public class TitanicStairHeadsTests
     {
         private const double Inf = double.PositiveInfinity;

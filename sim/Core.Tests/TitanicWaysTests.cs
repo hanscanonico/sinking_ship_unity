@@ -184,7 +184,7 @@ namespace SinkingShip.Core.Tests
     /// aft, whose clear width leaves a body's middle a lane no square's middle of the way
     /// round's search falls in.
     /// </summary>
-    [Category("Brains")]
+    [Category("Stairs")]
     public class TitanicStallLanesTests
     {
         private const double BDeck = 2.75;
@@ -315,7 +315,7 @@ namespace SinkingShip.Core.Tests
     /// double bottom stands in a passage through her coal or in a door's mouth, so every passage
     /// opens both ways onto the rooms at its ends.
     /// </summary>
-    [Category("Brains")]
+    [Category("Stairs")]
     public class TitanicWaysDownTests
     {
         /// <summary>D deck aft of bulkhead N, stepped up to her sheer there.</summary>

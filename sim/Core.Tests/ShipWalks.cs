@@ -394,7 +394,7 @@ namespace SinkingShip.Core.Tests
     /// are railed has none; the rest are held to what they had before theirs were (Falls), so
     /// none gets more while they wait.
     /// </summary>
-    [NUnit.Framework.Category("Brains")]
+    [NUnit.Framework.Category("Stairs")]
     public class FleetFlightSidesTests
     {
         /// <summary>

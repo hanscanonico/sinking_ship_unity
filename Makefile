@@ -7,7 +7,7 @@ CONFIG ?= Release
 GODOT_REPO ?= ../sinking_ship
 HERE := $(shell cygpath -m "$(CURDIR)" 2>/dev/null || echo "$(CURDIR)")
 
-.PHONY: match test test-quick test-long test-bots test-matches test-brains test-walks test-slow format format-check check verify import export-data export-fixtures goldens
+.PHONY: match test test-quick test-long test-bots test-matches test-brains test-stairs test-walks test-slow format format-check check verify import export-data export-fixtures goldens
 
 # One match, headless, as the Godot game's `make match` transcript, every seat a bot of the
 # match's tier. SEED=, SHIP=, SEATS=, SCENARIO=, HIT=, FAST=1, GOAL=, BONUSES=0, SECONDS=, STOP=, TRACE=.
@@ -20,32 +20,36 @@ LOGGER := $(if $(TIMES),--logger "console;verbosity=normal")
 test:
 	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) $(if $(FILTER),--filter "$(FILTER)") $(LOGGER)
 
-# The suite in the seven parts CI runs side by side, a test in the first of these its
-# categories name: the Titanic's bakes and her decks walked (Slow), the bots walked up and
-# down her (Walks), their brains, bonuses and lanes (Brains), whole matches played
-# (Matches), the bots' own (Bots), a whole ship walked or linted (Long), and the tests of
-# no category (test-quick).
+# The suite in the eight parts CI runs side by side, a test in the first of these its
+# categories name: the Titanic's bakes (Slow), the bots walked up her ladders and along her
+# shell (Walks), down her stairs and through her doorways (Stairs), their brains and
+# bonuses (Brains), whole matches played (Matches), a whole ship walked or linted (Long),
+# the bots' own (Bots), and the tests of no category (test-quick).
 T := "$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) $(LOGGER) --filter
 NOT_SLOW := TestCategory!=Slow
 NOT_WALKS := $(NOT_SLOW)&TestCategory!=Walks
-NOT_BRAINS := $(NOT_WALKS)&TestCategory!=Brains
+NOT_STAIRS := $(NOT_WALKS)&TestCategory!=Stairs
+NOT_BRAINS := $(NOT_STAIRS)&TestCategory!=Brains
 NOT_MATCHES := $(NOT_BRAINS)&TestCategory!=Matches
 NOT_LONG := $(NOT_MATCHES)&TestCategory!=Long
 
 test-quick:
 	$(T) "$(NOT_LONG)&TestCategory!=Bots"
 
-test-long:
-	$(T) "TestCategory=Long&$(NOT_MATCHES)"
-
 test-bots:
 	$(T) "TestCategory=Bots&$(NOT_LONG)"
+
+test-long:
+	$(T) "TestCategory=Long&$(NOT_MATCHES)"
 
 test-matches:
 	$(T) "TestCategory=Matches&$(NOT_BRAINS)"
 
 test-brains:
-	$(T) "TestCategory=Brains&$(NOT_WALKS)"
+	$(T) "TestCategory=Brains&$(NOT_STAIRS)"
+
+test-stairs:
+	$(T) "TestCategory=Stairs&$(NOT_WALKS)"
 
 test-walks:
 	$(T) "TestCategory=Walks&$(NOT_SLOW)"
