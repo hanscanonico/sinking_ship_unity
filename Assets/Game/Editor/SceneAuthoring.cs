@@ -13,7 +13,7 @@ namespace SinkingShip.Game.Editor
     /// Assets/Art/Materials, the sky's volume profile in Assets/Settings — from this code, so
     /// the scene is never laid out by hand and a change to it is a diff here. The match scene
     /// holds a sun in physical units, a sky and fog volume, the sea, the eyes, and the Match
-    /// object (MatchLoop, MatchView, LooseView, CaptureRun); everything of the ship is made at run time
+    /// object (MatchLoop, MatchView, LooseView, StructureView, CaptureRun); everything of the ship is made at run time
     /// from her data. It also turns the Water System and its exclusion on in every HDRP
     /// quality asset, and makes the scene the build's only one.
     /// </summary>
@@ -131,6 +131,20 @@ namespace SinkingShip.Game.Editor
                 Paint("LifebuoyBand", new Color(0.70f, 0.10f, 0.07f), 0.35f);
             looseFields.FindProperty("glow").objectReferenceValue = Paint("Glow", Color.white, 0.5f);
             looseFields.ApplyModifiedPropertiesWithoutUndo();
+            StructureView structure = match.AddComponent<StructureView>();
+            SerializedObject structureFields = new SerializedObject(structure);
+            structureFields.FindProperty("loop").objectReferenceValue = loop;
+            structureFields.FindProperty("view").objectReferenceValue = view;
+            structureFields.FindProperty("excluder").objectReferenceValue =
+                AssetDatabase.LoadAssetAtPath<Material>(ExcluderMaterial);
+            SerializedProperty structurePaints = structureFields.FindProperty("paints");
+            structurePaints.arraySize = paints.Length;
+            for (int paint = 0; paint < paints.Length; paint++)
+            {
+                structurePaints.GetArrayElementAtIndex(paint).objectReferenceValue = paints[paint];
+            }
+
+            structureFields.ApplyModifiedPropertiesWithoutUndo();
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath)!);
             EditorSceneManager.SaveScene(scene, ScenePath);
