@@ -187,17 +187,19 @@ namespace SinkingShip.Core.Tests
 
         /// <summary>
         /// SimFixtures.place: puts a seat standing at a point (ship-local), looking so many
-        /// degrees from the bow toward starboard, at rest.
+        /// degrees from the bow toward starboard, at rest. The point is held as the Godot
+        /// Vector3 a test hands SimFixtures holds it, in 32-bit floats; Swim and Fly, which
+        /// place through this, hold theirs the same.
         /// </summary>
         public static void Place(MatchSim matchSim, int seat, Vec3 pos, double facingDeg = 0.0)
         {
             PlayerState player = matchSim.State.Seats[seat];
-            player.Pos = pos;
+            player.Pos = pos.Held();
             player.Vel = Vec3.Zero;
             player.LastLook = InputFrame.QuantizeYaw(SimMath.DegToRad(facingDeg));
             player.Facing = InputFrame.YawAngle(player.LastLook);
             player.Body = PlayerState.PlayerBody.Grounded;
-            player.Surface = matchSim.Surfaces.Under(pos, matchSim.Config.Rules.StepHeight);
+            player.Surface = matchSim.Surfaces.Under(player.Pos, matchSim.Config.Rules.StepHeight);
         }
 
         /// <summary>SimFixtures.hand: puts a prop in a seat's hands, as a Grab press would (#273).</summary>
@@ -231,7 +233,7 @@ namespace SinkingShip.Core.Tests
             Place(matchSim, seat, pos, facingDeg);
             PlayerState player = matchSim.State.Seats[seat];
             double sea = matchSim.Pose().WaterHeight(pos);
-            player.Pos = player.Pos.WithY(sea - matchSim.Config.Rules.SwimDepth);
+            player.Pos = player.Pos.WithY(sea - matchSim.Config.Rules.SwimDepth).Held();
             player.Body = PlayerState.PlayerBody.Swimming;
             player.Surface = Surfaces.None;
         }
@@ -241,7 +243,7 @@ namespace SinkingShip.Core.Tests
         {
             Place(matchSim, seat, pos);
             PlayerState player = matchSim.State.Seats[seat];
-            player.Vel = vel;
+            player.Vel = vel.Held();
             player.Body = PlayerState.PlayerBody.Airborne;
             player.Surface = Surfaces.None;
             player.FallFrom = pos.Y;

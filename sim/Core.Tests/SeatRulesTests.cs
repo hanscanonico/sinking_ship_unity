@@ -4,16 +4,12 @@ using NUnit.Framework;
 namespace SinkingShip.Core.Tests
 {
     /// <summary>
-    /// Ported from the Godot tests/unit/core/test_seat_rules.gd. The rules as they stand for
+    /// Ported from the Godot tests/unit/core/test_seat_rules.gd, test for test. The rules as they stand for
     /// one seat (SeatRules, #309): the one place the sim, the bots and the HUD ask how high a
     /// seat jumps, the slopes it holds and stands on, how much of a shove it takes, how high
     /// and how fast it climbs out of the sea, and what the prop in its hands costs it. With
     /// empty hands the brawl rules' own; holding a prop, its kind's carry costs, the rest as
     /// before; with a bonus, what its kind gives (#316).
-    ///
-    /// Left out until MatchSim is ported (#11), each reading a match's snapshot:
-    /// test_a_seats_rules_read_from_a_snapshot_follow_its_bonus and
-    /// test_a_seats_rules_read_from_a_snapshot_follow_what_it_holds (which asks GrabReach too).
     /// </summary>
     public class SeatRulesTests
     {
@@ -238,6 +234,48 @@ namespace SinkingShip.Core.Tests
                         new[] { seat.JumpHeight, seat.ClimbReach }, Is.EqualTo(new[] { 0.8, 0.5 }), what + ": the rest");
                 }
             }
+        }
+
+        [Test]
+        public void ASeatsRulesReadFromASnapshotFollowItsBonus()
+        {
+            List<BonusKind> kinds = new List<BonusKind> { TestData.PlainKind(), Gives(1.4, 0.6, 1.1, 2.5) };
+            BonusRules bonusRules = TestData.BonusRulesOf(600.0, 45.0, 0.0, 2, kinds);
+            MatchSim sim = Sims.BonusSim(bonusRules, 2);
+            BrawlRules rules = sim.Config.Rules;
+            ShipLayout layout = sim.Config.Ship;
+            sim.State.Seats[1].Bonuses = new List<int> { 1 };
+            Dictionary<string, object> snapshot = sim.Snapshot();
+            SeatRules without = SeatRules.InSnapshot(snapshot, 0, layout, rules, bonusRules);
+            SeatRules with = SeatRules.InSnapshot(snapshot, 1, layout, rules, bonusRules);
+            Assert.That(without.ClimbReach, Is.EqualTo(rules.ClimbReach), "seat 0 has none: the rules' reach");
+            Assert.That(
+                new[] { with.ClimbReach, with.KnockbackShare }, Is.EqualTo(new[] { 1.1, 0.6 }), "seat 1's bonus gives");
+            SeatRules unplayed = SeatRules.InSnapshot(snapshot, 1, layout, rules, null);
+            Assert.That(unplayed.ClimbReach, Is.EqualTo(rules.ClimbReach), "a match without bonuses: none");
+        }
+
+        /// <summary>
+        /// A seat's rules as a snapshot shows them, for those that read a snapshot — the bots,
+        /// the HUD: by the prop it holds there, of those a hand may hold.
+        /// </summary>
+        [Test]
+        public void ASeatsRulesReadFromASnapshotFollowWhatItHolds()
+        {
+            ShipLayout layout = TestData.Crated(new List<ShipProp> { TestData.Lifebuoy(new Vec3(2.0, 0.0, 0.0)) });
+            MatchSim sim = Sims.Sim(2, null, layout);
+            BrawlRules rules = sim.Config.Rules;
+            List<int> holdable = GrabReach.HoldableOf(layout);
+            Sims.Hand(sim, 1, 0);
+            Dictionary<string, object> snapshot = sim.Snapshot();
+            SeatRules bare = SeatRules.InSnapshot(snapshot, 0, layout, rules, null, holdable);
+            SeatRules holding = SeatRules.InSnapshot(snapshot, 1, layout, rules, null, holdable);
+            PropKind ring = new PropKinds(TestData.Root).Named("lifebuoy")!;
+            Assert.That(bare.WalkCap, Is.EqualTo(double.PositiveInfinity), "seat 0's hands are empty");
+            Assert.That(bare.MayBrace, Is.True);
+            Assert.That(holding.WalkCap, Is.EqualTo(ring.CarryWalk), "seat 1 holds the ring");
+            Assert.That(holding.MayBrace, Is.False);
+            Assert.That(holding.SeaColdRate, Is.EqualTo(ring.SeaColdRate));
         }
     }
 }

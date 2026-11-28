@@ -94,7 +94,9 @@ namespace SinkingShip.Core.Tests
             };
         }
 
+        // Slow: the CI job with room for it (CLAUDE.md, Commands).
         [Test]
+        [Category("Slow")]
         public void StatsComeFromEventsOnly()
         {
             // No sim at all: a three-seat match told only as events, the brawl starting

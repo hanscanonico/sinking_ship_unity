@@ -15,11 +15,8 @@ namespace SinkingShip.Core.Tests
     /// A snapshot's whole numbers are C# ints here, but the match's seed and its rng's state,
     /// which are 64-bit: each is rolled over the whole of its own range.
     ///
-    /// Left out: test_to_dict_carries_the_table waits for MatchSim (#11), whose match it
-    /// reads the records of — that ToDict() gives the table's keys in the table's order is
-    /// asked here of the filled records (FromDictTakesBackToDict);
-    /// test_the_wire_carries_every_field_within_its_quantum waits for WireCodec (#12); and
-    /// test_a_quantum_on_any_digested_field_changes_the_digest for SnapshotDigest (#11).
+    /// Left out: test_the_wire_carries_every_field_within_its_quantum, which waits for
+    /// WireCodec (#12).
     /// </summary>
     public class SnapshotFieldsTests
     {
@@ -249,6 +246,169 @@ namespace SinkingShip.Core.Tests
             }
 
             Assert.That(leftOut, Is.EqualTo(new List<string> { "MatchState.v", "MatchState.events", "PlayerState.out" }));
+        }
+
+        /// <summary>
+        /// Fields with no variable of their own: the format version, a seat's derived out and
+        /// its last input, spread over four variables.
+        /// </summary>
+        private static readonly string[] Composite = { "v", "out", "last_input" };
+
+        /// <summary>
+        /// Whether a record has a variable a table's row names: the row's snake_case name is
+        /// the Godot variable's, the record's here the same in PascalCase.
+        /// </summary>
+        private static bool HasVariable(object record, string name)
+        {
+            StringBuilder pascal = new StringBuilder();
+            foreach (string word in name.Split('_'))
+            {
+                pascal.Append(char.ToUpperInvariant(word[0])).Append(word.Substring(1));
+            }
+
+            System.Type type = record.GetType();
+            return type.GetField(pascal.ToString()) != null || type.GetProperty(pascal.ToString()) != null;
+        }
+
+        [Test]
+        public void ToDictCarriesTheTable()
+        {
+            MatchSim sim = Sims.Sim(3, null, TestData.Layout("steamer"));
+            Sims.Step(sim, 3);
+            Sims.BringAboard(sim, 4);
+            MatchState state = sim.State;
+            state.Events = new List<SimEvent> { SimEvent.PropHit(2, 1, 0) };
+            (string, IReadOnlyList<SnapshotField.Row>, Dictionary<string, object>, object)[] made =
+            {
+                ("MatchState", MatchState.Fields, state.ToDict(MatchSim.SnapshotVersion), state),
+                ("PlayerState", PlayerState.Fields, state.Seats[0].ToDict(), state.Seats[0]),
+                ("PropState", PropState.Fields, state.Props[0].ToDict(), state.Props[0]),
+                ("BonusState", BonusState.Fields, state.Bonuses[0].ToDict(), state.Bonuses[0]),
+                ("SimEvent", SimEvent.Fields, state.Events[0].ToDict(), state.Events[0]),
+            };
+            foreach ((string name, IReadOnlyList<SnapshotField.Row> fields, Dictionary<string, object> dict,
+                object record) in made)
+            {
+                foreach (SnapshotField.Row row in fields)
+                {
+                    Assert.That(
+                        System.Array.IndexOf(Composite, row.Name) >= 0 || HasVariable(record, row.Name),
+                        Is.True,
+                        name + "." + row.Name + " is a variable of the record");
+                }
+
+                Assert.That(new List<string>(dict.Keys), Is.EqualTo(Keys(fields)), name + ": to_dict() is FIELDS");
+            }
+        }
+
+        [Test]
+        public void AQuantumOnAnyDigestedFieldChangesTheDigest()
+        {
+            Dictionary<string, object> snapshot = Filled(MatchState.Fields);
+            string digest = SnapshotDigest.Quantized(snapshot);
+            List<(string, System.Action<Dictionary<string, object>>, bool)> nudges = Nudges(
+                MatchState.Fields, snapshot, "snapshot", whole => whole, true);
+            Assert.That(nudges.Count, Is.GreaterThan(60), "every field of every record");
+            foreach ((string where, System.Action<Dictionary<string, object>> change, bool counted) in nudges)
+            {
+                Dictionary<string, object> changed = Snapshots.Deep(snapshot);
+                change(changed);
+                if (counted)
+                {
+                    Assert.That(SnapshotDigest.Quantized(changed), Is.Not.EqualTo(digest), where + " is digested");
+                }
+                else
+                {
+                    Assert.That(SnapshotDigest.Quantized(changed), Is.EqualTo(digest), where + " is left out");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Each field of a record under some fields, as (path, a change of it by one quantum
+        /// applied to a copy of the snapshot, whether it is digested). Reach takes the snapshot
+        /// copy to the record.
+        /// </summary>
+        private static List<(string, System.Action<Dictionary<string, object>>, bool)> Nudges(
+            IReadOnlyList<SnapshotField.Row> fields,
+            Dictionary<string, object> record,
+            string path,
+            System.Func<Dictionary<string, object>, Dictionary<string, object>> reach,
+            bool digested)
+        {
+            List<(string, System.Action<Dictionary<string, object>>, bool)> nudges =
+                new List<(string, System.Action<Dictionary<string, object>>, bool)>();
+            foreach (SnapshotField.Row row in fields)
+            {
+                string key = SnapshotField.KeyOf(row);
+                string where = path + "." + key;
+                bool counted = digested && SnapshotField.Digested(row);
+                if (row.Kind == SnapshotField.Kind.Records)
+                {
+                    int count = ((List<Dictionary<string, object>>)record[key]).Count;
+                    for (int index = 0; index < count; index++)
+                    {
+                        int at = index;
+                        System.Func<Dictionary<string, object>, Dictionary<string, object>> inner =
+                            whole => ((List<Dictionary<string, object>>)reach(whole)[key])[at];
+                        nudges.AddRange(
+                            Nudges(
+                                row.Fields!,
+                                ((List<Dictionary<string, object>>)record[key])[index],
+                                where + "[" + index + "]",
+                                inner,
+                                counted));
+                    }
+
+                    continue;
+                }
+
+                double quantum = SnapshotField.Quantum(row.Kind);
+                SnapshotField.Kind kind = row.Kind;
+                System.Action<Dictionary<string, object>> change = whole =>
+                {
+                    Dictionary<string, object> at = reach(whole);
+                    at[key] = Nudged(at[key], kind, quantum);
+                };
+                nudges.Add((where, change, counted));
+            }
+
+            return nudges;
+        }
+
+        /// <summary>
+        /// A value, a field of a kind, moved by one quantum (or by one, for a field kept
+        /// exactly).
+        /// </summary>
+        private static object Nudged(object value, SnapshotField.Kind kind, double quantum)
+        {
+            switch (kind)
+            {
+                case SnapshotField.Kind.Length:
+                case SnapshotField.Kind.Angle:
+                case SnapshotField.Kind.Degrees:
+                case SnapshotField.Kind.Amount:
+                    return (double)value + quantum;
+                case SnapshotField.Kind.Bool:
+                    return !(bool)value;
+                case SnapshotField.Kind.Int:
+                    return value is long wide ? (object)unchecked(wide + 1) : unchecked((int)value + 1);
+                case SnapshotField.Kind.Name:
+                    return (string)value + "_";
+                case SnapshotField.Kind.Lengths:
+                case SnapshotField.Kind.Speeds:
+                    return (Vec3)value + new Vec3(quantum, 0.0, 0.0);
+                case SnapshotField.Kind.Amounts:
+                    double[] amounts = (double[])((double[])value).Clone();
+                    amounts[0] += quantum;
+                    return amounts;
+                case SnapshotField.Kind.Ints:
+                    List<int> whole = new List<int>((List<int>)value);
+                    whole[0] += 1;
+                    return whole;
+                default:
+                    return value;
+            }
         }
     }
 }

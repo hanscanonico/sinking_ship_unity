@@ -30,6 +30,13 @@ namespace SinkingShip.Core
         public Pieces Pieces;
         public MatchState State = null!;
 
+        /// <summary>
+        /// For tests: every crate stepped every tick, none passed over at rest, on every piece
+        /// of her — handed to each piece's hazards as the tick stands on it (Hazards.NeverRest),
+        /// where the Godot game keeps one switch for all of them.
+        /// </summary>
+        public bool NeverRest = false;
+
         private readonly BrawlRules _rules;
 
         /// <summary>
@@ -392,6 +399,7 @@ namespace SinkingShip.Core
 
             _movement = _movements[piece];
             _hazards = _hazardsOf[piece];
+            _hazards.NeverRest = NeverRest;
         }
 
         /// <summary>The seats of seats on a piece.</summary>

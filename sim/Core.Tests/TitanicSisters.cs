@@ -44,13 +44,10 @@ namespace SinkingShip.Core.Tests
                 + OutcomeClassifier.Told(OutcomeClassifier.Labels(timeline));
         }
 
-        /// <summary>MatchTranscript.physics_clock: physics seconds as h:mm:ss, until MatchTranscript is ported.</summary>
+        /// <summary>MatchTranscript.physics_clock: physics seconds as h:mm:ss.</summary>
         public static string PhysicsClock(double seconds)
         {
-            long whole = (long)seconds;
-            return (whole / 3600).ToString(CultureInfo.InvariantCulture) + ":"
-                + (whole / 60 % 60).ToString(CultureInfo.InvariantCulture).PadLeft(2, '0') + ":"
-                + (whole % 60).ToString(CultureInfo.InvariantCulture).PadLeft(2, '0');
+            return MatchTranscript.PhysicsClock(seconds);
         }
     }
 }

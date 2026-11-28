@@ -1,20 +1,16 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 
 namespace SinkingShip.Core.Tests
 {
     /// <summary>
-    /// Ported from the Godot tests/unit/core/test_survival.gd: the tests of it that ask the
-    /// match's data alone. Survival (#60): a second goal beside the battle royale.
+    /// Ported from the Godot tests/unit/core/test_survival.gd, test for test. Survival (#60): a
+    /// second goal beside the battle royale. Everyone tries to stay in as long as possible
+    /// while she sinks, so a lone seat left plays on until her sinking is over — EndTick() — or
+    /// until it goes out; the places are still the order seats go out in.
     /// The data hash is the sim's own (MatchConfig.DataHash): the text it hashes is not the
     /// Godot walk's, so the hash pinned here is the sim's, taken again whenever the default
     /// match's data moves, as the Godot suite takes its own again.
-    /// Left out until MatchSim, MatchRunner and the replay's log are ported (#11):
-    /// test_a_replay_refuses_a_log_recorded_under_the_other_goal,
-    /// test_the_same_seed_plays_the_same_until_the_battle_royale_ends,
-    /// test_a_lone_seat_plays_on_until_her_sinking_is_over,
-    /// test_a_lone_seat_going_out_sooner_ends_it_then,
-    /// test_seats_out_on_the_same_tick_share_places_and_end_it and
-    /// test_a_survival_match_continues_exactly_from_its_snapshot.
     /// </summary>
     public class SurvivalTests
     {
@@ -34,6 +30,167 @@ namespace SinkingShip.Core.Tests
         public void TheBattleRoyaleHashIsUnchanged()
         {
             Assert.That(MatchConfig.FromRules(TestData.MatchRules(), 1701).DataHash(), Is.EqualTo(BattleRoyaleHash));
+        }
+
+        [Test]
+        public void AReplayRefusesALogRecordedUnderTheOtherGoal()
+        {
+            MatchConfig royale = MatchConfig.FromRules(TestData.MatchRules(), 1701);
+            MatchConfig survival = MatchConfig.FromRules(TestData.MatchRules("survival"), 1701);
+            Assert.That(royale.DataHash(), Is.Not.EqualTo(survival.DataHash()), "the goal is part of the data");
+            Assert.That(new InputLog(royale).Matches(survival), Is.False);
+            Assert.That(new InputLog(survival).Matches(royale), Is.False);
+            Assert.That(new InputLog(survival).Matches(survival), Is.True);
+        }
+
+        [Test]
+        public void TheSameSeedPlaysTheSameUntilTheBattleRoyaleEnds()
+        {
+            MatchSim royale = Duel(MatchRules.MatchGoal.LastStanding);
+            MatchSim survival = Duel(MatchRules.MatchGoal.Survival);
+            while (!royale.IsOver())
+            {
+                Sims.Step(royale);
+                Sims.Step(survival);
+                if (royale.IsOver())
+                {
+                    // On its last tick, alike but for the place the battle royale gives its winner.
+                    List<Dictionary<string, object>> won = Snapshots.Seats(royale.Snapshot());
+                    won[1]["place"] = System.Convert.ChangeType(0, won[1]["place"].GetType());
+                    Assert.That(
+                        Snapshots.Same(
+                            new Dictionary<string, object> { ["seats"] = Snapshots.Seats(survival.Snapshot()) },
+                            new Dictionary<string, object> { ["seats"] = won }),
+                        Is.True,
+                        "on its last tick");
+                }
+                else if (!Snapshots.Same(survival.Snapshot(), royale.Snapshot()))
+                {
+                    Assert.Fail("the goals part at tick " + royale.State.Tick);
+                    return;
+                }
+            }
+
+            int ended = royale.State.Tick - 1;
+            Assert.That(royale.State.Seats[0].OutTick, Is.EqualTo(ended), "the battle royale ends as seat 0 goes out");
+            Assert.That(royale.State.Winner(), Is.EqualTo(1));
+            Assert.That(survival.IsOver(), Is.False, "survival plays on with one seat left");
+            Assert.That(survival.State.Seats[0].Place, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ALoneSeatPlaysOnUntilHerSinkingIsOver()
+        {
+            MatchSim sim = Duel(MatchRules.MatchGoal.Survival);
+            int end = sim.Schedule.EndTick();
+            List<SimEvent> events = new List<SimEvent>();
+            while (!sim.IsOver() && sim.State.Tick <= end + 1)
+            {
+                events.AddRange(Sims.Step(sim));
+            }
+
+            Assert.That(sim.IsOver(), Is.True);
+            List<SimEvent> ended = Sims.Of(events, SimEvent.EventKind.MatchEnded);
+            Assert.That(ended.Count, Is.EqualTo(1), "the match ends once");
+            if (ended.Count == 1)
+            {
+                Assert.That(ended[0].Tick, Is.EqualTo(end), "on the tick her sinking is over");
+                Assert.That(ended[0].Seat, Is.EqualTo(1), "won by the seat still in");
+            }
+
+            Assert.That(sim.State.Winner(), Is.EqualTo(1));
+            Assert.That(sim.State.Seats[1].Place, Is.EqualTo(1), "the last one in places first");
+            Assert.That(sim.State.Seats[0].Place, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ALoneSeatGoingOutSoonerEndsItThen()
+        {
+            MatchSim sim = Duel(MatchRules.MatchGoal.Survival);
+            Sims.Swim(sim, 1, new Vec3(0.0, 0.0, -10.0));
+            sim.State.Seats[0].Cold = 1.0;
+            List<SimEvent> events = new List<SimEvent>();
+            while (!sim.IsOver() && sim.State.Tick <= sim.Schedule.EndTick())
+            {
+                events.AddRange(Sims.Step(sim));
+            }
+
+            List<SimEvent> ended = Sims.Of(events, SimEvent.EventKind.MatchEnded);
+            Assert.That(ended.Count, Is.EqualTo(1));
+            Assert.That(
+                sim.State.Seats[1].OutTick, Is.LessThan(sim.Schedule.EndTick()), "the cold takes it first");
+            if (ended.Count == 1)
+            {
+                Assert.That(ended[0].Tick, Is.EqualTo(sim.State.Seats[1].OutTick), "as the last seat goes out");
+                Assert.That(ended[0].Seat, Is.EqualTo(-1), "with nobody left in");
+            }
+
+            Assert.That(sim.State.Seats[1].Place, Is.EqualTo(1), "the last one out places first");
+            Assert.That(sim.State.Seats[0].Place, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void SeatsOutOnTheSameTickSharePlacesAndEndIt()
+        {
+            MatchSim sim = Duel(MatchRules.MatchGoal.Survival);
+            Sims.Swim(sim, 1, new Vec3(0.0, 0.0, -10.0));
+            List<SimEvent> events = new List<SimEvent>();
+            while (!sim.IsOver() && sim.State.Tick <= sim.Schedule.EndTick())
+            {
+                events.AddRange(Sims.Step(sim));
+            }
+
+            Assert.That(sim.IsOver(), Is.True);
+            Assert.That(
+                sim.State.Seats[0].OutTick, Is.EqualTo(sim.State.Seats[1].OutTick), "together, by the cold");
+            Assert.That(sim.State.Seats[0].Place, Is.EqualTo(1));
+            Assert.That(sim.State.Seats[1].Place, Is.EqualTo(1), "a shared place");
+            Assert.That(Sims.Of(events, SimEvent.EventKind.MatchEnded).Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ASurvivalMatchContinuesExactlyFromItsSnapshot()
+        {
+            MatchSim sim = Duel(MatchRules.MatchGoal.Survival);
+            List<Dictionary<string, object>> snapshots = new List<Dictionary<string, object>> { sim.Snapshot() };
+            while (!sim.IsOver())
+            {
+                Sims.Step(sim);
+                snapshots.Add(sim.Snapshot());
+            }
+
+            int gone = sim.State.Seats[0].OutTick;
+            foreach (int start in new[] { 0, gone - 3, gone, gone + 7, snapshots.Count - 4 })
+            {
+                MatchSim resumed = MatchSim.FromSnapshot(snapshots[start], sim.Config);
+                for (int tick = start + 1; tick < snapshots.Count; tick++)
+                {
+                    resumed.Step(new InputFrame?[2]);
+                    if (!Snapshots.Same(resumed.Snapshot(), snapshots[tick]))
+                    {
+                        Assert.Fail("from tick " + start + " diverged at tick " + tick);
+                        return;
+                    }
+                }
+
+                Assert.That(resumed.IsOver(), Is.True, "from tick " + start + " it ends as the match did");
+            }
+        }
+
+        /// <summary>
+        /// Two seats on the flat deck, her sinking over 2 s past a whole cold meter: seat 0
+        /// swims, out by the cold a meter in; seat 1 stands on deck.
+        /// </summary>
+        private static MatchSim Duel(MatchRules.MatchGoal goal)
+        {
+            double over = TestData.Rules().ColdMeter + 2.0;
+            MatchConfig config = TestData.Config(
+                2, TestData.ScenarioOf(new[] { new[] { 0.0, 0.0, 0.0, 0.0 }, new[] { over, 0.0, 0.0, 0.0 } }));
+            config.Goal = goal;
+            MatchSim sim = MatchSim.Create(config);
+            Sims.Place(sim, 1, new Vec3(0.0, 0.0, 0.0));
+            Sims.Swim(sim, 0, new Vec3(0.0, 0.0, 10.0));
+            return sim;
         }
     }
 }

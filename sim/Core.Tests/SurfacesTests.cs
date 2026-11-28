@@ -5,24 +5,12 @@ using SinkingShip.Core.Sinking;
 namespace SinkingShip.Core.Tests
 {
     /// <summary>
-    /// Ported from the Godot tests/unit/core/test_surfaces.gd. Surfaces as the steamer's
-    /// spatial authority: heights, steps, falls, landings and the wet test, all asked of
-    /// Surfaces.
+    /// Ported from the Godot tests/unit/core/test_surfaces.gd, test for test. Surfaces as the
+    /// steamer's spatial authority: heights, steps, falls, landings and the wet test, all
+    /// asked of Surfaces.
     /// Where the Godot suite takes a match only for its pose, its schedule or its surfaces
     /// and never steps it, the schedule is built here as a match builds it
     /// (TestData.MatchSchedule) and the surfaces honour its first pose (TestData.MatchSurfaces).
-    /// Left out until MatchSim is ported, each stepping a match:
-    /// test_walking_off_the_boat_deck_lands_on_the_main_deck,
-    /// test_landing_stagger_scales_with_the_drop,
-    /// test_a_fall_past_every_surface_reaches_the_sea,
-    /// test_walls_stop_bodies_and_shoves,
-    /// test_a_stacked_shove_never_carries_a_body_through_a_wall,
-    /// test_a_body_slammed_up_a_stair_is_held_on_it,
-    /// test_doorway_passes_one_body_at_a_time,
-    /// test_falling_into_a_companionway_lands_on_the_stair and
-    /// test_room_is_wet_when_its_cell_water_is_above_its_floor; and the second half of
-    /// test_stacked_floors_pick_the_one_underfoot, three bodies stood one over another for
-    /// a second of a match (its first half, asked of Surfaces, is here).
     /// </summary>
     public class SurfacesTests
     {
@@ -254,6 +242,23 @@ namespace SinkingShip.Core.Tests
             Assert.That(surfaces.Under(new Vec3(x, -1.3, z).Held(), step), Is.EqualTo(Surfaces.None), "between: falling");
             Assert.That(TestData.NameOf(layout, surfaces.Landing(new Vec3(x, -1.3, z).Held())), Is.EqualTo("lower deck"));
             Assert.That(TestData.NameOf(layout, surfaces.Landing(new Vec3(x, 1.0, z).Held())), Is.EqualTo("main deck"));
+
+            // Three bodies standing one over another stay each on its own floor.
+            MatchSim sim = Sims.Sim(3, null, layout);
+            for (int seat = 0; seat < 3; seat++)
+            {
+                Sims.Place(sim, seat, new Vec3(x, heights[seat], z));
+            }
+
+            List<SimEvent> events = Sims.Step(sim, Ticks.Rate);
+            Assert.That(events, Is.Empty, "nothing happened");
+            for (int seat = 0; seat < 3; seat++)
+            {
+                PlayerState body = sim.State.Seats[seat];
+                Assert.That(body.Body, Is.EqualTo(PlayerState.PlayerBody.Grounded));
+                Assert.That(body.Pos, Is.EqualTo(new Vec3(x, heights[seat], z).Held()), "seat " + seat + " where it stood");
+                Assert.That(TestData.NameOf(layout, body.Surface), Is.EqualTo(floors[seat]));
+            }
         }
 
         [Test]
@@ -654,6 +659,521 @@ namespace SinkingShip.Core.Tests
                     Assert.That(climb.Stand.Z, Is.EqualTo(-4.0 + rules.BodyRadius).Within(0.001), "z " + TestData.Text(side));
                 }
             }
+        }
+
+        /// <summary>
+        /// How far forward the steamer's deck of a name reaches, over all its pieces: a deck
+        /// laid round hatches is in pieces (#148).
+        /// </summary>
+        private static double ForwardEnd(string platformName)
+        {
+            double end = double.NegativeInfinity;
+            foreach (ShipPlatform platform in Steamer().Platforms)
+            {
+                if (platform.Name == platformName)
+                {
+                    end = SimMath.Max(end, platform.Area.End.X);
+                }
+            }
+
+            return end;
+        }
+
+        /// <summary>A steamer match held level and unsunk, seat 1 parked out of the way on the poop.</summary>
+        private static MatchSim SteamerSim()
+        {
+            MatchSim sim = Sims.Sim(2, null, Steamer());
+            Sims.Place(sim, 1, new Vec3(-18.0, 1.2, 0.0));
+            return sim;
+        }
+
+        /// <summary>
+        /// Seat 0 starts standing at a point and walks a way until it lands somewhere; returns
+        /// the events of the walk.
+        /// </summary>
+        private static List<SimEvent> WalkOff(MatchSim sim, Vec3 from, Vec2 direction)
+        {
+            Sims.Place(sim, 0, from);
+            List<SimEvent> events = new List<SimEvent>();
+            for (int tick = 0; tick < 3 * Ticks.Rate; tick++)
+            {
+                List<SimEvent> stepped = Sims.Step(sim, Sims.Frame(0, direction));
+                events.AddRange(stepped);
+                if (Sims.Of(stepped, SimEvent.EventKind.Landed).Count != 0 || sim.State.Seats[0].IsOut())
+                {
+                    break;
+                }
+            }
+
+            return events;
+        }
+
+        [Test]
+        public void WalkingOffTheBoatDeckLandsOnTheMainDeck()
+        {
+            MatchSim sim = SteamerSim();
+            int mainDeck = Platform("main deck");
+            int boatDeck = Platform("boat deck");
+
+            // Off its open after edge, abaft the funnel.
+            double edge = Steamer().Platforms[boatDeck].Area.Position.X;
+            List<SimEvent> events = WalkOff(sim, new Vec3(edge + 0.6, 2.5, -2.0), Vec2.Left);
+            List<SimEvent> fell = Sims.Of(events, SimEvent.EventKind.Fell);
+            List<SimEvent> landed = Sims.Of(events, SimEvent.EventKind.Landed);
+            Assert.That(fell.Count, Is.EqualTo(1), "it fell once");
+            Assert.That(landed.Count, Is.EqualTo(1), "and landed once");
+            if (fell.Count == 0 || landed.Count == 0)
+            {
+                return;
+            }
+
+            Assert.That(fell[0].Seat, Is.EqualTo(0));
+            Assert.That(landed[0].Tick, Is.GreaterThan(fell[0].Tick));
+            Assert.That(landed[0].Surface, Is.EqualTo(mainDeck));
+            PlayerState walker = sim.State.Seats[0];
+            Assert.That(walker.Body, Is.EqualTo(PlayerState.PlayerBody.Grounded));
+            Assert.That(walker.Surface, Is.EqualTo(mainDeck));
+            Assert.That(walker.Pos.Y, Is.EqualTo(0.0), "on the main deck's planks");
+            Assert.That(walker.Pos.X, Is.LessThan(edge), "abaft the deckhouse, not inside it");
+            Assert.That(walker.StaggerTicks, Is.GreaterThan(0), "staggered by the drop");
+            Assert.That(walker.IsOut(), Is.False);
+        }
+
+        [Test]
+        public void LandingStaggerScalesWithTheDrop()
+        {
+            double perM = TestData.Rules().FallStaggerPerM;
+            ShipLayout layout = Steamer();
+            ShipPlatform bridge = layout.Platforms[Platform("bridge")];
+            ShipPlatform boatDeck = layout.Platforms[Platform("boat deck")];
+            ShipPlatform poopDeck = layout.Platforms[Platform("poop deck")];
+
+            // Off the poop deck's open forward edge onto the main deck, clear of its hatches,
+            // off the bridge's after edge onto the boat deck, off the boat deck's after edge
+            // onto the main deck.
+            Vec3[] starts =
+            {
+                new Vec3(ForwardEnd("poop deck") - 0.6, poopDeck.Height, 2.5),
+                new Vec3(bridge.Area.Position.X + 0.6, bridge.Height, bridge.Area.End.Y - 0.35),
+                new Vec3(boatDeck.Area.Position.X + 0.6, boatDeck.Height, 2.0),
+            };
+            Vec2[] ways = { Vec2.Right, Vec2.Left, Vec2.Left };
+            double[] drops = { poopDeck.Height, bridge.Height - boatDeck.Height, boatDeck.Height };
+            List<int> staggers = new List<int>();
+            for (int index = 0; index < starts.Length; index++)
+            {
+                MatchSim sim = SteamerSim();
+                List<SimEvent> landed = Sims.Of(WalkOff(sim, starts[index], ways[index]), SimEvent.EventKind.Landed);
+                Assert.That(landed.Count, Is.EqualTo(1), "a fall of " + drops[index] + " m lands");
+                if (landed.Count == 0)
+                {
+                    return;
+                }
+
+                int expected = Ticks.FromSeconds(drops[index] * perM);
+                Assert.That(landed[0].StaggerTicks, Is.EqualTo(expected), "a drop of " + drops[index] + " m");
+                Assert.That(sim.State.Seats[0].StaggerTicks, Is.EqualTo(expected));
+                staggers.Add(expected);
+            }
+
+            Assert.That(staggers[0], Is.LessThan(staggers[1]), "a deeper drop staggers longer");
+            Assert.That(staggers[1], Is.LessThan(staggers[2]));
+            Assert.That(staggers[2], Is.EqualTo(Ticks.FromSeconds(0.2)), "off the boat deck costs 0.2 s (§6)");
+        }
+
+        [Test]
+        public void AFallPastEverySurfaceReachesTheSea()
+        {
+            ShipLayout layout = Steamer();
+            MatchSim sim = SteamerSim();
+            Surfaces surfaces = sim.Surfaces;
+            double highest = double.NegativeInfinity;
+            double lowest = double.PositiveInfinity;
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                highest = SimMath.Max(highest, platform.Height);
+                lowest = SimMath.Min(lowest, platform.Height);
+            }
+
+            // Abeam of the bridge, just outboard of the main deck's railing, above every deck.
+            double outboard = double.NegativeInfinity;
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                outboard = SimMath.Max(outboard, platform.Area.End.Y);
+            }
+
+            Vec3 start = new Vec3(-2.5, highest + 1.0, outboard + 0.5).Held();
+            Assert.That(surfaces.Landing(start), Is.EqualTo(Surfaces.None), "nothing under it at any height");
+            Sims.Place(sim, 0, start);
+            PlayerState faller = sim.State.Seats[0];
+            faller.Body = PlayerState.PlayerBody.Airborne;
+            faller.Surface = Surfaces.None;
+            faller.FallFrom = start.Y;
+            List<SimEvent> events = new List<SimEvent>();
+            bool passedEveryDeck = false;
+            int ticks = Sims.ToTheCold();
+            for (int tick = 0; tick < ticks; tick++)
+            {
+                events.AddRange(Sims.Step(sim));
+                passedEveryDeck = passedEveryDeck || faller.Pos.Y < lowest;
+                if (faller.IsOut())
+                {
+                    break;
+                }
+            }
+
+            Assert.That(passedEveryDeck, Is.True, "it fell past the lowest deck");
+            Assert.That(Sims.Of(events, SimEvent.EventKind.EnteredWater).Count, Is.EqualTo(1), "into the sea");
+            Assert.That(faller.IsOut(), Is.True, "where the cold took it");
+            Assert.That(faller.OutCause, Is.EqualTo(PlayerState.Cause.Cold));
+            Assert.That(Sims.Of(events, SimEvent.EventKind.Landed), Is.Empty, "it never landed");
+        }
+
+        private static MatchSim WalledSim(int seats)
+        {
+            return Sims.Sim(seats, null, WalledLayout());
+        }
+
+        /// <summary>How far a player's circle reaches into the deepest wall of a layout.</summary>
+        private static double IntoWalls(ShipLayout layout, PlayerState player)
+        {
+            double deepest = 0.0;
+            Vec2 point = new Vec2(player.Pos.X, player.Pos.Z).Held();
+            foreach (ShipBlocker wall in layout.Blockers)
+            {
+                Vec2 nearest = new Vec2(
+                    SimMath.Clamp(point.X, wall.Area.Position.X, wall.Area.End.X),
+                    SimMath.Clamp(point.Y, wall.Area.Position.Y, wall.Area.End.Y));
+                double gap = SimMath.RoundToSingle(point.DistanceTo(nearest));
+                deepest = SimMath.Max(deepest, TestData.Rules().BodyRadius - gap);
+            }
+
+            return deepest;
+        }
+
+        [Test]
+        public void WallsStopBodiesAndShoves()
+        {
+            BrawlRules rules = TestData.Rules();
+            ShipLayout layout = WalledLayout();
+            double face = -0.1 - rules.BodyRadius;
+
+            // Slammed square into the wall by a quick shove: it stops at the wall's face — a
+            // wall is never vaulted.
+            MatchSim slam = WalledSim(2);
+            Sims.Place(slam, 1, new Vec3(-2.0, 0.0, 1.8));
+            Sims.Place(slam, 0, new Vec3(-2.0 - (rules.BodyRadius * 2.0) - 0.3, 0.0, 1.8), 0.0);
+            List<SimEvent> events = new List<SimEvent>();
+            for (int tick = 0; tick < 2 * Ticks.Rate; tick++)
+            {
+                int buttons = tick == 0 ? InputFrame.Shove : 0;
+                events.AddRange(Sims.Step(slam, Sims.Frame(0, Vec2.Zero, buttons)));
+            }
+
+            PlayerState target = slam.State.Seats[1];
+            Assert.That(Sims.Of(events, SimEvent.EventKind.Vaulted), Is.Empty, "no vault");
+            Assert.That(target.Body, Is.EqualTo(PlayerState.PlayerBody.Grounded));
+            Assert.That(target.Pos.X, Is.EqualTo(face).Within(0.0001), "stopped at the wall's face");
+            Assert.That(target.Pos.Z, Is.EqualTo(1.8).Within(0.0001), "on the line it came in on");
+
+            // A shove through the wall never lands; the same shove through the doorway does.
+            double[] lanes = { 1.8, 0.0 };
+            bool[] hit = new bool[2];
+            for (int lane = 0; lane < lanes.Length; lane++)
+            {
+                MatchSim sim = WalledSim(2);
+                Sims.Place(sim, 0, new Vec3(-0.6, 0.0, lanes[lane]), 0.0);
+                Sims.Place(sim, 1, new Vec3(0.6, 0.0, lanes[lane]), 180.0);
+                Sims.Step(sim, Sims.Frame(0, Vec2.Zero, InputFrame.Shove));
+                Sims.Step(sim, Sims.Frame(0), 9);
+                hit[lane] = sim.State.Seats[1].IsStaggered();
+            }
+
+            Assert.That(hit[0], Is.False, "the wall takes the shove");
+            Assert.That(hit[1], Is.True, "the doorway does not");
+
+            // Walked into a corner with a second body pressing behind: it comes to rest in the
+            // corner, against both walls and in neither, and so does its follower.
+            MatchSim corner = WalledSim(2);
+            Sims.Place(corner, 0, new Vec3(-2.0, 0.0, 1.5));
+            Sims.Place(corner, 1, new Vec3(-2.8, 0.0, 0.9));
+            Vec2 intoCorner = new Vec2(1.0, 1.0);
+            double deepest = 0.0;
+            for (int tick = 0; tick < 3 * Ticks.Rate; tick++)
+            {
+                Sims.Step(corner, Sims.Frames(Sims.Frame(0, intoCorner), Sims.Frame(1, intoCorner)));
+                foreach (PlayerState player in corner.State.Seats)
+                {
+                    deepest = SimMath.Max(deepest, IntoWalls(layout, player));
+                }
+            }
+
+            PlayerState cornered = corner.State.Seats[0];
+            Assert.That(cornered.Pos.X, Is.EqualTo(face).Within(0.001), "against the wall along x");
+            Assert.That(
+                cornered.Pos.Z, Is.EqualTo(2.9 - rules.BodyRadius).Within(0.001), "against the wall along z");
+            Assert.That(deepest, Is.LessThan(0.001), "no body was ever left inside a wall");
+
+            // Shoved at a slot narrower than itself, it never goes through.
+            MatchSim slot = WalledSim(2);
+            Sims.Place(slot, 1, new Vec3(-3.0, 0.0, -1.6));
+            Sims.Place(slot, 0, new Vec3(-3.0, 0.0, -1.6 + (rules.BodyRadius * 2.0) + 0.3), -90.0);
+            double nearest = double.PositiveInfinity;
+            for (int tick = 0; tick < 2 * Ticks.Rate; tick++)
+            {
+                int buttons = tick == 0 ? InputFrame.Shove : 0;
+                Sims.Step(slot, Sims.Frame(0, (Vec2.Up * 0.6).Held(), buttons));
+                nearest = SimMath.Min(nearest, slot.State.Seats[1].Pos.Z);
+            }
+
+            Assert.That(nearest, Is.LessThan(-2.5), "the shove sent it into the slot");
+            Assert.That(nearest, Is.GreaterThan(-2.9), "it never got past the slot's near side");
+        }
+
+        /// <summary>
+        /// Two shovers landing on one staggered body send it at up to twice the restagger
+        /// knockback, two-thirds of a metre a tick at 30 Hz: more than a wall's half-thickness
+        /// and a body's radius together. Whatever its speed and however close it stood, it
+        /// stops at the wall's face on its own side.
+        /// </summary>
+        [Test]
+        public void AStackedShoveNeverCarriesABodyThroughAWall()
+        {
+            BrawlRules rules = TestData.Rules();
+            double face = -0.1 - rules.BodyRadius;
+            double fastest = rules.Knockback * rules.RestaggerMult * 2.0;
+            foreach (double gap in new[] { 0.0, 0.05, 0.1, 0.2, 0.3, 0.45 })
+            {
+                foreach (double speed in new[] { rules.Knockback, fastest * 0.75, fastest })
+                {
+                    MatchSim sim = WalledSim(1);
+                    Sims.Place(sim, 0, new Vec3(face - gap, 0.0, 1.8));
+                    PlayerState body = sim.State.Seats[0];
+                    body.Vel = new Vec3(speed, 0.0, 0.0).Held();
+                    body.StaggerTicks = Ticks.FromSeconds(rules.Stagger);
+                    Sims.Step(sim, Ticks.Rate);
+                    string label = SimText.Fixed(gap, 2) + " m off the wall at " + SimText.Fixed(speed, 1) + " m/s";
+                    Assert.That(body.Pos.X, Is.EqualTo(face).Within(0.0001), label + ": stopped at the face");
+                    Assert.That(body.Body, Is.EqualTo(PlayerState.PlayerBody.Grounded), label);
+                }
+            }
+        }
+
+        /// <summary>
+        /// A body slammed up a steep stair faster than it can climb — more than a step's rise
+        /// in one tick — is held on the stair where the rise runs out, never pushed out of the
+        /// stair's side or head: at the aft companionway's head, that is through the hull's
+        /// after wall under the main deck. Come up to the head, it goes on over the wall's top
+        /// onto the deck, flush with it.
+        /// </summary>
+        [Test]
+        public void ABodySlammedUpAStairIsHeldOnIt()
+        {
+            BrawlRules rules = TestData.Rules();
+            double fastest = rules.Knockback * rules.RestaggerMult * 2.0;
+            foreach (double speed in new[] { fastest * 0.6, fastest * 0.8, fastest })
+            {
+                MatchSim sim = SteamerSim();
+                Sims.Place(sim, 0, new Vec3(-11.9, -0.77, 0.15));
+                PlayerState body = sim.State.Seats[0];
+                Assert.That(sim.Surfaces.IsRamp(body.Surface), Is.True, "starts on the aft companionway");
+                body.Vel = new Vec3(-speed, 0.0, 0.0).Held();
+                body.StaggerTicks = Ticks.FromSeconds(rules.Stagger);
+                double lowest = body.Pos.Y;
+                double lowestPastWall = double.PositiveInfinity;
+                for (int tick = 0; tick < Ticks.Rate; tick++)
+                {
+                    Sims.Step(sim);
+                    lowest = SimMath.Min(lowest, body.Pos.Y);
+                    if (body.Pos.X < -12.9)
+                    {
+                        lowestPastWall = SimMath.Min(lowestPastWall, body.Pos.Y);
+                    }
+                }
+
+                string label = "at " + SimText.Fixed(speed, 1) + " m/s";
+                Assert.That(body.Body, Is.EqualTo(PlayerState.PlayerBody.Grounded), label + ": still standing");
+                Assert.That(lowest, Is.GreaterThanOrEqualTo(-0.77), label + ": never fell off the stair");
+                Assert.That(
+                    lowestPastWall, Is.GreaterThanOrEqualTo(0.0), label + ": never into the hull's after wall");
+                Assert.That(
+                    sim.Surfaces.IsRamp(body.Surface) || body.Pos.Y == 0.0,
+                    Is.True,
+                    label + ": on the stair or the deck at its head");
+            }
+        }
+
+        [Test]
+        public void DoorwayPassesOneBodyAtATime()
+        {
+            BrawlRules rules = TestData.Rules();
+            ShipLayout layout = WalledLayout();
+
+            // Two bodies walk abreast at the doorway, one a little ahead: they go through one
+            // after the other, and neither is ever pushed into a jamb.
+            MatchSim sim = WalledSim(2);
+            Sims.Place(sim, 0, new Vec3(-2.6, 0.0, 0.25));
+            Sims.Place(sim, 1, new Vec3(-3.2, 0.0, -0.25));
+            double deepest = 0.0;
+            int bothInIt = 0;
+            for (int tick = 0; tick < 4 * Ticks.Rate; tick++)
+            {
+                Dictionary<int, InputFrame> frames = new Dictionary<int, InputFrame>();
+                int inDoorway = 0;
+                foreach (PlayerState player in sim.State.Seats)
+                {
+                    bool through = player.Pos.X > 1.5;
+                    frames[player.Seat] = Sims.Frame(player.Seat, through ? Vec2.Zero : Vec2.Right);
+                    if (SimMath.Abs(player.Pos.X) < rules.BodyRadius)
+                    {
+                        inDoorway += 1;
+                    }
+                }
+
+                if (inDoorway > 1)
+                {
+                    bothInIt += 1;
+                }
+
+                Sims.Step(sim, frames);
+                foreach (PlayerState player in sim.State.Seats)
+                {
+                    deepest = SimMath.Max(deepest, IntoWalls(layout, player));
+                }
+            }
+
+            Assert.That(bothInIt, Is.EqualTo(0), "one body in the doorway at a time");
+            Assert.That(deepest, Is.LessThan(0.001), "neither was pushed into a jamb");
+            foreach (PlayerState player in sim.State.Seats)
+            {
+                Assert.That(player.Pos.X, Is.GreaterThan(1.0), "seat " + player.Seat + " went through");
+                Assert.That(SimMath.Abs(player.Pos.Z), Is.LessThanOrEqualTo(6.0));
+            }
+        }
+
+        [Test]
+        public void FallingIntoACompanionwayLandsOnTheStair()
+        {
+            BrawlRules rules = TestData.Rules();
+            ShipLayout layout = Steamer();
+            Surfaces surfaces = TestData.Surfaces(layout);
+
+            // The aft companionway: a stair rising aft out of the cabin corridor, under an
+            // opening in the main deck railed on three sides. A body pinned against the rail
+            // across the opening's forward end takes a quick shove aft, goes over the rail,
+            // and comes down on the stair below — not on the lower deck, not past it.
+            int stair = Surfaces.None;
+            for (int ramp = 0; ramp < layout.Ramps.Count; ramp++)
+            {
+                if (layout.Ramps[ramp].Area.HasPoint(new Vec2(-11.5, 0.0)))
+                {
+                    stair = surfaces.RampSurface(ramp);
+                }
+            }
+
+            Assert.That(stair, Is.Not.EqualTo(Surfaces.None));
+            double railX = -10.25;
+            MatchSim sim = Sims.Sim(3, null, layout);
+            Sims.Place(sim, 2, new Vec3(-18.0, 1.2, 0.0));
+            Sims.Place(sim, 1, new Vec3(railX + rules.BodyRadius, 0.0, 0.0), 0.0);
+            Sims.Place(sim, 0, new Vec3(railX + (rules.BodyRadius * 3.0) + 0.3, 0.0, 0.0), 180.0);
+            List<SimEvent> events = new List<SimEvent>();
+            for (int tick = 0; tick < 2 * Ticks.Rate; tick++)
+            {
+                int buttons = tick == 0 ? InputFrame.Shove : 0;
+                events.AddRange(Sims.Step(sim, Sims.Frame(0, Vec2.Zero, buttons)));
+                if (Sims.Of(events, SimEvent.EventKind.Landed).Count != 0)
+                {
+                    break;
+                }
+            }
+
+            Assert.That(Sims.Of(events, SimEvent.EventKind.Vaulted).Count, Is.EqualTo(1), "over the rail");
+            List<SimEvent> landed = Sims.Of(events, SimEvent.EventKind.Landed);
+            Assert.That(landed.Count, Is.EqualTo(1), "and down");
+            if (landed.Count == 0)
+            {
+                return;
+            }
+
+            Assert.That(landed[0].Seat, Is.EqualTo(1));
+            Assert.That(landed[0].Surface, Is.EqualTo(stair), "on the stair");
+            PlayerState faller = sim.State.Seats[1];
+            Assert.That(faller.Body, Is.EqualTo(PlayerState.PlayerBody.Grounded));
+            Assert.That(faller.Pos.Y, Is.EqualTo(surfaces.HeightAt(stair, faller.Pos)).Within(0.0001));
+            Assert.That(faller.Pos.Y, Is.LessThan(0.0), "below the main deck");
+            Assert.That(faller.IsOut(), Is.False);
+        }
+
+        [Test]
+        public void RoomIsWetWhenItsCellWaterIsAboveItsFloor()
+        {
+            // Compartments (D7, SH26): a body standing in a room starts swimming on the tick
+            // its cell's water stands wade_depth over its feet; a room whose cell stays dry
+            // stays dry, its floor under the sea outside or not. The forward compartments
+            // holed: the hold floods, the after cabins behind their shut door do not.
+            ShipLayout layout = Steamer();
+            SinkScenario sinking = TestData.Scenario("steamer_open_sea").Copy();
+            sinking.ExplicitHit = TestData.ExplicitHit(1, -2.0, 19.0, 1.0, 0.05, 1.5);
+            MatchSim sim = Sims.Sim(3, sinking, layout);
+            Vec3[] rooms = { new Vec3(8.0, -2.6, -2.0).Held(), new Vec3(-11.0, -2.6, 4.0).Held() };
+            for (int seat = 0; seat < rooms.Length; seat++)
+            {
+                Sims.Place(sim, seat, rooms[seat]);
+                Assert.That(layout.RoomAt(rooms[seat], 0.01), Is.Not.EqualTo(-1), "seat " + seat + " stands in a room");
+            }
+
+            Sims.Place(sim, 2, new Vec3(-18.0, 1.2, 0.0));
+            double wade = sim.Config.Rules.WadeDepth;
+            int until = sim.Schedule.EndTick();
+            int holdWet = -1;
+            int cabinUnderTheSea = -1;
+            for (int tick = 0; tick < until; tick += 3)
+            {
+                ShipPose pose = sim.Schedule.PoseAt(tick);
+                if (holdWet == -1 && pose.WaterHeight(rooms[0]) - rooms[0].Y >= wade)
+                {
+                    holdWet = tick;
+                }
+
+                if (cabinUnderTheSea == -1 && pose.WorldHeight(rooms[1]) < -wade)
+                {
+                    cabinUnderTheSea = tick;
+                }
+            }
+
+            Assert.That(holdWet, Is.GreaterThan(0), "the hold's water rises over its floor");
+            Assert.That(cabinUnderTheSea, Is.GreaterThan(0), "the after cabins' floor goes under the sea outside");
+
+            // She trims as she floods (SH27): bodies slide, and the cabins' floor dips under the
+            // sea outside and may rise again — each judged where it stands on its tick.
+            Dictionary<int, int> swam = new Dictionary<int, int>();
+            bool dryUnderTheSea = false;
+            while (sim.State.Tick < SimMath.Max(holdWet, cabinUnderTheSea) + Ticks.Rate && !sim.IsOver())
+            {
+                foreach (SimEvent simEvent in Sims.Of(Sims.Step(sim), SimEvent.EventKind.EnteredWater))
+                {
+                    swam[simEvent.Seat] = simEvent.Tick;
+                    if (simEvent.Seat == 0)
+                    {
+                        Vec3 feet = sim.State.Seats[0].Pos;
+                        Assert.That(
+                            sim.Pose().WaterHeight(feet) - feet.Y,
+                            Is.GreaterThanOrEqualTo(wade - 0.05),
+                            "seat 0 swam as its cell's water rose over its feet");
+                    }
+                }
+
+                Vec3 cabin = sim.State.Seats[1].Pos;
+                if (sim.Pose().WorldHeight(cabin) < -wade && !sim.Surfaces.Wet(cabin, sim.Pose()))
+                {
+                    dryUnderTheSea = true;
+                }
+            }
+
+            Assert.That(swam.ContainsKey(0), Is.True, "seat 0 swam in the flooding hold");
+            Assert.That(swam.ContainsKey(1), Is.False, "seat 1 stands dry in its cell");
+            Assert.That(dryUnderTheSea, Is.True, "while its floor stood under the sea outside");
         }
     }
 }

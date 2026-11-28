@@ -7,15 +7,13 @@ using SinkingShip.Core.Sinking;
 namespace SinkingShip.Core.Tests
 {
     /// <summary>
-    /// Ported from the Godot tests/unit/core/test_iceberg_hit.gd. The match's iceberg hit
+    /// Ported from the Godot tests/unit/core/test_iceberg_hit.gd, test for test. The match's iceberg hit
     /// (§5b.1, D4): drawn first off the sinking stream from its scenario's bands, a pure
     /// function of (ship, scenario, seed); its gash one opening per cell of the steamer it
     /// crosses within its bite, where it crosses — to the sea from the cell at her shell, into
     /// that cell from one behind it; and the doors that jam and the portholes left open drawn
     /// at their rates. Each seed's first draw, as a match draws it before the must-sink rule
     /// (MustSinkTests) has its say.
-    /// What waits: of test_hit_is_pure_in_ship_scenario_and_seed the matches' hits
-    /// (MatchSim); and test_the_transcript_tells_the_hit_first (MatchTranscript).
     /// The drawn values are also held to what Godot 4.7.1 drew
     /// (tools/godot_goldens/ship_structure.gd).
     /// </summary>
@@ -63,6 +61,22 @@ namespace SinkingShip.Core.Tests
             }
 
             Assert.That(seen.Count, Is.EqualTo(4), "every seed strikes her somewhere of its own");
+            foreach (long seedValue in new[] { 2, Seed })
+            {
+                MatchConfig config = TestData.Config(8, _sinking, seedValue, _layout);
+                MatchSim sim = MatchSim.Create(config);
+                MatchConfig again = TestData.Config(8, _sinking, seedValue, _layout);
+                string played = Told(sim.Schedule);
+                Assert.That(Told(MatchSim.Create(again).Schedule), Is.EqualTo(played), "seed " + seedValue + "'s match");
+
+                // Restoring takes the hit as it was; continuing from a snapshot strikes it alike.
+                IcebergHit hit = sim.Schedule.Hit()!;
+                sim.Restore(sim.Snapshot());
+                Assert.That(sim.Schedule.Hit(), Is.SameAs(hit), "seed " + seedValue + ": restoring draws nothing");
+                MatchSim continued = MatchSim.FromSnapshot(sim.Snapshot(), config);
+                Assert.That(
+                    continued.Schedule, Is.SameAs(sim.Schedule), "seed " + seedValue + " continued, unbaked");
+            }
 
             // Without a hit in the scenario, or a ship to strike, nothing is struck.
             ShipLayout layout = _layout;
@@ -469,11 +483,14 @@ namespace SinkingShip.Core.Tests
         /// <summary>Everything the hit and its damage hold — a first draw's — as one line.</summary>
         private static string Told(Struck schedule)
         {
-            IcebergHit hit = schedule.Hit;
-            HitDamage damage = schedule.Damage;
+            return Told(schedule.Hit, schedule.Damage, schedule.HitTick);
+        }
+
+        private static string Told(IcebergHit hit, HitDamage damage, int hitTick)
+        {
             List<string> told = new List<string>
             {
-                schedule.HitTick.ToString(CultureInfo.InvariantCulture),
+                hitTick.ToString(CultureInfo.InvariantCulture),
                 Text(hit.Moment),
                 hit.Side.ToString(CultureInfo.InvariantCulture),
                 Text(hit.StartX),
@@ -566,5 +583,36 @@ namespace SinkingShip.Core.Tests
 
         private static double Number(string text) =>
             double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
+
+        /// <summary>Everything a match's schedule holds of its hit and its damage, as one line.</summary>
+        private static string Told(SinkSchedule schedule)
+        {
+            return Told(schedule.Hit()!, schedule.Damage()!, schedule.HitTick());
+        }
+
+        [Test]
+        public void TheTranscriptTellsTheHitFirst()
+        {
+            SinkSchedule schedule = TestData.Config(8, _sinking, Seed, _layout).Schedule();
+            MatchTranscript told = new MatchTranscript();
+            told.Add(new List<SimEvent> { SimEvent.SeatOut(Ticks.Rate, 3, 8, PlayerState.Cause.Cold, -1) });
+            told.Hit(schedule);
+            string[] lines = told.Text().Split('\n');
+            string expected = "hit " + MatchTranscript.Clock(schedule.HitTick()) + " · " + schedule.Hit()!.SideName()
+                + " · x ";
+            Assert.That(lines[0], Does.StartWith(expected), "the hit first, whenever it is told");
+            Assert.That(lines[0], Does.EndWith(SimText.Fixed(schedule.Damage()!.Area(), 3) + " m²"));
+            MustSink.Choice choice = schedule.Choice()!;
+            Assert.That(
+                lines[1],
+                Does.StartWith("must " + choice.Thrown + " thrown · " + choice.Bakes + " bakes · "),
+                "then the rule");
+            Assert.That(lines[2], Does.StartWith("00:01.0 seat 3 out"));
+            MatchTranscript unstruck = new MatchTranscript();
+            unstruck.Hit(
+                new SinkSchedule(
+                    _sinking, _layout.Freeboard, SeedStreams.Derive(1, "sink"), null, null, null, TestData.Root));
+            Assert.That(unstruck.Text(), Is.EqualTo("\n"), "a match without a hit tells none");
+        }
     }
 }

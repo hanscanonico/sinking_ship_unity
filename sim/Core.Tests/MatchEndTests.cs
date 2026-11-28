@@ -38,7 +38,9 @@ namespace SinkingShip.Core.Tests
             return config;
         }
 
+        // Walks: the CI job with room for it (CLAUDE.md, Commands).
         [Test]
+        [Category("Walks")]
         public void MatchAlwaysEnds()
         {
             MatchConfig config = FastConfig(1);

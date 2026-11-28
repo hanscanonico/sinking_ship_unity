@@ -18,6 +18,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../Core/Core.csproj" />
+    <!-- `make match`'s arguments and transcript (MatchArgs, RunMatch), for the tests of the command line's choices. -->
+    <ProjectReference Include="../Match/Match.csproj" />
   </ItemGroup>
 
 </Project>

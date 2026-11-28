@@ -9,11 +9,8 @@ namespace SinkingShip.Core.Tests
     /// out from where it comes in (#642, WaterFronts): a gravity current whose front goes at
     /// dr/dt = Fr^(2/3)·(g·Q/w(r))^(1/3), beyond which its floor holds no water — WetAt false,
     /// WaterHeight its floor — until a front covers it.
-    /// Left out until their units are ported: test_inner_waters_mask_agrees_with_wet
-    /// (FrontMask, of the Godot game's scenes) and the second half of
-    /// test_same_seed_same_fronts_and_a_restored_match_goes_on_the_same, a match restored
-    /// from a snapshot (MatchSim, MatchJump); its first half, two schedules of one seed
-    /// built as a match builds them (TestData.MatchSchedule), is here.
+    /// Left out: test_inner_waters_mask_agrees_with_wet, which asks FrontMask, of the Godot
+    /// game's scenes.
     /// </summary>
     public class WaterFrontsTests
     {
@@ -274,8 +271,9 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void SameSeedSameFrontsAndARestoredMatchGoesOnTheSame()
         {
-            SinkSchedule schedule = TestData.MatchSchedule(
-                TestData.Layout("steamer"), TestData.Scenario("steamer_open_sea"), 1, TestData.MatchHit(1));
+            MatchConfig config = TestData.Config(
+                2, TestData.Scenario("steamer_open_sea"), 1, TestData.Layout("steamer"));
+            SinkSchedule schedule = config.Schedule();
             Assert.That(schedule.WaterFronts(), Is.Not.Null, "her flooding spreads");
             int spreading = -1;
             int tick = schedule.HitTick() + 1;
@@ -290,11 +288,27 @@ namespace SinkingShip.Core.Tests
             }
 
             Assert.That(spreading, Is.GreaterThan(0), "some cell spreading at some tick");
-            SinkSchedule again = TestData.MatchSchedule(
-                TestData.Layout("steamer"), TestData.Scenario("steamer_open_sea"), 1, TestData.MatchHit(1));
-            ShipPose other = again.PoseAt(spreading);
+            MatchConfig again = TestData.Config(
+                2, TestData.Scenario("steamer_open_sea"), 1, TestData.Layout("steamer"));
+            ShipPose other = again.Schedule().PoseAt(spreading);
             Assert.That(other.Spreading, Is.EqualTo(schedule.PoseAt(spreading).Spreading), "the same cells spread");
             Assert.That(other.Reaches, Is.EqualTo(schedule.PoseAt(spreading).Reaches), "their fronts as far");
+            List<InputFrame?> idle = new List<InputFrame?>();
+            for (int seat = 0; seat < config.Seats; seat++)
+            {
+                idle.Add(new InputFrame(seat, 0, Vec2i.Zero));
+            }
+
+            MatchSim played = MatchSim.FromSnapshot(MatchJump.Snapshot(config, spreading), config);
+            MatchSim restored = MatchSim.FromSnapshot(played.Snapshot(), again);
+            for (int step = 0; step < Ticks.Rate; step++)
+            {
+                played.Step(idle);
+                restored.Step(idle);
+            }
+
+            Assert.That(restored.Pose().Reaches, Is.EqualTo(played.Pose().Reaches), "the fronts run on the same");
+            Assert.That(Snapshots.Same(restored.Snapshot(), played.Snapshot()), Is.True, "the match goes on");
         }
     }
 }

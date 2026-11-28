@@ -7,7 +7,7 @@ using SinkingShip.Core.Sinking;
 namespace SinkingShip.Core.Tests
 {
     /// <summary>
-    /// Ported from the Godot tests/unit/core/test_breaking.gd. Breaking (§5b.1, §5b.3; SH33):
+    /// Ported from the Godot tests/unit/core/test_breaking.gd, test for test. Breaking (§5b.1, §5b.3; SH33):
     /// a weak spot whose bending reaches its strength hinges and the hull parts there into
     /// pieces (HullBreak), each its own stepper over its own cut of her structure
     /// (PieceStructure), and a body belongs to the piece under it (Pieces). The barge is a
@@ -20,9 +20,6 @@ namespace SinkingShip.Core.Tests
     /// jumped match's Pieces and props in the Godot suite (MatchJump, MatchSim); here her
     /// Pieces are built as a match builds them and honoured with her props where she
     /// carries them, which the railings it asks of do not depend on.
-    /// Left out until their units are ported:
-    /// test_body_belongs_to_the_piece_under_it and test_continuation_is_exact_across_a_break
-    /// (MatchSim, MatchJump).
     /// </summary>
     public class BreakingTests
     {
@@ -814,6 +811,119 @@ namespace SinkingShip.Core.Tests
                             "piece " + piece + "'s way at x " + at.X + " stays on it");
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// The weak hull's match on her pinned breaks_in_two seed, as config.Schedule() bakes
+        /// it — made anew each time here, its sinking baked with it.
+        /// </summary>
+        private static MatchConfig WeakMatch()
+        {
+            MatchConfig weak = MatchConfig.FromRules(
+                TestData.MatchRules(), TestData.PinnedSeed("breaks_in_two"), 2, "steamer_weak", TestData.Fleet());
+            weak.CountdownTicks = 0;
+            return weak;
+        }
+
+        [Test]
+        [Category("Long")]
+        public void BodyBelongsToThePieceUnderIt()
+        {
+            // The weak hull's match, jumped to just before she parts: once she has, every body
+            // is on the piece under it, its points in that piece's space; one in the air past
+            // its piece's torn end, over the other's stretch, is carried there through the
+            // world.
+            MatchConfig config = WeakMatch();
+            SinkTimeline timeline = config.Schedule().Timeline()!;
+            SinkTimeline.Event parted = EventsOf(timeline, SinkTimeline.EventKind.Parted)[0];
+            int tick = config.Schedule().PhysicsTick(parted.Seconds);
+            MatchSim sim = MatchSim.FromSnapshot(MatchJump.Snapshot(config, tick - Ticks.Rate), config);
+            List<InputFrame?> idle = new List<InputFrame?>();
+            for (int seat = 0; seat < config.Seats; seat++)
+            {
+                idle.Add(new InputFrame(seat, 0, Vec2i.Zero));
+            }
+
+            // Through the first tick she stands in two pieces.
+            while (sim.Pose().Standing.Length < 2)
+            {
+                sim.Step(idle);
+            }
+
+            sim.Step(idle);
+            ShipPose pose = sim.Pose();
+            Assert.That(pose.Standing.Length, Is.EqualTo(2), "she is in two pieces");
+            foreach (PlayerState seated in sim.State.Seats)
+            {
+                Assert.That(pose.Standing, Does.Contain(seated.Piece), "seat " + seated.Seat + " on a piece she is in");
+                if (seated.Body == PlayerState.PlayerBody.Grounded)
+                {
+                    int over = sim.Pieces.PieceAt(pose.Standing, seated.Pos.X);
+                    Assert.That(seated.Piece, Is.EqualTo(over), "seat " + seated.Seat + " on the piece under it");
+                }
+            }
+
+            // Seat 0 in the air just past the aft piece's torn end, over the fore piece's stretch.
+            int aft = pose.Standing[0];
+            int fore = pose.Standing[1];
+            PlayerState player = sim.State.Seats[0];
+            player.Piece = aft;
+            player.Body = PlayerState.PlayerBody.Airborne;
+            player.Surface = Surfaces.None;
+            player.Pos = new Vec3(timeline.SpanOf(aft).Y + 1.5, 3.0, 0.0).Held();
+            player.Vel = Vec3.Zero;
+            player.FallFrom = player.Pos.Y;
+            Vec3 world = (pose.OfPiece(aft).Transform * player.Pos).Held();
+            sim.Step(idle);
+            Assert.That(player.Piece, Is.EqualTo(fore), "carried onto the fore piece");
+            Vec3 now = (sim.Pose().OfPiece(fore).Transform * player.Pos).Held();
+            Assert.That(now.DistanceTo(world), Is.LessThan(0.2), "where it was in the world, a tick's fall on");
+        }
+
+        [Test]
+        [Category("Long")]
+        public void ContinuationIsExactAcrossABreak()
+        {
+            // D5: the weak hull's match from a second before she parts to two after, two seats
+            // walking fore and aft and shoving — resumed from a snapshot before, at and after
+            // the break, every resumed match continues to the same snapshot.
+            MatchConfig config = WeakMatch();
+            SinkTimeline.Event parted = EventsOf(config.Schedule().Timeline()!, SinkTimeline.EventKind.Parted)[0];
+            int tick = config.Schedule().PhysicsTick(parted.Seconds);
+            MatchSim sim = MatchSim.FromSnapshot(MatchJump.Snapshot(config, tick - Ticks.Rate), config);
+            List<InputFrame?> Scene(int at)
+            {
+                int shove = at % 40 == 20 ? InputFrame.Shove : 0;
+                return new List<InputFrame?>
+                {
+                    Sims.Frame(0, new Vec2(1.0, 0.0), 0, 0.0), Sims.Frame(1, new Vec2(-1.0, 0.0), shove, 180.0),
+                };
+            }
+
+            List<Dictionary<string, object>> played = new List<Dictionary<string, object>> { sim.Snapshot() };
+            for (int at = 0; at < 3 * Ticks.Rate; at++)
+            {
+                sim.Step(Scene(at));
+                played.Add(sim.Snapshot());
+            }
+
+            Assert.That(sim.Pose().Standing.Length, Is.EqualTo(2), "she has parted by its end");
+            foreach (int start in new[] { 0, Ticks.Rate - 1, Ticks.Rate, Ticks.Rate + 1, 2 * Ticks.Rate })
+            {
+                MatchSim resumed = MatchSim.FromSnapshot(played[start], config);
+                int diverged = -1;
+                for (int at = start; at < played.Count - 1; at++)
+                {
+                    resumed.Step(Scene(at));
+                    if (diverged == -1 && !Snapshots.Same(resumed.Snapshot(), played[at + 1]))
+                    {
+                        diverged = at;
+                    }
+                }
+
+                Assert.That(
+                    diverged, Is.EqualTo(-1), "resumed " + start + " ticks in, every tick the same, events and all");
             }
         }
     }

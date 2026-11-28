@@ -10,8 +10,6 @@ namespace SinkingShip.Core.Tests
     /// her topmost — stands lower than the full cell's ceiling there, its top is that
     /// ceiling, never the lower water's level under the very floor asked about. A trimmed
     /// ship fills a room at its low end first, under a deck still dry.
-    /// Left out until its units are ported:
-    /// test_a_chair_afloat_in_a_full_room_under_a_dry_deck_is_not_set_down (MatchSim, Hazards).
     /// </summary>
     public class WaterOverAFullCellTests
     {
@@ -142,6 +140,46 @@ namespace SinkingShip.Core.Tests
             Vec3 over = new Vec3(10.0, 0.5, 0.0);
             Assert.That(lifted.WorldHeight(new Vec3(10.0, Tall, 0.0)), Is.GreaterThan(0.0), "its ceiling over the sea");
             Assert.That(lifted.WaterHeight(over), Is.EqualTo(Tall).Within(1e-9), "full to its ceiling");
+        }
+
+        /// <summary>
+        /// How far over the room's ceiling the deck's planks lie in the chair's test: clear of
+        /// a chair riding water that tops at the ceiling, so it floats free of the slab.
+        /// </summary>
+        private const double Clear = 0.7;
+
+        [Test]
+        public void AChairAfloatInAFullRoomUnderADryDeckIsNotSetDown()
+        {
+            List<ShipProp> chairs = new List<ShipProp> { Sims.Chair(new Vec3(FullX, 0.0, 0.0)) };
+            ShipLayout layout = TestData.Crated(chairs);
+            ShipPlatform roof = new ShipPlatform();
+            roof.Name = "roof";
+            roof.Area = new Rect2(-HalfLong, -HalfWide, 2.0 * HalfLong, 2.0 * HalfWide);
+            roof.Height = Tall + Clear;
+            layout.Platforms.Add(roof);
+            MatchSim sim = Sims.Sim(1, null, layout);
+            Sims.Place(sim, 0, new Vec3(-12.0, 0.0, -2.0));
+            Hazards hazards = new Hazards(sim.Config, sim.Surfaces);
+            ShipPose pose = Pose(2, new[] { RoomLevel, Dry(Tall) });
+            PropState chair = sim.State.Props[0];
+            double draft = sim.Config.Ship.Props[0].PropKind()!.Draft;
+            chair.Body = PropState.PropBody.Floating;
+            chair.Pos = chair.Pos.WithY(Tall - draft).Held();
+            List<SimEvent> events = new List<SimEvent>();
+            for (int tick = 0; tick < Ticks.Rate; tick++)
+            {
+                hazards.Step(sim.State, pose, tick, events);
+                if (chair.Body != PropState.PropBody.Floating)
+                {
+                    break;
+                }
+            }
+
+            Assert.That(chair.Body, Is.EqualTo(PropState.PropBody.Floating), "afloat still");
+            Assert.That(chair.Pos.Y, Is.EqualTo(Tall - draft).Within(1e-5), "riding its water");
+            Assert.That(chair.Pos.X, Is.LessThan(9.0), "in the room's full end");
+            Assert.That(events.Count, Is.EqualTo(0), "nothing lifts it again");
         }
     }
 }

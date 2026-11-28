@@ -1,0 +1,55 @@
+using System;
+using NUnit.Framework;
+using SinkingShip.Match;
+
+namespace SinkingShip.Core.Tests
+{
+    /// <summary>
+    /// Ported from the Godot tests/unit/core/test_survival_transcript.gd, test for test. A
+    /// survival match told as `make match` tells it (#62): seed 1, eight bots, struck by the
+    /// fast explicit hit and played on the fast clock — what
+    ///   make match SEED=1 HIT=fast FAST=1 GOAL=survival
+    /// prints. Its transcript is recorded per platform, as the golden match is (R6, Goldens):
+    ///   sim/Core.Tests/Golden/survival_1_8.&lt;os&gt;-&lt;arch&gt;.txt, written by `make goldens`.
+    /// The Godot game's match is served by a host with nobody connected; here the one loop
+    /// steps it (RunMatch.BotsOnly).
+    /// </summary>
+    [Category("Matches")]
+    public class SurvivalTranscriptTests
+    {
+        private static readonly string[] Args = { "--seed=1", "--hit=fast", "--fast", "--goal=survival" };
+
+        /// <summary>`make match`'s STOP (MatchArgs).</summary>
+        private const int MaxTicks = 900 * Ticks.Rate;
+
+        private static readonly Lazy<string> Told = new Lazy<string>(
+            () =>
+            {
+                MatchArgs args = MatchArgs.Parse(Args);
+                args.Choices.Fixtures = TestData.FixtureRoot;
+                MatchChoices chosen = RunMatch.Choices(args);
+                MatchConfig config = chosen.Config(TestData.MatchRules())!;
+                return RunMatch.Transcript(RunMatch.BotsOnly(config), MaxTicks);
+            });
+
+        [Test]
+        public void TheSurvivalTranscriptSaysItsGoalAndWhoWasInAtThePlunge()
+        {
+            string[] lines = Told.Value.Split('\n');
+            Assert.That(lines[0], Is.EqualTo("goal survival"), "it says its goal first");
+            string[] plunge = Array.FindAll(lines, line => line.Contains("at the plunge"));
+            Assert.That(plunge.Length, Is.EqualTo(1), "and how many seats were in at the plunge");
+            string[] outs = Array.FindAll(lines, line => line.Contains(" seat ") && line.Contains(" out · "));
+            Assert.That(outs.Length, Is.EqualTo(8), "every seat goes out with its place");
+        }
+
+        // Brains: the CI job with room for a second whole match (CLAUDE.md, Commands).
+        [Test]
+        [Category("Golden")]
+        [Category("Brains")]
+        public void TheSurvivalTranscriptForThisPlatform()
+        {
+            Goldens.Check("survival_1_8", Told.Value, "survival transcript");
+        }
+    }
+}

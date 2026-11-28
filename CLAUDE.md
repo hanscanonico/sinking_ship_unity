@@ -57,7 +57,11 @@ under `MatchRunner`, the one loop, with its `InputSource`s, `InputLog` and
 (`ByteCursor`, `ReplayFile`, `ReplayInputSource`, `ReplayTimeline`, `ReplayClock`,
 `ReplayRules`, `ReplayNames`, `ReplayListing`). `MatchSim` is
 held to the Godot game's with scripted seats (`MatchSimGoldenTests`): twenty-four brawls
-and the default match's first 750 ticks, event for event.
+and the default match's first 750 ticks, event for event; and in the water on the trawler
+(`WetMatchGoldenTests`): twelve brawls as her deck goes under, a lifebuoy grabbed, a bonus
+taken and swimmers lost to the cold. Every Godot test of the sim's is ported with it, the
+tests that play a match among them; what is left waits for the net layer or belongs to the
+Godot game's scenes (`docs/porting.md`).
 And the bots, in `Runtime/Ai/` (namespace `SinkingShip.Core.Ai`), every file of the Godot
 game's `ai/`: the walk graph (`WalkGraph` with `WalkSearch`, `WalkDoors`, `WalkDoorLeaves`,
 `WalkPieces`, `WayThrough`), what a bot sees and stands on (`BotView`, `BotFloors`,

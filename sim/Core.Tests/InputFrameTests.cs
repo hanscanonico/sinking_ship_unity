@@ -4,11 +4,37 @@ using NUnit.Framework;
 namespace SinkingShip.Core.Tests
 {
     /// <summary>
-    /// Ported from the Godot tests/unit/core/test_input_frame.gd. The cases that step a
-    /// sim wait for MatchSim.
+    /// Ported from the Godot tests/unit/core/test_input_frame.gd, test for test.
     /// </summary>
     public class InputFrameTests
     {
+        [Test]
+        public void ButtonsAreHeldState()
+        {
+            MatchSim sim = Sims.Sim(1);
+            Sims.Place(sim, 0, Vec3.Zero);
+            InputFrame shove = Sims.Frame(0, Vec2.Zero, InputFrame.Shove);
+            int starts = 0;
+            for (int tick = 0; tick < 40; tick++)
+            {
+                PlayerState.PlayerAction before = sim.State.Seats[0].Action;
+                Sims.Step(sim, shove);
+                if (before != PlayerState.PlayerAction.Windup
+                    && sim.State.Seats[0].Action == PlayerState.PlayerAction.Windup)
+                {
+                    starts += 1;
+                }
+            }
+
+            Assert.That(starts, Is.EqualTo(1), "holding shove is one press");
+
+            // Let go, and the held shove is thrown and recovered from before the next press.
+            Sims.Step(sim, Sims.Frame(0), 20);
+            Sims.Step(sim, shove);
+            Assert.That(
+                sim.State.Seats[0].Action, Is.EqualTo(PlayerState.PlayerAction.Windup), "release and press again");
+        }
+
         private const int Max = InputFrame.AxisMax;
         private const int Steps = InputFrame.YawSteps;
 

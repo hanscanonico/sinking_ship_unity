@@ -11,11 +11,6 @@ namespace SinkingShip.Core.Tests
     /// within keep_level, keep_turn_deg and keep_air of the bake; its events at their own
     /// seconds, each warned before it happens; its bytes read back exactly; and its digest
     /// moved by any byte. Bakes alone, no match played.
-    /// MatchConfig is not ported, so where the Godot tests take a match's sinking from its
-    /// config (test_timeline_is_pure_in_ship_scenario_and_seed, test_bytes_round_trip_exactly)
-    /// the must-sink rule is run here as the config runs it: MustSink.Choose on the steamer in
-    /// her open sea, and MustSink.Choosing worked a few steps a slice for the config's
-    /// bake_some.
     /// </summary>
     [Category("Long")]
     public class SinkTimelineTests
@@ -40,26 +35,28 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void TimelineIsPureInShipScenarioAndSeed()
         {
-            SinkTimeline straight = Chosen(Seed, _scenario);
+            SinkTimeline straight = Config(Seed).Sinking()!.Timeline!;
 
             // Another stream rolled first, and the bake run a few steps a slice: the same bytes.
             SeedStreams.Derive(Seed, "match").Randi();
-            MustSink.Choosing sliced = new MustSink.Choosing(
-                TestData.Structure("steamer"), _scenario, SeedStreams.Derive(Seed, "sink"), TestData.Sea());
+            MatchConfig sliced = Config(Seed);
             int slices = 0;
-            while (!sliced.Work(7))
+            while (!sliced.BakeSome(7))
             {
                 slices += 1;
             }
 
             Assert.That(slices, Is.GreaterThan(10), "baked across many slices");
-            SinkTimeline slicedTimeline = sliced.Choice()!.Timeline!;
+            SinkTimeline slicedTimeline = sliced.Sinking()!.Timeline!;
             Assert.That(slicedTimeline.Digest(), Is.EqualTo(straight.Digest()), "the same seed, the same");
             Assert.That(slicedTimeline.ToBytes(), Is.EqualTo(straight.ToBytes()), "byte for byte");
-            Assert.That(Chosen(Seed + 1, _scenario).Digest(), Is.Not.EqualTo(straight.Digest()), "another seed");
-            SinkScenario given = TestData.Scenario("steamer_open_sea");
+            Assert.That(
+                Config(Seed + 1).Sinking()!.Timeline!.Digest(), Is.Not.EqualTo(straight.Digest()), "another seed");
+            SinkScenario given = _scenario.Copy();
             given.ExplicitHit = TestData.Hit("fast");
-            Assert.That(Chosen(Seed, given).Digest(), Is.Not.EqualTo(straight.Digest()), "another scenario");
+            MatchConfig config = Config(Seed);
+            config.Scenario = given;
+            Assert.That(config.Sinking()!.Timeline!.Digest(), Is.Not.EqualTo(straight.Digest()), "another scenario");
         }
 
         [Test]
@@ -279,7 +276,7 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void BytesRoundTripExactly()
         {
-            SinkTimeline timeline = Chosen(Seed, _scenario);
+            SinkTimeline timeline = Config(Seed).Sinking()!.Timeline!;
             foreach (SinkTimeline made in new[] { timeline, Bake(TestData.Hit("steep")).Timeline() })
             {
                 byte[] bytes = made.ToBytes();
@@ -463,14 +460,9 @@ namespace SinkingShip.Core.Tests
             return new SinkBake(new SinkStepper(_structure, damage, physics), physics, _scenario.BakeCap);
         }
 
-        /// <summary>
-        /// The sinking of the steamer's match on a seed in a scenario, as the match's config
-        /// has the must-sink rule choose it.
-        /// </summary>
-        private static SinkTimeline Chosen(long seedValue, SinkScenario scenario)
+        private static MatchConfig Config(long seedValue)
         {
-            return MustSink.Choose(
-                TestData.Structure("steamer"), scenario, SeedStreams.Derive(seedValue, "sink"), TestData.Sea()).Timeline!;
+            return MatchConfig.FromRules(TestData.MatchRules(), seedValue);
         }
 
         /// <summary>The angle in degrees between two unit quaternions, w x y z.</summary>
