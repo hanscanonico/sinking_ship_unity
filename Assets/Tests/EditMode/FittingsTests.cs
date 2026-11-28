@@ -66,9 +66,23 @@ namespace SinkingShip.Tests
                 Assert.That(port.Facing(), Is.EqualTo(2));
             }
 
-            // A port of its own stays as it is.
+            // A port of its own stays a port's size.
             ShipOpening one = new ShipOpening { Kind = ShipOpening.OpeningKind.Porthole, Size = new Vec3(0.32, 0.32, 0.0), Area = 0.0804 };
-            Assert.That(PortFittings.Ports(one), Is.EqualTo(new[] { one }));
+            Assert.That(PortFittings.Ports(one).Count, Is.EqualTo(1));
+            Assert.That(PortFittings.Ports(one)[0].Size.X, Is.EqualTo(0.32).Within(1e-9));
+
+            // One port in a long opening (the Titanic's port_hold_1_aft_tween_s): a port at its middle, not a ring 3.6 m across.
+            ShipOpening lone = new ShipOpening
+            {
+                Kind = ShipOpening.OpeningKind.Porthole,
+                Centre = new Vec3(101.875, -7.1125, 7.6629),
+                Size = new Vec3(3.625, 0.32, 0.0),
+                Area = 0.0804,
+            };
+            List<ShipOpening> single = PortFittings.Ports(lone);
+            Assert.That(single.Count, Is.EqualTo(1));
+            Assert.That(single[0].Size.X, Is.EqualTo(0.32).Within(1e-9), "a port's size, not the opening's length");
+            Assert.That(single[0].Centre.X, Is.EqualTo(101.875).Within(1e-9));
         }
 
         [Test]
