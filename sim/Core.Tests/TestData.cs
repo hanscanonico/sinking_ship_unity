@@ -400,29 +400,6 @@ namespace SinkingShip.Core.Tests
             return loaded;
         }
 
-        /// <summary>
-        /// A layout's props as a match starts with them, each at its place and one on a railing
-        /// hung: the Godot game's PropState.from_layout, which comes with the match's state,
-        /// stood in for here until it does.
-        /// </summary>
-        public static List<PropState> PropStates(ShipLayout layout)
-        {
-            List<PropState> props = new List<PropState>();
-            for (int index = 0; index < layout.Props.Count; index++)
-            {
-                PropState crate = new PropState(index);
-                crate.Pos = layout.Props[index].Pos;
-                if (layout.Props[index].Railing != -1)
-                {
-                    crate.Body = PropState.PropBody.Hung;
-                }
-
-                props.Add(crate);
-            }
-
-            return props;
-        }
-
         /// <summary>SimFixtures.open_deck: the flat deck with its railings taken away, every side an open drop to the sea.</summary>
         public static ShipLayout OpenDeck()
         {
@@ -634,7 +611,7 @@ namespace SinkingShip.Core.Tests
         public static Surfaces MatchSurfaces(ShipLayout layout, ShipPose pose)
         {
             Surfaces surfaces = Surfaces(layout);
-            surfaces.Honour(pose, new List<int>(), PropStates(layout));
+            surfaces.Honour(pose, new List<int>(), PropState.FromLayout(layout));
             return surfaces;
         }
 
@@ -675,6 +652,155 @@ namespace SinkingShip.Core.Tests
             JsonValue? hit = File("sinking/" + scenario + ".json").Field("hit");
             Assert.That(hit, Is.Not.Null, scenario);
             return SinkingLoaders.ReadHitBands(hit!, "sinking/" + scenario + ".json.hit");
+        }
+
+        /// <summary>The match rules of a file under Data/match, loaded anew: the default match's when none is named.</summary>
+        public static MatchRules MatchRules(string name = "default")
+        {
+            return Core.MatchRules.Load(Root, "match/" + name + ".json");
+        }
+
+        /// <summary>
+        /// SimFixtures.config: a match on the flat deck, or on a layout when one is given, on a
+        /// calm sea unless a sinking is.
+        /// </summary>
+        public static MatchConfig Config(int seats, SinkScenario? sinking = null, long seed = 1, ShipLayout? layout = null)
+        {
+            return new MatchConfig(Root, seed, seats, Rules(), layout ?? Layout("flat_deck"), sinking ?? Calm());
+        }
+
+        /// <summary>SimFixtures.HOLD_AFT, HOLD_LENGTH and HOLD_FLOOR: where BelowDecks' holds start aft, how long each is, and how far under the main deck their floors stand.</summary>
+        public const double HoldAft = -12.0;
+        public const double HoldLength = 5.0;
+        public const double HoldFloor = -2.0;
+
+        /// <summary>
+        /// SimFixtures.below_decks: the flat deck with some holds under it (#307) — rooms below
+        /// her main deck, HoldFloor down, side by side aft to fore from the deck's after end,
+        /// HoldLength long and a gap apart, each its own floor and one bonus spot in its middle.
+        /// </summary>
+        public static ShipLayout BelowDecks(int holds = 1)
+        {
+            ShipLayout layout = Layout("flat_deck");
+            List<ShipPlatform> platforms = new List<ShipPlatform>(layout.Platforms);
+            List<ShipRoom> rooms = new List<ShipRoom>();
+            List<ShipBonusSpot> spots = new List<ShipBonusSpot>();
+            for (int index = 0; index < holds; index++)
+            {
+                ShipPlatform bottom = new ShipPlatform();
+                bottom.Name = "hold";
+                bottom.Area = new Rect2(HoldAft + (index * (HoldLength + 1.0)), -3.0, HoldLength, 6.0);
+                bottom.Height = HoldFloor;
+                platforms.Add(bottom);
+                ShipRoom hold = new ShipRoom();
+                hold.Name = "hold";
+                hold.Area = bottom.Area;
+                hold.FloorHeight = HoldFloor;
+                rooms.Add(hold);
+                ShipBonusSpot spot = new ShipBonusSpot();
+                spot.Point = HoldSpot(index);
+                spot.Room = index;
+                spots.Add(spot);
+            }
+
+            layout.Platforms = platforms;
+            layout.Rooms = rooms;
+            layout.BonusSpots = spots;
+            return layout;
+        }
+
+        /// <summary>SimFixtures.hold_spot: where BelowDecks' hold has its bonus spot, the middle of its floor.</summary>
+        public static Vec3 HoldSpot(int index)
+        {
+            return new Vec3(HoldAft + (index * (HoldLength + 1.0)) + (HoldLength * 0.5), HoldFloor, 0.0);
+        }
+
+        private static readonly Dictionary<string, BonusKind> BonusKinds = new Dictionary<string, BonusKind>();
+
+        /// <summary>
+        /// A kind of bonus of the Data folder's (Data/bonuses/NAME.json), the one object every
+        /// test reads, as the Godot game's load hands out one resource a file: a test that
+        /// changes it changes it back.
+        /// </summary>
+        public static BonusKind BonusKindNamed(string name)
+        {
+            lock (BonusKinds)
+            {
+                if (!BonusKinds.TryGetValue(name, out BonusKind? kind))
+                {
+                    string relative = "bonuses/" + name + ".json";
+                    kind = RulesLoaders.ReadBonusKind(File(relative), relative);
+                    BonusKinds.Add(name, kind);
+                }
+
+                return kind;
+            }
+        }
+
+        public static BonusKind DoubleLife() => BonusKindNamed("double_life");
+
+        public static BonusKind HighJump() => BonusKindNamed("high_jump");
+
+        public static BonusKind Steady() => BonusKindNamed("steady");
+
+        public static BonusKind StrongArms() => BonusKindNamed("strong_arms");
+
+        public static BonusKind SureFooting() => BonusKindNamed("sure_footing");
+
+        /// <summary>SimFixtures.plain_kind: a kind of bonus of Double life's size that gives nothing, a test's second kind.</summary>
+        public static BonusKind PlainKind()
+        {
+            BonusKind made = new BonusKind();
+            made.Title = "Plain";
+            made.Radius = DoubleLife().Radius;
+            made.Height = DoubleLife().Height;
+            return made;
+        }
+
+        /// <summary>
+        /// SimFixtures.bonus_rules: bonus rules (#307) of some kinds — Double life alone when
+        /// none are given, every one as likely — the first coming first seconds in, then every
+        /// interval give or take jitter, at most so many aboard at once.
+        /// </summary>
+        public static BonusRules BonusRulesOf(
+            double first = 1.0, double interval = 45.0, double jitter = 0.0, int most = 2, List<BonusKind>? kinds = null)
+        {
+            BonusRules made = new BonusRules();
+            List<BonusKind> playing = new List<BonusKind> { DoubleLife() };
+            if (kinds != null && kinds.Count != 0)
+            {
+                playing = kinds;
+            }
+
+            made.Kinds = playing;
+            made.Odds = new double[made.Kinds.Count];
+            for (int index = 0; index < made.Odds.Length; index++)
+            {
+                made.Odds[index] = 1.0;
+            }
+
+            made.First = first;
+            made.Interval = interval;
+            made.Jitter = jitter;
+            made.MostAboard = most;
+            return made;
+        }
+
+        /// <summary>
+        /// SimFixtures.bonus_rules_copy: a copy of some rules and of each of their kinds, for a
+        /// test to change without changing the loaded data every other test reads.
+        /// </summary>
+        public static BonusRules BonusRulesCopy(BonusRules rules)
+        {
+            BonusRules copy = rules.Copy();
+            List<BonusKind> kinds = new List<BonusKind>();
+            foreach (BonusKind kind in rules.Kinds)
+            {
+                kinds.Add(kind.Copy());
+            }
+
+            copy.Kinds = kinds;
+            return copy;
         }
     }
 }

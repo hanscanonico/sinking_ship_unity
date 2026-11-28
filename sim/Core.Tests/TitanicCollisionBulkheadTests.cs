@@ -37,7 +37,7 @@ namespace SinkingShip.Core.Tests
             _layout = TestData.Layout("titanic");
             _surfaces = TestData.Surfaces(_layout);
             ShipPose level = new ShipPose(0.0, 0.0, 0.0, Transform3D.Identity);
-            _surfaces.Honour(level, new List<int>(), TestData.PropStates(_layout));
+            _surfaces.Honour(level, new List<int>(), PropState.FromLayout(_layout));
         }
 
         /// <summary>The room of a name whose forward side stands on A.</summary>

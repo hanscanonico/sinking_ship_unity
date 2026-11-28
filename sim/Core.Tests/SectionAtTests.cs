@@ -10,7 +10,6 @@ namespace SinkingShip.Core.Tests
     /// bisects her sections (#635): it answers exactly what walking them in order answers,
     /// for every ship, past her ends, across a missing section, and after her sections
     /// change.
-    /// test_the_match_s_data_hash_does_not_see_the_index waits for MatchConfig.
     /// </summary>
     public class SectionAtTests
     {
@@ -130,6 +129,16 @@ namespace SinkingShip.Core.Tests
         private static string Named(HullSection? section)
         {
             return section == null ? "none" : "the section at " + section.X;
+        }
+
+        [Test]
+        public void TheMatchsDataHashDoesNotSeeTheIndex()
+        {
+            MatchConfig config = MatchConfig.FromRules(TestData.MatchRules(), 1701);
+            ShipStructure structure = config.Ship.Structure!;
+            string before = config.DataHash();
+            structure.SectionAt(0.0);
+            Assert.That(config.DataHash(), Is.EqualTo(before));
         }
 
         private static HullSection Section(double x, double length)

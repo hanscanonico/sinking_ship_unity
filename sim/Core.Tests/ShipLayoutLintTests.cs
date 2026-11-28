@@ -12,9 +12,7 @@ namespace SinkingShip.Core.Tests
     /// (ShipSceneBake, the Godot editor's): there is none here, so a layout is her data's.
     /// Left out until their units are ported: test_every_elevated_platform_has_a_ramp,
     /// test_poop_deck_has_two_routes, test_no_single_route_perch, test_no_sealed_room and
-    /// test_every_lower_deck_has_two_stairs_up (WalkGraph);
-    /// test_every_floor_in_a_room_has_headroom_to_stand_or_is_a_crawl_space and
-    /// test_the_headroom_rule_bites (BrawlRules.headroom); test_every_flight_is_walked_end_to_end,
+    /// test_every_lower_deck_has_two_stairs_up (WalkGraph); test_every_flight_is_walked_end_to_end,
     /// test_the_flight_rule_bites and
     /// test_every_room_has_a_doorway_a_body_goes_out_and_in_through (WayThrough); and
     /// test_lifebuoys_hang_on_sea_facing_spans_fewer_than_her_seats (ShipSpace, RailBuoys,
@@ -470,6 +468,109 @@ namespace SinkingShip.Core.Tests
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Every floor of a layout's rooms that takes no body, described: somewhere under the
+        /// rules' crawl_height, or between that and standing and not marked a crawl space — and
+        /// a room marked one that has nowhere too low to stand. It looks every HeadroomStep
+        /// over the floor of each room, on its platforms, where a body's middle can be: a body's
+        /// radius in from the middle of its walls. The feet are a Godot vector's there, held so
+        /// here.
+        /// </summary>
+        private static List<string> HeadroomProblems(ShipLayout layout)
+        {
+            BrawlRules rules = TestData.Rules();
+            double step = rules.StepHeight;
+            Surfaces surfaces = TestData.Surfaces(layout);
+            List<string> found = new List<string>();
+            foreach (ShipRoom room in layout.Rooms)
+            {
+                Rect2 inner = room.Area.Grow(-(rules.BodyRadius + (Wall * 0.5)));
+                bool crawled = false;
+                double x = inner.Position.X;
+                while (x <= inner.End.X)
+                {
+                    double z = inner.Position.Y;
+                    while (z <= inner.End.Y)
+                    {
+                        Vec3 feet = new Vec3(x, room.FloorHeight, z).Held();
+                        int under = surfaces.Under(feet, step);
+                        z += HeadroomStep;
+                        if (under == Surfaces.None || under >= surfaces.PlatformCount())
+                        {
+                            continue;
+                        }
+
+                        feet = feet.WithY(surfaces.HeightAt(under, feet)).Held();
+                        double headroom = rules.Headroom(surfaces, feet);
+                        if (headroom < rules.CrawlHeight)
+                        {
+                            found.Add(
+                                room.Name + ": " + TestData.Hundredths(headroom) + " m over " + TestData.Text(feet)
+                                + ", too low to crawl");
+                        }
+                        else if (headroom < rules.BodyHeight && !room.CrawlSpace)
+                        {
+                            found.Add(
+                                room.Name + ": " + TestData.Hundredths(headroom) + " m over " + TestData.Text(feet)
+                                + ", not a crawl space");
+                        }
+
+                        crawled = crawled || headroom < rules.BodyHeight;
+                    }
+
+                    x += HeadroomStep;
+                }
+
+                if (room.CrawlSpace && !crawled)
+                {
+                    found.Add(room.Name + ": a crawl space with headroom to stand everywhere");
+                }
+            }
+
+            return found;
+        }
+
+        [Test]
+        public void EveryFloorInARoomHasHeadroomToStandOrIsACrawlSpace()
+        {
+            foreach (KeyValuePair<string, ShipLayout> entry in Layouts())
+            {
+                Assert.That(HeadroomProblems(entry.Value), Is.Empty, entry.Key);
+            }
+        }
+
+        [Test]
+        public void TheHeadroomRuleBites()
+        {
+            // The flat deck with a roof over x 0…4 and a room under it — test data. A metre's
+            // headroom is a crawl space's, 0.6 m nobody's; a room in the open is no crawl space.
+            Func<double, bool, ShipLayout> roofed = (roofHeight, crawlSpace) =>
+            {
+                ShipLayout layout = TestData.Layout("flat_deck");
+                layout.Platforms = new List<ShipPlatform>(layout.Platforms);
+                ShipPlatform roof = new ShipPlatform();
+                roof.Area = new Rect2(0.0, -4.0, 4.0, 8.0);
+                roof.Height = roofHeight;
+                layout.Platforms.Add(roof);
+                ShipRoom room = new ShipRoom();
+                room.Name = "under the roof";
+                room.Area = roof.Area;
+                room.CrawlSpace = crawlSpace;
+                layout.Rooms = new List<ShipRoom> { room };
+                return layout;
+            };
+            Assert.That(HeadroomProblems(roofed(1.0, true)), Is.Empty, "a crawl space");
+            List<string> unmarked = HeadroomProblems(roofed(1.0, false));
+            Assert.That(unmarked, Is.Not.Empty, "unmarked, it is too low");
+            Assert.That(unmarked[0], Does.Contain("not a crawl space"));
+            List<string> low = HeadroomProblems(roofed(0.6, true));
+            Assert.That(low, Is.Not.Empty, "under crawl_height, it takes nobody");
+            Assert.That(low[0], Does.Contain("too low to crawl"));
+            Assert.That(
+                HeadroomProblems(roofed(3.0, true)),
+                Is.EqualTo(new List<string> { "under the roof: a crawl space with headroom to stand everywhere" }));
         }
 
         [Test]

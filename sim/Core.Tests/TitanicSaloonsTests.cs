@@ -9,8 +9,6 @@ namespace SinkingShip.Core.Tests
     /// quarter facing it, and as she sails nothing of her furniture stands in anything —
     /// another piece, a wall, a blocker, a railing — nor on a seat's start, so every piece
     /// starts at rest where it is laid.
-    /// The props she starts with are TestData.PropStates', PropState.from_layout coming with
-    /// the match's state.
     /// </summary>
     public class TitanicSaloonsTests
     {
@@ -78,7 +76,7 @@ namespace SinkingShip.Core.Tests
             BrawlRules rules = TestData.Rules();
             Surfaces surfaces = TestData.Surfaces(_layout);
             ShipPose calm = new ShipPose(0.0, 0.0, 0.0, Transform3D.Identity);
-            surfaces.Honour(calm, new List<int>(), TestData.PropStates(_layout));
+            surfaces.Honour(calm, new List<int>(), PropState.FromLayout(_layout));
             for (int index = 0; index < _layout.Props.Count; index++)
             {
                 ShipProp prop = _layout.Props[index];

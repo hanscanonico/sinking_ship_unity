@@ -10,8 +10,7 @@ namespace SinkingShip.Core.Tests
     /// Ported from the Godot tests/unit/core/test_sink_schedule.gd: every test of it.
     /// Where the Godot suite asks a MatchConfig for its schedule, the schedule is built here
     /// as a match builds it (TestData.MatchSchedule), the must-sink rule's choice on the
-    /// match's seed handed to it as the config hands its own; and MatchConfig.quickened, which
-    /// comes with the match, is the scenario loaded again and set on its clock.
+    /// match's seed handed to it as the config hands its own.
     /// </summary>
     public class SinkScheduleTests
     {
@@ -382,9 +381,7 @@ namespace SinkingShip.Core.Tests
             scenario.ExplicitHit = TestData.Hit(FastHit);
             SeaPhysics sea = TestData.Sea();
             MustSink.Choice chosen = MustSink.Given(layout.Structure!, scenario, sea);
-            SinkScenario quick = TestData.Scenario("steamer_open_sea");
-            quick.ExplicitHit = scenario.ExplicitHit;
-            quick.Clock = 2.0;
+            SinkScenario quick = MatchConfig.Quickened(scenario, 2.0)!;
             List<SinkSchedule> schedules = new List<SinkSchedule>();
             foreach (SinkScenario played in new[] { scenario, quick })
             {

@@ -641,7 +641,7 @@ namespace SinkingShip.Core.Tests
             Surfaces deck = ShapeStock.DeckOf(stock, layout, TestData.Grid());
             Faces faces = new Faces(layout, deck, rules.BraceHoldsTo, sea.CapsizedMovement, stock);
             Pieces pieces = new Pieces(layout, schedule, faces, rules.BraceHoldsTo, sea.CapsizedMovement, sea, stock);
-            List<PropState> props = TestData.PropStates(layout);
+            List<PropState> props = PropState.FromLayout(layout);
             foreach (int piece in pose.Standing)
             {
                 Surfaces surfaces = pieces.Faces(piece).Surfaces((int)Faces.Up.Deck);

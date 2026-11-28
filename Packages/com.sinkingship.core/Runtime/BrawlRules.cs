@@ -415,6 +415,12 @@ namespace SinkingShip.Core
             return RulesLoaders.ReadBrawlRules(Json.Parse(File.ReadAllText(file)), RulesPath);
         }
 
+        /// <summary>A copy of the rules, for a match or a test to change without changing the loaded ones.</summary>
+        public BrawlRules Copy()
+        {
+            return (BrawlRules)MemberwiseClone();
+        }
+
         /// <summary>
         /// The fastest these rules move anything across her deck — a walk, a vault, a shove's
         /// knockback, quick or charged, a crate's: what the online prediction takes another body
