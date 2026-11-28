@@ -572,6 +572,55 @@ namespace SinkingShip.Core.Tests
             return schedule;
         }
 
+        /// <summary>
+        /// The weak hull's (steamer_weak) match hit on a pinned seed in her open sea, as the
+        /// must-sink rule chooses it: worked out once for every suite that reads it.
+        /// </summary>
+        public static MustSink.Choice WeakChoice(string seedName)
+        {
+            lock (WeakChoices)
+            {
+                if (!WeakChoices.TryGetValue(seedName, out MustSink.Choice? choice))
+                {
+                    choice = MustSink.Choose(
+                        FixtureStructure("steamer_weak"),
+                        Scenario("steamer_open_sea"),
+                        SeedStreams.Derive(PinnedSeed(seedName), "sink"),
+                        Sea());
+                    WeakChoices.Add(seedName, choice);
+                }
+
+                return choice;
+            }
+        }
+
+        private static readonly Dictionary<string, MustSink.Choice> WeakChoices = new Dictionary<string, MustSink.Choice>();
+
+        /// <summary>
+        /// SimFixtures.breaking's schedule: the weak hull's match on her pinned breaks_in_two
+        /// seed, which parts her in two, as a MatchConfig of her (MatchConfig.from_rules on
+        /// steamer_weak) has its schedule — over a layout of hers, her sinking baked once.
+        /// </summary>
+        public static SinkSchedule BreakingSchedule(ShipLayout layout)
+        {
+            return MatchSchedule(
+                layout, Fleet().Scenario("steamer_weak")!, PinnedSeed("breaks_in_two"), WeakChoice("breaks_in_two"));
+        }
+
+        /// <summary>SimFixtures.after_parting: the tick some seconds after a schedule's hull first parts.</summary>
+        public static int AfterParting(SinkSchedule schedule, double seconds)
+        {
+            foreach (SinkTimeline.Event happened in schedule.Timeline()!.Events)
+            {
+                if (happened.Kind == SinkTimeline.EventKind.Parted)
+                {
+                    return schedule.PhysicsTick(happened.Seconds) + Ticks.FromSeconds(seconds);
+                }
+            }
+
+            return -1;
+        }
+
         /// <summary>The pose such a match starts in: SimFixtures.sim(seats, sinking, layout).pose().</summary>
         public static ShipPose MatchPose(ShipLayout layout, SinkScenario? sinking = null)
         {

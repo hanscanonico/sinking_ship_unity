@@ -14,7 +14,7 @@ namespace SinkingShip.Core.Tests
     /// her hull hogs, most a third of her length from the bow — her weak spots stand along
     /// her where the test needs them.
     /// The weak hull's match is its schedule here, built as a match builds it
-    /// (TestData.MatchSchedule) on the must-sink rule's choice, worked out once for the suite.
+    /// (TestData.BreakingSchedule) on the must-sink rule's choice, worked out once.
     /// test_a_piece_numbers_its_gone_railings_again_only_when_the_broken_change reads a
     /// jumped match's Pieces and props in the Godot suite (MatchJump, MatchSim); here her
     /// Pieces are built as a match builds them and honoured with her props where she
@@ -31,9 +31,6 @@ namespace SinkingShip.Core.Tests
 
         /// <summary>A share of her strength this close to a threshold is on it (HullBreak.Reached).</summary>
         private const double Reached = 1e-3;
-
-        /// <summary>The weak hull's match hits by pinned seed, as the must-sink rule chose them: worked out once.</summary>
-        private static readonly Dictionary<string, MustSink.Choice> Chosen = new Dictionary<string, MustSink.Choice>();
 
         /// <summary>A weak spot of the barge's: its name, where it stands along her, the share of her strength it keeps.</summary>
         private readonly struct Spot
@@ -750,7 +747,7 @@ namespace SinkingShip.Core.Tests
             ShipLayout weak = TestData.FixtureLayout(WeakHull);
             SinkScenario scenario = TestData.Scenario("steamer_open_sea");
             SeaPhysics sea = TestData.Sea();
-            MustSink.Choice choice = WeakChoice(seedName);
+            MustSink.Choice choice = TestData.WeakChoice(seedName);
             foreach (double scale in new[] { 0.9, 1.0, 1.1 })
             {
                 SinkTimeline timeline = choice.Timeline!;
@@ -781,38 +778,12 @@ namespace SinkingShip.Core.Tests
         }
 
         /// <summary>
-        /// The weak hull's match hit on a pinned seed in her open sea, as the must-sink rule
-        /// chooses it: worked out once for the tests that read it.
-        /// </summary>
-        private static MustSink.Choice WeakChoice(string seedName)
-        {
-            lock (Chosen)
-            {
-                if (!Chosen.TryGetValue(seedName, out MustSink.Choice? choice))
-                {
-                    choice = MustSink.Choose(
-                        TestData.FixtureStructure(WeakHull),
-                        TestData.Scenario("steamer_open_sea"),
-                        SeedStreams.Derive(TestData.PinnedSeed(seedName), "sink"),
-                        TestData.Sea());
-                    Chosen.Add(seedName, choice);
-                }
-
-                return choice;
-            }
-        }
-
-        /// <summary>
         /// The weak hull's match on her pinned breaks_in_two seed, as a MatchConfig of her
         /// (MatchConfig.from_rules on steamer_weak) has its schedule.
         /// </summary>
         private static SinkSchedule WeakSchedule(ShipLayout layout)
         {
-            return TestData.MatchSchedule(
-                layout,
-                TestData.Fleet().Scenario(WeakHull)!,
-                TestData.PinnedSeed("breaks_in_two"),
-                WeakChoice("breaks_in_two"));
+            return TestData.BreakingSchedule(layout);
         }
     }
 }

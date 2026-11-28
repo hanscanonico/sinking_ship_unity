@@ -1,0 +1,155 @@
+using System.Collections.Generic;
+using System.Reflection;
+using NUnit.Framework;
+using SinkingShip.Core.Sinking;
+
+namespace SinkingShip.Core.Tests
+{
+    /// <summary>
+    /// Ported from the Godot tests/unit/core/test_shape_stock.gd. ShapeStock (#563): what
+    /// every reader of a match builds of her alike — a piece's cut layout, its decks'
+    /// Surfaces, a frame she turns onto — built once and shared, each reader still standing
+    /// on a Surfaces of its own; and what a ShapeWarmer foresees her by
+    /// (SinkSchedule.PlacedAt) is where PoseAt has her.
+    /// The Godot suite takes a match of the weak hull (SimFixtures.breaking) for its
+    /// schedule, its faces and its config's stock and never steps it; here they are built as
+    /// MatchSim builds them: her schedule (TestData.BreakingSchedule), a stock, her decks'
+    /// Surfaces out of it and her Faces over them.
+    /// Left out until its units are ported: test_bots_take_the_floors_a_warmer_built_ahead
+    /// (WalkGraph, BotInputSource).
+    /// </summary>
+    public class ShapeStockTests
+    {
+        /// <summary>What the Godot suite reads of a match of the weak hull: her layout, schedule, faces and stock.</summary>
+        private sealed class Match
+        {
+            public readonly ShipLayout Ship;
+            public readonly BrawlRules Rules;
+            public readonly SinkSchedule Schedule;
+            public readonly ShapeStock Shapes;
+            public readonly Faces Faces;
+
+            public Match()
+            {
+                Ship = TestData.Fleet().Layout("steamer_weak")!;
+                Rules = TestData.Rules();
+                Schedule = TestData.BreakingSchedule(Ship);
+                Shapes = new ShapeStock();
+                Surfaces surfaces = ShapeStock.DeckOf(Shapes, Ship, TestData.Grid());
+                bool turns = TestData.Sea().CapsizedMovement;
+                Faces = new Faces(Ship, surfaces, Rules.BraceHoldsTo, turns, Shapes);
+            }
+        }
+
+        private static Pieces PiecesOf(Match match)
+        {
+            return new Pieces(
+                match.Ship, match.Schedule, match.Faces, match.Rules.BraceHoldsTo, true, TestData.Sea(), match.Shapes);
+        }
+
+        /// <summary>The heights under a grid of points over a ship's Surfaces' piece, as a body would ask.</summary>
+        private static List<double> Heights(Surfaces surfaces, ShipLayout layout)
+        {
+            Rect2 bounds = SpatialIndex.BoundsOf(layout);
+            List<double> found = new List<double>();
+            for (int i = 0; i < 12; i++)
+            {
+                for (int j = 0; j < 6; j++)
+                {
+                    Vec2 share = new Vec2((i + 0.5) / 12.0, (j + 0.5) / 6.0).Held();
+                    Vec2 at = (bounds.Position + new Vec2(bounds.Size.X * share.X, bounds.Size.Y * share.Y).Held()).Held();
+                    foreach (double y in new[] { -6.0, -2.0, 0.0, 2.0, 6.0 })
+                    {
+                        Vec3 point = new Vec3(at.X, y, at.Y);
+                        int surface = surfaces.Under(point, 0.5);
+                        found.Add(surface);
+                        if (surface != Surfaces.None)
+                        {
+                            found.Add(surfaces.HeightAt(surface, point));
+                        }
+                    }
+                }
+            }
+
+            return found;
+        }
+
+        private static T Field<T>(Surfaces surfaces, string name)
+        {
+            FieldInfo field = typeof(Surfaces).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!;
+            return (T)field.GetValue(surfaces)!;
+        }
+
+        [Test]
+        public void ASecondReaderOfAPieceSharesTheFirstsShapeAndStandsApart()
+        {
+            Match match = new Match();
+            Assert.That(match.Schedule.PieceCount(), Is.GreaterThan(1), "the fixture breaks");
+            Faces first = PiecesOf(match).Faces(1);
+            Faces second = PiecesOf(match).Faces(1);
+            Assert.That(first.Layout((int)Faces.Up.Deck), Is.SameAs(second.Layout((int)Faces.Up.Deck)), "one cut layout");
+            Surfaces a = first.Surfaces((int)Faces.Up.Deck);
+            Surfaces b = second.Surfaces((int)Faces.Up.Deck);
+            Assert.That(a, Is.Not.SameAs(b), "each reader stands on its own Surfaces");
+            Surfaces fresh = TestData.Surfaces(first.Layout((int)Faces.Up.Deck));
+            ShipLayout layout = first.Layout((int)Faces.Up.Deck);
+            Assert.That(Heights(b, layout), Is.EqualTo(Heights(fresh, layout)), "answers as one built afresh");
+            Field<byte[]>(a, "Gone")[0] = 1;
+            Field<List<double>>(a, "Tops")[Field<int>(a, "FirstTop")] = -99.0;
+            Assert.That(Field<byte[]>(b, "Gone")[0], Is.EqualTo(0), "what a pose takes away from one stays on the other");
+            Assert.That(Field<List<double>>(b, "Tops")[Field<int>(b, "FirstTop")], Is.Not.EqualTo(-99.0));
+        }
+
+        [Test]
+        public void AFrameSheTurnsOntoIsBuiltOnceForEveryReader()
+        {
+            Match match = new Match();
+            Faces first = PiecesOf(match).Faces(1);
+            Faces second = PiecesOf(match).Faces(1);
+            int up = (int)Faces.Up.Starboard;
+            Surfaces a = first.Surfaces(up);
+            Surfaces b = second.Surfaces(up);
+            Assert.That(first.Layout(up), Is.SameAs(second.Layout(up)), "one framed layout");
+            Assert.That(a, Is.Not.SameAs(b));
+            Surfaces fresh = TestData.Surfaces(first.Layout(up));
+            Assert.That(Heights(b, first.Layout(up)), Is.EqualTo(Heights(fresh, first.Layout(up))));
+            Assert.That(match.Shapes.Has(ShapeStock.Key("frame", 1, up, first.ShutOf(null))), Is.True);
+        }
+
+        [Test]
+        public void ASlidingDoorKeepsNoFrame()
+        {
+            Match match = new Match();
+            Faces faces = PiecesOf(match).Faces(1);
+            double[] shut = faces.ShutOf(null);
+            if (shut.Length == 0)
+            {
+                Assert.Pass("no watertight door on the fixture");
+                return;
+            }
+
+            shut[0] = 0.5;
+            faces.StockFrame((int)Faces.Up.Port, shut);
+            Assert.That(match.Shapes.Has(ShapeStock.Key("frame", 1, (int)Faces.Up.Port, shut)), Is.False);
+        }
+
+        [Test]
+        public void PlacedAtPlacesHerAndHerPiecesAsPoseAtDoes()
+        {
+            SinkSchedule schedule = new Match().Schedule;
+            int parted = TestData.AfterParting(schedule, 0.0);
+            foreach (int tick in new[] { 0, schedule.HitTick(), parted - 1, parted, parted + 300, schedule.EndTick() })
+            {
+                ShipPose placed = schedule.PlacedAt(tick)!;
+                ShipPose pose = schedule.PoseAt(tick);
+                Assert.That(placed.Standing, Is.EqualTo(pose.Standing), "tick " + tick);
+                Assert.That(placed.DoorsShut, Is.EqualTo(pose.DoorsShut));
+                Assert.That(placed.Opened, Is.EqualTo(pose.Opened));
+                foreach (int piece in pose.Standing)
+                {
+                    Assert.That(placed.OfPiece(piece).Transform, Is.EqualTo(pose.OfPiece(piece).Transform));
+                }
+            }
+        }
+    }
+}
