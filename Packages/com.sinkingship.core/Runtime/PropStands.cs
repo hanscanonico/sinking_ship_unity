@@ -281,7 +281,8 @@ namespace SinkingShip.Core
         public bool Covers(int prop, double x, double z)
         {
             Vec3 at = Feet[prop];
-            return new Vec2(x - at.X, z - at.Z).Length() <= Radii[prop];
+            // Held as Godot's Vector2 holds it: a point a hair past the edge in doubles is on it.
+            return new Vec2(x - at.X, z - at.Z).Held().Length() <= Radii[prop];
         }
 
         /// <summary>How high a prop's top stands.</summary>

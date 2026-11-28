@@ -298,6 +298,134 @@ namespace SinkingShip.Core.Tests
 
         private static Vec3 AsFloats(Vec3 value) => new Vec3((float)value.X, (float)value.Y, (float)value.Z);
 
+        /// <summary>SimFixtures.platform_named: the index of a layout's platform by its name.</summary>
+        public static int PlatformNamed(ShipLayout layout, string platformName)
+        {
+            for (int index = 0; index < layout.Platforms.Count; index++)
+            {
+                if (layout.Platforms[index].Name == platformName)
+                {
+                    return index;
+                }
+            }
+
+            return Core.Surfaces.None;
+        }
+
+        /// <summary>SimFixtures.crate: a crate as the steamer carries them, its underside at a point.</summary>
+        public static ShipProp Crate(Vec3 at)
+        {
+            ShipProp first;
+            lock (Parsed)
+            {
+                crate ??= Layout("steamer").Props[0];
+                first = crate;
+            }
+
+            ShipProp made = new ShipProp();
+            made.Kinds = first.Kinds;
+            made.Kind = first.Kind;
+            made.Railing = first.Railing;
+            made.FacingDeg = first.FacingDeg;
+            made.Radius = first.Radius;
+            made.Height = first.Height;
+            made.Mass = first.Mass;
+            made.GripAngleDeg = first.GripAngleDeg;
+            made.Friction = first.Friction;
+            made.Pos = at;
+            return made;
+        }
+
+        /// <summary>The steamer's first prop as loaded, never handed out: what Crate copies.</summary>
+        private static ShipProp? crate;
+
+        /// <summary>
+        /// SimFixtures.lifebuoy: a lifebuoy (#273) at a point — its underside on the deck, or,
+        /// hung on a railing span, the point of the span it hangs from at its deck's height —
+        /// of its kind's size, as the ships carry them.
+        /// </summary>
+        public static ShipProp Lifebuoy(Vec3 at, int railing = -1)
+        {
+            PropKinds kinds = new PropKinds(Root);
+            PropKind kind = kinds.Named("lifebuoy")!;
+            ShipProp made = new ShipProp();
+            made.Kinds = kinds;
+            made.Kind = "lifebuoy";
+            made.Railing = railing;
+            made.Pos = at;
+            made.Radius = kind.Radius;
+            made.Height = kind.Height;
+            made.Mass = 2.5;
+            made.GripAngleDeg = 20.0;
+            made.Friction = 3.0;
+            return made;
+        }
+
+        /// <summary>SimFixtures.crated: a layout — the flat deck, when none is given — carrying some crates and no other.</summary>
+        public static ShipLayout Crated(List<ShipProp> crates, ShipLayout? layout = null)
+        {
+            ShipLayout loaded = layout ?? Layout("flat_deck");
+            loaded.Props = crates;
+            return loaded;
+        }
+
+        /// <summary>
+        /// A layout's props as a match starts with them, each at its place and one on a railing
+        /// hung: the Godot game's PropState.from_layout, which comes with the match's state,
+        /// stood in for here until it does.
+        /// </summary>
+        public static List<PropState> PropStates(ShipLayout layout)
+        {
+            List<PropState> props = new List<PropState>();
+            for (int index = 0; index < layout.Props.Count; index++)
+            {
+                PropState crate = new PropState(index);
+                crate.Pos = layout.Props[index].Pos;
+                if (layout.Props[index].Railing != -1)
+                {
+                    crate.Body = PropState.PropBody.Hung;
+                }
+
+                props.Add(crate);
+            }
+
+            return props;
+        }
+
+        /// <summary>SimFixtures.open_deck: the flat deck with its railings taken away, every side an open drop to the sea.</summary>
+        public static ShipLayout OpenDeck()
+        {
+            ShipLayout layout = Layout("flat_deck");
+            layout.Railings = new List<ShipRailing>();
+            return layout;
+        }
+
+        /// <summary>SimFixtures.scenario: a scenario from rows of at, sink, trim_deg, heel_deg.</summary>
+        public static SinkScenario ScenarioOf(double[][] rows, double startsAt = 0.0)
+        {
+            SinkScenario made = new SinkScenario();
+            made.StartsAt = startsAt;
+            List<SinkKeyframe> keyframes = new List<SinkKeyframe>();
+            foreach (double[] row in rows)
+            {
+                SinkKeyframe keyframe = new SinkKeyframe();
+                keyframe.At = row[0];
+                keyframe.Sink = row[1];
+                keyframe.TrimDeg = row[2];
+                keyframe.HeelDeg = row[3];
+                keyframes.Add(keyframe);
+            }
+
+            made.Keyframes = keyframes;
+            return made;
+        }
+
+        /// <summary>SimFixtures.calm: a ship that never moves.</summary>
+        public static SinkScenario Calm()
+        {
+            return ScenarioOf(new[] { new[] { 0.0, 0.0, 0.0, 0.0 } });
+        }
+
         /// <summary>A sinking scenario's hit bands, loaded anew.</summary>
         public static HitBands Bands(string scenario)
         {

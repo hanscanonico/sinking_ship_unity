@@ -8,7 +8,6 @@ namespace SinkingShip.Core.Tests
     /// along her and takes a point well inside her shell on trust (SH26): the same cell,
     /// everywhere in and round her, as trying every box in her cells' order and every
     /// poking box against her shell.
-    /// test_her_cells_hold_an_eye_no_room_floor_does waits for RoomIndex and ShipLayout.
     /// </summary>
     public class CellMapTests
     {
@@ -97,6 +96,27 @@ namespace SinkingShip.Core.Tests
             }
 
             return CellMap.None;
+        }
+
+        [Test]
+        public void HerCellsHoldAnEyeNoRoomFloorDoes()
+        {
+            // The freighter's engine room ladder, and swimming in her flooded galley: no room's
+            // floor holds the feet there, but she is round them all the same (her cells), as
+            // the spray and dust drawn only outdoors ask (SinkingFx), feet and eye alike.
+            ShipLayout layout = TestData.Layout("freighter");
+            RoomIndex rooms = new RoomIndex(layout);
+            CellMap cells = new CellMap(layout.Structure!);
+            double step = TestData.Rules().StepHeight;
+            foreach (Vec3 feet in new[] { new Vec3(-71.9, -3.2, 5.8).Held(), new Vec3(-76.1, 0.7, -0.3).Held() })
+            {
+                Assert.That(rooms.RoomAt(feet, step), Is.EqualTo(-1), "no room's floor at " + feet);
+                foreach (double up in new[] { 0.0, 1.6 })
+                {
+                    Vec3 at = (feet + (Vec3.Up * up)).Held();
+                    Assert.That(cells.CellAt(at), Is.Not.EqualTo(CellMap.None), "inside her at " + at);
+                }
+            }
         }
     }
 }
