@@ -32,6 +32,31 @@ follows. `CLAUDE.md` holds the architecture; this file holds the mechanics.
   reaches it by reflection and the field stays private.
 - A packed array compared with `==` in GDScript is compared number for number here
   (`SinkStepper.Same`), and one the Godot code keeps by reference is kept by reference.
+- A `static var` the Godot code keeps as a switch (`Hazards.never_rest`) is a field of the
+  object here, and a class handed over to be made (`MatchConfig.schedule_as(script)`) is
+  a delegate that makes one (`SinkSchedule.Maker`).
+- Where the Godot code reads a field by its name (`get(field)` over a list of names in
+  `BrawlRules.problems`), the list here pairs each name with its value: no reflection in
+  the sim but the one walk below.
+- **The data root is the match's.** The Godot game loads `res://data` from anywhere; the
+  sim has no statics, so `MatchConfig` is made with the data root and owns what is read
+  from it — `Sea()`, `Grid()`, `Kinds()` — and hands each down to what it makes
+  (`SinkSchedule.ForMatch`, `Falls.OfPiece`, `Hazards`); `Movement` takes the grid.
+  `MatchRules.Load` reads a match's file whole, each resource it names loaded anew: two
+  loads are two ships, where Godot hands out one resource a file. A test that asks
+  whether two configs share a ship makes both from one `MatchRules`.
+- **The data hash is the sim's own.** `MatchConfig.DataHash` walks the match's data as
+  the Godot walk does — every number that could change a match, nothing that could not —
+  but over the C# classes: every public field in the order of its name, a double as its
+  bits, a field no file holds marked `[Unsaved]` and left out, an unknown type refused.
+  The text it hashes is not Godot's, so the hash is not either, and no replay crosses
+  between the two games. It is the one use of reflection in the sim, and has only run
+  under .NET: whether an IL2CPP build keeps every field it walks is to be checked with
+  the first player build, before a replay or an online match leans on the hash.
+- **A snapshot is a `Dictionary<string, object>`** with the keys of its record's `Fields`
+  in their order: a whole number an `int` (the match's seed and its rng's state a
+  `long`), an enum its `int`, a point or a speed a `Vec3`, amounts a `double[]`, ints a
+  `List<int>`, records a `List<Dictionary<string, object>>`.
 
 ## Types
 
@@ -75,7 +100,10 @@ between two walls that meet (`PlaneShapes.SegmentInRect`, `Surfaces.ClearStretch
 the point on a room's floor that says which cell wets it (`Surfaces.FloorWet`), the
 point moved off a railing, which then stands clear of it (`Surfaces.OffRailings`), and
 the solids, door leaves and cut edges of `Faces`, `Pieces.CutEdge` and
-`PropStands.Covers`. A new one is added the same way — pinned by a golden or a ported
+`PropStands.Covers`, and the point a body or a crate is moved to out of what holds it
+(`Movement.Hold`, `Hazards.Hold`, `Hazards.Knock`): it then just touches the wall or the
+crate, and the float's last digit says which deck is under it at a seam and whether the
+next pass still finds the two meeting. A new one is added the same way — pinned by a golden or a ported
 test, never on a guess.
 
 Every Godot built-in the sim calls (`lerp`, `clamp`, `move_toward`, `snapped`, `wrapf`,
@@ -181,9 +209,25 @@ Each ported unit is checked three ways, strongest first:
      opening of the highest: two as high tie on a 32-bit transform's last digit, so there
      either is taken when their tops stand within 1e-5 m. Once a hinge forms in her hull the
      bakes differ (above): from there only her pieces and which of them stand are held.
+   - **Bodies are held over short episodes.** `movement.gd` runs forty two-second episodes
+     on the steamer as she heels, each world made as `MatchSim` makes its own, eight seats
+     handed seeded walks, braces, jumps and knocks; `MovementGoldenTests` runs the same.
+     Godot rounds a body's point and speed to 32 bits every tick and the sim does not, so
+     one tick on every seat and prop is within 1e-6 m of Godot's and in the same state;
+     after ten ticks 2 of 600 have gone another way, after thirty 10, after sixty 20, the
+     others within 2e-5 m. Those that part do so at a threshold — a body just touching a
+     wall as it meets a rail's end, a staggered body the next contact pass still finds
+     against the crate it slammed into or does not — and the test caps how many, a few
+     over what was measured. Draw a harness's starting points from a stream of their own
+     and print them: a point just touching a wall takes another number of draws here
+     than in Godot, and every later draw is then another.
+   - **Shoves are held over seeded crowds.** `shove_resolver.gd` bends and throws six
+     bodies' shoves at once, 250 crowds on each of two ships: who is hit by whom is the
+     same, in the same order, and the facing a bent shove takes is within 1.2e-7 rad.
    - Turn the extension off in the script (`X.native_off = true`, and
      `NativeVersion.expected = "off"` for a class with no switch of its own, such as
-     `SinkNative`) so the GDScript path answers.
+     `SinkNative`; `ContactsNative.off = true` for the contacts of `Surfaces`,
+     `PropStands` and `Hazards`) so the GDScript path answers.
 3. **Transcripts.** Once `MatchRunner` runs, a bots-only match for a seed is compared with
    `make match SEED=n` in the Godot repo: the same ship, scenario and hit, and the same
    kind of match (who is out roughly when and why). Not the same ticks.

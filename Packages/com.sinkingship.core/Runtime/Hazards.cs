@@ -875,7 +875,9 @@ namespace SinkingShip.Core
         private void Knock(PropState crate, PropState other, Surfaces.Contact contact, int tick)
         {
             Vec2 normal = contact.Normal;
-            crate.Pos += new Vec3(normal.X, 0.0, normal.Y) * contact.Depth;
+            // Held as Godot's Vector3 holds it: moved out, the two crates just touch, and the
+            // float's last digit says whether the next pass still finds them meeting.
+            crate.Pos = (crate.Pos + (new Vec3(normal.X, 0.0, normal.Y) * contact.Depth)).Held();
             Vec2 mine = new Vec2(crate.Vel.X, crate.Vel.Z);
             Vec2 theirs = new Vec2(other.Vel.X, other.Vel.Z);
             double toward = -mine.Dot(normal);
@@ -966,7 +968,7 @@ namespace SinkingShip.Core
             }
 
             Vec2 normal = contact.Normal;
-            player.Pos += new Vec3(normal.X, 0.0, normal.Y) * contact.Depth;
+            player.Pos = player.Pos + (new Vec3(normal.X, 0.0, normal.Y) * contact.Depth);
             Vec2 body = new Vec2(player.Vel.X, player.Vel.Z);
             Vec2 cargo = new Vec2(crate.Vel.X, crate.Vel.Z);
             double into = -body.Dot(normal);
@@ -1027,7 +1029,9 @@ namespace SinkingShip.Core
         /// <summary>Moves a crate out of a contact in the deck plane and takes the velocity into it.</summary>
         private void Hold(PropState crate, Surfaces.Contact contact)
         {
-            crate.Pos += new Vec3(contact.Normal.X, 0.0, contact.Normal.Y) * contact.Depth;
+            // Held as Godot's Vector3 holds it: a crate pinned in a corner just touches both walls,
+            // and the float's last digit says which of them the next pass finds it against.
+            crate.Pos = (crate.Pos + (new Vec3(contact.Normal.X, 0.0, contact.Normal.Y) * contact.Depth)).Held();
             Vec2 planar = new Vec2(crate.Vel.X, crate.Vel.Z);
             double into = -planar.Dot(contact.Normal);
             if (into > 0.0)

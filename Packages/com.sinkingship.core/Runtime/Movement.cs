@@ -770,7 +770,7 @@ namespace SinkingShip.Core
                 {
                     if (contact.Prop != -1 && !Ghost && _hazards!.Slams(state, player, contact, tick))
                     {
-                        player.Pos += new Vec3(contact.Normal.X, 0.0, contact.Normal.Y) * contact.Depth;
+                        player.Pos = player.Pos + (new Vec3(contact.Normal.X, 0.0, contact.Normal.Y) * contact.Depth);
                     }
                     else if (contact.Prop == -1 || Ghost || !_hazards!.Gives(state, player, contact))
                     {
@@ -1072,7 +1072,9 @@ namespace SinkingShip.Core
         /// <summary>Moves a player out of a contact in the deck plane and takes the velocity into it.</summary>
         private void Hold(PlayerState player, Surfaces.Contact contact)
         {
-            player.Pos += new Vec3(contact.Normal.X, 0.0, contact.Normal.Y) * contact.Depth;
+            // Held as Godot's Vector3 holds it: the point moved out of a wall stands just touching
+            // it, and where that is a deck's seam the float's last digit says which deck is under it.
+            player.Pos = (player.Pos + (new Vec3(contact.Normal.X, 0.0, contact.Normal.Y) * contact.Depth)).Held();
             Vec2 planar = new Vec2(player.Vel.X, player.Vel.Z);
             double into = -planar.Dot(contact.Normal);
             if (into > 0.0)
