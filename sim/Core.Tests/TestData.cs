@@ -298,6 +298,37 @@ namespace SinkingShip.Core.Tests
 
         private static Vec3 AsFloats(Vec3 value) => new Vec3((float)value.X, (float)value.Y, (float)value.Z);
 
+        /// <summary>A number a Godot vector holds, as GDScript's %s writes it: the 32-bit float's own text.</summary>
+        public static string Text(double held)
+        {
+            float single = (float)held;
+            if (float.IsNaN(single))
+            {
+                return "nan";
+            }
+
+            if (float.IsInfinity(single))
+            {
+                return single > 0.0f ? "inf" : "-inf";
+            }
+
+            string text = single.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            return text.IndexOf('.') < 0 && text.IndexOf('E') < 0 ? text + ".0" : text;
+        }
+
+        /// <summary>A vector as GDScript's %s writes a Vector2.</summary>
+        public static string Text(Vec2 value) => "(" + Text(value.X) + ", " + Text(value.Y) + ")";
+
+        /// <summary>A vector as GDScript's %s writes a Vector3.</summary>
+        public static string Text(Vec3 value) => "(" + Text(value.X) + ", " + Text(value.Y) + ", " + Text(value.Z) + ")";
+
+        /// <summary>A rectangle as GDScript's %s writes a Rect2.</summary>
+        public static string Text(Rect2 value) => "[P: " + Text(value.Position) + ", S: " + Text(value.Size) + "]";
+
+        /// <summary>A number to two decimals: GDScript's %.2f.</summary>
+        public static string Hundredths(double value) =>
+            value.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+
         /// <summary>SimFixtures.platform_named: the index of a layout's platform by its name.</summary>
         public static int PlatformNamed(ShipLayout layout, string platformName)
         {
