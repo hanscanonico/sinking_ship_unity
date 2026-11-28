@@ -21,6 +21,7 @@ namespace SinkingShip.Game
             }
             MastFittings.Dress(fittings);
             BoatFittings.Dress(fittings);
+            VentFittings.Dress(fittings);
         }
     }
 }
