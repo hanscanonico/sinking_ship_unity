@@ -70,6 +70,9 @@ namespace SinkingShip.Game
         private CellMap? _cells;
         private bool _made;
 
+        /// <summary>Place's piece for a thing that hangs under whichever piece of her its point is over.</summary>
+        private const int Along = -2;
+
         private void LateUpdate()
         {
             MatchRunner? runner = loop.Runner;
@@ -151,6 +154,7 @@ namespace SinkingShip.Game
                 Vec3 pos = steady ? ((Vec3)then["pos"]).Lerp((Vec3)now["pos"], alpha) : (Vec3)now["pos"];
                 Vec3 middle;
                 Vec3 facing;
+                int on = Along;
                 switch (state)
                 {
                     case PropState.PropBody.Hung:
@@ -172,6 +176,12 @@ namespace SinkingShip.Game
                         }
 
                         Dictionary<string, object> holderThen = MatchState.EntryOf(seatsThen, holder) ?? holderNow;
+                        on = (int)holderNow["piece"];
+                        if ((int)holderThen["piece"] != on)
+                        {
+                            holderThen = holderNow;
+                        }
+
                         Vec3 feet = ((Vec3)holderThen["pos"]).Lerp((Vec3)holderNow["pos"], alpha);
                         double from = (double)holderThen["facing"];
                         double yaw = holder == loop.LocalSeat && loop.Local != null
@@ -189,7 +199,7 @@ namespace SinkingShip.Game
                 Vector3 normal = Axes.Point(facing);
                 Vector3 across = Mathf.Abs(normal.y) > 0.9f ? Vector3.forward : Vector3.up;
                 drawn.transform.SetLocalPositionAndRotation(Axes.Point(middle), Quaternion.LookRotation(normal, across));
-                Place(drawn, middle);
+                Place(drawn, middle, on);
             }
 
             foreach ((int _, MeshRenderer drawn) in _rings)
@@ -243,17 +253,20 @@ namespace SinkingShip.Game
                 coat.SetColor(BaseColor, mark);
                 coat.SetColor(EmissiveColor, mark.linear * BonusGlow);
                 drawn.SetPropertyBlock(coat);
-                Place(drawn, middle);
+                Place(drawn, middle, Along);
             }
         }
 
         /// <summary>
         /// A thing drawn at a point of her, sorted as her body's faces are: inside one of her
         /// cells, on the rendering layers the sky does not light, and with a copy in the sea's
-        /// excluder, so that the sea is not drawn over it there.
+        /// excluder, so that the sea is not drawn over it there. It hangs under the node of a
+        /// piece of her, its point in that piece's space (MatchView.Hang): Along, the one whose
+        /// stretch holds it.
         /// </summary>
-        private void Place(MeshRenderer drawn, Vec3 point)
+        private void Place(MeshRenderer drawn, Vec3 point, int piece)
         {
+            view.Hang(drawn.transform, piece == Along ? view.PieceAt(point.X) : piece);
             bool inside = _cells != null && _cells.CellAt(point) != CellMap.None;
             drawn.renderingLayerMask = inside ? MatchView.Indoors : MatchView.OpenAir;
             if (!_twins.TryGetValue(drawn, out MeshRenderer twin))

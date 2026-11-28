@@ -167,5 +167,32 @@ namespace SinkingShip.Tests
             Assert.That(bow[bow.Length - 1].Y, Is.EqualTo(1.8).Within(1e-6));
             Assert.That(counter[counter.Length - 1].X, Is.GreaterThan(1.0), "her counter has breadth at her sheer");
         }
+
+        [Test]
+        public void APieceIsOpenWhereHerHullParted()
+        {
+            ShipStructure whole = Steamer().Structure!;
+            Vec2 ends = PieceStructure.SpanOf(whole);
+            double cut = (ends.X + ends.Y) * 0.5;
+            HullShape aft = new HullShape(PieceStructure.Cut(whole, ends.X, cut));
+            HullShape fore = new HullShape(PieceStructure.Cut(whole, cut, ends.Y));
+            HullShape her = new HullShape(whole);
+            Assert.That(her.TornAft || her.TornFore, Is.False, "her own ends are no cut");
+            Assert.That((aft.TornAft, aft.TornFore), Is.EqualTo((false, true)));
+            Assert.That((fore.TornAft, fore.TornFore), Is.EqualTo((true, false)));
+
+            // At the cut her side stands as wide as the section there: no stem, no counter.
+            Vec2[] aftCut = aft.Lines[0][aft.Stations.Count - 1];
+            Vec2[] foreCut = fore.Lines[0][0];
+            Assert.That(aft.Stations[aft.Stations.Count - 1], Is.EqualTo(cut).Within(1e-9));
+            Assert.That(fore.Stations[0], Is.EqualTo(cut).Within(1e-9));
+            Assert.That(aftCut[aftCut.Length - 1].X, Is.GreaterThan(1.0), "the aft piece's cut end has breadth");
+            Assert.That(foreCut[foreCut.Length - 1].X, Is.GreaterThan(1.0), "the fore piece's cut end has breadth");
+
+            // Her own ends are as they were: closed on her centreline.
+            Assert.That(aft.Lines[0][0][0].X, Is.EqualTo(0.0).Within(1e-9));
+            Vec2[] bow = fore.Lines[0][fore.Stations.Count - 1];
+            Assert.That(bow[bow.Length - 1].X, Is.EqualTo(0.0).Within(1e-9));
+        }
     }
 }

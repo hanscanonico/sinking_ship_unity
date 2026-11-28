@@ -65,6 +65,9 @@ namespace SinkingShip.Core
         /// <summary>Godot's roundi, whole: a 64-bit one.</summary>
         public static long RoundToLong(double value) => (long)RoundHalfAway(value);
 
+        /// <summary>Two to the 128th: the least a number rounds to that no 32-bit float holds.</summary>
+        private static readonly double SingleOverflow = PowerOfTwo(128);
+
         /// <summary>
         /// The 32-bit float nearest a number, a tie going to the even one, as a cast to one
         /// rounds it: worked in whole numbers of the float's last place, so every runtime
@@ -85,7 +88,7 @@ namespace SinkingShip.Core
 
             double place = PowerOfTwo(exponent - 23);
             double rounded = RoundHalfEven(value / place) * place;
-            if (Math.Abs(rounded) >= PowerOfTwo(128))
+            if (Math.Abs(rounded) >= SingleOverflow)
             {
                 return value > 0.0 ? double.PositiveInfinity : double.NegativeInfinity;
             }
@@ -122,9 +125,17 @@ namespace SinkingShip.Core
         /// <summary>Godot's is_zero_approx: nearer nothing than a hundred-thousandth.</summary>
         public static bool IsZeroApprox(double value) => Math.Abs(value) < Epsilon;
 
-        /// <summary>Two to a whole power, exact.</summary>
+        /// <summary>
+        /// Two to a whole power, exact: a normal double's written straight in its bits, as the
+        /// halvings and doublings would come to; past them, worked out by those.
+        /// </summary>
         public static double PowerOfTwo(int exponent)
         {
+            if (exponent >= -1022 && exponent <= 1023)
+            {
+                return BitConverter.Int64BitsToDouble((long)(exponent + 1023) << 52);
+            }
+
             double value = 1.0;
             for (int i = 0; i < exponent; i++)
             {

@@ -28,6 +28,15 @@ namespace SinkingShip.Game
         public readonly List<Vec2[]>[] Lines = { new List<Vec2[]>(), new List<Vec2[]>() };
 
         /// <summary>
+        /// Whether her aft end, or her fore end, is where her hull parted, not one of hers: a
+        /// piece's (PieceStructure), whose cells are torn open to the sea there. A torn end is
+        /// drawn open, as her sections stand at it — no counter, no stem and no plating across
+        /// it —, so her rooms show through it.
+        /// </summary>
+        public readonly bool TornAft;
+        public readonly bool TornFore;
+
+        /// <summary>
         /// How much of the way out to the sheer of the section inboard of it a lifted end
         /// section's side flares, from its widest point up.
         /// </summary>
@@ -45,6 +54,16 @@ namespace SinkingShip.Game
             HullSection first = sections[0];
             HullSection last = sections[sections.Count - 1];
             double aftEnd = first.X - (first.Length * 0.5);
+            double foreEnd = last.X + (last.Length * 0.5);
+            foreach (ShipOpening opening in structure.Openings)
+            {
+                if (opening.Kind == ShipOpening.OpeningKind.Torn)
+                {
+                    TornAft |= Math.Abs(opening.Centre.X - aftEnd) < Level;
+                    TornFore |= Math.Abs(opening.Centre.X - foreEnd) < Level;
+                }
+            }
+
             for (int side = 0; side < 2; side++)
             {
                 double way = side == 0 ? 1.0 : -1.0;
@@ -54,7 +73,7 @@ namespace SinkingShip.Game
                     lines[index] = Side(sections[index].Outline, way);
                 }
 
-                bool counter = Lift(lines, way);
+                bool counter = Lift(lines, way) && !TornAft;
                 foreach (double share in counter ? Round : new[] { 0.0 })
                 {
                     if (side == 0)
@@ -78,10 +97,10 @@ namespace SinkingShip.Game
 
                 if (side == 0)
                 {
-                    Stations.Add(last.X + (last.Length * 0.5));
+                    Stations.Add(foreEnd);
                 }
 
-                Lines[side].Add(Narrowed(lines[sections.Count - 1], 0.0));
+                Lines[side].Add(Narrowed(lines[sections.Count - 1], TornFore ? 1.0 : 0.0));
             }
         }
 

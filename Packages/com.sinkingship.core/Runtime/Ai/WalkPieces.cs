@@ -621,16 +621,13 @@ namespace SinkingShip.Core.Ai
             }
 
             Vec3 feet = new Vec3(point.X, _surfaces.HeightAt(surface, point), point.Z);
-            List<Surfaces.Contact> held = _surfaces.ObstacleContacts(
-                feet, _radius, _rules.BodyHeight, _rules.StepHeight, Surfaces.None, _rules.CrawlHeight);
-            if (held.Count != 0)
+            if (_surfaces.AnyObstacle(
+                feet, _radius, _rules.BodyHeight, _rules.StepHeight, Surfaces.None, _rules.CrawlHeight))
             {
                 return 0;
             }
 
-            List<Surfaces.Contact> railed = _surfaces.RailContacts(
-                feet, _radius, surface, _rules.StepHeight, _rules.RailingHeight);
-            if (railed.Count != 0)
+            if (_surfaces.AnyRail(feet, _radius, surface, _rules.StepHeight, _rules.RailingHeight))
             {
                 return 0;
             }
