@@ -9,8 +9,11 @@ HERE := $(shell cygpath -m "$(CURDIR)" 2>/dev/null || echo "$(CURDIR)")
 UNITY_PROJECT = $$(cygpath -w . 2>/dev/null || pwd)
 PLAYER := Build/Windows/SinkingShip.exe
 CAPTURES ?= $(HERE)/captures
+# The editor ProjectSettings/ProjectVersion.txt names, where Unity Hub puts it on Windows; UNITY= for any other place.
+HUB_UNITY := C:/Program Files/Unity/Hub/Editor/$(shell sed -n 's/^m_EditorVersion: //p' ProjectSettings/ProjectVersion.txt)/Editor/Unity.exe
+UNITY ?= $(shell test -f "$(HUB_UNITY)" && echo "$(HUB_UNITY)")
 
-.PHONY: scene test-unity build capture need-unity textures models figures
+.PHONY: scene test-unity build play capture need-unity textures models figures
 .PHONY: match test test-quick test-long test-bots test-matches test-brains test-stairs test-walks test-slow format format-check check verify import export-data export-fixtures goldens
 
 # One match, headless, as the Godot game's `make match` transcript, every seat a bot of the
@@ -131,10 +134,38 @@ test-unity: need-unity
 	[ $$status -eq 0 ] && echo "test-unity: PASS" || { echo "test-unity: FAIL (Logs/test-unity.xml, Logs/test-unity.log)"; exit 1; }
 
 # A Windows player in Build/Windows, Data copied into its StreamingAssets (PlayerBuild).
+# What it was built from is kept beside it (STAMP: the commit's trees and whatever the
+# checkout has over them, by content, since a file git restores is new by its date).
+BUILT_FROM := Assets Packages Data ProjectSettings
+STAMP = { for tree in $(BUILT_FROM); do git rev-parse HEAD:$$tree; done; git status --porcelain -- $(BUILT_FROM); git diff HEAD -- $(BUILT_FROM); } | git hash-object --stdin
+# The two files a batch run of the editor is known to rewrite are put back when they had no
+# change of yours before it, so the player stays one of the checkout it was built from.
+REWRITTEN := Assets/Settings/HDRPDefaultResources/HDRenderPipelineGlobalSettings.asset ProjectSettings/GraphicsSettings.asset
 build: need-unity
+	@stamp=$$($(STAMP)); rm -f $(PLAYER).sources; yours=$$(git status --porcelain -- $(REWRITTEN)); \
 	"$(UNITY)" -batchmode -quit -projectPath "$(UNITY_PROJECT)" -buildTarget Win64 -executeMethod SinkingShip.Game.Editor.PlayerBuild.Windows -logFile Logs/build.log; \
 	status=$$?; grep -E "error CS|^build: " Logs/build.log | sort -u; \
-	[ $$status -eq 0 ] && test -f $(PLAYER) && echo "build: PASS" || { echo "build: FAIL (Logs/build.log)"; exit 1; }
+	[ -n "$$yours" ] || git checkout -q -- $(REWRITTEN); \
+	[ $$status -eq 0 ] && test -f $(PLAYER) && echo "$$stamp" > $(PLAYER).sources && echo "build: PASS" || { echo "build: FAIL (Logs/build.log)"; exit 1; }
+
+# The game from a terminal: the built player on the match asked for, you at seat 0 and a bot
+# at every other. It builds the player first when there is none (REBUILD=1 builds it again)
+# and says when the one it starts was built from other sources than the checkout has. SEED=, SHIP=, SEATS=,
+# SCENARIO=, GOAL=survival, FAST=1, BONUSES=0, WATCH=1 a bot at seat 0 too; W= and H= a
+# window of that size, full screen without. What the match was is printed when it is quit.
+play:
+	@if [ -n "$(REBUILD)" ] || [ ! -f $(PLAYER) ]; then \
+		echo "play: building $(PLAYER), some minutes"; $(MAKE) --no-print-directory build || exit 1; fi
+	@[ "$$(cat $(PLAYER).sources 2>/dev/null)" = "$$($(STAMP))" ] \
+		|| echo "play: $(PLAYER) was not built from this checkout as it is: make play REBUILD=1 builds it again"
+	@mkdir -p Logs
+	@$(PLAYER) $(if $(W)$(H),-screen-fullscreen 0 -screen-width $(or $(W),1920) -screen-height $(or $(H),1080),-screen-fullscreen 1) \
+		-logFile "$(HERE)/Logs/play.log" \
+		$(if $(SEED),--seed=$(SEED)) $(if $(SHIP),--ship=$(SHIP)) $(if $(SEATS),--seats=$(SEATS)) \
+		$(if $(SCENARIO),--scenario=$(SCENARIO)) $(if $(GOAL),--goal=$(GOAL)) $(if $(FAST),--fast) \
+		$(if $(BONUSES),--bonuses=$(BONUSES)) $(if $(WATCH),--watch) > /dev/null; \
+	status=$$?; grep -E "^match: |Exception" Logs/play.log | sort -u; \
+	[ $$status -eq 0 ] || { echo "play: FAIL (Logs/play.log)"; exit 1; }
 
 # The capture sweep from the running game (CaptureRun): the built player, windowed, shoots
 # itself into captures/ with captures.txt beside the PNGs, and quits. Every seat a bot, the

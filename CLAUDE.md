@@ -133,6 +133,7 @@ make figures BLENDER="/path/to/blender"  # write every Assets/Art/Figures/NAME/S
 make scene UNITY="/path/to/Unity"        # rewrite Assets/Scenes/Match.unity, its paints, its model kit, its figure kit and its volume profiles from Assets/Game/Editor/SceneAuthoring.cs; ends on "scene: PASS"
 make test-unity UNITY="/path/to/Unity"   # the edit-mode tests under the editor's Mono: the golden match, the maths table and the data's numbers against the goldens of every platform; ends on "test-unity: PASS"
 make build UNITY="/path/to/Unity"        # a Windows player in Build/Windows (Mono), Data copied into its StreamingAssets; ends on "build: PASS"
+make play SEED=7 SHIP=trawler            # the game from a terminal: that player on the match asked for, built first when there is none (SEATS=, SCENARIO=, GOAL=survival, FAST=1, BONUSES=0, WATCH=1, W= H= a window, REBUILD=1)
 make capture                             # that player shoots itself into captures/ at a few moments of a match, with captures.txt (SEED=, SHIP=, LATE=seconds, FAST=1, W= H= the window, CAPTURES=folder, SHOTS=50,51 only the shots whose names begin so); ends on "capture: PASS"
 make export-data GODOT="/path/to/godot"  # rewrite Data/ from the Godot game's data/**/*.tres (GODOT_REPO=../sinking_ship); ends on "export: PASS"
 make export-fixtures GODOT="/path/to/godot"  # rewrite sim/Core.Tests/Fixtures/ from the Godot game's tests/fixtures the same way
@@ -172,13 +173,15 @@ or package file is added, moved or removed under `Packages/` or `Assets/`: Unity
 `.meta` files then, and it is the only compiler that proves the code builds for the game.
 
 `UNITY` is the editor named in `ProjectSettings/ProjectVersion.txt`; on the Windows
-machine `C:\Program Files\Unity\Hub\Editor\6000.6.11f1\Editor\Unity.exe`. That machine
+machine `C:\Program Files\Unity\Hub\Editor\6000.6.11f1\Editor\Unity.exe`, which is what
+`UNITY` is when it is not given and that file is there. That machine
 has the Windows and WebGL build modules only: add the macOS and Linux modules in Unity
 Hub before the first build for them. The .NET SDK there is 10.0 (`C:\Program Files\dotnet`).
 
-To play: press Play on `Match.unity` in the editor, or run `Build/Windows/SinkingShip.exe`
-(`--seed=N --ship=NAME --seats=N --fast --goal=survival --watch`; the scene's `Match`
-object has the same choices as fields). A click takes the pointer and Escape gives it
+To play: press Play on `Match.unity` in the editor, or `make play` from a terminal, which
+runs `Build/Windows/SinkingShip.exe` (`--seed=N --ship=NAME --seats=N --fast
+--goal=survival --watch`; the scene's `Match` object has the same choices as fields),
+building it first when there is none and saying when it was built from other sources. A click takes the pointer and Escape gives it
 back; WASD or the arrows walk, Space jumps, F or the left button shoves, Shift or the right
 button braces, G grabs; a pad works too.
 
@@ -196,7 +199,8 @@ at a time and with no editor open on it. A batch run of the editor has been seen
 rewrite `Assets/Settings/HDRPDefaultResources/HDRenderPipelineGlobalSettings.asset` with
 its `m_RuntimeSettings` list emptied, and to drop lines from
 `ProjectSettings/GraphicsSettings.asset`: look at `git status` after every Unity run and
-`git checkout` both unless the change is one you made.
+`git checkout` both unless the change is one you made (`make build` does it itself when
+neither had a change before it).
 
 `Packages/manifest.json` is kept to what the game uses, and one tool: `com.unity.pipeline`,
 which lets the Unity CLI (`unity`, in `%LOCALAPPDATA%\Unity\bin` on the Windows machine)
