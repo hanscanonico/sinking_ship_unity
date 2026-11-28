@@ -4,19 +4,15 @@ using NUnit.Framework;
 namespace SinkingShip.Core.Tests
 {
     /// <summary>
-    /// Ported from the Godot tests/unit/core/test_deck_slab_edges.gd. A deck over another is
-    /// a slab, and a slab holds a body back at its edge only: a body or a prop there, wholly
-    /// in under its area — its head a hair through it, or sunk through it — is under the
-    /// deck, not in it, and is never thrown out to the slab's nearest side, metres off
-    /// through her walls. At its edge it holds a body as it did, a deck over none, the top of
-    /// a solid hull, still puts out whatever is inside it, and a place a body might stand — a
-    /// bot's look ahead — is still in the slab.
+    /// Ported from the Godot tests/unit/core/test_deck_slab_edges.gd, test for test. A deck
+    /// over another is a slab, and a slab holds a body back at its edge only: a body or a prop
+    /// there, wholly in under its area — its head a hair through it, or sunk through it — is
+    /// under the deck, not in it, and is never thrown out to the slab's nearest side, metres
+    /// off through her walls. At its edge it holds a body as it did, a deck over none, the top
+    /// of a solid hull, still puts out whatever is inside it, and a place a body might stand —
+    /// a bot's look ahead — is still in the slab.
     /// The Godot suite asks the extension the same and holds the two alike; the extension is
     /// not ported, so here it is the one path.
-    /// Left out until MatchSim is ported, each stepping a match:
-    /// test_a_body_sunk_through_a_deck_comes_down_under_it_where_it_was,
-    /// test_a_body_jumping_up_under_a_deck_comes_down_where_it_jumped and
-    /// test_a_chair_afloat_pressed_under_a_deck_stays_under_it.
     /// </summary>
     public class DeckSlabEdgesTests
     {
@@ -170,6 +166,115 @@ namespace SinkingShip.Core.Tests
             {
                 Assert.That(held[0].Normal.IsEqualApprox(Vec2.Right), Is.True);
                 Assert.That(held[0].Depth, Is.EqualTo(1.0 + _rules.BodyRadius).Within(1e-5));
+            }
+        }
+
+        /// <summary>The flat deck's roof (Roofed): from x -2 to 2 across her beam.</summary>
+        private static readonly Rect2 Roof = new Rect2(-2.0, -4.0, 4.0, 8.0);
+
+        /// <summary>
+        /// The flat deck carrying some props, with a roof so many metres over the deck over
+        /// Roof: test data.
+        /// </summary>
+        private static ShipLayout Roofed(double roof, List<ShipProp>? props = null)
+        {
+            ShipLayout layout = TestData.Crated(props ?? new List<ShipProp>());
+            ShipPlatform over = new ShipPlatform();
+            over.Name = "roof";
+            over.Area = Roof;
+            over.Height = roof;
+            layout.Platforms.Add(over);
+            return layout;
+        }
+
+        [Test]
+        public void ABodySunkThroughADeckComesDownUnderItWhereItWas()
+        {
+            double roof = 2.0;
+            MatchSim sim = Sims.Sim(1, null, Roofed(roof));
+
+            // Its feet half a metre under the roof's top, its head over it, two metres from
+            // the roof's nearest side: a state a swimmer reading no water over a deck sinks
+            // into.
+            Vec3 start = new Vec3(0.0, roof - 0.5, 0.0);
+            Sims.Fly(sim, 0, start, Vec3.Zero);
+            PlayerState player = sim.State.Seats[0];
+            int ticks = Ticks.FromSeconds(1.5);
+            for (int tick = 0; tick < ticks; tick++)
+            {
+                Sims.Step(sim);
+                Vec2 off = new Vec2(player.Pos.X - start.X, player.Pos.Z - start.Z);
+                Assert.That(off.Length(), Is.LessThan(0.001), "never thrown sideways: at " + TestData.Text(player.Pos));
+            }
+
+            Assert.That(player.Body, Is.EqualTo(PlayerState.PlayerBody.Grounded), "down on the deck under the roof");
+            Assert.That(player.Pos.Y, Is.EqualTo(0.0).Within(0.0001));
+        }
+
+        [Test]
+        public void ABodyJumpingUpUnderADeckComesDownWhereItJumped()
+        {
+            // A roof a jump reaches: its head stops against it (Movement.Ceilings), its feet
+            // then the nearest float32 to roof less its height — which, with its height back
+            // on, may be a hair over the roof's underside.
+            foreach (double roof in new[] { 2.0, 2.1, 2.2, 2.3, 2.4, 2.5 })
+            {
+                MatchSim sim = Sims.Sim(1, null, Roofed(roof));
+                Sims.Place(sim, 0, Vec3.Zero);
+                PlayerState player = sim.State.Seats[0];
+                Sims.Step(sim, Sims.Frame(0, Vec2.Zero, InputFrame.Jump));
+                int ticks = Ticks.FromSeconds(1.5);
+                for (int tick = 0; tick < ticks; tick++)
+                {
+                    Sims.Step(sim, Sims.Frame(0));
+                    Vec2 off = new Vec2(player.Pos.X, player.Pos.Z);
+                    if (off.Length() >= 0.001)
+                    {
+                        Assert.Fail(
+                            "under a roof at " + TestData.Text(roof) + ": thrown sideways to " + TestData.Text(player.Pos));
+                        break;
+                    }
+                }
+
+                Assert.That(
+                    player.Body,
+                    Is.EqualTo(PlayerState.PlayerBody.Grounded),
+                    "down again under a roof at " + TestData.Text(roof));
+            }
+        }
+
+        [Test]
+        public void AChairAfloatPressedUnderADeckStaysUnderIt()
+        {
+            // The water over the deck rises past the roof: a chair afloat under it is pressed
+            // under it (Hazards.Float), its top at the roof's underside — to the nearest
+            // float32, a hair through it, as under a liner's C deck.
+            foreach (double roof in new[] { 1.2, 1.3, 1.4, 1.5, 1.6 })
+            {
+                List<ShipProp> props = new List<ShipProp> { Sims.Chair(new Vec3(0.0, 0.0, 0.5)) };
+                double edge = TestData.Layout("flat_deck").Freeboard;
+                SinkScenario sinking = TestData.ScenarioOf(
+                    new[] { new[] { 0.0, edge, 0.0, 0.0 }, new[] { 3.0, edge + roof - 0.1, 0.0, 0.0 } });
+                MatchSim sim = Sims.Sim(1, sinking, Roofed(roof, props));
+                Sims.Place(sim, 0, new Vec3(1.5, roof, 3.5));
+                PropState chair = sim.State.Props[0];
+                int ticks = Ticks.FromSeconds(5.0);
+                for (int tick = 0; tick < ticks; tick++)
+                {
+                    Sims.Step(sim);
+                    Vec2 off = new Vec2(chair.Pos.X, chair.Pos.Z - 0.5);
+                    if (off.Length() >= 0.01)
+                    {
+                        Assert.Fail(
+                            "under a roof at " + TestData.Text(roof) + ": thrown sideways to " + TestData.Text(chair.Pos));
+                        break;
+                    }
+                }
+
+                Assert.That(
+                    chair.Body, Is.EqualTo(PropState.PropBody.Floating), "afloat under a roof at " + TestData.Text(roof));
+                double height = new PropKinds(TestData.Root).Named("dining_chair")!.Height;
+                Assert.That(chair.Pos.Y, Is.EqualTo(roof - height).Within(0.0001), "pressed under it");
             }
         }
     }
