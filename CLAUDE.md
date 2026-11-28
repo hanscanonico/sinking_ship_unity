@@ -181,9 +181,22 @@ edited by hand, so a change to it is a diff in `SceneAuthoring.cs`. `make scene`
 `make test-unity` and `make build` each start an editor on this folder, so run them one
 at a time and with no editor open on it.
 
-`Packages/manifest.json` is kept to what the game uses. When the editor adds packages on
-its own (it added analytics, purchasing and the 2D set at creation), remove them in the
-same PR.
+`Packages/manifest.json` is kept to what the game uses, and one tool: `com.unity.pipeline`,
+which lets the Unity CLI (`unity`, in `%LOCALAPPDATA%\Unity\bin` on the Windows machine)
+drive an open editor — `unity command editor.playmode start --project-path .`, `unity
+command console status`, `unity command capture game_view --output-path shot.png`,
+`unity command script eval --file x.cs`. Its runtime server stays off (no
+`ENABLE_RUNTIME_PIPELINE*` define, Project Settings → Pipeline → Runtime), so a player
+carries none of its code. When the
+editor adds packages on its own (it added analytics, purchasing and the 2D set at
+creation), remove them in the same PR.
+
+A batch import (`make import`) can empty `m_RuntimeSettings` in
+`Assets/Settings/HDRPDefaultResources/HDRenderPipelineGlobalSettings.asset`: check
+`git status` after any Unity run and restore that file before committing. A `Library`
+whose imports have gone bad (HDRP throwing "Blitter is already initialized" every frame,
+"Failed to load 'VirtualArtifacts/…'") is rebuilt by closing the editor, deleting
+`Library` and running `make import`.
 
 ## Decisions carried over from the Godot game
 
