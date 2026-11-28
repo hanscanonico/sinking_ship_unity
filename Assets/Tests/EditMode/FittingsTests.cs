@@ -1,0 +1,191 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using NUnit.Framework;
+using SinkingShip.Core;
+using SinkingShip.Core.Sinking;
+using SinkingShip.Game;
+using UnityEditor;
+using UnityEngine;
+
+namespace SinkingShip.Tests
+{
+    /// <summary>
+    /// The models she is dressed with (ModelKit, Fittings), held to what places them: a part
+    /// lies along the axes its place is given in — a model exported or imported another way
+    /// round would stand a door in its doorway —, every finish has its material, and what
+    /// is set down on the steamer comes from her data and stays within it.
+    /// </summary>
+    public class FittingsTests
+    {
+        private static ModelKit Kit()
+        {
+            ModelKit? kit = AssetDatabase.LoadAssetAtPath<ModelKit>("Assets/Art/Models/ModelKit.asset");
+            Assert.That(kit, Is.Not.Null, "no ModelKit.asset: make scene");
+            return kit!;
+        }
+
+        private static ShipLayout Steamer()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            return MatchRules.Load(Path.Combine(root, "Data")).Ship!;
+        }
+
+        private static Bounds Of(ModelKit kit, string part)
+        {
+            IReadOnlyList<ModelKit.Piece> pieces = kit.Part(part);
+            Assert.That(pieces.Count, Is.GreaterThan(0), "no part " + part);
+            Bounds bounds = pieces[0].Mesh.bounds;
+            foreach (ModelKit.Piece piece in pieces)
+            {
+                bounds.Encapsulate(piece.Mesh.bounds);
+            }
+
+            return bounds;
+        }
+
+        [Test]
+        public void APartLiesAlongTheAxesItIsPlacedBy()
+        {
+            ModelKit kit = Kit();
+
+            // A leaf runs from its hinge pin toward Blender's +X, which is this mesh's +x, and up.
+            Bounds leaf = Of(kit, "steel_leaf");
+            Assert.That(leaf.max.x, Is.EqualTo(1.17f).Within(0.02f), "a leaf's far edge");
+            Assert.That(leaf.min.x, Is.GreaterThan(-0.03f), "a leaf's hinge edge");
+            Assert.That(leaf.max.y, Is.EqualTo(2.125f).Within(0.02f), "a leaf's head: a metre a unit");
+            Assert.That(leaf.size.z, Is.LessThan(0.15f), "a leaf's thickness");
+
+            // What stands on a wall stands out of it toward -z; what hangs from a deckhead hangs toward -y.
+            Bounds caged = Of(kit, LampFittings.Caged);
+            Assert.That(caged.max.z, Is.EqualTo(0f).Within(0.002f), "a caged lamp's mounting face");
+            Assert.That(caged.min.z, Is.EqualTo(-0.225f).Within(0.01f), "a caged lamp's guard");
+            Bounds globe = Of(kit, LampFittings.Globe);
+            Assert.That(globe.max.y, Is.EqualTo(0f).Within(0.002f), "a globe's base on the deckhead");
+            Assert.That(globe.min.y, Is.EqualTo(-0.244f).Within(0.01f), "a globe's foot");
+            Assert.That(globe.center.y, Is.LessThan(0f));
+        }
+
+        [Test]
+        public void EveryFinishHasItsMaterial()
+        {
+            ModelKit kit = Kit();
+            Assert.That(kit.Materials.Length, Is.EqualTo(ModelKit.Finishes));
+            foreach (Finish finish in Enum.GetValues(typeof(Finish)))
+            {
+                Assert.That(kit.Of(finish), Is.Not.Null, finish + " has no material");
+            }
+
+            Assert.That(kit.Excluder, Is.Not.Null);
+        }
+
+        [Test]
+        public void TheSteamersDoorwaysAreHerDatas()
+        {
+            ShipLayout layout = Steamer();
+            List<DoorFittings.Doorway> doorways = DoorFittings.Doorways(layout);
+            int watertight = 0;
+            foreach (DoorFittings.Doorway doorway in doorways)
+            {
+                Assert.That(doorway.Width, Is.InRange(DoorFittings.Narrowest, DoorFittings.Widest));
+                Assert.That(doorway.Head - doorway.Sill, Is.GreaterThanOrEqualTo(DoorFittings.Lowest));
+                watertight += doorway.Kind == DoorFittings.Kind.Watertight ? 1 : 0;
+                Debug.Log("models: doorway " + doorway.Kind + " " + (doorway.AlongX ? "along x " : "along z ") + doorway.From + "…" + doorway.To
+                    + " at " + doorway.Low + "…" + doorway.High + " sill " + doorway.Sill + " head " + doorway.Head
+                    + " wall before " + doorway.Before + " after " + doorway.After);
+            }
+
+            // Each of her doors that shuts at the hit stands in a doorway found as watertight.
+            int shutting = 0;
+            foreach (ShipOpening opening in layout.Structure!.Openings)
+            {
+                shutting += opening.ShutsAtHit ? 1 : 0;
+            }
+
+            Assert.That(watertight, Is.EqualTo(shutting));
+
+            // And every door of her structure that is a way through a wall is one of them.
+            foreach (ShipOpening opening in layout.Structure.Openings)
+            {
+                if (opening.Kind != ShipOpening.OpeningKind.Door || opening.Starts == ShipOpening.OpeningStart.Shut)
+                {
+                    continue;
+                }
+
+                bool found = false;
+                foreach (DoorFittings.Doorway doorway in doorways)
+                {
+                    Vec3 middle = doorway.Point((doorway.From + doorway.To) * 0.5, (doorway.Low + doorway.High) * 0.5, opening.Centre.Y);
+                    found |= middle.DistanceTo(opening.Centre) < 0.35;
+                }
+
+                Assert.That(found, Is.True, opening.Name + " has no doorway");
+            }
+        }
+
+        [Test]
+        public void TheSteamersFittingsStayWithinHerData()
+        {
+            ShipLayout layout = Steamer();
+            Fittings fittings = new Fittings(Kit(), layout);
+            GameObject holder = new GameObject("fittings under test");
+            try
+            {
+                CellMap cells = new CellMap(layout.Structure!);
+                int lamps = 0;
+                foreach (ShipRoom room in layout.Rooms)
+                {
+                    if (!room.CrawlSpace)
+                    {
+                        lamps++;
+                        LampPlaces.Hung hung = LampPlaces.Of(layout, room, cells);
+                        Debug.Log("models: lamp of " + room.Name + (hung.Globe ? " globe" : " caged") + " mount " + hung.Mount + " out " + hung.Out);
+                        Assert.That(hung.Fitted, Is.True, "the lamp of " + room.Name + " has nothing to hang from");
+                        Assert.That(hung.Light.Y, Is.GreaterThan(room.FloorHeight + 1.5), "the lamp of " + room.Name + " is in a body's way");
+                    }
+                }
+
+                ShipFittings.Dress(fittings);
+                fittings.Into(holder.transform);
+                Assert.That(fittings.Triangles, Is.GreaterThan(0));
+
+                ShipStructure structure = layout.Structure!;
+                double aft = structure.Sections[0].X - (structure.Sections[0].Length * 0.5);
+                HullSection last = structure.Sections[structure.Sections.Count - 1];
+                double fore = last.X + (last.Length * 0.5);
+                double beam = 0.0;
+                double top = 0.0;
+                foreach (HullSection section in structure.Sections)
+                {
+                    foreach (Vec2 point in section.Outline)
+                    {
+                        beam = Math.Max(beam, Math.Abs(point.X));
+                    }
+                }
+
+                foreach (ShipBlocker blocker in layout.Blockers)
+                {
+                    top = Math.Max(top, blocker.Top);
+                }
+
+                const float Slack = 0.3f;
+                foreach (MeshFilter drawn in holder.GetComponentsInChildren<MeshFilter>())
+                {
+                    Bounds bounds = drawn.sharedMesh.bounds;
+                    Assert.That(bounds.min.z, Is.GreaterThan(aft - Slack), drawn.name + " aft of her stern");
+                    Assert.That(bounds.max.z, Is.LessThan(fore + Slack), drawn.name + " ahead of her stem");
+                    Assert.That(bounds.min.x, Is.GreaterThan(-beam - Slack), drawn.name + " outboard to port");
+                    Assert.That(bounds.max.x, Is.LessThan(beam + Slack), drawn.name + " outboard to starboard");
+                    Assert.That(bounds.min.y, Is.GreaterThan(structure.KeelY - Slack), drawn.name + " under her keel");
+                    Assert.That(bounds.max.y, Is.LessThan(top + 1.5f), drawn.name + " over her top");
+                }
+
+                Debug.Log(fittings.Told() + " · " + lamps + " lamps");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(holder);
+            }
+        }
+    }
+}

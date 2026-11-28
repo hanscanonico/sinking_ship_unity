@@ -66,6 +66,9 @@ namespace SinkingShip.Game
             public readonly double PitchDeg;
             public readonly bool Aboard;
 
+            /// <summary>The seconds of match time it is taken at, or 0 for the early shots' or the late ones' own.</summary>
+            public readonly double Seconds;
+
             /// <summary>A shot from where a seat spawns.</summary>
             public Shot(string name, bool late, int spawn, double yawDeg, double pitchDeg)
             {
@@ -76,11 +79,13 @@ namespace SinkingShip.Game
                 YawDeg = yawDeg;
                 PitchDeg = pitchDeg;
                 Aboard = true;
+                Seconds = 0.0;
             }
 
             /// <summary>A shot from feet at a point of ship space: a place aboard her no seat spawns at.</summary>
-            public Shot(string name, bool late, Vec3 feet, double yawDeg, double pitchDeg)
+            public Shot(string name, bool late, Vec3 feet, double yawDeg, double pitchDeg, double seconds = 0.0)
             {
+                Seconds = seconds;
                 Name = name;
                 Late = late;
                 Feet = feet;
@@ -103,6 +108,7 @@ namespace SinkingShip.Game
                 YawDeg = SimMath.RadToDeg(System.Math.Atan2(-feet.Z, -feet.X));
                 PitchDeg = pitchDeg;
                 Aboard = false;
+                Seconds = 0.0;
             }
         }
 
@@ -131,6 +137,22 @@ namespace SinkingShip.Game
             new Shot("22_off_her_starboard_quarter", false, new Vec3(-34.0, 3.0, 20.0), 0.0),
             new Shot("25_her_port_side_in_the_sun", false, new Vec3(2.0, 0.4, -12.0), 2.0),
             new Shot("26_her_stern_close", false, new Vec3(-31.0, 1.0, -9.0), 0.0),
+            new Shot("27_a_cabin_lamp", false, new Vec3(-11.5, -2.6, -2.75), 0.0, 40.0),
+            new Shot("28_an_engine_room_lamp", false, new Vec3(-1.0, -2.6, 2.6), -159.0, 12.0),
+            new Shot("29_her_deckhouse_door", false, new Vec3(0.6, 0.0, -4.5), 143.0, 0.0),
+            new Shot("30_her_deckhouse_door_from_inside", false, new Vec3(-1.9, 0.0, -1.4), -62.0, 0.0),
+            new Shot("31_a_cabin_door", false, new Vec3(-7.4, -2.6, 0.3), -149.0, 0.0),
+            new Shot("32_a_cabin_door_from_the_cabin", false, new Vec3(-10.3, -2.6, -2.6), 57.0, 0.0),
+            new Shot("36_a_stair_from_its_foot", false, new Vec3(-8.2, -2.6, 0.0), 180.0, 12.0),
+            new Shot("37_a_stair_from_its_head", false, new Vec3(-13.7, 0.0, 0.0), 0.0, -38.0),
+            new Shot("38_an_engine_room_ladder", false, new Vec3(-1.2, -2.6, -2.0), 0.0, -20.0),
+            new Shot("39_a_deck_stair", false, new Vec3(10.6, 0.0, -2.7), 180.0, 8.0),
+            new Shot("40_a_porthole_in_a_cabin", false, new Vec3(-10.7, -2.6, -3.2), -90.0, 0.0),
+            new Shot("41_her_deckhouse_windows", false, new Vec3(-4.6, 0.0, 4.7), -105.0, 0.0),
+            new Shot("42_her_portholes_from_off_her", false, new Vec3(-8.0, 0.5, -11.0), 0.0),
+            new Shot("33_a_watertight_door_closing", true, new Vec3(-5.6, -2.6, 0.0), 0.0, 0.0, 26.0),
+            new Shot("34_a_watertight_door_closing_from_forward", true, new Vec3(-1.2, -2.6, 0.1), 180.0, 0.0, 27.0),
+            new Shot("35_a_watertight_door_shut", true, new Vec3(-5.6, -2.6, 0.0), 0.0, 0.0, 60.0),
             new Shot("10_listing_along_the_deck", true, 5, 0.0, -4.0),
             new Shot("11_listing_on_deck", true, 7, 0.0, 0.0),
             new Shot("12_water_below_decks", true, 0, 40.0, -20.0),
@@ -188,7 +210,7 @@ namespace SinkingShip.Game
                     loop.Hold = true;
                 }
 
-                int tick = Ticks.FromSeconds(shot.Late ? late : EarlySeconds);
+                int tick = Ticks.FromSeconds(shot.Seconds > 0.0 ? shot.Seconds : (shot.Late ? late : EarlySeconds));
                 while (runner.Tick() < tick && !runner.IsOver())
                 {
                     loop.Advance(Mathf.Min(TicksPerFrame, tick - runner.Tick()));
@@ -481,6 +503,17 @@ namespace SinkingShip.Game
 
             line.Append("    water over the middle of the floor of: ");
             line.Append(wet.Count != 0 ? string.Join(", ", wet) : "no cell").Append((char)10);
+            List<string> doors = new List<string>();
+            foreach (KeyValuePair<string, double> door in pose.DoorsShut)
+            {
+                doors.Add(door.Key + " " + (DoorLeaves.ShutIn(pose, door.Key) * 100.0).ToString("F0", plain) + "%");
+            }
+
+            if (doors.Count != 0)
+            {
+                line.Append("    watertight doors shut: ").Append(string.Join(", ", doors)).Append((char)10);
+            }
+
             return line.ToString();
         }
     }

@@ -31,6 +31,8 @@ namespace SinkingShip.Game.Editor
         public const string TextureFolder = "Assets/Art/Textures";
         public const string ProfilePath = "Assets/Settings/MatchSky.asset";
         public const string IndoorsPath = "Assets/Settings/MatchIndoors.asset";
+        public const string ModelFolder = "Assets/Art/Models";
+        public const string KitPath = "Assets/Art/Models/ModelKit.asset";
 
         /// <summary>The HDRP asset the game runs on (the first quality level): the one given SSR, clouds and decal layers.</summary>
         public const string FidelityPath = "Assets/Settings/HDRP High Fidelity.asset";
@@ -195,6 +197,7 @@ namespace SinkingShip.Game.Editor
             viewFields.FindProperty("indoors").objectReferenceValue = indoors;
             viewFields.FindProperty("excluder").objectReferenceValue =
                 AssetDatabase.LoadAssetAtPath<Material>(ExcluderMaterial);
+            viewFields.FindProperty("kit").objectReferenceValue = Kit(paints);
             Fill(viewFields.FindProperty("paints"), paints);
             Fill(viewFields.FindProperty("innerWater"), water);
             viewFields.ApplyModifiedPropertiesWithoutUndo();
@@ -234,6 +237,104 @@ namespace SinkingShip.Game.Editor
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
             Debug.Log("scene: wrote " + ScenePath);
+        }
+
+        /// <summary>
+        /// The models she is dressed with: every mesh of every .fbx under Assets/Art/Models,
+        /// and the material of each Finish, in its order — her own paints where a finish is
+        /// one of them, so a model's iron is the iron of the rail beside it.
+        /// </summary>
+        private static ModelKit Kit(Material[] paints)
+        {
+            ModelKit? kit = AssetDatabase.LoadAssetAtPath<ModelKit>(KitPath);
+            if (kit == null)
+            {
+                kit = ScriptableObject.CreateInstance<ModelKit>();
+                AssetDatabase.CreateAsset(kit, KitPath);
+            }
+
+            System.Collections.Generic.List<Mesh> meshes = new System.Collections.Generic.List<Mesh>();
+            string[] found = AssetDatabase.FindAssets("t:Model", new[] { ModelFolder });
+            System.Array.Sort(found, (a, b) => string.CompareOrdinal(AssetDatabase.GUIDToAssetPath(a), AssetDatabase.GUIDToAssetPath(b)));
+            foreach (string guid in found)
+            {
+                System.Collections.Generic.List<Mesh> ofModel = new System.Collections.Generic.List<Mesh>();
+                foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GUIDToAssetPath(guid)))
+                {
+                    if (asset is Mesh mesh)
+                    {
+                        ofModel.Add(mesh);
+                    }
+                }
+
+                ofModel.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+                meshes.AddRange(ofModel);
+            }
+
+            // One per Finish, in its order.
+            Material[] finishes =
+            {
+                paints[(int)ShipPaint.Steel],
+                paints[(int)ShipPaint.Rail],
+                Metal("Brass", new Color(0.86f, 0.62f, 0.28f), 0.78f),
+                Glass("Glass", new Color(0.82f, 0.92f, 0.88f, 0.10f)),
+                Paint("Opal", new Color(0.86f, 0.84f, 0.78f), 0.85f),
+                Paint("Bulb", new Color(0.9f, 0.88f, 0.8f), 0.9f),
+                Surface("Wood", "joinery", 2.4f, new Color(0.62f, 0.56f, 0.52f), 1f, 0.2f),
+                paints[(int)ShipPaint.Tread],
+                Paint("Pane", new Color(0.012f, 0.016f, 0.02f), 0.96f),
+                paints[(int)ShipPaint.EngineFloor],
+            };
+            SerializedObject fields = new SerializedObject(kit);
+            SerializedProperty list = fields.FindProperty("meshes");
+            list.arraySize = meshes.Count;
+            for (int index = 0; index < meshes.Count; index++)
+            {
+                list.GetArrayElementAtIndex(index).objectReferenceValue = meshes[index];
+            }
+
+            Fill(fields.FindProperty("finishes"), finishes);
+            fields.FindProperty("excluder").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>(ExcluderMaterial);
+            fields.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(kit);
+            return kit;
+        }
+
+        /// <summary>Bare polished metal of a colour: a little of the slow blotches over it, so it is not a mirror all over.</summary>
+        private static Material Metal(string named, Color colour, float smoothness)
+        {
+            Material material = Lit(named);
+            material.SetColor("_BaseColor", colour);
+            material.SetFloat("_Metallic", 1f);
+            material.SetFloat("_Smoothness", smoothness);
+            material.SetFloat("_LinkDetailsWithBase", 0f);
+            material.SetTexture("_DetailMap", Map("macro", "detail"));
+            material.SetTextureScale("_DetailMap", Vector2.one / 0.37f);
+            material.SetFloat("_DetailAlbedoScale", 0.6f);
+            material.SetFloat("_DetailNormalScale", 0f);
+            material.SetFloat("_DetailSmoothnessScale", 0.9f);
+            HDMaterial.ValidateMaterial(material);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>
+        /// Clear glass: seen through, and what it mirrors kept at full strength however
+        /// clear it is. Not bent, as the water in her rooms is not (Water).
+        /// </summary>
+        private static Material Glass(string named, Color colour)
+        {
+            Material material = Lit(named);
+            material.SetColor("_BaseColor", colour);
+            material.SetFloat("_Metallic", 0f);
+            material.SetFloat("_Smoothness", 0.97f);
+            material.SetFloat("_RefractionModel", 0f);
+            material.SetFloat("_ReceivesSSRTransparent", 1f);
+            material.SetFloat("_EnableBlendModePreserveSpecularLighting", 1f);
+            HDMaterial.SetSurfaceType(material, true);
+            HDMaterial.ValidateMaterial(material);
+            EditorUtility.SetDirty(material);
+            return material;
         }
 
         private static void Fill(SerializedProperty list, Material[] materials)

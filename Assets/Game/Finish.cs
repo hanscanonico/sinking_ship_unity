@@ -1,0 +1,39 @@
+namespace SinkingShip.Game
+{
+    /// <summary>
+    /// The finishes a model's part is drawn in: a part's mesh is named PART.FINISH
+    /// (tools/models/kit.py), and ModelKit holds one material for each, in this order.
+    /// </summary>
+    public enum Finish
+    {
+        /// <summary>Cast and wrought iron under dark paint: a lamp's base and guard, a steel door, a stair's stringers.</summary>
+        Iron,
+
+        /// <summary>Iron under white paint: a handrail, a door's frame in a white wall.</summary>
+        White,
+
+        /// <summary>Polished brass: a globe's gallery, a porthole's rim.</summary>
+        Brass,
+
+        /// <summary>Clear glass: a lamp's well glass.</summary>
+        Glass,
+
+        /// <summary>Opal glass: a lamp's globe, which glows as bright as its lamp is.</summary>
+        Opal,
+
+        /// <summary>A filament lamp's bulb, which glows as bright as its lamp is.</summary>
+        Glow,
+
+        /// <summary>Varnished hardwood: a cabin's door.</summary>
+        Wood,
+
+        /// <summary>Worn planks: a stair's treads.</summary>
+        Tread,
+
+        /// <summary>A pane with the dark behind it: a porthole's glass, a window's.</summary>
+        Dark,
+
+        /// <summary>Chequer plate: an engine room ladder's treads.</summary>
+        Plate,
+    }
+}

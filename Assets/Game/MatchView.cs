@@ -118,6 +118,13 @@ namespace SinkingShip.Game
         [SerializeField]
         private Material body = null!;
 
+        [SerializeField]
+        [Tooltip("The models she is dressed with (Fittings); none, and she is drawn bare.")]
+        private ModelKit? kit;
+
+        /// <summary>The models she is dressed with, or null.</summary>
+        public ModelKit? Kit => kit;
+
         /// <summary>
         /// A place to look from instead of a seat's — feet in ship space, a look yaw from her
         /// bow toward starboard and a pitch, in radians —, or null: the capture sweep's.
@@ -176,7 +183,8 @@ namespace SinkingShip.Game
             MeshBuilder open = new MeshBuilder(ShipDrawing.Paints);
             MeshBuilder indoor = new MeshBuilder(ShipDrawing.Paints);
             MeshBuilder unsea = new MeshBuilder(1);
-            ShipDrawing.Body(layout, open, indoor, unsea, DrawnApart.Of(layout, loop.Runner.Sim.Schedule));
+            bool stairs = kit == null || !kit.Has(StairFittings.Tread);
+            ShipDrawing.Body(layout, open, indoor, unsea, DrawnApart.Of(layout, loop.Runner.Sim.Schedule), stairs);
             Draw("Body", open.ToMesh("body"), paints, OpenAir | Weathered);
             Draw("Body indoors", indoor.ToMesh("body indoors"), paints, Indoors);
             Draw("Sea excluder", unsea.ToMesh("sea excluder"), new[] { excluder }, OpenAir).shadowCastingMode = ShadowCastingMode.Off;
@@ -218,7 +226,15 @@ namespace SinkingShip.Game
                 Weather(layout.Structure);
             }
 
-            _lamps = new ShipLamps(layout, _ship, globe, excluder);
+            Fittings? fittings = kit != null ? new Fittings(kit, layout) : null;
+            _lamps = new ShipLamps(layout, _ship, globe, excluder, fittings);
+            if (fittings != null)
+            {
+                ShipFittings.Dress(fittings);
+                fittings.Into(_ship);
+                Debug.Log(fittings.Told());
+            }
+
             Mesh capsule = Resources.GetBuiltinResource<Mesh>("Capsule.fbx");
             _bodies = new Renderer[config.Seats];
             _bodiesUnsea = new Renderer[config.Seats];

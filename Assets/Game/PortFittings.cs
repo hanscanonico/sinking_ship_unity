@@ -1,0 +1,224 @@
+using System;
+using SinkingShip.Core;
+using SinkingShip.Core.Sinking;
+using UnityEngine;
+
+namespace SinkingShip.Game
+{
+    /// <summary>
+    /// Her portholes and her deckhouse windows, where her structure has one and nowhere else:
+    /// each opening of the kind is a rectangle of her data on a wall or on her side, and it
+    /// is dressed there — a porthole to the sea with a brass rim and a rigol on her shell and
+    /// the hinged brass port with its deadlight on the inside of her side; a window with a
+    /// brass frame on both faces of its wall. They are fittings on a surface: no hole is cut,
+    /// the pane is dark glass, and one with no wall or shell behind it, or with a door's leaf
+    /// lying open over it, is not drawn. The sizes are the models' (tools/models/ports.py).
+    /// </summary>
+    public static class PortFittings
+    {
+        public const string Outer = "porthole_outer";
+        public const string Inner = "porthole_inner";
+        public const string Window = "window_frame";
+
+        /// <summary>The glass the porthole models have, and the window the frame was made for.</summary>
+        public const float Glass = 0.32f;
+        public const float Wide = 0.55f;
+        public const float High = 0.60f;
+
+        /// <summary>How far off its surface a fitting's back stands, so the two are never one face.</summary>
+        public const float Proud = 0.003f;
+
+        /// <summary>How far from an opening's plane the wall it is in may stand, and how thick it may be.</summary>
+        public const double Reach = 0.26;
+        public const double WallThick = 0.3;
+
+        private const double Step = 0.05;
+
+        public static void Dress(Fittings fittings)
+        {
+            ShipLayout layout = fittings.Layout;
+            ShipStructure? structure = layout.Structure;
+            if (structure == null || !fittings.Kit.Has(Outer) || !fittings.Kit.Has(Window))
+            {
+                return;
+            }
+
+            HullShape? shell = structure.Sections.Count > 1 ? new HullShape(structure) : null;
+            foreach (ShipOpening opening in structure.Openings)
+            {
+                bool porthole = opening.Kind == ShipOpening.OpeningKind.Porthole;
+                if (!porthole && opening.Kind != ShipOpening.OpeningKind.Window)
+                {
+                    continue;
+                }
+
+                int axis = opening.Facing();
+                if (axis != 0 && axis != 2)
+                {
+                    continue;
+                }
+
+                bool alongX = axis == 2;
+                ShipBlocker? wall = Wall(layout, opening, alongX);
+                if (porthole && alongX && shell != null && opening.Joins.Contains(ShipOpening.Sea))
+                {
+                    OnHerSide(fittings, shell, opening, wall);
+                }
+                else if (wall != null)
+                {
+                    OnAWall(fittings, opening, wall, alongX, porthole);
+                }
+            }
+        }
+
+        /// <summary>A porthole through her side: its rim on her shell, turned as her plating lies there, and the port inside.</summary>
+        private static void OnHerSide(Fittings fittings, HullShape shell, ShipOpening opening, ShipBlocker? wall)
+        {
+            Vec3 centre = opening.Centre;
+            int side = centre.Z >= 0.0 ? 1 : -1;
+            double breadth = shell.Breadth(centre.X, centre.Y, side);
+            if (double.IsNaN(breadth))
+            {
+                return;
+            }
+
+            // The way her plating looks there, from how her breadth changes along her and up her.
+            double along = Slope(shell.Breadth(centre.X + Step, centre.Y, side), shell.Breadth(centre.X - Step, centre.Y, side), breadth);
+            double upward = Slope(shell.Breadth(centre.X, centre.Y + Step, side), shell.Breadth(centre.X, centre.Y - Step, side), breadth);
+            Vector3 outward = Axes.Point(new Vec3(-along, -upward, side)).normalized;
+            Vector3 up = (Vector3.up - (outward * Vector3.Dot(outward, Vector3.up))).normalized;
+            Vector3 across = Vector3.Cross(outward, up);
+            Vector3 onShell = Axes.Point(centre.X, centre.Y, side * breadth);
+            float scale = (float)Math.Max(opening.Size.X, opening.Size.Y) / Glass;
+            Vector3 sized = Vector3.one * scale;
+            fittings.Add(Outer, Fittings.Stand(onShell + (outward * Proud), across, outward, up, sized), false);
+
+            // Inside: on the wall that lines her side there, where it stands clear of her plating; else on her plating's own inside.
+            double lined = wall == null
+                ? double.PositiveInfinity
+                : Math.Min(Math.Abs(wall.Area.Position.Y), Math.Abs(wall.Area.End.Y));
+            Vector3 inward = -outward;
+            Vector3 within = onShell;
+            if (lined < breadth - ShipDrawing.ShellInset)
+            {
+                inward = Axes.Point(0.0, 0.0, -side);
+                up = Vector3.up;
+                within = Axes.Point(centre.X, centre.Y, side * lined);
+            }
+            else if (wall != null)
+            {
+                within = onShell + (inward * ShipDrawing.ShellInset);
+            }
+
+            if (fittings.Kit.Has(Inner) && fittings.Inside(within + (inward * 0.1f)))
+            {
+                fittings.Add(Inner, Fittings.Stand(within + (inward * Proud), Vector3.Cross(inward, up), inward, up, sized), true);
+            }
+        }
+
+        /// <summary>A window, or a porthole, in a wall: on each face of it that no door's leaf lies over.</summary>
+        private static void OnAWall(Fittings fittings, ShipOpening opening, ShipBlocker wall, bool alongX, bool porthole)
+        {
+            Vec3 centre = opening.Centre;
+            float wide = (float)(alongX ? opening.Size.X : opening.Size.Z);
+            float high = (float)opening.Size.Y;
+            for (int which = 0; which < 2; which++)
+            {
+                double face = alongX
+                    ? (which == 0 ? wall.Area.Position.Y : wall.Area.End.Y)
+                    : (which == 0 ? wall.Area.Position.X : wall.Area.End.X);
+                double away = which == 0 ? -1.0 : 1.0;
+                Vec3 on = alongX ? new Vec3(centre.X, centre.Y, face) : new Vec3(face, centre.Y, centre.Z);
+                Vec3 looks = alongX ? new Vec3(0.0, 0.0, away) : new Vec3(away, 0.0, 0.0);
+                Vec3 before = on + (looks * 0.06);
+                if (Behind(fittings, before))
+                {
+                    continue;
+                }
+
+                Vector3 outward = Axes.Point(looks);
+                Vector3 at = Axes.Point(on) + (outward * Proud);
+                Vector3 across = Vector3.Cross(outward, Vector3.up);
+                bool inside = fittings.Inside(Axes.Point(on + (looks * 0.2)));
+                if (!porthole)
+                {
+                    fittings.Add(Window, Fittings.Stand(at, across, outward, Vector3.up, new Vector3(wide / Wide, 1f, high / High)), inside);
+                    continue;
+                }
+
+                string part = inside && fittings.Kit.Has(Inner) ? Inner : Outer;
+                fittings.Add(part, Fittings.Stand(at, across, outward, Vector3.up, Vector3.one * (Mathf.Max(wide, high) / Glass)), inside);
+            }
+        }
+
+        /// <summary>Whether a point just off a wall is where a door's leaf lies open against it.</summary>
+        private static bool Behind(Fittings fittings, Vec3 point)
+        {
+            for (int index = 0; index < fittings.Leaves.Count; index++)
+            {
+                double sill = fittings.LeavesAt[index];
+                if (point.Y > sill && point.Y < sill + DoorFittings.Tallest && fittings.Leaves[index].Grow(0.2).HasPoint(new Vec2(point.X, point.Z)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// The wall an opening is in: a box no thicker than a wall, within reach of the
+        /// opening's plane, that stands behind the whole of its rectangle.
+        /// </summary>
+        private static ShipBlocker? Wall(ShipLayout layout, ShipOpening opening, bool alongX)
+        {
+            Vec3 centre = opening.Centre;
+            double half = (alongX ? opening.Size.X : opening.Size.Z) * 0.5;
+            double middle = alongX ? centre.X : centre.Z;
+            double plane = alongX ? centre.Z : centre.X;
+            ShipBlocker? nearest = null;
+            double off = double.PositiveInfinity;
+            foreach (ShipBlocker blocker in layout.Blockers)
+            {
+                if (blocker.Shape != ShipBlocker.BlockerShape.Box
+                    || blocker.Bottom > centre.Y - (opening.Size.Y * 0.5)
+                    || blocker.Top < centre.Y + (opening.Size.Y * 0.5))
+                {
+                    continue;
+                }
+
+                Rect2 area = blocker.Area;
+                double thick = alongX ? area.Size.Y : area.Size.X;
+                double from = alongX ? area.Position.X : area.Position.Y;
+                double to = alongX ? area.End.X : area.End.Y;
+                double low = alongX ? area.Position.Y : area.Position.X;
+                double high = alongX ? area.End.Y : area.End.X;
+                double away = Math.Max(Math.Max(low - plane, plane - high), 0.0);
+                if (thick > WallThick || from > middle - half || to < middle + half || away > Reach || away >= off)
+                {
+                    continue;
+                }
+
+                nearest = blocker;
+                off = away;
+            }
+
+            return nearest;
+        }
+
+        private static double Slope(double ahead, double behind, double here)
+        {
+            if (double.IsNaN(ahead))
+            {
+                ahead = here;
+            }
+
+            if (double.IsNaN(behind))
+            {
+                behind = here;
+            }
+
+            return (ahead - behind) / (2.0 * Step);
+        }
+    }
+}
