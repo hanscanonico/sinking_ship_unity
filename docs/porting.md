@@ -66,6 +66,16 @@ follows. `CLAUDE.md` holds the architecture; this file holds the mechanics.
 - **A text the sim prints is formatted by the sim.** `SimText.Fixed` writes a number to so
   many decimals as Godot's `%.Nf` does (the half rounded to even on the exact value), the
   same text on every runtime and under every culture; `MatchTranscript` uses nothing else.
+- **The bots (`ai/`).** A profile's knob is read and set by its Godot name where the
+  Godot code does (`BotProfile.Get`, `Set`: a list pairing each name with its field, no
+  reflection); `BotProfile.ForTier` and `Tiers` take the data root, and `Tiers` sorts on a
+  total order. A bonus's worth is looked up by the file its kind was loaded from
+  (`BonusKind.ResourcePath`, which the loader sets as Godot's `load` sets a resource's
+  path; `BotProfile.WorthOf`). `BotTargeting` breaks a tie of two marks as near by their
+  seats. `BotBrain.intent` is `Does` (a field cannot take its enum's name) and `_steer` is
+  `SteerFor`. A snapshot's entry a bot has none of is `null` where Godot hands an empty
+  dictionary. Nothing of the extension's twin paths is ported (those of `WalkGraph`, `WalkSearch`, `BotReckoning`, `BotRefuge`,
+  `BotFloorWay` and `WalkPieces`, and what only feeds them).
 - **A snapshot is a `Dictionary<string, object>`** with the keys of its record's `Fields`
   in their order: a whole number an `int` (the match's seed and its rng's state a
   `long`), an enum its `int`, a point or a speed a `Vec3`, amounts a `double[]`, ints a
@@ -120,7 +130,17 @@ next pass still finds the two meeting; and a body in the air — the feet stoppe
 deck (`Movement.Ceilings`), and its speed and its point each tick it falls
 (`Movement.Forces`, `Movement.Move`): a jump stopped by the steamer's deck head falls to
 her deck in eight ticks to the last digit, and the float says whether it lands on the
-eighth or the ninth (`MatchSimGoldens`). A new one is added the same way — pinned by a golden or a ported
+eighth or the ninth (`MatchSimGoldens`); and where the bots' searches break a tie: a way's
+cost over the walk graph is a sum of 32-bit distances between 32-bit points
+(`WalkSearch.Apart`, a portal's ends and the point a zone is entered at held: with them in
+doubles 21 of 2,700 seeded routes took the other of two ways as long,
+`WalkGraphGoldenTests`), the way round over the floor is searched on a 32-bit grid with
+32-bit distances (`BotFloorWay.Find`: of two ways as long over its squares the other was
+taken, and a bot turned otherwise four seconds into a match, `BotFloorWayGoldenTests`),
+and a still point lies in the cell its 32-bit self lies in (`StillPoints.Locate`: a
+room's middle on its floor is at the very height of its cell's floor,
+`test_walk_graph`'s crawl space). The heights `StillPoints` then works with stay doubles:
+held, two zones as high changed places on three ships. A new one is added the same way — pinned by a golden or a ported
 test, never on a guess.
 
 Every Godot built-in the sim calls (`lerp`, `clamp`, `move_toward`, `snapped`, `wrapf`,
@@ -253,6 +273,22 @@ Each ported unit is checked three ways, strongest first:
      looks the same to the last number — tells all 61 events of its first 750 ticks as
      Godot does and ends them with every seat and prop within 6e-6. It was this golden
      that showed a fall's landing tick to hang on the float (`Movement.Ceilings`, above).
+   - **The walk graph is held on seeded walks.** `walk_graph.gd` prints, for each of the
+     nine ships of `data/ships`, her graph's zones, decks and portals and three hundred
+     walks from a point on one platform to the zone of another, her level and dry and
+     with her main deck a metre under: what is counted or chosen — each zone's room, each
+     platform's deck, each portal's zones and ramp, the zones of both points, whether a
+     way is found, which portals it goes through, the highest zone reached — is the
+     same, all 2,700 routes of it; a portal's ends, the point steered to and a way's
+     cost are held within 5e-6 of their size. It does not hold her graph once she has
+     broken or turned onto a side (`WalkPieces`, `Faces`' frames): those are held by the
+     ported tests alone.
+   - **Ways round over the floor are held square for square.** `floor_way.gd` asks
+     `BotFloorWay` for 250 seeded walks on each of three ships, to a point within five
+     metres: the way over its squares, over the finer ones and as far as it gets are
+     Godot's squares, every one, and the point a bot is walked to is within 5e-6 m. A
+     bot's walk on from there (`BotFooting`, `BotStair`, its reckoning) has no golden of
+     its own: it is held by the ported tests and by the transcripts below.
    - Turn the extension off in the script (`X.native_off = true`, and
      `NativeVersion.expected = "off"` for a class with no switch of its own, such as
      `SinkNative`; `ContactsNative.off = true` for the contacts of `Surfaces`,

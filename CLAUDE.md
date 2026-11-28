@@ -55,17 +55,27 @@ under `MatchRunner`, the one loop, with its `InputSource`s, `InputLog` and
 `SwimMeters`, `BonusPlan`, `GrabReach`, `StillPoints`, `SpectateOrder`); a match's
 `MatchChoices`, a match begun midway (`MatchJump`), its `MatchTranscript`, and the replay
 (`ByteCursor`, `ReplayFile`, `ReplayInputSource`, `ReplayTimeline`, `ReplayClock`,
-`ReplayRules`, `ReplayNames`, `ReplayListing`). `sim/Match` is the console that plays one
-headless (`make match`), every seat standing idle until the bots are ported. `MatchSim` is
+`ReplayRules`, `ReplayNames`, `ReplayListing`). `MatchSim` is
 held to the Godot game's with scripted seats (`MatchSimGoldenTests`): twenty-four brawls
 and the default match's first 750 ticks, event for event.
-Not ported yet: the bots (`ai/`), and with them the walk graph, the wire and the Godot
-tests that need them; and the bulk of the bodies' Godot tests that play a `MatchSim`
-(`docs/porting.md` lists what is ported and what waits).
+And the bots, in `Runtime/Ai/` (namespace `SinkingShip.Core.Ai`), every file of the Godot
+game's `ai/`: the walk graph (`WalkGraph` with `WalkSearch`, `WalkDoors`, `WalkDoorLeaves`,
+`WalkPieces`, `WayThrough`), what a bot sees and stands on (`BotView`, `BotFloors`,
+`BotFooting`, `BotReckoning`), how it gets there (`BotFloorWay`, `BotStair`, `BotHeadway`,
+`BotSwim`, `BotSearch`, `BotRefuge`, `BotPockets`), what it goes for (`BotTargeting`,
+`BotBonuses`, `BotProps`, `CargoDodge`), its `BotProfile` and `BotPacing`, and the
+`BotBrain` under `BotInputSource`. The walk graph and the ways round over the floor are
+held to the Godot game's on seeded walks (`WalkGraphGoldenTests`,
+`BotFloorWayGoldenTests`), and the bots' own Godot tests are ported. `sim/Match` is the
+console that plays one match headless (`make match`), every seat a bot: its transcript is
+the Godot game's in kind — the same hit, the same sinking, bots out by the same causes at
+like times — never tick for tick (`docs/porting.md`, Transcripts).
+Not ported: the wire (`net/`), which waits for online play; and the bulk of the bodies'
+Godot tests that play a `MatchSim` (`docs/porting.md` lists what is ported and what waits).
 `Data/` holds every `data/**/*.tres` of the Godot game as JSON, and
 `Runtime/Data/` the JSON reader and the loaders of the classes ported so far (`DataFiles`
 reads a resource written as a file of its own); a number Godot keeps in a 32-bit float
-is loaded as that float. The bots' rules are exported but not yet loaded.
+is loaded as that float.
 `sim/Core.Tests/Fixtures/` holds the Godot tests' fixtures the same way, the test-only
 ships whole.
 `docs/porting.md` is the rulebook for the port; read it before porting a file. Nothing below `## Bootstrap`
@@ -78,11 +88,15 @@ it. Do not describe a command in this file before it runs.
 make verify                              # the bar for done on sim work: check, format-check, test; ends on "verify: PASS"
 make test                                # the sim suite under dotnet test, no Unity; built optimised (CONFIG=Debug for a debugger)
 make test FILTER=TicksTests              # one test class (any dotnet test --filter expression)
-make test-quick                          # the suite without the tests in the Long and Slow categories
+make test-quick                          # the suite without the tests in the Long, Bots, Walks and Slow categories
 make test-long                           # the Long category: a match played, a whole ship walked
+make test-bots                           # the Bots category: the bots' own tests
+make test-walks                          # the Walks category: the bots walked over the Titanic and her sisters
 make test-slow                           # the Slow category: a whole bake of a Titanic
-make match SEED=1701                     # one match, headless, as a transcript in the Godot game's format; its seats stand idle until the bots are ported
+make match SEED=1701                     # one bots-only match, headless, as a transcript in the Godot game's format; how fast it stepped goes to stderr
 make match SEED=7 SHIP=trawler FAST=1    # another ship, her sinking on the fast clock (SEATS=, SCENARIO=, HIT=, GOAL=survival, BONUSES=0, SECONDS=, STOP=mm:ss)
+make match SEED=1701 TRACE=out.trace     # the same, with every tick's running digest and every seat's frame written to a file, to find the tick two builds part on
+make goldens PYTHON=python               # write this machine's sim/Core.Tests/Golden/*.<os>-<arch>.txt from what the golden tests print; RUN=<verify run id> writes CI's from that run's logs
 make check                               # the engine-free rule over Packages/com.sinkingship.core (tools/check_engine_free.sh)
 make format                              # dotnet format over the sim and its tests; format-check only verifies
 make import UNITY="/path/to/Unity"       # import this checkout in batch mode and compile every assembly; ends on "import: PASS"
@@ -90,12 +104,18 @@ make export-data GODOT="/path/to/godot"  # rewrite Data/ from the Godot game's d
 make export-fixtures GODOT="/path/to/godot"  # rewrite sim/Core.Tests/Fixtures/ from the Godot game's tests/fixtures the same way
 ```
 
-CI (`.github/workflows/verify.yml`) runs `make verify` on every PR and on `main` as four
+CI (`.github/workflows/verify.yml`) runs `make verify` on every PR and on `main` as six
 jobs side by side — `gates` (check, format-check), `quick` (`make test-quick`), `long`
-(`make test-long`) and `slow` (`make test-slow`) — each kept to about two minutes: a test
+(`make test-long`), `bots` (`make test-bots`), `walks` (`make test-walks`) and `slow`
+(`make test-slow`) — each kept to about two minutes: a test
 class that plays whole matches or walks a whole ship takes `[Category("Long")]`, a test
-that bakes a Titanic `[Category("Slow")]`; nothing
-merges until all four are green on the PR head (`gh pr checks N --watch`). CI does not start Unity:
+of the bots `[Category("Bots")]`, one that walks them over the Titanic or her sisters
+`[Category("Walks")]`, a test that bakes a Titanic `[Category("Slow")]`; nothing
+merges until all six are green on the PR head (`gh pr checks N --watch`). A match's
+digests are recorded per platform (`sim/Core.Tests/Golden/`, `[Category("Golden")]`): a
+change that moves them re-records this machine's with `make goldens` and CI's with
+`make goldens RUN=<the PR's verify run>`: a golden test whose text is no longer its
+platform's golden fails and prints the new text, which that run's log then carries. CI does not start Unity:
 that waits for a CI licence settled with the owner, so `make import` stays a local gate.
 
 `make export-data` and `make export-fixtures` need the Godot engine the game runs on and
@@ -215,7 +235,6 @@ transcripts (who goes out, when, where), not on hashes.
 
 In order; each is its own PR.
 
-1. Port the sim by the rules in `docs/porting.md`, one issue per slice: ship data as JSON exported from `../sinking_ship/data/ships`, `Surfaces`,
-   `SinkSchedule`, `MatchRunner` (done, with the headless `make match`), then bots, which
-   `make match` seats once they are ported. The bots come before any scene.
+1. ~~Port the sim by the rules in `docs/porting.md`, one issue per slice: ship data as JSON exported from `../sinking_ship/data/ships`, `Surfaces`,
+   `SinkSchedule`, `MatchRunner`, then bots, which `make match` seats.~~ Done.
 2. The first scene: one ship drawn from her data under an HDRP sky and sea, first person.

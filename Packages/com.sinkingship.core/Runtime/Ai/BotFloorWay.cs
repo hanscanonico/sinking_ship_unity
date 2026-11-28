@@ -579,15 +579,19 @@ namespace SinkingShip.Core.Ai
         /// search that ends so gives the way to the square it settled nearest the end — the
         /// first such — when that is at least shortBy metres nearer it than the point:
         /// that way ends at the square's middle, not at the end.
+        /// Of two ways as long the one whose cost comes out a hair less is taken, and where the
+        /// way then turns says what a bot walks at: the grid, the squares' middles and every
+        /// distance summed are worked as Godot's 32-bit vectors work them (Held, Apart, Diagonal),
+        /// or the ways are as long and not the same squares (BotFloorWayGoldenTests).
         /// </summary>
         public List<Vec3> Find(Vec3 from, Vec3 end, List<int> keep, bool fine = false, double shortBy = 0.0)
         {
             double side = fine ? Cell * Finer : Cell;
             int most = fine ? (int)(Most / (Finer * Finer)) : Most;
-            Vec2 start = new Vec2(from.X, from.Z);
-            Vec2 goal = new Vec2(end.X, end.Z);
+            Vec2 start = new Vec2(from.X, from.Z).Held();
+            Vec2 goal = new Vec2(end.X, end.Z).Held();
             Rect2 box = new Rect2(start, Vec2.Zero).Expand(goal).Grow(Margin);
-            Vec2 origin = (box.Position / side).Floor() * side;
+            Vec2 origin = ((box.Position / side).Held().Floor() * side).Held();
             int width = SimMath.CeilToInt((box.End.X - origin.X) / side);
             int height = SimMath.CeilToInt((box.End.Y - origin.Y) / side);
             int cells = width * height;
@@ -608,7 +612,7 @@ namespace SinkingShip.Core.Ai
             cost[first] = 0.0;
             byte[] done = new byte[cells];
             WalkGraph.OpenSet open = new WalkGraph.OpenSet();
-            open.Push(start.DistanceTo(goal), first);
+            open.Push(Apart(start, goal), first);
             int settled = 0;
             int reached = -1;
             int nearest = -1;
@@ -623,7 +627,7 @@ namespace SinkingShip.Core.Ai
 
                 done[cell] = 1;
                 settled += 1;
-                double off = Middle(cell, origin, width, side).DistanceTo(goal);
+                double off = Apart(Middle(cell, origin, width, side), goal);
                 if (off <= side * 1.5)
                 {
                     reached = cell;
@@ -664,12 +668,12 @@ namespace SinkingShip.Core.Ai
                             continue;
                         }
 
-                        double through = cost[cell] + (side * new Vec2(dx, dz).Length());
+                        double through = cost[cell] + (side * (dx != 0 && dz != 0 ? Diagonal : 1.0));
                         if (through < cost[next])
                         {
                             cost[next] = through;
                             came[next] = cell;
-                            open.Push(through + Middle(next, origin, width, side).DistanceTo(goal), next);
+                            open.Push(through + Apart(Middle(next, origin, width, side), goal), next);
                         }
                     }
                 }
@@ -679,7 +683,7 @@ namespace SinkingShip.Core.Ai
             List<Vec3> way = new List<Vec3>();
             if (reached == -1)
             {
-                if (shortBy <= 0.0 || nearest == -1 || nearestOff > start.DistanceTo(goal) - shortBy)
+                if (shortBy <= 0.0 || nearest == -1 || nearestOff > Apart(start, goal) - shortBy)
                 {
                     return way;
                 }
@@ -728,14 +732,29 @@ namespace SinkingShip.Core.Ai
 
         private static int CellOf(Vec2 point, Vec2 origin, int width, double side)
         {
-            Vec2 at = ((point - origin) / side).Floor();
+            Vec2 at = ((point - origin).Held() / side).Held().Floor();
             return ((int)at.Y * width) + (int)at.X;
+        }
+
+        /// <summary>The length of a step to a square corner to corner, in squares, as a 32-bit vector's length gives it.</summary>
+        private static readonly double Diagonal = SimMath.RoundToSingle(SimMath.Sqrt(2.0));
+
+        /// <summary>
+        /// How far apart two points of the grid are as Godot's 32-bit vectors measure it: each
+        /// difference, square, sum and the root rounded to a 32-bit float as it is worked out.
+        /// </summary>
+        private static double Apart(Vec2 a, Vec2 b)
+        {
+            double x = SimMath.RoundToSingle(a.X - b.X);
+            double y = SimMath.RoundToSingle(a.Y - b.Y);
+            double squares = SimMath.RoundToSingle(SimMath.RoundToSingle(x * x) + SimMath.RoundToSingle(y * y));
+            return SimMath.RoundToSingle(SimMath.Sqrt(squares));
         }
 
         private static Vec2 Middle(int cell, Vec2 origin, int width, double side)
         {
             Vec2 at = new Vec2(cell % width, cell / width);
-            return origin + ((at + new Vec2(0.5, 0.5)) * side);
+            return (origin + ((at + new Vec2(0.5, 0.5)) * side).Held()).Held();
         }
     }
 }

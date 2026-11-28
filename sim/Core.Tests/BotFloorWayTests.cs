@@ -520,6 +520,7 @@ namespace SinkingShip.Core.Tests
         /// reaches: her layout leaves no pocket to put back into its room (#531).
         /// </summary>
         [Test]
+        [Category("Walks")]
         public void NoPieceOfTheTitanicOrHerSistersIsPutBack()
         {
             (string Name, ShipLayout Layout)[] ships =

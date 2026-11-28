@@ -17,7 +17,8 @@ namespace SinkingShip.Match
     /// and the digest — and, under survival, how many seats were still in at the plunge —,
     /// and where the sinking stood at the end and how its bake ends. STOP= (--stop) stops a
     /// match still on then, unfinished; the bake's time and the timeline's size go to stderr,
-    /// as the time is the machine's, not the match's. TRACE= (--trace) writes the running
+    /// and how fast the match was stepped (ticks a second, its worst tick, how many took over
+    /// a thirtieth of a second), as the time is the machine's, not the match's. TRACE= (--trace) writes the running
     /// digest of every tick to a file, for finding the tick two builds part on.
     ///
     ///   dotnet run --project sim/Match -- --data=Data --seed=1701 --seats=8
@@ -76,9 +77,11 @@ namespace SinkingShip.Match
         /// <summary>
         /// Steps a runner to the end of its match, or to so many ticks; with a trace, one line
         /// per tick written there (Traced), as
-        /// tools/godot_goldens/match_transcript.gd writes the Godot game's.
+        /// tools/godot_goldens/match_transcript.gd writes the Godot game's; with a list to
+        /// time into, the seconds each tick took to step, which are the machine's.
         /// </summary>
-        public static string Transcript(MatchRunner runner, int maxTicks, TextWriter? trace = null)
+        public static string Transcript(
+            MatchRunner runner, int maxTicks, TextWriter? trace = null, List<double>? stepSeconds = null)
         {
             MatchTranscript told = new MatchTranscript();
             told.Hit(runner.Sim.Schedule);
@@ -86,7 +89,13 @@ namespace SinkingShip.Match
             told.Bonuses(runner.Sim.Config);
             while (!runner.IsOver() && runner.Tick() < maxTicks)
             {
+                long began = Stopwatch.GetTimestamp();
                 told.Add(runner.Step());
+                if (stepSeconds != null)
+                {
+                    stepSeconds.Add((Stopwatch.GetTimestamp() - began) / (double)Stopwatch.Frequency);
+                }
+
                 if (trace != null)
                 {
                     trace.Write(Traced(runner));
@@ -165,19 +174,40 @@ namespace SinkingShip.Match
             watch.Restart();
             MatchRunner runner = BotsOnly(config);
             string transcript;
+            List<double> stepSeconds = new List<double>();
             if (tracePath.Length != 0)
             {
                 using StreamWriter trace = new StreamWriter(tracePath, false, new UTF8Encoding(false));
-                transcript = Transcript(runner, Ticks.FromSeconds(args.Seconds), trace);
+                transcript = Transcript(runner, Ticks.FromSeconds(args.Seconds), trace, stepSeconds);
             }
             else
             {
-                transcript = Transcript(runner, Ticks.FromSeconds(args.Seconds));
+                transcript = Transcript(runner, Ticks.FromSeconds(args.Seconds), null, stepSeconds);
+            }
+
+            // How fast she plays here: a tick has a thirtieth of a second at 30 Hz.
+            double stepped = 0.0;
+            double worst = 0.0;
+            int worstTick = 0;
+            int late = 0;
+            for (int tick = 0; tick < stepSeconds.Count; tick++)
+            {
+                stepped += stepSeconds[tick];
+                late += stepSeconds[tick] > Ticks.SecondsPerTick ? 1 : 0;
+                if (stepSeconds[tick] > worst)
+                {
+                    worst = stepSeconds[tick];
+                    worstTick = tick + 1;
+                }
             }
 
             Console.Error.WriteLine(
                 "match " + watch.Elapsed.TotalSeconds.ToString("F2", CultureInfo.InvariantCulture) + " s · "
-                + runner.Tick().ToString(CultureInfo.InvariantCulture) + " ticks");
+                + runner.Tick().ToString(CultureInfo.InvariantCulture) + " ticks · "
+                + (stepped > 0.0 ? stepSeconds.Count / stepped : 0.0).ToString("F0", CultureInfo.InvariantCulture)
+                + " ticks/s · worst tick " + (worst * 1e3).ToString("F1", CultureInfo.InvariantCulture) + " ms at "
+                + worstTick.ToString(CultureInfo.InvariantCulture) + " · "
+                + late.ToString(CultureInfo.InvariantCulture) + " over a thirtieth of a second");
             Console.Out.Write(transcript);
             return 0;
         }

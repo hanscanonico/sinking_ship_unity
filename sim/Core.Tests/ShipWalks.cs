@@ -394,7 +394,7 @@ namespace SinkingShip.Core.Tests
     /// are railed has none; the rest are held to what they had before theirs were (Falls), so
     /// none gets more while they wait.
     /// </summary>
-    [NUnit.Framework.Category("Bots")]
+    [NUnit.Framework.Category("Walks")]
     public class FleetFlightSidesTests
     {
         /// <summary>
@@ -484,7 +484,7 @@ namespace SinkingShip.Core.Tests
     /// another flight, the way off it there stays a body wide: a walk off its side there may
     /// come down further than a step, never further than a metre.
     /// </summary>
-    [NUnit.Framework.Category("Bots")]
+    [NUnit.Framework.Category("Walks")]
     public class TitanicShellLineTests
     {
         private static readonly string[] Ships = { "titanic", "titanic_britannic", "titanic_olympic_1913" };

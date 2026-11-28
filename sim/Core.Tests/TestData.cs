@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
-using SinkingShip.Core.Data;
 using SinkingShip.Core.Ai;
+using SinkingShip.Core.Data;
 using SinkingShip.Core.Sinking;
 
 namespace SinkingShip.Core.Tests

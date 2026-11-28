@@ -9,10 +9,10 @@ concurrency:
   group: verify-${{ github.ref }}
   cancel-in-progress: true
 
-# `make verify` in four jobs side by side, so the gate waits for the slowest of them, not
+# `make verify` in six jobs side by side, so the gate waits for the slowest of them, not
 # their sum: the gates that run no test, the tests of no category, those of category Long
-# (a match played, a whole ship walked) and those of category Slow (the Titanic's bakes).
-# Every one must pass.
+# (a match played, a whole ship walked), Bots (the bots' own), Walks (the bots walked over
+# the Titanic and her sisters) and Slow (the Titanic's bakes). Every one must pass.
 jobs:
   gates:
     runs-on: ubuntu-latest
@@ -41,6 +41,24 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: make test-long
+  bots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: make test-bots
+  walks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: make test-walks
   slow:
     runs-on: ubuntu-latest
     timeout-minutes: 15

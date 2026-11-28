@@ -198,7 +198,7 @@ namespace SinkingShip.Core.Tests
         /// a seat standing on the bridge to go for.
         /// </summary>
         [Test]
-        [Category("Bots")]
+        [Category("Walks")]
         public void ANormalBotClimbsEitherLadderFromAftOrFromForward()
         {
             Surfaces surfaces = TestData.Surfaces(_layout);
@@ -259,7 +259,7 @@ namespace SinkingShip.Core.Tests
         /// stepping off its open side near its head, round and round (#447). The world held dry.
         /// </summary>
         [Test]
-        [Category("Bots")]
+        [Category("Walks")]
         public void AnEasyBotClimbsALadderFromMostStarts()
         {
             Surfaces surfaces = TestData.Surfaces(_layout);

@@ -7,7 +7,7 @@ CONFIG ?= Release
 GODOT_REPO ?= ../sinking_ship
 HERE := $(shell cygpath -m "$(CURDIR)" 2>/dev/null || echo "$(CURDIR)")
 
-.PHONY: match test test-quick test-long test-slow format format-check check verify import export-data export-fixtures goldens
+.PHONY: match test test-quick test-long test-bots test-walks test-slow format format-check check verify import export-data export-fixtures goldens
 
 # One match, headless, as the Godot game's `make match` transcript, every seat a bot of the
 # match's tier. SEED=, SHIP=, SEATS=, SCENARIO=, HIT=, FAST=1, GOAL=, BONUSES=0, SECONDS=, STOP=, TRACE=.
@@ -17,13 +17,20 @@ match:
 test:
 	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) $(if $(FILTER),--filter "$(FILTER)")
 
-# The suite in the three parts CI runs side by side: the tests of no category, those that play
-# a match or walk a whole ship (Long), and the Titanic's bakes (Slow, whatever else a test is).
+# The suite in the five parts CI runs side by side: the tests of no category, those that play
+# a match or walk a whole ship (Long), the bots' own (Bots), their walks over the Titanic and
+# her sisters (Walks), and the Titanic's bakes (Slow, whatever else a test is).
 test-quick:
-	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory!=Slow&TestCategory!=Long"
+	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory!=Slow&TestCategory!=Long&TestCategory!=Bots&TestCategory!=Walks"
 
 test-long:
-	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory=Long&TestCategory!=Slow"
+	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory=Long&TestCategory!=Slow&TestCategory!=Bots&TestCategory!=Walks"
+
+test-bots:
+	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory=Bots&TestCategory!=Slow&TestCategory!=Walks"
+
+test-walks:
+	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory=Walks&TestCategory!=Slow"
 
 test-slow:
 	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory=Slow"
