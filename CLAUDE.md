@@ -93,8 +93,8 @@ funnel, a collapsed deck, the first water running over a floor, and the pieces o
 that has parted (she is drawn whole, as her first piece lies).
 `Assets/Tests/EditMode` plays the golden match under the editor's Mono
 (`make test-unity`) and holds it to the golden .NET is held to on Windows and on Linux,
-and works the table of the sim's maths again, to the bit. It
-also holds what is drawn to her data's box, and the axes to their handedness.
+and works the table of the sim's maths and reads every number of `Data/` again, to the
+bit. It also holds what is drawn to her data's box, and the axes to their handedness.
 `docs/porting.md` is the rulebook for the port; read it before porting a file. The
 bootstrap list at the end is done. Do not describe a command in this file before it runs.
 
@@ -121,7 +121,7 @@ make check                               # the engine-free rule over Packages/co
 make format                              # dotnet format over the sim and its tests; format-check only verifies
 make import UNITY="/path/to/Unity"       # import this checkout in batch mode and compile every assembly; ends on "import: PASS"
 make scene UNITY="/path/to/Unity"        # rewrite Assets/Scenes/Match.unity, its paints and its sky from Assets/Game/Editor/SceneAuthoring.cs; ends on "scene: PASS"
-make test-unity UNITY="/path/to/Unity"   # the edit-mode tests under the editor's Mono: the golden match and the maths table against the goldens of every platform; ends on "test-unity: PASS"
+make test-unity UNITY="/path/to/Unity"   # the edit-mode tests under the editor's Mono: the golden match, the maths table and the data's numbers against the goldens of every platform; ends on "test-unity: PASS"
 make build UNITY="/path/to/Unity"        # a Windows player in Build/Windows (Mono), Data copied into its StreamingAssets; ends on "build: PASS"
 make capture                             # that player shoots itself into captures/ at a few moments of a match, with captures.txt (SEED=, SHIP=, LATE=seconds, FAST=1); ends on "capture: PASS"
 make export-data GODOT="/path/to/godot"  # rewrite Data/ from the Godot game's data/**/*.tres (GODOT_REPO=../sinking_ship); ends on "export: PASS"
@@ -143,7 +143,8 @@ room, or add a job. Nothing merges until all nine are green on the PR head
 (`gh pr checks N --watch`). A match's
 digests are recorded once for every platform and runtime (`sim/Core.Tests/Golden/NAME.txt`,
 `[Category("Golden")]`): Windows, Linux and the editor's Mono are held to the same file. A
-change that moves them re-records them with `make goldens`, and CI must then pass on what
+change that moves them re-records them with `make goldens` (a change to `Data/` moves
+`data_numbers.txt`, every number of the data as it is read), and CI must then pass on what
 this machine wrote. A golden test whose text is not the golden fails and prints the text it
 worked out, which the run's log carries: when CI fails on a golden that passes here, two
 platforms have parted — a determinism bug to find (`make goldens RUN=<that run>` writes

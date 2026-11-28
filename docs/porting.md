@@ -219,25 +219,59 @@ by a unit in the last place being enough. What keeps the answer one:
   that reaches a snapshot.
 - **A double cast to a whole number must be in its range**: out of it, the answer is the
   processor's and the runtime's.
-- **No fused multiply-add.** `a * b + c` is a product rounded and a sum rounded. .NET's
-  JIT and Mono's compile it so on x86-64 (a test in `ExactMathTests` and one in
-  `MonoMatchTests` would fail otherwise), and `make check` refuses
-  `Math.FusedMultiplyAdd` and the vector types. **Not shown:** an IL2CPP player, whose
-  C++ the platform's compiler may contract where the processor has the instruction, as
-  every ARM64 one has (a Unity engineer's word on its forum is that IL2CPP promises no
-  determinism between architectures); nor .NET or Mono on ARM64. Before a replay or an online match crosses
-  to an IL2CPP build or to Apple silicon, run `MonoMatchTests`' three tests there (the
-  table, the product, the golden match): they are written to fail loudly.
-- **Numbers are read and written in whole-number arithmetic or by their bits**: the data's
-  JSON by `double.Parse` under the invariant culture, which .NET rounds correctly and
-  Mono rounded the same for every number of the default match (its `DataHash`, a double
-  its bits, is .NET's; the hash is in every replay, so a runtime that read a number
-  otherwise is refused, not played wrong); a transcript by `SimText.Fixed`. `SimText.Num`
-  is the runtime's own text of a double (`"R"`), which runtimes have not always written
-  alike (.NET's changed at Core 3.0): it tells a scenario's clock and `FloodWatch`'s findings, and must not reach
-  anything hashed.
+- **A 32-bit float is made in doubles.** `SimMath.RoundToSingle` casts nothing to `float`:
+  it divides by the float's last place (a power of two, so exactly), rounds a half to the
+  even whole number with `Floor`, and multiplies back, so a runtime that keeps a `float`
+  wider than 32 bits as it works (Mono has) has nothing to keep wide. The sim holds no
+  `float` anywhere. Held to `(double)(float)x` to the bit over 200,000 numbers under .NET,
+  and to the table under Mono.
+- **No fused multiply-add.** `a * b + c` is a product rounded and a sum rounded; a compiler
+  that fuses the two gives another last bit, and `ExactMath`'s polynomials are all of that
+  shape. `make check` refuses `Math.FusedMultiplyAdd` and the vector types.
+  - *Shown:* .NET 10's JIT on x86-64, Windows and Linux, and the editor's Mono on x86-64
+    Windows, on processors that have the instruction: `AProductIsRoundedBeforeItIsAddedTo`
+    (`ExactMathTests`, `MonoMatchTests`) answers 2^-54 where the two are fused, and the
+    maths table and the goldens would part.
+  - *Read, not run:* .NET's JIT fuses only where `Math.FusedMultiplyAdd` is called, on
+    x86-64 and on ARM64 alike — its team closed the request to recognise the pattern
+    (dotnet/runtime#10137: "isn't necessarily an equivalent transformation") and folds
+    `a * b + c` on ARM64 for whole numbers only (dotnet/runtime#61037). So .NET on Apple
+    silicon is expected to agree, and has not been run.
+  - *Read, not run:* an IL2CPP player is C++ handed to the platform's compiler. Clang's
+    default is `-ffp-contract=on`, a product and a sum of one expression fused wherever
+    the target has the instruction — every ARM64 has it, Apple silicon with it; x86-64
+    without `-mfma` has not, and MSVC fuses only under `/fp:contract` or `/fp:fast`.
+    Whether IL2CPP's C++ puts the two in one expression, and what flags Unity hands
+    clang, was not looked at. Unity promises no floating-point determinism between
+    architectures under IL2CPP, and its tracker holds "(Apple Silicon) Floating point
+    inconsistencies between mono and il2cpp". Take an IL2CPP build on ARM64 to part from
+    the goldens until it is seen not to.
+  - *Not looked at:* Mono's JIT on ARM64 (the editor on a Mac).
+  - Before a replay or an online match crosses to an IL2CPP build or to Apple silicon, run
+    `MonoMatchTests` there (the table, the product, the data's numbers, the golden match):
+    they are written to fail loudly. If a compiler fuses, the cure is its flag
+    (`-ffp-contract=off`), not a change to the sim.
+- **Numbers are read by `double.Parse` under the invariant culture** (`Json`), never the
+  machine's culture. .NET rounds a decimal to the nearest double since Core 3.0; older
+  readers did not always. *Shown:* every number written in `Data/` reads to the same bits
+  under .NET on Windows and on Linux and under the editor's Mono
+  (`Golden/data_numbers.txt`: `DataNumbersTests`, `MonoMatchTests`), and a match's
+  `DataHash` — each number its bits — is in every replay, so a runtime that read a
+  number otherwise is refused, not played wrong.
+- **Numbers are written in whole-number arithmetic or by their bits**: a transcript by
+  `SimText.Fixed` (the number's exact digits through `BigInteger`), a digest by quanta as
+  whole numbers, a hash by bits, all under the invariant culture. `SimText.Num` alone is
+  the runtime's own text of a double (`"R"`), which runtimes have not always written alike
+  (.NET's changed at Core 3.0): it tells a scenario's clock in a transcript's first lines
+  and `FloodWatch`'s findings, and must not reach anything hashed. The golden transcript
+  under Mono shows it the same for the default clock; not for every double.
 - **A sort's comparison is a total order** (Order and determinism), so no runtime's way
-  with ties shows.
+  with ties shows: `List.Sort` is not stable, and .NET's and Mono's need not leave ties
+  alike. *Read:* each of the sim's sorts — whole numbers, doubles, names by their
+  characters' numbers, or a comparison that ends on a seat, an index or a second
+  coordinate — orders any two things that differ. *Shown* only as far as the goldens go.
+- **A `Dictionary` or a `HashSet` is never walked for an order that matters** (Order and
+  determinism): a string's hash differs from one run to the next under .NET.
 
 When two platforms part all the same — a golden passes here and fails on CI — it is a
 bug, never a second golden: `make goldens RUN=<that run>` writes the text CI worked out,
