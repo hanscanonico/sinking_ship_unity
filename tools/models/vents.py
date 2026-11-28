@@ -70,7 +70,7 @@ def cowl_skin(inset, flip):
 def cowl_vent(at):
     owner = part("cowl_vent", at)
     outside, outer = cowl_skin(0.0, False)
-    inside, inner = cowl_skin(0.012, True)
+    inside, inner = cowl_skin(0.012, False)
     # The mouth's lip: a rolled edge joining outside to inside.
     centre, tangent = ring_frame(math.pi * 0.5)
     lip = tube([centre + RADIUS * FLARE * (math.cos(a) * Vector((1.0, 0.0, 0.0)) + math.sin(a) * tangent.cross(Vector((1.0, 0.0, 0.0))).normalized())
@@ -78,7 +78,7 @@ def cowl_vent(at):
     # The flanged foot on the deck.
     flange = cylinder(RADIUS + 0.06, 0.025, SIDES, "Z", 0.006)
     mesh(owner, "White", join(outside, lip, flange), 50.0)
-    mesh(owner, "Iron", inside, 50.0)
+    mesh(owner, "Iron", inside, 50.0, inward=True)
     return owner
 
 

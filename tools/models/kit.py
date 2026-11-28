@@ -72,11 +72,14 @@ def part(name, at=(0.0, 0.0, 0.0)):
     return made
 
 
-def mesh(owner, finish_name, bm, sharp_deg=35.0, uv=True):
+def mesh(owner, finish_name, bm, sharp_deg=35.0, uv=True, inward=False):
     """A bmesh as the mesh of a part in a finish: smooth but across edges sharper than sharp_deg, laid
-    out in metres (uv=False keeps the layout its pieces were given, a wood's grain)."""
+    out in metres (uv=False keeps the layout its pieces were given, a wood's grain). Its faces are
+    turned to face out of it, or into it when inward: the inside of a pipe or a cowl, seen from within."""
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.00002)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if inward:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
     limit = math.radians(sharp_deg)
     for face in bm.faces:
         face.smooth = True
