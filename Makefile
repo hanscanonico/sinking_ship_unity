@@ -14,26 +14,29 @@ HERE := $(shell cygpath -m "$(CURDIR)" 2>/dev/null || echo "$(CURDIR)")
 match:
 	@"$(DOTNET)" run --project sim/Match -c $(CONFIG) -v q -- --data=Data --fixtures=sim/Core.Tests/Fixtures 		$(if $(SEED),--seed=$(SEED)) $(if $(SHIP),--ship=$(SHIP)) $(if $(SEATS),--seats=$(SEATS)) 		$(if $(SCENARIO),--scenario=$(SCENARIO)) $(if $(HIT),--hit=$(HIT)) $(if $(FAST),--fast) 		$(if $(GOAL),--goal=$(GOAL)) $(if $(BONUSES),--bonuses=$(BONUSES)) 		$(if $(SECONDS),--seconds=$(SECONDS)) $(if $(STOP),--stop=$(STOP)) $(if $(TRACE),--trace=$(TRACE))
 
+# TIMES=1 prints every test with the time it took, as CI does: what to split a job by.
+LOGGER := $(if $(TIMES),--logger "console;verbosity=normal")
+
 test:
-	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) $(if $(FILTER),--filter "$(FILTER)")
+	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) $(if $(FILTER),--filter "$(FILTER)") $(LOGGER)
 
 # The suite in the five parts CI runs side by side: the tests of no category, those that play
 # a match or walk a whole ship (Long), the bots' own (Bots), their walks over the Titanic and
 # her sisters (Walks), and the Titanic's bakes (Slow, whatever else a test is).
 test-quick:
-	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory!=Slow&TestCategory!=Long&TestCategory!=Bots&TestCategory!=Walks"
+	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory!=Slow&TestCategory!=Long&TestCategory!=Bots&TestCategory!=Walks" $(LOGGER)
 
 test-long:
-	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory=Long&TestCategory!=Slow&TestCategory!=Bots&TestCategory!=Walks"
+	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory=Long&TestCategory!=Slow&TestCategory!=Bots&TestCategory!=Walks" $(LOGGER)
 
 test-bots:
-	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory=Bots&TestCategory!=Slow&TestCategory!=Walks"
+	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory=Bots&TestCategory!=Slow&TestCategory!=Walks" $(LOGGER)
 
 test-walks:
-	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory=Walks&TestCategory!=Slow"
+	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory=Walks&TestCategory!=Slow" $(LOGGER)
 
 test-slow:
-	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory=Slow"
+	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory=Slow" $(LOGGER)
 
 # The goldens (R6), sim/Core.Tests/Golden/NAME.<os>-<arch>.txt: a golden test prints the text
 # it worked out whenever its platform has none or it is not the golden's (Goldens.Check), and
