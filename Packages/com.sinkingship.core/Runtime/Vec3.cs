@@ -89,6 +89,45 @@ namespace SinkingShip.Core
         /// <summary>This vector at another x.</summary>
         public Vec3 WithX(double x) => new Vec3(x, Y, Z);
 
+        public static readonly Vec3 Inf =
+            new Vec3(double.PositiveInfinity, double.PositiveInfinity, double.PositiveInfinity);
+
+        /// <summary>Godot's BACK: +z.</summary>
+        public static readonly Vec3 Back = new Vec3(0.0, 0.0, 1.0);
+
+        public Vec3 Cross(Vec3 with) =>
+            new Vec3((Y * with.Z) - (Z * with.Y), (Z * with.X) - (X * with.Z), (X * with.Y) - (Y * with.X));
+
+        public double LengthSquared() => (X * X) + (Y * Y) + (Z * Z);
+
+        public double Length() => SimMath.Sqrt(LengthSquared());
+
+        public double DistanceTo(Vec3 to) => (to - this).Length();
+
+        /// <summary>Godot's normalized: this vector at length one, none where it has none.</summary>
+        public Vec3 Normalized()
+        {
+            double lengthSq = LengthSquared();
+            if (lengthSq == 0.0)
+            {
+                return Zero;
+            }
+
+            double length = SimMath.Sqrt(lengthSq);
+            return new Vec3(X / length, Y / length, Z / length);
+        }
+
+        /// <summary>Godot's angle_to: the angle to another vector, in radians.</summary>
+        public double AngleTo(Vec3 to) => SimMath.Atan2(Cross(to).Length(), Dot(to));
+
+        /// <summary>Each component held between two vectors' own.</summary>
+        public Vec3 Clamp(Vec3 min, Vec3 max) =>
+            new Vec3(SimMath.Clamp(X, min.X, max.X), SimMath.Clamp(Y, min.Y, max.Y), SimMath.Clamp(Z, min.Z, max.Z));
+
+        /// <summary>This vector with one component another, by its axis.</summary>
+        public Vec3 With(int axis, double value) =>
+            axis == 0 ? new Vec3(value, Y, Z) : (axis == 1 ? new Vec3(X, value, Z) : new Vec3(X, Y, value));
+
         public bool Equals(Vec3 other) => X == other.X && Y == other.Y && Z == other.Z;
 
         public override bool Equals(object? obj) => obj is Vec3 other && Equals(other);

@@ -17,6 +17,9 @@ namespace SinkingShip.Core
         /// <summary>Its greatest corner: its position plus its size.</summary>
         public Vec3 End => Position + Size;
 
+        /// <summary>Its middle: its position plus half its size.</summary>
+        public Vec3 GetCenter() => Position + (Size * 0.5);
+
         public static bool operator ==(Aabb a, Aabb b) => a.Equals(b);
 
         public static bool operator !=(Aabb a, Aabb b) => !a.Equals(b);

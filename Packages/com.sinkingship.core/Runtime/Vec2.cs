@@ -52,6 +52,59 @@ namespace SinkingShip.Core
             return this;
         }
 
+        /// <summary>Godot's UP, DOWN, LEFT and RIGHT: y grows downward in its 2D.</summary>
+        public static readonly Vec2 Up = new Vec2(0.0, -1.0);
+        public static readonly Vec2 Down = new Vec2(0.0, 1.0);
+        public static readonly Vec2 Left = new Vec2(-1.0, 0.0);
+        public static readonly Vec2 Right = new Vec2(1.0, 0.0);
+        public static readonly Vec2 One = new Vec2(1.0, 1.0);
+        public static readonly Vec2 Inf = new Vec2(double.PositiveInfinity, double.PositiveInfinity);
+
+        /// <summary>A component by its axis, 0 for x and 1 for y.</summary>
+        public double this[int axis] => axis == 0 ? X : Y;
+
+        public double Dot(Vec2 other) => (X * other.X) + (Y * other.Y);
+
+        public double DistanceTo(Vec2 to) => SimMath.Sqrt(((X - to.X) * (X - to.X)) + ((Y - to.Y) * (Y - to.Y)));
+
+        /// <summary>Godot's normalized: this vector at length one, itself where it has none.</summary>
+        public Vec2 Normalized()
+        {
+            double l = (X * X) + (Y * Y);
+            if (l != 0.0)
+            {
+                l = SimMath.Sqrt(l);
+                return new Vec2(X / l, Y / l);
+            }
+
+            return this;
+        }
+
+        /// <summary>Godot's orthogonal: (y, -x).</summary>
+        public Vec2 Orthogonal() => new Vec2(Y, -X);
+
+        /// <summary>Each component held between two vectors' own.</summary>
+        public Vec2 Clamp(Vec2 min, Vec2 max) => new Vec2(SimMath.Clamp(X, min.X, max.X), SimMath.Clamp(Y, min.Y, max.Y));
+
+        /// <summary>Godot's lerp: each component from + (to - from) * weight.</summary>
+        public Vec2 Lerp(Vec2 to, double weight) => new Vec2(SimMath.Lerp(X, to.X, weight), SimMath.Lerp(Y, to.Y, weight));
+
+        public bool IsEqualApprox(Vec2 other) => SimMath.IsEqualApprox(X, other.X) && SimMath.IsEqualApprox(Y, other.Y);
+
+        /// <summary>This vector with one component another, by its axis.</summary>
+        public Vec2 With(int axis, double value) => axis == 0 ? new Vec2(value, Y) : new Vec2(X, value);
+
+        /// <summary>Godot's order of two vectors: by x, then by y.</summary>
+        public static int Compare(Vec2 a, Vec2 b)
+        {
+            if (a.X == b.X)
+            {
+                return a.Y < b.Y ? -1 : (a.Y > b.Y ? 1 : 0);
+            }
+
+            return a.X < b.X ? -1 : 1;
+        }
+
         public bool Equals(Vec2 other) => X == other.X && Y == other.Y;
 
         public override bool Equals(object? obj) => obj is Vec2 other && Equals(other);
