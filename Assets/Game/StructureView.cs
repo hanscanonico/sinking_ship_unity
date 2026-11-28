@@ -214,6 +214,7 @@ namespace SinkingShip.Game
                             (float)blocker.Radius,
                             top - band,
                             FunnelSides);
+                        FunnelDressing.Dress(mesh, blocker, foot, top);
                     });
                 }
 
