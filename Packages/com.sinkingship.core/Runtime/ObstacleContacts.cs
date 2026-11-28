@@ -25,19 +25,63 @@ namespace SinkingShip.Core
             double crawlReach,
             bool there)
         {
-            Surfaces s = surfaces;
+            List<Surfaces.Contact> contactsFound = new List<Surfaces.Contact>();
+            Gather(surfaces, shipPoint, radius, bodyHeight, step, exceptProp, crawlHeight, crawlReach, there, contactsFound);
+            return PlaneShapes.DeepestPerDirection(contactsFound);
+        }
+
+        /// <summary>
+        /// Whether anything holds the body back at all: Contacts(...).Count != 0, to the
+        /// last case, with nothing made and asked no further than the first that must.
+        /// </summary>
+        public static bool Any(
+            Surfaces surfaces,
+            Vec3 shipPoint,
+            double radius,
+            double bodyHeight,
+            double step,
+            int exceptProp,
+            double crawlHeight,
+            double crawlReach,
+            bool there)
+        {
+            return Gather(surfaces, shipPoint, radius, bodyHeight, step, exceptProp, crawlHeight, crawlReach, there, null);
+        }
+
+        /// <summary>
+        /// Contacts' working: what holds the body back, into contactsFound before it is taken
+        /// one per direction. With none to fill (Any), whether anything does: true at the first
+        /// contact no seam can take out — any but one with the corner of a flat piece —, and of
+        /// those with corners, true once every flat that holds the body is found and one of
+        /// them is no seam (Unseam takes out only those).
+        /// </summary>
+        private static bool Gather(
+            Surfaces s,
+            Vec3 shipPoint,
+            double radius,
+            double bodyHeight,
+            double step,
+            int exceptProp,
+            double crawlHeight,
+            double crawlReach,
+            bool there,
+            List<Surfaces.Contact>? contactsFound)
+        {
+            bool any = contactsFound == null;
             List<double> tops = s.Tops;
             List<double> bottoms = s.Bottoms;
             int firstTop = s.FirstTop;
             int firstRamp = s.FirstRamp;
-            List<Surfaces.Contact> contactsFound = new List<Surfaces.Contact>();
 
             // Every flat piece that holds the body — a box blocker, a deck — and the contacts with
             // their corners, each with its corner and its piece, for Unseam.
-            List<Rect2> flats = new List<Rect2>();
-            List<Surfaces.Contact> cornered = new List<Surfaces.Contact>();
-            List<Vec2> corneredAt = new List<Vec2>();
-            List<int> corneredOf = new List<int>();
+            List<Rect2> flats = s.AnyFlats;
+            flats.Clear();
+            List<Surfaces.Contact>? cornered = null;
+            List<Vec2> corneredAt = s.AnyCorners;
+            corneredAt.Clear();
+            List<int> corneredOf = s.AnyCornersOf;
+            corneredOf.Clear();
             Vec2 point = new Vec2(shipPoint.X, shipPoint.Z);
             double feet = shipPoint.Y;
 
@@ -87,20 +131,33 @@ namespace SinkingShip.Core
                         flats.Add(blocker.Area);
                         if (nearest.X != point.X && nearest.Y != point.Y)
                         {
-                            cornered.Add(contact);
+                            if (!any)
+                            {
+                                cornered ??= new List<Surfaces.Contact>();
+                                cornered.Add(contact);
+                            }
+
                             corneredAt.Add(nearest);
                             corneredOf.Add(flats.Count - 1);
+                        }
+                        else if (any)
+                        {
+                            return true;
                         }
                     }
                 }
                 else
                 {
                     contact = PlaneShapes.CircleContact(blocker.Centre, blocker.Radius, point, radius);
+                    if (contact != null && any)
+                    {
+                        return true;
+                    }
                 }
 
                 if (contact != null)
                 {
-                    contactsFound.Add(contact);
+                    contactsFound?.Add(contact);
                 }
             }
 
@@ -152,27 +209,51 @@ namespace SinkingShip.Core
                     : PlaneShapes.RectContact(area, point, radius);
                 if (contact != null)
                 {
-                    contactsFound.Add(contact);
+                    contactsFound?.Add(contact);
+                    bool seam = false;
                     if (surface < firstRamp)
                     {
                         flats.Add(area);
                         if (closest.X != point.X && closest.Y != point.Y)
                         {
-                            cornered.Add(contact);
+                            seam = true;
+                            if (!any)
+                            {
+                                cornered ??= new List<Surfaces.Contact>();
+                                cornered.Add(contact);
+                            }
+
                             corneredAt.Add(closest);
                             corneredOf.Add(flats.Count - 1);
                         }
                     }
+
+                    if (any && !seam)
+                    {
+                        return true;
+                    }
                 }
             }
 
-            if (cornered.Count != 0)
+            if (corneredAt.Count != 0)
             {
-                Unseam(contactsFound, flats, cornered, corneredAt, corneredOf, point);
+                if (contactsFound == null)
+                {
+                    if (Stays(flats, corneredAt, corneredOf, point))
+                    {
+                        return true;
+                    }
+                }
+                else
+                {
+                    Unseam(contactsFound, flats, cornered!, corneredAt, corneredOf, point);
+                }
             }
 
             PropStands stands = s.Stands;
-            foreach (int prop in stands.Near(point.X, point.Y, radius, exceptProp))
+            List<int> props = s.AnyProps;
+            stands.NearInto(props, point.X, point.Y, radius, exceptProp);
+            foreach (int prop in props)
             {
                 Vec3 underIt = stands.Feet[prop];
                 if (!(reachUp < underIt.Y + stands.Heights[prop] && head > underIt.Y))
@@ -184,14 +265,51 @@ namespace SinkingShip.Core
                 Surfaces.Contact? contact = PlaneShapes.CircleContact(centre, stands.Radii[prop], point, radius);
                 if (contact != null)
                 {
+                    if (contactsFound == null)
+                    {
+                        return true;
+                    }
+
                     contact.Prop = prop;
                     contactsFound.Add(contact);
                 }
             }
 
+            if (contactsFound == null)
+            {
+                return s.Doors.Holds(point, reachUp, head, radius) || s.Fallen.Holds(point, reachUp, head, radius);
+            }
+
             contactsFound.AddRange(s.Doors.Contacts(point, reachUp, head, radius));
             contactsFound.AddRange(s.Fallen.Contacts(point, reachUp, head, radius));
-            return PlaneShapes.DeepestPerDirection(contactsFound);
+            return contactsFound.Count != 0;
+        }
+
+        /// <summary>
+        /// Whether Unseam would leave any of the cornered: one whose corner no other of the
+        /// flats carries a face of on toward the body.
+        /// </summary>
+        private static bool Stays(List<Rect2> flats, List<Vec2> at, List<int> of, Vec2 point)
+        {
+            for (int index = 0; index < at.Count; index++)
+            {
+                bool seam = false;
+                for (int other = 0; other < flats.Count; other++)
+                {
+                    if (other != of[index] && PlaneShapes.CarriesOn(flats[other], at[index], point))
+                    {
+                        seam = true;
+                        break;
+                    }
+                }
+
+                if (!seam)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>

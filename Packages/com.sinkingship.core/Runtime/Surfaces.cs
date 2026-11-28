@@ -149,6 +149,17 @@ namespace SinkingShip.Core
         private List<int> _honouredByMatch = new List<int>();
 
         /// <summary>
+        /// Lists the questions a bot asks at every step it probes work in, made once and emptied
+        /// as each is asked, so asking makes nothing: the crates over a point (Under), and what
+        /// ObstacleContacts.Any gathers. No question asked while one of these is read uses it.
+        /// </summary>
+        private readonly List<int> _underProps = new List<int>();
+        internal readonly List<int> AnyProps = new List<int>();
+        internal readonly List<Rect2> AnyFlats = new List<Rect2>();
+        internal readonly List<Vec2> AnyCorners = new List<Vec2>();
+        internal readonly List<int> AnyCornersOf = new List<int>();
+
+        /// <summary>
         /// Per surface, its area, and how low its sides reach and how high it stands — what
         /// holds a body back and hides what is behind it: a blocker from its bottom to its top,
         /// a ramp from its base to its high end, a deck at its height — a deck over a lower one
@@ -515,7 +526,8 @@ namespace SinkingShip.Core
                 }
             }
 
-            foreach (int prop in Stands.Near(x, z, 0.0, exceptProp))
+            Stands.NearInto(_underProps, x, z, 0.0, exceptProp);
+            foreach (int prop in _underProps)
             {
                 if (Stands.Lids[prop] == 0 || !Stands.Covers(prop, x, z))
                 {
@@ -692,6 +704,33 @@ namespace SinkingShip.Core
         {
             return Core.ObstacleContacts.Contacts(
                 this, shipPoint, radius, bodyHeight, step, exceptProp, crawlHeight, crawlReach, there);
+        }
+
+        /// <summary>
+        /// Whether anything holds that body back at all: ObstacleContacts(...).Count != 0, to
+        /// the last case, asked with nothing made — what a bot probing the floor asks.
+        /// </summary>
+        public bool AnyObstacle(
+            Vec3 shipPoint,
+            double radius,
+            double bodyHeight,
+            double step,
+            int exceptProp = None,
+            double crawlHeight = double.PositiveInfinity,
+            double crawlReach = -1.0,
+            bool there = false)
+        {
+            return Core.ObstacleContacts.Any(
+                this, shipPoint, radius, bodyHeight, step, exceptProp, crawlHeight, crawlReach, there);
+        }
+
+        /// <summary>
+        /// Whether any railing holds back a circle of a radius standing on a surface at a
+        /// point: RailContacts(...).Count != 0 with no cameFrom, asked with nothing made.
+        /// </summary>
+        public bool AnyRail(Vec3 shipPoint, double radius, int surface, double step, double railingHeight)
+        {
+            return Core.RailContacts.AnyStanding(this, surface, shipPoint, radius, step, railingHeight);
         }
 
         /// <summary>
@@ -1405,7 +1444,7 @@ namespace SinkingShip.Core
                 return null;
             }
 
-            if (ObstacleContacts(at, rules.BodyRadius, rules.BodyHeight, step).Count != 0)
+            if (AnyObstacle(at, rules.BodyRadius, rules.BodyHeight, step))
             {
                 return null;
             }

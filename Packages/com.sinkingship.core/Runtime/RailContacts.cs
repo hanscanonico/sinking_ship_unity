@@ -31,6 +31,28 @@ namespace SinkingShip.Core
             double railingHeight,
             List<Surfaces.Contact> contacts)
         {
+            Stand(s, surface, shipPoint, radius, step, railingHeight, contacts);
+        }
+
+        /// <summary>
+        /// Whether any railing holds back that circle standing there: what Standing finds is not
+        /// none, asked no further than the first.
+        /// </summary>
+        public static bool AnyStanding(Surfaces s, int surface, Vec3 shipPoint, double radius, double step, double railingHeight)
+        {
+            return Stand(s, surface, shipPoint, radius, step, railingHeight, null);
+        }
+
+        /// <summary>Standing's working, into contacts; with none to fill, whether one holds it.</summary>
+        private static bool Stand(
+            Surfaces s,
+            int surface,
+            Vec3 shipPoint,
+            double radius,
+            double step,
+            double railingHeight,
+            List<Surfaces.Contact>? contacts)
+        {
             Vec2 point = new Vec2(shipPoint.X, shipPoint.Z);
             if (s.IsRamp(surface))
             {
@@ -54,16 +76,21 @@ namespace SinkingShip.Core
                     Surfaces.Contact? contact = s.RailContact(index, point, radius, side < 0.0);
                     if (contact != null)
                     {
+                        if (contacts == null)
+                        {
+                            return true;
+                        }
+
                         contacts.Add(contact);
                     }
                 }
 
-                return;
+                return false;
             }
 
             if (surface < 0 || surface >= s.PlatformCount())
             {
-                return;
+                return false;
             }
 
             foreach (int index in s.PlatformRails[surface])
@@ -76,9 +103,16 @@ namespace SinkingShip.Core
                 Surfaces.Contact? contact = s.RailContact(index, point, radius);
                 if (contact != null)
                 {
+                    if (contacts == null)
+                    {
+                        return true;
+                    }
+
                     contacts.Add(contact);
                 }
             }
+
+            return false;
         }
 
         /// <summary>

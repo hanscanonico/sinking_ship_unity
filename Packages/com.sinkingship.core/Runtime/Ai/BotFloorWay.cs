@@ -131,6 +131,20 @@ namespace SinkingShip.Core.Ai
         /// <summary>How many squares its last search settled.</summary>
         private int _settled = 0;
 
+        /// <summary>
+        /// What a search keeps per square (Find), kept from search to search and grown to the
+        /// most squares one has needed, so a search makes none of it: a square holds what this
+        /// search put there only while its mark is the search's own (Fresh), and is read as
+        /// unasked, unreached and unsettled till then. The squares still open, likewise.
+        /// </summary>
+        private int[] _marks = System.Array.Empty<int>();
+        private byte[] _stands = System.Array.Empty<byte>();
+        private double[] _cost = System.Array.Empty<double>();
+        private int[] _came = System.Array.Empty<int>();
+        private byte[] _done = System.Array.Empty<byte>();
+        private int _search = 0;
+        private readonly WalkGraph.OpenSet _open = new WalkGraph.OpenSet();
+
         public BotFloorWay(WalkGraph walkGraph, BrawlRules rules, int thinkPeriod)
         {
             _walkGraph = walkGraph;
@@ -556,16 +570,13 @@ namespace SinkingShip.Core.Ai
             }
 
             Vec3 feet = new Vec3(point.X, _surfaces.HeightAt(surface, point), point.Z);
-            List<Surfaces.Contact> contacts = _surfaces.ObstacleContacts(
-                feet, radius, _rules.BodyHeight, _rules.StepHeight, Core.Surfaces.None, _rules.CrawlHeight);
-            if (contacts.Count != 0)
+            if (_surfaces.AnyObstacle(
+                feet, radius, _rules.BodyHeight, _rules.StepHeight, Core.Surfaces.None, _rules.CrawlHeight))
             {
                 return false;
             }
 
-            List<Surfaces.Contact> railed = _surfaces.RailContacts(
-                feet, radius, surface, _rules.StepHeight, _rules.RailingHeight);
-            return railed.Count == 0;
+            return !_surfaces.AnyRail(feet, radius, surface, _rules.StepHeight, _rules.RailingHeight);
         }
 
         /// <summary>
@@ -598,20 +609,17 @@ namespace SinkingShip.Core.Ai
             int first = CellOf(start, origin, width, side);
 
             // Per square: 0 not yet asked, 1 a body stands there, 2 it does not; the cost to it, the
-            // square it was reached from, and whether it is settled.
-            byte[] stands = new byte[cells];
+            // square it was reached from, and whether it is settled (Fresh).
+            Begin(cells);
+            byte[] stands = _stands;
+            double[] cost = _cost;
+            int[] came = _came;
+            byte[] done = _done;
+            Fresh(first);
             stands[first] = 1;
-            double[] cost = new double[cells];
-            int[] came = new int[cells];
-            for (int index = 0; index < cells; index++)
-            {
-                cost[index] = double.PositiveInfinity;
-                came[index] = -1;
-            }
-
             cost[first] = 0.0;
-            byte[] done = new byte[cells];
-            WalkGraph.OpenSet open = new WalkGraph.OpenSet();
+            WalkGraph.OpenSet open = _open;
+            open.Clear();
             open.Push(Apart(start, goal), first);
             int settled = 0;
             int reached = -1;
@@ -654,7 +662,8 @@ namespace SinkingShip.Core.Ai
                         }
 
                         int next = (nz * width) + nx;
-                        if (done[next] == 1 || !Square(next, origin, width, side, from.Y, stands, keep))
+                        Fresh(next);
+                        if (done[next] == 1 || !Square(next, origin, width, side, from.Y, keep))
                         {
                             continue;
                         }
@@ -662,8 +671,8 @@ namespace SinkingShip.Core.Ai
                         // Never across a corner: both squares it passes between stand too.
                         if (dx != 0
                             && dz != 0
-                            && !(Square((z * width) + nx, origin, width, side, from.Y, stands, keep)
-                                && Square((nz * width) + x, origin, width, side, from.Y, stands, keep)))
+                            && !(Square((z * width) + nx, origin, width, side, from.Y, keep)
+                                && Square((nz * width) + x, origin, width, side, from.Y, keep)))
                         {
                             continue;
                         }
@@ -712,8 +721,10 @@ namespace SinkingShip.Core.Ai
         /// so many squares wide, each side across, with its feet at a height
         /// (Stands): asked once, then read from stands.
         /// </summary>
-        private bool Square(int cell, Vec2 origin, int width, double side, double feet, byte[] stands, List<int> keep)
+        private bool Square(int cell, Vec2 origin, int width, double side, double feet, List<int> keep)
         {
+            Fresh(cell);
+            byte[] stands = _stands;
             if (stands[cell] == 0)
             {
                 Vec2 middle = Middle(cell, origin, width, side);
@@ -723,6 +734,47 @@ namespace SinkingShip.Core.Ai
             }
 
             return stands[cell] == 1;
+        }
+
+        /// <summary>
+        /// Starts a search over so many squares (Find): room for them all, and a mark of its
+        /// own that no square holds yet.
+        /// </summary>
+        private void Begin(int cells)
+        {
+            if (_marks.Length < cells)
+            {
+                _marks = new int[cells];
+                _stands = new byte[cells];
+                _cost = new double[cells];
+                _came = new int[cells];
+                _done = new byte[cells];
+                _search = 0;
+            }
+
+            if (_search == int.MaxValue)
+            {
+                System.Array.Clear(_marks, 0, _marks.Length);
+                _search = 0;
+            }
+
+            _search += 1;
+        }
+
+        /// <summary>
+        /// A square as this search first finds it, the first time it is asked of: not yet asked
+        /// whether a body stands there, unreached and unsettled.
+        /// </summary>
+        private void Fresh(int cell)
+        {
+            if (_marks[cell] != _search)
+            {
+                _marks[cell] = _search;
+                _stands[cell] = 0;
+                _cost[cell] = double.PositiveInfinity;
+                _came[cell] = -1;
+                _done[cell] = 0;
+            }
         }
 
         private static double Flat(Vec3 a, Vec3 b)

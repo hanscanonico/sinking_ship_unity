@@ -136,6 +136,22 @@ namespace SinkingShip.Core
         public List<Surfaces.Contact> Contacts(Vec2 point, double reachUp, double head, double radius)
         {
             List<Surfaces.Contact> found = new List<Surfaces.Contact>();
+            Reach(point, reachUp, head, radius, found);
+            return found;
+        }
+
+        /// <summary>Whether a leaf holds that circle back at all: Contacts(...).Count != 0, with nothing made.</summary>
+        public bool Holds(Vec2 point, double reachUp, double head, double radius)
+        {
+            return Reach(point, reachUp, head, radius, null);
+        }
+
+        /// <summary>
+        /// Contacts' working, into found; with none to fill, whether a leaf reaches the circle,
+        /// asked no further than the first that does.
+        /// </summary>
+        private bool Reach(Vec2 point, double reachUp, double head, double radius, List<Surfaces.Contact>? found)
+        {
             for (int door = 0; door < _names.Count; door++)
             {
                 if (_shut[door] <= 0.0 || reachUp >= _heads[door] || head <= _sills[door])
@@ -159,12 +175,17 @@ namespace SinkingShip.Core
                     continue;
                 }
 
+                if (found == null)
+                {
+                    return true;
+                }
+
                 double side = across >= 0.0 ? 1.0 : -1.0;
                 Vec2 normal = _axes[door] == 0 ? new Vec2(side, 0.0) : new Vec2(0.0, side);
                 found.Add(new Surfaces.Contact(normal, reach - SimMath.Abs(across)));
             }
 
-            return found;
+            return found != null && found.Count != 0;
         }
 
         /// <summary>The name of a door.</summary>

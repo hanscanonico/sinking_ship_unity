@@ -162,6 +162,22 @@ namespace SinkingShip.Core
         public List<Surfaces.Contact> Contacts(Vec2 point, double reachUp, double head, double radius)
         {
             List<Surfaces.Contact> found = new List<Surfaces.Contact>();
+            Reach(point, reachUp, head, radius, found);
+            return found;
+        }
+
+        /// <summary>Whether a funnel lying down holds that circle back at all: Contacts(...).Count != 0.</summary>
+        public bool Holds(Vec2 point, double reachUp, double head, double radius)
+        {
+            return Reach(point, reachUp, head, radius, null);
+        }
+
+        /// <summary>
+        /// Contacts' working, into found; with none to fill, whether one reaches the circle,
+        /// asked no further than the first that does.
+        /// </summary>
+        private bool Reach(Vec2 point, double reachUp, double head, double radius, List<Surfaces.Contact>? found)
+        {
             for (int index = 0; index < _down.Count; index++)
             {
                 FunnelFall fall = _down[index];
@@ -177,12 +193,17 @@ namespace SinkingShip.Core
                 Surfaces.Contact? contact = PlaneShapes.RectContact(strip, local, radius);
                 if (contact != null)
                 {
+                    if (found == null)
+                    {
+                        return true;
+                    }
+
                     contact.Normal = OutOf(fall, contact.Normal);
                     found.Add(contact);
                 }
             }
 
-            return found;
+            return found != null && found.Count != 0;
         }
 
         /// <summary>
