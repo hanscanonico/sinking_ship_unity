@@ -328,7 +328,8 @@ namespace SinkingShip.Game
                 if (gear != null)
                 {
                     Vec3 hub = new Vec3(gear.HubAt.X, gear.HubAt.Y, 0.0);
-                    Vec3 feet = new Vec3(hub.X - (6.0 * gear.Scale), hub.Y - 1.6, 4.5 * gear.Scale);
+                    double off = Math.Max(3.0, 1.6 * Math.Max(gear.Screw, 1.0));
+                    Vec3 feet = new Vec3(hub.X - off, hub.Y - 1.6, off);
                     placed.Add(new Shot("75_her_stern_gear", false, feet, Yaw(hub - feet), 0.0));
                 }
             }
