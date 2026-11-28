@@ -25,7 +25,14 @@ namespace SinkingShip.Game
         public const float Lumens = 900f;
         public const float EmergencyLumens = 80f;
         public const float Kelvin = 2900f;
-        public const float Range = 9f;
+        /// <summary>
+        /// How far a lamp lights, and how far from the eye a lamp is lit at all: HDRP lists the
+        /// lights of each tile of the screen, 64 at most, and a lamp whose reach takes in a
+        /// visible point is listed in its tile. On the Titanic a 9 m reach took in a hundred
+        /// lamps about any point and dropped the rest tile by tile; 6 m takes in some thirty, and
+        /// past it a bulb's inverse square has left a cabin almost nothing.
+        /// </summary>
+        public const float Range = 6f;
 
         /// <summary>How wide a lamp's globe is: the light's own width, and the sphere drawn for it.</summary>
         public const float Globe = 0.12f;
@@ -42,7 +49,7 @@ namespace SinkingShip.Game
         /// </summary>
         public const int Shadowed = 32;
         public const int ShadowPixels = 256;
-        public const float Reach = 40f;
+        public const float Reach = 24f;
 
         /// <summary>
         /// How far a lamp turns, in degrees, before its shadow is drawn again. Her rooms and
