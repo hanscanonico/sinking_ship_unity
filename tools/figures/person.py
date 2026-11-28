@@ -173,6 +173,7 @@ def dress(rig):
     made.head(tex, folder(), LocationService.get_user_data())
     made.cap(tex, rig)
     made.braces(tex, rig)
+    print("dress: far", made.far(rig))
     for image in list(bpy.data.images):
         if image.users == 0:
             bpy.data.images.remove(image)
@@ -182,4 +183,5 @@ def build():
     clear()
     rig = body()
     dress(rig)
+    print("moves:", " ".join(sibling("moves").moves(rig)))
     return rig

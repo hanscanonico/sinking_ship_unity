@@ -27,6 +27,9 @@ namespace SinkingShip.Game
         /// <summary>The beginnings of the names of the only shots a capture takes, by commas; empty for every one.</summary>
         public string Shots = "";
 
+        /// <summary>Whether every seat is drawn as the capsule of its body and no person: to time what the people cost.</summary>
+        public bool Capsules;
+
         public static MatchArguments Parse(IReadOnlyList<string> args)
         {
             MatchArguments parsed = new MatchArguments();
@@ -66,6 +69,9 @@ namespace SinkingShip.Game
                         break;
                     case "--capture":
                         parsed.Capture = value;
+                        break;
+                    case "--capsules":
+                        parsed.Capsules = value != "0";
                         break;
                     case "--shots":
                         parsed.Shots = value;

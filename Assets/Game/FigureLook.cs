@@ -78,8 +78,10 @@ namespace SinkingShip.Game
             Skin = Skins[at];
             Hair = Hairs[at];
 
-            // A suit is the seat's colour as a dark cloth has it, and of one piece.
-            Upper = suit ? Colours[at] * 0.5f : Colours[at];
+            // Cloth takes a dye duller than paint: the seat's colour drawn toward its own grey.
+            // A suit is that as a dark cloth has it, and of one piece.
+            Color dye = Color.Lerp(Colours[at], Color.white * Colours[at].grayscale, 0.3f) * 0.8f;
+            Upper = suit ? dye * 0.55f : dye;
             Lower = suit ? Upper : Trousers[at % Trousers.Length];
             Leather = suit ? new Color(0.20f, 0.11f, 0.06f) : new Color(0.07f, 0.06f, 0.055f);
             Cloth = Trousers[(at + 1) % Trousers.Length];

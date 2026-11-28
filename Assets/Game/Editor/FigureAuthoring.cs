@@ -193,6 +193,7 @@ namespace SinkingShip.Game.Editor
             material.SetFloat("_MaterialID", 0f);
             material.SetFloat("_SubsurfaceMask", 0.6f);
             material.SetFloat("_Thickness", 1f);
+            material.SetFloat("_TransmissionEnable", 0f);
             HDMaterial.SetDiffusionProfile(material, Scatter());
             HDMaterial.ValidateMaterial(material);
             EditorUtility.SetDirty(material);

@@ -29,7 +29,10 @@ def export_figure(figure, save):
     if bpy.context.object and bpy.context.object.mode != "OBJECT":
         bpy.ops.object.mode_set(mode="OBJECT")
     rig = bpy.data.objects["Rig"]
-    rig.animation_data_clear()
+    # The exporter writes the actions of a rig that has animation data, and none is playing as the file is saved.
+    if rig.animation_data is None:
+        rig.animation_data_create()
+    rig.animation_data.action = None
     for bone in rig.pose.bones:
         bone.location = (0.0, 0.0, 0.0)
         bone.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)

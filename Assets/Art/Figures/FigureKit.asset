@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb07aba63cf24204089759d47f3f7628, type: 3}
+  m_Name: FigureKit
+  m_EditorClassIdentifier: SinkingShip.Game::SinkingShip.Game.FigureKit
+  person: {fileID: 919132149155446097, guid: 23f5634d61e02de4eb4232ccb3d51ee9, type: 3}
+  moves:
+  - {fileID: 7994627924475153551, guid: 9a231ee0fda086240b6fad70252de0b8, type: 3}
+  - {fileID: -7003542030617561338, guid: 9a231ee0fda086240b6fad70252de0b8, type: 3}
+  - {fileID: -8815886378510225334, guid: 9a231ee0fda086240b6fad70252de0b8, type: 3}
+  - {fileID: -1862932125039169580, guid: 9a231ee0fda086240b6fad70252de0b8, type: 3}
+  - {fileID: -3659967873887649963, guid: 9a231ee0fda086240b6fad70252de0b8, type: 3}
+  - {fileID: 4832780573735333345, guid: 9a231ee0fda086240b6fad70252de0b8, type: 3}
+  - {fileID: -5355478518232356472, guid: 23f5634d61e02de4eb4232ccb3d51ee9, type: 3}
+  - {fileID: -8004988144246268486, guid: 23f5634d61e02de4eb4232ccb3d51ee9, type: 3}
+  - {fileID: -3643196258910213502, guid: 23f5634d61e02de4eb4232ccb3d51ee9, type: 3}
+  - {fileID: 8416517146361967857, guid: 23f5634d61e02de4eb4232ccb3d51ee9, type: 3}
+  - {fileID: -1978387001296620524, guid: 23f5634d61e02de4eb4232ccb3d51ee9, type: 3}
+  - {fileID: -8485063963669055750, guid: 23f5634d61e02de4eb4232ccb3d51ee9, type: 3}
+  - {fileID: 1532177651469301551, guid: 9a231ee0fda086240b6fad70252de0b8, type: 3}
+  - {fileID: 5539243244057379418, guid: 9a231ee0fda086240b6fad70252de0b8, type: 3}
+  slots:
+  - Eyes
+  - Brows
+  - Hair
+  - Suit
+  - Hand
+  - Jacket
+  - Boots
+  - Shoes
+  - Cap
+  - Braces
+  materials:
+  - {fileID: 2100000, guid: 8e44e96f5ce28664d9cd4c12a4071ae9, type: 2}
+  - {fileID: 2100000, guid: 903f59e389dd19143a1d41b749d8ad3a, type: 2}
+  - {fileID: 2100000, guid: 638d5135fd54602478017445564a1864, type: 2}
+  - {fileID: 2100000, guid: 372f3b27b083b06439291f903238bdaf, type: 2}
+  - {fileID: 2100000, guid: 13f03be0ffd60814180743273788748e, type: 2}
+  - {fileID: 2100000, guid: 0ff759c2ea6921c4eb147b44d3b91aa0, type: 2}
+  - {fileID: 2100000, guid: c0927a57f30ab52469612f49f3ce0f2e, type: 2}
+  - {fileID: 2100000, guid: eb37aa2796e6bb645ae942dfaf503a58, type: 2}
+  - {fileID: 2100000, guid: f8ac3aa79d4bd3842a8aba262c6fa7ad, type: 2}
+  - {fileID: 2100000, guid: 3b9edd75c6d20624cbd4877257b65897, type: 2}
+  skins:
+  - {fileID: 2100000, guid: b7d6df40ef594e0459da9705d821f349, type: 2}
+  - {fileID: 2100000, guid: 95a555fe7acc1cb44a8fbab897b3db5d, type: 2}
+  - {fileID: 2100000, guid: fbcec2b976d96874291d667693add6bf, type: 2}
+  libraryScale: 1.2304624

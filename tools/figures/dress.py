@@ -20,6 +20,11 @@ from mathutils.kdtree import KDTree
 
 SIZE = 2048
 
+# Where the cap's band sits: its middle over the head, and how much lower it lies at the
+# back of the head than over the brow (metres down a metre back).
+CAP_CENTRE = Vector((0.0, -0.058, 1.645))
+CAP_SLOPE = -0.17
+
 
 def light(colour):
     return float(colour[0] * 0.2126 + colour[1] * 0.7152 + colour[2] * 0.0722)
@@ -155,7 +160,20 @@ def head(tex, folder, pack):
         obj.data.materials.clear()
         obj.data.materials.append(look)
         obj.data.uv_layers.active.name = "UVMap"
-    join(body, (eyes, brows, lashes, hair))
+    join(body, (eyes, brows, lashes))
+
+    # Under a cap the hair is only what shows below its band: the same hair, cut along it.
+    capped = hair.copy()
+    capped.data = hair.data.copy()
+    capped.name = "HairCapped"
+    capped.data.name = "HairCapped"
+    bpy.context.scene.collection.objects.link(capped)
+    mesh = bmesh.new()
+    mesh.from_mesh(capped.data)
+    over = [vert for vert in mesh.verts if vert.co.z > CAP_CENTRE.z + 0.006 + CAP_SLOPE * (vert.co.y - CAP_CENTRE.y)]
+    bmesh.ops.delete(mesh, geom=over, context="VERTS")
+    mesh.to_mesh(capped.data)
+    mesh.free()
 
 
 def join(into, others):
@@ -180,30 +198,31 @@ def rigged(obj, rig, bone=None):
 def cap(tex, rig):
     """A flat cap: a full crown over a narrow band, sewn down onto a short stiff peak, worn
     level over the hair. Laid out in metres on its cloth, so the game's tweed tiles on it."""
-    centre = Vector((0.0, -0.058, 1.640))
-    slope = -0.17  # the band sits lower at the back of the head than over the brow
+    centre = CAP_CENTRE
+    slope = CAP_SLOPE
     around = 28
-    # height over the band's foot, half width, half length, how far forward its middle is, how much of the slope it keeps
+    # height over the band's foot, half width, half length, how far forward its middle is,
+    # and how far its front is drawn down: the crown is highest behind and comes down onto the peak
     rings = (
-        (0.000, 0.093, 0.114, 0.000, 1.0),
-        (0.022, 0.097, 0.118, 0.000, 1.0),
-        (0.036, 0.117, 0.140, -0.014, 0.9),
-        (0.052, 0.119, 0.143, -0.016, 0.8),
-        (0.070, 0.104, 0.126, -0.014, 0.6),
-        (0.083, 0.062, 0.078, -0.010, 0.5),
+        (0.000, 0.093, 0.114, 0.000, 0.00),
+        (0.012, 0.096, 0.117, 0.000, 0.00),
+        (0.030, 0.116, 0.140, -0.010, 0.08),
+        (0.048, 0.119, 0.146, -0.012, 0.20),
+        (0.066, 0.102, 0.126, -0.012, 0.28),
+        (0.077, 0.060, 0.076, -0.010, 0.30),
     )
     mesh = bmesh.new()
     layer = mesh.loops.layers.uv.new("UVMap")
     made = []
-    for rise, half_x, half_y, forward, keeps in rings:
+    for rise, half_x, half_y, forward, drawn in rings:
         ring = []
         for step in range(around):
             angle = 2.0 * math.pi * step / around
             x = math.sin(angle) * half_x
             y = -math.cos(angle) * half_y + forward
-            ring.append(mesh.verts.new((centre.x + x, centre.y + y, centre.z + rise + slope * y * keeps)))
+            ring.append(mesh.verts.new((centre.x + x, centre.y + y, centre.z + rise + slope * y + drawn * min(y, 0.04))))
         made.append(ring)
-    top = mesh.verts.new((centre.x, centre.y - 0.010, centre.z + 0.088 + slope * -0.010 * 0.5))
+    top = mesh.verts.new((centre.x, centre.y - 0.012, centre.z + 0.080 + (slope + 0.34) * -0.012))
     for lower, upper in zip(made, made[1:]):
         for step in range(around):
             after = (step + 1) % around
@@ -221,7 +240,7 @@ def cap(tex, rig):
         x_in = math.sin(angle) * (rings[0][1] - 0.004)
         y_in = -math.cos(angle) * (rings[0][2] - 0.004)
         x_out = math.sin(angle) * (rings[0][1] - 0.006)
-        y_out = y_in - 0.006 - 0.058 * share
+        y_out = y_in - 0.006 - 0.068 * share
         z_in = centre.z + 0.004 + slope * y_in
         z_out = z_in - 0.012 * share
         inner_top.append(mesh.verts.new((x_in, centre.y + y_in, z_in + 0.004)))
@@ -268,7 +287,7 @@ def braces(tex, rig):
         near.insert(vert.co, vert.index)
     near.balance()
 
-    waist, chest = 1.075, 1.30
+    waist, chest = 1.045, 1.30
     width, lift = 0.034, 0.005
     mesh = bmesh.new()
     layer = mesh.loops.layers.uv.new("UVMap")
@@ -327,3 +346,32 @@ def braces(tex, rig):
             group = obj.vertex_groups.get(name) or obj.vertex_groups.new(name=name)
             group.add([at], entry.weight, "REPLACE")
     return obj
+
+
+# What a figure seen from further off is drawn as: each mesh again at this share of its
+# faces, named NAME_LOD1 — its weights, its unwrap and its material slots kept.
+FAR = {"Body": 0.30, "Hair": 0.45, "HairCapped": 0.45, "Suit": 0.33, "Hand": 0.30, "Jacket": 0.60, "Boots": 0.40, "Shoes": 0.45}
+
+
+def far(rig):
+    """The meshes of FAR again, thinned, for a figure a few metres off."""
+    counts = {}
+    for name, share in FAR.items():
+        near = bpy.data.objects[name]
+        obj = near.copy()
+        obj.data = near.data.copy()
+        obj.name = name + "_LOD1"
+        obj.data.name = name + "_LOD1"
+        bpy.context.scene.collection.objects.link(obj)
+        thin = obj.modifiers.new("Decimate", "DECIMATE")
+        thin.ratio = share
+        thin.use_collapse_triangulate = True
+        obj.modifiers.move(len(obj.modifiers) - 1, 0)
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.hide_viewport = False
+        obj.hide_set(False)
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.modifier_apply(modifier=thin.name)
+        counts[name] = len(obj.data.polygons)
+    return counts

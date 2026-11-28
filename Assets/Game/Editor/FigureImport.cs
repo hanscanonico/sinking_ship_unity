@@ -20,7 +20,7 @@ namespace SinkingShip.Game.Editor
 
         public override uint GetVersion()
         {
-            return 1;
+            return 2;
         }
 
         private void OnPreprocessModel()
@@ -80,7 +80,7 @@ namespace SinkingShip.Game.Editor
                     clip.name = clip.name.Substring(bar + 1);
                 }
 
-                clip.loopTime = clip.name.EndsWith("_Loop");
+                clip.loopTime = clip.name.EndsWith("_Loop") || clip.name == "Crawl" || clip.name == "Climb";
                 clip.loopPose = false;
                 clip.lockRootRotation = true;
                 clip.keepOriginalOrientation = true;

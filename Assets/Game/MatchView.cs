@@ -270,7 +270,7 @@ namespace SinkingShip.Game
                 _bodiesUnsea[seat] = kept;
             }
 
-            if (figures != null)
+            if (figures != null && !loop.Arguments.Capsules)
             {
                 _figures = new SeatFigures(figures, transform, config.Seats);
             }

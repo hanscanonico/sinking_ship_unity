@@ -54,3 +54,37 @@ drawn in a material of the game's (`Finish`), the scanned sets above among them.
 | `doors` | `steel_leaf`, `steel_hinge`, `steel_frame_corner`, `steel_frame_bar`, `steel_sill` (a weathertight door and its frame), `wt_leaf` (a watertight door's sliding leaf), `wood_leaf`, `wood_frame_bar`, `wood_frame_block`, `wood_lining`, `wood_sill`, `wood_transom` (a panelled cabin door and its casing) | 2026-11-28 | `DoorFittings`: every doorway of her walls; `StructureView` slides the watertight leaf |
 | `stairs` | `stair_tread`, `stair_plate_tread`, `stair_riser`, `stair_stringer`, `stair_stanchion`, `stair_rail` | 2026-11-28 | `StairFittings`: every ramp, to its rise, run and width |
 | `ports` | `porthole_outer`, `porthole_inner`, `window_frame` | 2026-11-28 | `PortFittings`: every porthole and window of her structure |
+
+## People
+
+A seat is drawn as a person (`Assets/Art/Figures`, `Assets/Game/SeatFigures.cs`). A person is
+not modelled here from nothing: the body, its rig and what it wears are MakeHuman's, and its
+moves a CC0 library's, each read for its licence on 2026-11-28 before it was used. Nothing is
+Mixamo's, a store's or a generator's.
+
+| What | Source | Licence, as read | Used for |
+| --- | --- | --- | --- |
+| MPFB 2.0.18 (MakeHuman Plugin For Blender), the tool | [extensions.blender.org/add-ons/mpfb](https://extensions.blender.org/add-ons/mpfb/), `add-on-mpfb-v2.0.18.zip`, sha256 `c075b3e9…28a2dad` | Code `SPDX:GPL-3.0-or-later` (its manifest). It is a tool run in Blender and no part of the game. Of what it makes, [static.makehumancommunity.org/about/license.html](http://static.makehumancommunity.org/about/license.html): "All core assets are shared under Creative Commons, CC0 … You do not need to pay anything, include any copyright notices nor give attribution." | The base mesh shaped by MakeHuman's targets (a man in his thirties), the `game_engine` rig and its weights, its T-pose |
+| MakeHuman system assets | [makehuman_system_assets](http://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html), `makehuman_system_assets_cc0.zip`, sha256 `b542127a…28a0107` | CC0. The pack's page lists every asset as CC0, and every `.mhmat`, `.mhclo` and `.proxy` in it opens on: "This asset was explicitly released as CC0 in september 2020." (copyright holders then: Data Collection AB, Joel Palmius, Jonas Hauquier) | Skins `young_`, `middleage_` and `old_caucasian_male`; eyes `low-poly` with `brown`; `eyebrow001`; `eyelashes01`; hair `short02`; clothes `male_casualsuit01` (the hand's shirt and trousers), `male_casualsuit05` (the jacket), `male_elegantsuit01` (the suit); `shoes03` (boots), `shoes04` (shoes) |
+| Universal Animation Library, Standard, v3.0 (2026-06-16), by Quaternius | [quaternius.itch.io/universal-animation-library](https://quaternius.itch.io/universal-animation-library) ([quaternius.com](https://quaternius.com/packs/universalanimationlibrary.html)), `Universal Animation Library[Standard].zip`, sha256 `cc73fc4e…a537724`; of it `Unity/UAL1_Standard.fbx`, sha256 `21b32d91…f1dcc2`, committed as it came | CC0. Its `License.txt` (beside the file here): "CC0 1.0 Universal (CC0 1.0) Public Domain Dedication"; the itch.io page: "Asset license: Creative Commons Zero v1.0 Universal" | The clips `Idle_Loop`, `Walk_Loop`, `Jog_Fwd_Loop`, `Jump_Start`, `Jump_Loop`, `Jump_Land`, `Swim_Idle_Loop`, `Swim_Fwd_Loop`, retargeted by Unity's humanoid rig. Only the free Standard part was taken; the paid parts were not. |
+| `tweed` | Poly Haven [poly_wool_herringbone](https://polyhaven.com/a/poly_wool_herringbone), 1K, base colour as luminance | CC0 | The flat cap and the braces |
+
+Made here, in Blender, by `tools/figures/` (`person.py` builds the file from nothing in a
+Blender with MPFB and the pack, which `tools/fetch_figures.py` fetches by pinned address and
+checksum; `tools/export_figure.py` writes `person.fbx`):
+
+- The body cut down to what shows (head, neck, hands), brought to a T-pose and to the sim's
+  height, 1.70 m to the crown.
+- The clothes sorted into parts by their islands on the unwrap, and their textures written
+  again (`Textures/`): a part the game tints is its own shading about a grey — so its colour
+  is the seat's, and nothing of the pack's modern dyes is left —, a shirt under a coat is
+  kept as it was. Where the pack has no normal map (the suit, the boots) one is worked out
+  of the cloth's own shading. No texture is painted and none generated.
+- A flat cap and a pair of braces, modelled by `dress.py`; the hair cut along the cap's band
+  for a head that wears one; every mesh again at a third of its faces for a figure further
+  off (`_LOD1`).
+- The moves the library has not (`moves.py`), keyed pose by pose: a wind-up, a shove, a
+  brace, a stagger (stills the game holds), a crawl and a climb (rounds of eight poses).
+
+Not verified beyond what is quoted: that MakeHuman's own textures were themselves made from
+sources its authors had the right to release; the project's statement is taken as it stands.

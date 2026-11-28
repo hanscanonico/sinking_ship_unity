@@ -29,6 +29,10 @@ namespace SinkingShip.Game
         /// <summary>How far under the sea's face the origin of a swimmer's clips rides: the sea at its collar.</summary>
         public const float SwimLine = 0.10f;
 
+        /// <summary>What a thinned mesh's name ends on, and the share of the window's height a figure stands under when it is drawn in them: about seven metres off.</summary>
+        public const string Far = "_LOD1";
+        public const float FarAt = 0.22f;
+
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         private static readonly int Moves = Enum.GetValues(typeof(FigureMove)).Length;
@@ -68,16 +72,23 @@ namespace SinkingShip.Game
 
             SkinnedMeshRenderer[] meshes = _root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             System.Collections.Generic.List<Renderer> drawn = new System.Collections.Generic.List<Renderer>();
+            System.Collections.Generic.List<Renderer> near = new System.Collections.Generic.List<Renderer>();
+            System.Collections.Generic.List<Renderer> far = new System.Collections.Generic.List<Renderer>();
             foreach (SkinnedMeshRenderer mesh in meshes)
             {
-                string part = mesh.name;
+                // A mesh named PART_LOD1 is PART again with fewer faces, for a figure further off.
+                bool thinned = mesh.name.EndsWith(Far, StringComparison.Ordinal);
+                string part = thinned ? mesh.name.Substring(0, mesh.name.Length - Far.Length) : mesh.name;
                 bool worn = part == "Body" || part == look.Outfit || part == look.Feet
+                    || part == (look.Cap ? "HairCapped" : "Hair")
                     || (part == "Cap" && look.Cap) || (part == "Braces" && look.Braces);
                 if (!worn)
                 {
                     UnityEngine.Object.Destroy(mesh.gameObject);
                     continue;
                 }
+
+                (thinned ? far : near).Add(mesh);
 
                 Material[] slots = mesh.sharedMaterials;
                 Material[] given = new Material[slots.Length];
@@ -101,6 +112,21 @@ namespace SinkingShip.Game
             }
 
             _drawn = drawn.ToArray();
+
+            // Near, every face; past a few metres the thinned meshes, and what has none — a cap, a pair of braces — as it is.
+            foreach (Renderer whole in near)
+            {
+                if (!far.Exists(thin => thin.name == whole.name + Far))
+                {
+                    far.Add(whole);
+                }
+            }
+
+            LODGroup levels = _root.AddComponent<LODGroup>();
+            levels.fadeMode = LODFadeMode.None;
+            levels.SetLODs(new[] { new LOD(FarAt, near.ToArray()), new LOD(0f, far.ToArray()) });
+            levels.localReferencePoint = new Vector3(0f, 0.85f, 0f);
+            levels.size = 1.7f;
             _graph = PlayableGraph.Create(named);
             _graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
             _mixer = AnimationMixerPlayable.Create(_graph, Moves);
