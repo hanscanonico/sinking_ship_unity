@@ -19,9 +19,12 @@ namespace SinkingShip.Game
     /// the ripples of the water inside her, and brings in indoors' look as the eye goes inside.
     ///
     /// Her lifebuoys and the bonuses aboard are LooseView's; her door leaves, her funnels and
-    /// the decks that collapse, StructureView's. Not drawn yet: her pieces once her hull
-    /// parts — a parted ship is still drawn whole, as her
-    /// first piece lies, though each seat stands where its own piece does.
+    /// the decks that collapse, StructureView's. A hull that parts (SH33) is drawn piece by
+    /// piece: every piece the schedule has — the whole ship first — is made at load from its
+    /// own layout, hers cut to its stretch (Pieces.Layout), under a node of its own that
+    /// follows its own pose, with its own railings, crates, water, lamps and fittings; a piece
+    /// is shown while she stands in it (ShipPose.Standing). What the other views draw hangs
+    /// under the node of the piece it is on (Hang).
     /// </summary>
     public sealed class MatchView : MonoBehaviour
     {
@@ -34,8 +37,31 @@ namespace SinkingShip.Game
         /// <summary>Close enough that a wall a body is pinned against, its radius away, is never cut.</summary>
         public const float Near = 0.05f;
 
-        /// <summary>Her first piece's node, which follows her pose: what is drawn in her ship space hangs under it (LooseView). Null before Start.</summary>
+        /// <summary>The whole ship's node, which follows her pose: what is drawn in her ship space is made under it (Hang). Null before Start.</summary>
         public Transform? Ship => _ship;
+
+        /// <summary>
+        /// The piece of her standing now whose stretch holds an x along her (Pieces.PieceAt):
+        /// the whole ship, 0, while she is whole; -1 between two pieces.
+        /// </summary>
+        public int PieceAt(double x)
+        {
+            return loop.Runner == null || _standing.Length == 1 ? _standing[0] : loop.Runner.Sim.Pieces.PieceAt(_standing, x);
+        }
+
+        /// <summary>
+        /// Hangs something drawn in her ship space under the node of a piece of her, keeping
+        /// where it is in that space: it goes where the piece goes. -1 leaves it where it hangs.
+        /// </summary>
+        public void Hang(Transform drawn, int piece)
+        {
+            if (piece < 0 || piece >= _pieces.Count || drawn.parent == _pieces[piece].Holder)
+            {
+                return;
+            }
+
+            drawn.SetParent(_pieces[piece].Holder, false);
+        }
 
         /// <summary>Unity's capsule mesh: two high, one across.</summary>
         private const float CapsuleHeight = 2f;
@@ -141,30 +167,51 @@ namespace SinkingShip.Game
         /// <summary>The seat looked out of while it is in, whoever plays; -1 for the player's: the capture sweep's.</summary>
         public int Watched { get; set; } = -1;
 
+        /// <summary>
+        /// A piece of her as drawn: its layout, the node that follows its pose, and what is
+        /// made again on a tick — its railings as they go, its crates — with its water and lamps.
+        /// </summary>
+        private sealed class Piece
+        {
+            public int Index;
+            public ShipLayout Layout = null!;
+            public Transform Holder = null!;
+            public Mesh Railings = null!;
+            public Mesh RailingsIndoors = null!;
+            public Mesh? RailingsUnsea;
+            public readonly MeshBuilder RailingBuilder = new MeshBuilder(ShipDrawing.Paints);
+            public readonly MeshBuilder RailingIndoorBuilder = new MeshBuilder(ShipDrawing.Paints);
+            public readonly MeshBuilder RailingUnsea = new MeshBuilder(1);
+            public Mesh Props = null!;
+            public Mesh PropsIndoors = null!;
+            public Mesh? PropsUnsea;
+            public readonly MeshBuilder PropBuilder = new MeshBuilder(ShipDrawing.Paints);
+            public readonly MeshBuilder PropIndoorBuilder = new MeshBuilder(ShipDrawing.Paints);
+            public readonly MeshBuilder PropUnsea = new MeshBuilder(1);
+            public ShipLamps? Lamps;
+            public InnerWater? Water;
+            public CellMap? Cells;
+
+            /// <summary>Halfway along it, in ship space: where the foam under her lies while it is the first piece standing.</summary>
+            public float Middle;
+        }
+
         private Transform _ship = null!;
-        private Mesh _railings = null!;
-        private Mesh _railingsIndoors = null!;
-        private readonly MeshBuilder _railingBuilder = new MeshBuilder(ShipDrawing.Paints);
-        private readonly MeshBuilder _railingIndoorBuilder = new MeshBuilder(ShipDrawing.Paints);
-        private readonly MeshBuilder _railingUnsea = new MeshBuilder(1);
-        private readonly MeshBuilder _propUnsea = new MeshBuilder(1);
-        private Mesh _railingsUnsea = null!;
-        private Mesh _propsUnsea = null!;
+        private readonly List<Piece> _pieces = new List<Piece>();
+        private int[] _standing = { 0 };
         private Renderer[] _bodiesUnsea = Array.Empty<Renderer>();
+
+        /// <summary>Her railings gone, by her own numbers: the pose's failed ones and those the match has broken.</summary>
         private readonly HashSet<int> _gone = new HashSet<int>();
         private bool _railingsDrawn;
-        private Mesh _props = null!;
-        private Mesh _propsIndoors = null!;
-        private readonly MeshBuilder _propBuilder = new MeshBuilder(ShipDrawing.Paints);
-        private readonly MeshBuilder _propIndoorBuilder = new MeshBuilder(ShipDrawing.Paints);
-        private ShipLamps? _lamps;
         private int _lampsTick = -1;
-        private InnerWater? _water;
         private CellMap? _cells;
         private Renderer[] _bodies = Array.Empty<Renderer>();
         private Material[] _waters = Array.Empty<Material>();
-        private float _middle;
         private float _within;
+
+        /// <summary>The piece of her the eyes look from, which EyeInShip is in the space of.</summary>
+        private int _eyePiece;
 
         /// <summary>The ship point the eyes look from, and where that is in the world: what a capture says of itself.</summary>
         public Vec3 EyeInShip { get; private set; }
@@ -178,43 +225,10 @@ namespace SinkingShip.Game
 
             MatchConfig config = loop.Runner.Sim.Config;
             ShipLayout layout = config.Ship;
-            _ship = new GameObject("Ship").transform;
-            _ship.SetParent(transform, false);
-            MeshBuilder open = new MeshBuilder(ShipDrawing.Paints);
-            MeshBuilder indoor = new MeshBuilder(ShipDrawing.Paints);
-            MeshBuilder unsea = new MeshBuilder(1);
-            bool stairs = kit == null || !kit.Has(StairFittings.Tread);
-            ShipDrawing.Body(layout, open, indoor, unsea, DrawnApart.Of(layout, loop.Runner.Sim.Schedule), stairs);
-            Draw("Body", open.ToMesh("body"), paints, OpenAir | Weathered);
-            Draw("Body indoors", indoor.ToMesh("body indoors"), paints, Indoors);
-            Draw("Sea excluder", unsea.ToMesh("sea excluder"), new[] { excluder }, OpenAir).shadowCastingMode = ShadowCastingMode.Off;
-            _railings = new Mesh { name = "railings" };
-            Draw("Railings", _railings, paints, OpenAir);
-            _railingsIndoors = new Mesh { name = "railings indoors" };
-            Draw("Railings indoors", _railingsIndoors, paints, Indoors);
-            _props = new Mesh { name = "props" };
-            _props.MarkDynamic();
-            Draw("Props", _props, paints, OpenAir);
-            _propsIndoors = new Mesh { name = "props indoors" };
-            _propsIndoors.MarkDynamic();
-            Draw("Props indoors", _propsIndoors, paints, Indoors);
             if (layout.Structure != null)
             {
-                _water = new InnerWater(layout.Structure);
                 _cells = new CellMap(layout.Structure);
-                _propBuilder.Indoors = ShipDrawing.Indoors(layout);
-                _propBuilder.Indoor = _propIndoorBuilder;
-                _railingBuilder.Indoors = _propBuilder.Indoors;
-                _railingBuilder.Indoor = _railingIndoorBuilder;
 
-                // The sea is not drawn over what stands inside her either: a rail, a crate.
-                _railingBuilder.Excluder = _railingUnsea;
-                _propBuilder.Excluder = _propUnsea;
-                _railingsUnsea = new Mesh { name = "railings' sea excluder" };
-                Draw("Railings' sea excluder", _railingsUnsea, new[] { excluder }, OpenAir).shadowCastingMode = ShadowCastingMode.Off;
-                _propsUnsea = new Mesh { name = "props' sea excluder" };
-                _propsUnsea.MarkDynamic();
-                Draw("Props' sea excluder", _propsUnsea, new[] { excluder }, OpenAir).shadowCastingMode = ShadowCastingMode.Off;
                 // The water's own materials, so the drift of its ripples is not written into the assets.
                 _waters = new Material[innerWater.Length];
                 for (int paint = 0; paint < innerWater.Length; paint++)
@@ -222,17 +236,19 @@ namespace SinkingShip.Game
                     _waters[paint] = new Material(innerWater[paint]);
                 }
 
-                Draw("Inner water", _water.Mesh, _waters, Indoors).shadowCastingMode = ShadowCastingMode.Off;
-                Weather(layout.Structure);
+                Wash(layout.Structure);
             }
 
-            Fittings? fittings = kit != null ? new Fittings(kit, layout) : null;
-            _lamps = new ShipLamps(layout, _ship, globe, excluder, fittings);
-            if (fittings != null)
+            int count = loop.Runner.Sim.Schedule.PieceCount();
+            for (int index = 0; index < count; index++)
             {
-                ShipFittings.Dress(fittings);
-                fittings.Into(_ship);
-                Debug.Log(fittings.Told());
+                _pieces.Add(Make(index, index == 0 ? layout : loop.Runner.Sim.Pieces.Layout(index)));
+            }
+
+            _ship = _pieces[0].Holder;
+            for (int index = 1; index < count; index++)
+            {
+                _pieces[index].Holder.gameObject.SetActive(false);
             }
 
             Mesh capsule = Resources.GetBuiltinResource<Mesh>("Capsule.fbx");
@@ -264,6 +280,69 @@ namespace SinkingShip.Game
             eyes.nearClipPlane = Near;
         }
 
+        /// <summary>
+        /// A piece of her, made from its layout under a node of its own: her body, her railings
+        /// and crates' meshes, the water inside it, its lamps and fittings, and its band of rust.
+        /// </summary>
+        private Piece Make(int index, ShipLayout layout)
+        {
+            Piece piece = new Piece { Index = index, Layout = layout };
+            piece.Holder = new GameObject(index == 0 ? "Ship" : "Piece " + index).transform;
+            piece.Holder.SetParent(transform, false);
+            Transform holder = piece.Holder;
+            MeshBuilder open = new MeshBuilder(ShipDrawing.Paints);
+            MeshBuilder indoor = new MeshBuilder(ShipDrawing.Paints);
+            MeshBuilder unsea = new MeshBuilder(1);
+            bool stairs = kit == null || !kit.Has(StairFittings.Tread);
+            ShipDrawing.Body(layout, open, indoor, unsea, DrawnApart.Of(layout, loop.Runner!.Sim.Schedule), stairs);
+            Draw(holder, "Body", open.ToMesh("body"), paints, OpenAir | Weathered);
+            Draw(holder, "Body indoors", indoor.ToMesh("body indoors"), paints, Indoors);
+            Draw(holder, "Sea excluder", unsea.ToMesh("sea excluder"), new[] { excluder }, OpenAir).shadowCastingMode = ShadowCastingMode.Off;
+            piece.Railings = new Mesh { name = "railings" };
+            Draw(holder, "Railings", piece.Railings, paints, OpenAir);
+            piece.RailingsIndoors = new Mesh { name = "railings indoors" };
+            Draw(holder, "Railings indoors", piece.RailingsIndoors, paints, Indoors);
+            piece.Props = new Mesh { name = "props" };
+            piece.Props.MarkDynamic();
+            Draw(holder, "Props", piece.Props, paints, OpenAir);
+            piece.PropsIndoors = new Mesh { name = "props indoors" };
+            piece.PropsIndoors.MarkDynamic();
+            Draw(holder, "Props indoors", piece.PropsIndoors, paints, Indoors);
+            if (layout.Structure != null)
+            {
+                piece.Water = new InnerWater(layout.Structure);
+                piece.Cells = new CellMap(layout.Structure);
+                piece.PropBuilder.Indoors = ShipDrawing.Indoors(layout);
+                piece.PropBuilder.Indoor = piece.PropIndoorBuilder;
+                piece.RailingBuilder.Indoors = piece.PropBuilder.Indoors;
+                piece.RailingBuilder.Indoor = piece.RailingIndoorBuilder;
+
+                // The sea is not drawn over what stands inside her either: a rail, a crate.
+                piece.RailingBuilder.Excluder = piece.RailingUnsea;
+                piece.PropBuilder.Excluder = piece.PropUnsea;
+                piece.RailingsUnsea = new Mesh { name = "railings' sea excluder" };
+                Draw(holder, "Railings' sea excluder", piece.RailingsUnsea, new[] { excluder }, OpenAir).shadowCastingMode = ShadowCastingMode.Off;
+                piece.PropsUnsea = new Mesh { name = "props' sea excluder" };
+                piece.PropsUnsea.MarkDynamic();
+                Draw(holder, "Props' sea excluder", piece.PropsUnsea, new[] { excluder }, OpenAir).shadowCastingMode = ShadowCastingMode.Off;
+                Draw(holder, "Inner water", piece.Water.Mesh, _waters, Indoors).shadowCastingMode = ShadowCastingMode.Off;
+                piece.Middle = Weather(layout.Structure, holder);
+            }
+
+            Fittings? fittings = kit != null ? new Fittings(kit, layout) : null;
+            piece.Lamps = new ShipLamps(layout, holder, globe, excluder, fittings);
+            if (fittings != null)
+            {
+                ShipFittings.Dress(fittings);
+                fittings.Into(holder);
+                if (index == 0)
+                {
+                    Debug.Log(fittings.Told());
+                }
+            }
+
+            return piece;
+        }
         /// <summary>Milliseconds the last frame's drawing of the match took: its meshes, not the renderer.</summary>
         public float DrawnMs { get; private set; }
 
@@ -289,57 +368,88 @@ namespace SinkingShip.Game
             float alpha = loop.Alpha;
             ShipPose then = runner.Sim.Schedule.PoseAt((int)previous["tick"]);
             ShipPose now = runner.Sim.Schedule.PoseAt((int)current["tick"]);
-            Place(then.OfPiece(0), now.OfPiece(0), alpha, out Vector3 shipAt, out Quaternion shipTurn);
-            _ship.SetPositionAndRotation(shipAt, shipTurn);
-            ShowRailings(runner.Sim.Config.Ship, runner.Sim.Config.Rules.RailingHeight, current, now);
-            if (_water != null && now.Levels.Length != 0)
+            _standing = now.Standing;
+            bool lampsDue = _lampsTick != (int)current["tick"];
+            _lampsTick = (int)current["tick"];
+            bool railingsDue = Gone(current, now);
+            List<Vec2>? spans = _standing.Length > 1 ? runner.Sim.Pieces.Walked(_standing) : null;
+            foreach (Piece piece in _pieces)
             {
-                double[] levels = new double[now.Levels.Length];
-                for (int cell = 0; cell < levels.Length; cell++)
+                bool standing = Array.IndexOf(_standing, piece.Index) >= 0;
+                if (piece.Holder.gameObject.activeSelf != standing)
                 {
-                    double before = cell < then.Levels.Length ? then.Levels[cell] : now.Levels[cell];
-                    levels[cell] = before + ((now.Levels[cell] - before) * alpha);
+                    piece.Holder.gameObject.SetActive(standing);
                 }
 
-                _water.Show(levels, shipAt, shipTurn);
-            }
+                if (railingsDue)
+                {
+                    ShowRailings(piece, runner.Sim.Config.Rules.RailingHeight);
+                }
 
-            _propBuilder.Clear();
-            _propIndoorBuilder.Clear();
-            _propUnsea.Clear();
-            ShipDrawing.Props(
-                _propBuilder,
-                runner.Sim.Config.Ship,
-                (List<Dictionary<string, object>>)previous["props"],
-                (List<Dictionary<string, object>>)current["props"],
-                alpha);
-            _propBuilder.Into(_props);
-            _propIndoorBuilder.Into(_propsIndoors);
-            if (_propsUnsea != null)
-            {
-                _propUnsea.Into(_propsUnsea);
-            }
-            if (_lamps != null && _lampsTick != (int)current["tick"])
-            {
-                _lampsTick = (int)current["tick"];
-                _lamps.Show(now);
+                if (!standing)
+                {
+                    continue;
+                }
+
+                ShipPose pieceThen = then.OfPiece(piece.Index);
+                ShipPose pieceNow = now.OfPiece(piece.Index);
+                Place(pieceThen, pieceNow, alpha, out Vector3 pieceAt, out Quaternion pieceTurn);
+                piece.Holder.SetPositionAndRotation(pieceAt, pieceTurn);
+                if (piece.Water != null && pieceNow.Levels.Length != 0)
+                {
+                    double[] levels = new double[pieceNow.Levels.Length];
+                    for (int cell = 0; cell < levels.Length; cell++)
+                    {
+                        double before = cell < pieceThen.Levels.Length ? pieceThen.Levels[cell] : pieceNow.Levels[cell];
+                        levels[cell] = before + ((pieceNow.Levels[cell] - before) * alpha);
+                    }
+
+                    piece.Water.Show(levels, pieceAt, pieceTurn);
+                }
+
+                // Its crates: those over its stretch, while she is in pieces.
+                int index = piece.Index;
+                piece.PropBuilder.Clear();
+                piece.PropIndoorBuilder.Clear();
+                piece.PropUnsea.Clear();
+                ShipDrawing.Props(
+                    piece.PropBuilder,
+                    piece.Layout,
+                    (List<Dictionary<string, object>>)previous["props"],
+                    (List<Dictionary<string, object>>)current["props"],
+                    alpha,
+                    spans == null ? null : (Func<Vec3, bool>)(at => Pieces.PieceIn(_standing, spans, at.X) == index));
+                piece.PropBuilder.Into(piece.Props);
+                piece.PropIndoorBuilder.Into(piece.PropsIndoors);
+                if (piece.PropsUnsea != null)
+                {
+                    piece.PropUnsea.Into(piece.PropsUnsea);
+                }
+
+                if (piece.Lamps != null && lampsDue)
+                {
+                    piece.Lamps.Show(pieceNow);
+                }
             }
 
             ShowSeats(runner.Sim.Config.Rules, previous, current, then, now, alpha);
 
             // Indoors' look comes in as the eye goes into a cell of hers, and goes as it leaves.
-            bool inside = _cells != null && _cells.CellAt(EyeInShip) != CellMap.None;
+            bool inside = InCell(EyeInShip);
             _within = Mathf.MoveTowards(_within, inside ? 1f : 0f, Time.unscaledDeltaTime / IndoorsSeconds);
             if (indoors != null)
             {
                 indoors.weight = Mathf.SmoothStep(0f, 1f, _within);
             }
 
-            // The foam under her lies on the sea where she is, turned as she heads.
+            // The foam under her lies on the sea where she is, turned as she heads: under her
+            // first piece standing, once she is in pieces.
             if (wash != null)
             {
-                Vector3 under = _ship.TransformPoint(new Vector3(0f, 0f, _middle));
-                Vector3 heading = Vector3.ProjectOnPlane(_ship.forward, Vector3.up);
+                Piece under0 = _pieces[_standing[0]];
+                Transform first = under0.Holder;
+                Vector3 under = first.TransformPoint(new Vector3(0f, 0f, under0.Middle));
+                Vector3 heading = Vector3.ProjectOnPlane(first.forward, Vector3.up);
                 wash.transform.SetPositionAndRotation(
                     new Vector3(under.x, 0f, under.z),
                     heading.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(heading, Vector3.up) : Quaternion.identity);
@@ -352,22 +462,14 @@ namespace SinkingShip.Game
             }
         }
 
-        /// <summary>
-        /// The rust along her waterline: one decal thrown across her from side to side, over a
-        /// band of her shell about the line she floats at as built, its tiles square.
-        /// </summary>
-        private void Weather(ShipStructure structure)
+        /// <summary>Where a structure runs along her, aft end to fore, and how far out it reaches either side.</summary>
+        private static void Extent(ShipStructure structure, out double aft, out double fore, out double beam)
         {
-            if (waterline == null)
-            {
-                return;
-            }
-
             HullSection first = structure.Sections[0];
             HullSection last = structure.Sections[structure.Sections.Count - 1];
-            double aft = first.X - (first.Length * 0.5);
-            double fore = last.X + (last.Length * 0.5);
-            double beam = 0.0;
+            aft = first.X - (first.Length * 0.5);
+            fore = last.X + (last.Length * 0.5);
+            beam = 0.0;
             foreach (HullSection section in structure.Sections)
             {
                 foreach (Vec2 point in section.Outline)
@@ -375,17 +477,43 @@ namespace SinkingShip.Game
                     beam = Math.Max(beam, Math.Abs(point.X));
                 }
             }
+        }
+
+        /// <summary>The patch of foam under her: as large as the whole of her, whatever piece it lies under.</summary>
+        private void Wash(ShipStructure structure)
+        {
+            if (wash == null || structure.Sections.Count == 0)
+            {
+                return;
+            }
+
+            Extent(structure, out double aft, out double fore, out double beam);
+            wash.regionSize = new Vector2((float)(beam * 2.0) + WashBeyond, (float)(fore - aft) + 1f + WashBeyond);
+        }
+
+        /// <summary>
+        /// The rust along a piece's waterline, under its node: one decal thrown across it from
+        /// side to side, over a band of its shell about the line she floats at as built, its
+        /// tiles square. Halfway along it, in ship space.
+        /// </summary>
+        private float Weather(ShipStructure structure, Transform holder)
+        {
+            if (structure.Sections.Count == 0)
+            {
+                return 0f;
+            }
+
+            Extent(structure, out double aft, out double fore, out double beam);
+            float middle = (float)((aft + fore) * 0.5);
+            if (waterline == null)
+            {
+                return middle;
+            }
 
             float length = (float)(fore - aft) + 1f;
             float height = RustBelow + RustAbove;
-            _middle = (float)((aft + fore) * 0.5);
-            if (wash != null)
-            {
-                wash.regionSize = new Vector2((float)(beam * 2.0) + WashBeyond, length + WashBeyond);
-            }
-
             GameObject made = new GameObject("Waterline rust");
-            made.transform.SetParent(_ship, false);
+            made.transform.SetParent(holder, false);
             made.transform.localPosition = Axes.Point((aft + fore) * 0.5, structure.WaterlineY + ((RustAbove - RustBelow) * 0.5), 0.0);
             made.transform.localRotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
             DecalProjector decal = made.AddComponent<DecalProjector>();
@@ -396,6 +524,7 @@ namespace SinkingShip.Game
             decal.decalLayerMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)Weathered;
             decal.startAngleFade = 60f;
             decal.endAngleFade = 88f;
+            return middle;
         }
 
         /// <summary>Where a pose between two has her — or a piece of her — in the world.</summary>
@@ -405,28 +534,56 @@ namespace SinkingShip.Game
             turn = Quaternion.Slerp(Axes.Rotation(then.Transform.Basis), Axes.Rotation(now.Transform.Basis), alpha);
         }
 
-        /// <summary>Her railings again whenever one more is gone: the pose's failed ones and those the match has broken.</summary>
-        private void ShowRailings(ShipLayout layout, double railingHeight, Dictionary<string, object> current, ShipPose now)
+        /// <summary>
+        /// Takes in her railings gone — the pose's failed ones and those the match has broken,
+        /// by her own numbers —: whether her railings are to be drawn again, the first time or
+        /// with one more gone.
+        /// </summary>
+        private bool Gone(Dictionary<string, object> current, ShipPose now)
         {
             int before = _gone.Count;
             _gone.UnionWith(now.BrokenRailings);
             _gone.UnionWith(MatchState.BrokenIn((double[])current["railing_hp"]));
-            if (_railingsDrawn && _gone.Count == before)
+            bool due = !_railingsDrawn || _gone.Count != before;
+            _railingsDrawn = true;
+            return due;
+        }
+
+        /// <summary>A piece's railings, those of hers gone left out: its layout numbers them its own way (Pieces.Rail).</summary>
+        private void ShowRailings(Piece piece, double railingHeight)
+        {
+            ICollection<int> gone = _gone;
+            if (piece.Index != 0)
             {
-                return;
+                HashSet<int> own = new HashSet<int>();
+                for (int railing = 0; railing < piece.Layout.Railings.Count; railing++)
+                {
+                    if (_gone.Contains(loop.Runner!.Sim.Pieces.Rail(piece.Index, railing)))
+                    {
+                        own.Add(railing);
+                    }
+                }
+
+                gone = own;
             }
 
-            _railingsDrawn = true;
-            _railingBuilder.Clear();
-            _railingIndoorBuilder.Clear();
-            _railingUnsea.Clear();
-            ShipDrawing.Railings(_railingBuilder, layout, railingHeight, _gone);
-            _railingBuilder.Into(_railings);
-            _railingIndoorBuilder.Into(_railingsIndoors);
-            if (_railingsUnsea != null)
+            piece.RailingBuilder.Clear();
+            piece.RailingIndoorBuilder.Clear();
+            piece.RailingUnsea.Clear();
+            ShipDrawing.Railings(piece.RailingBuilder, piece.Layout, railingHeight, gone);
+            piece.RailingBuilder.Into(piece.Railings);
+            piece.RailingIndoorBuilder.Into(piece.RailingsIndoors);
+            if (piece.RailingsUnsea != null)
             {
-                _railingUnsea.Into(_railingsUnsea);
+                piece.RailingUnsea.Into(piece.RailingsUnsea);
             }
+        }
+
+        /// <summary>Whether a point in the space of the piece the eyes look from is in one of its cells.</summary>
+        private bool InCell(Vec3 point)
+        {
+            CellMap? cells = _eyePiece < _pieces.Count ? _pieces[_eyePiece].Cells : _cells;
+            return cells != null && cells.CellAt(point) != CellMap.None;
         }
 
         /// <summary>
@@ -448,9 +605,12 @@ namespace SinkingShip.Game
             Vector3 eye = eyes.transform.position;
             if (Station is { } station)
             {
+                int on = StationInWorld ? -1 : PieceAt(station.X);
+                Transform from = _pieces[on < 0 ? _standing[0] : on].Holder;
+                _eyePiece = on < 0 ? _standing[0] : on;
                 eye = StationInWorld
                     ? Look(Vector3.zero, Quaternion.identity, (int)Faces.Up.Deck, station, StationYaw, StationPitch)
-                    : Look(_ship.position, _ship.rotation, (int)Faces.Up.Deck, station, StationYaw, StationPitch);
+                    : Look(from.position, from.rotation, (int)Faces.Up.Deck, station, StationYaw, StationPitch);
             }
 
             for (int index = 0; index < seatsNow.Count && index < _bodies.Length; index++)
@@ -474,6 +634,7 @@ namespace SinkingShip.Game
 
                 if (index == eyeSeat)
                 {
+                    _eyePiece = piece;
                     bool local = index == loop.LocalSeat && loop.Local != null;
                     eye = Look(
                         pieceAt, pieceTurn, up, feet, local ? loop.Local!.Yaw : facing, local ? loop.Local!.Pitch : 0.0);
@@ -512,7 +673,7 @@ namespace SinkingShip.Game
 
             // The sea's underwater look is on only where the sim has the eye in the sea, in no
             // cell of hers: a cell's water is its own.
-            sea.underWater = _cells == null || _cells.CellAt(EyeInShip) == CellMap.None;
+            sea.underWater = !InCell(EyeInShip);
         }
 
         /// <summary>The seat looked out of: the player's while it is in, else the first seat still in; -1 for none.</summary>
@@ -552,14 +713,16 @@ namespace SinkingShip.Game
             Vector3 eye = pieceAt + (pieceTurn * Axes.Point(feet)) + (Vector3.up * EyeHeight);
             eyes.transform.SetPositionAndRotation(eye, Quaternion.Euler(-(float)pitch * Mathf.Rad2Deg, heading, 0f));
             eyes.fieldOfView = Camera.HorizontalToVerticalFieldOfView(HorizontalFov, eyes.aspect);
-            EyeInShip = Axes.ToSim(Quaternion.Inverse(_ship.rotation) * (eye - _ship.position));
+            // Where the eye is in the space of the piece it looks from; from off her, in her first standing piece's.
+            Transform from = _pieces[_eyePiece < _pieces.Count ? _eyePiece : 0].Holder;
+            EyeInShip = Axes.ToSim(Quaternion.Inverse(from.rotation) * (eye - from.position));
             return eye;
         }
 
-        private MeshRenderer Draw(string named, Mesh mesh, Material[] materials, uint layers)
+        private static MeshRenderer Draw(Transform holder, string named, Mesh mesh, Material[] materials, uint layers)
         {
             GameObject made = new GameObject(named, typeof(MeshFilter), typeof(MeshRenderer));
-            made.transform.SetParent(_ship, false);
+            made.transform.SetParent(holder, false);
             made.GetComponent<MeshFilter>().sharedMesh = mesh;
             MeshRenderer drawn = made.GetComponent<MeshRenderer>();
             drawn.sharedMaterials = materials;

@@ -100,6 +100,9 @@ namespace SinkingShip.Game
         private readonly List<Leaf> _leaves = new List<Leaf>();
         private readonly List<Funnel> _funnels = new List<Funnel>();
         private readonly List<Deck> _decks = new List<Deck>();
+
+        /// <summary>What it made under her ship's node, and where along her each stands: hung under its piece's (MatchView.Hang).</summary>
+        private readonly List<(Transform Node, double X)> _hung = new List<(Transform Node, double X)>();
         private CellMap? _cells;
         private bool _made;
 
@@ -127,6 +130,12 @@ namespace SinkingShip.Game
             ShowLeaves(then, now, alpha);
             ShowFunnels(layout, now, tick);
             ShowDecks(now, tickNow, tick);
+
+            // Each under the piece of her it stands on, once she is in pieces.
+            foreach ((Transform node, double x) in _hung)
+            {
+                view.Hang(node, view.PieceAt(x));
+            }
         }
 
         private void Make(ShipLayout layout, SinkSchedule schedule)
@@ -149,9 +158,13 @@ namespace SinkingShip.Game
                 {
                     // Its model where the kit has one, else a plain slab.
                     bool modelled = view.Kit != null && view.Kit.Has(DoorFittings.Sliding);
-                    MeshRenderer drawn = modelled
-                        ? Fittings.Loose(view.Kit!, DoorFittings.Sliding, view.Ship!, "Door " + door.Name).GetComponentInChildren<MeshRenderer>()
+                    GameObject? model = modelled
+                        ? Fittings.Loose(view.Kit!, DoorFittings.Sliding, view.Ship!, "Door " + door.Name)
+                        : null;
+                    MeshRenderer drawn = model != null
+                        ? model.GetComponentInChildren<MeshRenderer>()
                         : Made("Door " + door.Name, view.Ship!, leafMesh, paints, MatchView.Indoors);
+                    _hung.Add((model != null ? model.transform : drawn.transform, door.Centre.X));
                     drawn.enabled = false;
                     MeshRenderer twin = modelled ? drawn.transform.GetChild(0).GetComponent<MeshRenderer>() : Twin(drawn, excluder);
                     twin.enabled = false;
@@ -165,6 +178,7 @@ namespace SinkingShip.Game
                 double foot = SimMath.Clamp(FunnelRest.BreaksAt(layout, standing.Value), blocker.Bottom, blocker.Top);
                 float top = (float)blocker.Top - ShipDrawing.BlockerShort;
                 Transform node = Node("Funnel " + standing.Value.Name, view.Ship!);
+                _hung.Add((node, blocker.Centre.X));
                 if (foot > blocker.Bottom)
                 {
                     Part(layout, node, "casing", mesh => mesh.Cylinder(
@@ -209,6 +223,7 @@ namespace SinkingShip.Game
             foreach (KeyValuePair<ShipPlatform, SinkSchedule.Scheduled> collapse in apart.Collapses)
             {
                 Transform node = Node("Deck " + collapse.Key.Name, view.Ship!);
+                _hung.Add((node, collapse.Key.Area.GetCenter().X));
                 MeshRenderer[] drawn = Part(layout, node, "deck", mesh => ShipDrawing.Platform(mesh, collapse.Key));
                 _decks.Add(new Deck
                 {

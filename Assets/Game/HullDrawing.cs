@@ -77,9 +77,10 @@ namespace SinkingShip.Game
                 Lid(mesh, layout, (aft + fore) * 0.5, tops[1][0], tops[0][0], tops[0][1], tops[1][1]);
             }
 
-            // Flat across her stern, port to starboard, where she does not round in to a point there.
+            // Flat across her stern, port to starboard, where she does not round in to a point
+            // there; open where her hull parted (HullShape.TornAft).
             int bottom = Rings(lines[0][0], lines[1][0], boot, out Vec2[] starboardRing, out Vec2[] portRing);
-            for (int point = 0; point + 1 < starboardRing.Length; point++)
+            for (int point = 0; point + 1 < starboardRing.Length && !shape.TornAft; point++)
             {
                 mesh.Outdoors = true;
                 mesh.Sheet(
