@@ -107,7 +107,7 @@ namespace SinkingShip.Core.Ai
 
             _cost[zone] = cost;
             _cameBy[zone] = portal;
-            _arrived[zone] = at;
+            _arrived[zone] = at.Held();
             _seeds.Add(zone);
             Push(cost, zone);
         }
@@ -214,6 +214,24 @@ namespace SinkingShip.Core.Ai
             return legs;
         }
 
+        /// <summary>
+        /// How far apart two points are as Godot's 32-bit vectors measure it: each difference,
+        /// square, sum and the root rounded to a 32-bit float as it is worked out. A way's cost
+        /// is a sum of these, and of two ways as long the one that costs a float's last digit
+        /// less is the one taken — and where a zone is entered then says what every way on
+        /// through it costs (WalkGraphGoldenTests: with the distances left in doubles, 21 of
+        /// 2,700 seeded routes took the other of two such ways).
+        /// </summary>
+        public static double Apart(Vec3 a, Vec3 b)
+        {
+            double x = SimMath.RoundToSingle(SimMath.RoundToSingle(b.X) - SimMath.RoundToSingle(a.X));
+            double y = SimMath.RoundToSingle(SimMath.RoundToSingle(b.Y) - SimMath.RoundToSingle(a.Y));
+            double z = SimMath.RoundToSingle(SimMath.RoundToSingle(b.Z) - SimMath.RoundToSingle(a.Z));
+            double squares = SimMath.RoundToSingle(SimMath.RoundToSingle(x * x) + SimMath.RoundToSingle(y * y));
+            squares = SimMath.RoundToSingle(squares + SimMath.RoundToSingle(z * z));
+            return SimMath.RoundToSingle(SimMath.Sqrt(squares));
+        }
+
         private void Push(double cost, int zone)
         {
             int up = _heapZones.Count;
@@ -314,7 +332,7 @@ namespace SinkingShip.Core.Ai
                         continue;
                     }
 
-                    double through = soFar + (at.DistanceTo(_portalEntry[index]) * pace) + _portalLength[index];
+                    double through = soFar + (Apart(at, _portalEntry[index]) * pace) + _portalLength[index];
                     if (through < cost[other])
                     {
                         cost[other] = through;

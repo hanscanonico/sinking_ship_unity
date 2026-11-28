@@ -359,9 +359,9 @@ namespace SinkingShip.Core.Ai
             {
                 Portal portal = _portals[index];
                 _portalTo[index] = portal.ToZone;
-                _portalEntry[index] = portal.Entry;
-                _portalExit[index] = portal.Exit;
-                _portalLength[index] = portal.Entry.DistanceTo(portal.Exit);
+                _portalEntry[index] = portal.Entry.Held();
+                _portalExit[index] = portal.Exit.Held();
+                _portalLength[index] = WalkSearch.Apart(portal.Entry, portal.Exit);
                 ends[index * 2] = portal.Entry;
                 ends[(index * 2) + 1] = portal.Exit;
             }
@@ -1261,7 +1261,7 @@ namespace SinkingShip.Core.Ai
                         continue;
                     }
 
-                    found.Reach(zone, fromPos.DistanceTo(exit), exit, portal);
+                    found.Reach(zone, WalkSearch.Apart(fromPos, exit), exit, portal);
                 }
             }
             else

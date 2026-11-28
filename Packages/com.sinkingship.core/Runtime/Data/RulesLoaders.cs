@@ -137,6 +137,17 @@ namespace SinkingShip.Core.Data
         }
 
         /// <summary>
+        /// A bonus kind written inline or as a file of its own, which it then goes by
+        /// (BonusKind.ResourcePath).
+        /// </summary>
+        public static BonusKind ReadBonusKindOf(JsonValue value, string where, DataFiles? files)
+        {
+            BonusKind made = DataFiles.Read(value, where, files, ReadBonusKind);
+            made.ResourcePath = DataFiles.ExternalPath(value) ?? "";
+            return made;
+        }
+
+        /// <summary>
         /// The bonus rules, each kind written inline or as a file of its own, read from the
         /// files when it is one. A kind two rules name by its file is one kind to each of
         /// them, not the same one: the Godot game keeps each file's resource once.
@@ -145,7 +156,7 @@ namespace SinkingShip.Core.Data
         {
             DataReader reader = new DataReader(value, "BonusRules", where);
             BonusRules made = new BonusRules();
-            made.Kinds = reader.ReadObjects("kinds", (item, at) => DataFiles.Read(item, at, files, ReadBonusKind));
+            made.Kinds = reader.ReadObjects("kinds", (item, at) => ReadBonusKindOf(item, at, files));
             made.Odds = reader.ReadDoubleArray("odds");
             made.First = reader.ReadDouble("first");
             made.Interval = reader.ReadDouble("interval");
