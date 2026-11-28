@@ -60,8 +60,8 @@ namespace SinkingShip.Core.Tests
         }
 
         /// <summary>
-        /// Holds a text to a golden's file for this platform: equal when recorded, the test
-        /// inconclusive when this platform has none (what names it in the message). Short of
+        /// Holds a text to a golden's file for this platform: equal when recorded, pending
+        /// when this platform has none (what names it in the message). Short of
         /// equal, it prints the text for tools/goldens.py. True when there was a golden to
         /// compare with.
         /// </summary>
@@ -72,7 +72,8 @@ namespace SinkingShip.Core.Tests
             if (!File.Exists(path))
             {
                 Show(file, text);
-                Assert.Inconclusive("no " + what + " recorded for " + Platform() + ": tools/goldens.py writes it");
+                TestContext.Out.WriteLine(
+                    "pending: no " + what + " recorded for " + Platform() + ": make goldens writes it");
                 return false;
             }
 

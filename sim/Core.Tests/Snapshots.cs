@@ -29,6 +29,42 @@ namespace SinkingShip.Core.Tests
             return copy;
         }
 
+        /// <summary>
+        /// A snapshot copied through and through — its seats, props, bonuses and events each
+        /// their own (GDScript's duplicate(true)): one a test may change without touching the
+        /// match's.
+        /// </summary>
+        public static Dictionary<string, object> Deep(Dictionary<string, object> snapshot)
+        {
+            Dictionary<string, object> copy = new Dictionary<string, object>();
+            foreach (KeyValuePair<string, object> field in snapshot)
+            {
+                switch (field.Value)
+                {
+                    case List<Dictionary<string, object>> entries:
+                        List<Dictionary<string, object>> copied = new List<Dictionary<string, object>>();
+                        foreach (Dictionary<string, object> entry in entries)
+                        {
+                            copied.Add(Deep(entry));
+                        }
+
+                        copy[field.Key] = copied;
+                        break;
+                    case List<int> numbers:
+                        copy[field.Key] = new List<int>(numbers);
+                        break;
+                    case double[] amounts:
+                        copy[field.Key] = (double[])amounts.Clone();
+                        break;
+                    default:
+                        copy[field.Key] = field.Value;
+                        break;
+                }
+            }
+
+            return copy;
+        }
+
         /// <summary>A snapshot's seats.</summary>
         public static List<Dictionary<string, object>> Seats(Dictionary<string, object> snapshot)
         {
