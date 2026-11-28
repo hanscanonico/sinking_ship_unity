@@ -589,8 +589,10 @@ namespace SinkingShip.Core
                 }
 
                 bool forward = to.X > from.X;
-                from = new Vec2(forward ? start : end, from.Y);
-                to = new Vec2(forward ? end : start, to.Y);
+
+                // As Godot's Vector2 holds them: a cut's x is no 32-bit float (Vec2.Held).
+                from = new Vec2(forward ? start : end, from.Y).Held();
+                to = new Vec2(forward ? end : start, to.Y).Held();
             }
 
             return true;

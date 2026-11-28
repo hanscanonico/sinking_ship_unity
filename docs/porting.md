@@ -62,6 +62,18 @@ which is rounded to 32 bits there and stays a double here. So results agree with
 about a float's precision, bit for bit only where a test says so, and a long match drifts
 apart. Parity is judged as below.
 
+Two things round as Godot rounds, because there a float's last digit decides something of
+the ship's own shape and not a body's place. `Rect2` holds 32-bit floats and adds them as
+one (its end, its middle, what it merges and holds): a deck's end is where the next deck
+starts only as Godot adds them, and with the sums left in doubles a stair stopped joining
+the deck at its head. And `Vec2.Held()`/`Vec3.Held()` round a vector as a Godot vector
+holds it, used only at the expression a golden showed to decide an answer, with a
+comment: the points either side of a wall's top that say which deck it is walked as
+(`Surfaces.Footing`), a surface's middle that says which cell it lies in
+(`Surfaces.Centre`), and the stretches a line crosses blockers over, which leave no gap
+between two walls that meet (`PlaneShapes.SegmentInRect`, `Surfaces.ClearStretches`). A
+new one is added the same way — pinned by a golden, never on a guess.
+
 Every Godot built-in the sim calls (`lerp`, `clamp`, `move_toward`, `snapped`, `wrapf`,
 `is_equal_approx`, `Vector3.slide`, …) is written once in `SimMath` or on the vector type
 with Godot's own formula; read Godot's source for it, do not guess. `Math`/`MathF` are
@@ -146,6 +158,25 @@ Each ported unit is checked three ways, strongest first:
      compressor, so a section here is its length and its raw bytes. The numbers a timeline
      keeps are Godot's; its bytes and its digest are the sim's own, the same on every
      runtime, and a timeline never crosses between the two games.
+   - **Surfaces are held at seeded points.** `surfaces.gd` asks three ships everything
+     `Surfaces` answers without water at a thousand points each, every point the 32-bit
+     floats a `Vector3` holds. What is counted or chosen (the floor under a point, where
+     it lands, a walk blocked, railed, dropping or seen along, which railing holds a body)
+     is the same; a height and a ceiling, which Godot works in 64-bit scalars, are Godot's
+     to the last bit; a contact's normal and depth and a clear stretch's ends, which Godot
+     works in 32-bit vectors, are held within 2e-7 of their size.
+   - **A schedule is held at sampled ticks, on Godot's bake.** `sink_schedule.gd` prints
+     four runs' `SinkSchedule` over a baked timeline; the test hands the schedule the bake
+     `SinkBakeGoldenTests` holds to Godot's bits, so every tick it works out and
+     everything it only reads off the timeline is the same, and what it announces is held
+     by a digest. A pose is not Godot's bits — Godot keeps her transform in 32-bit floats
+     — and her transform, her cells' water and what is read off them at a point (the
+     water there, the current, the way out of the sea, where her fronts stand) are held
+     to between 1e-9 and 1e-5 of their size, each kind by what was measured
+     (`SinkScheduleGoldenTests.Within`). The way a cell's air goes out is the first
+     opening of the highest: two as high tie on a 32-bit transform's last digit, so there
+     either is taken when their tops stand within 1e-5 m. Once a hinge forms in her hull the
+     bakes differ (above): from there only her pieces and which of them stand are held.
    - Turn the extension off in the script (`X.native_off = true`, and
      `NativeVersion.expected = "off"` for a class with no switch of its own, such as
      `SinkNative`) so the GDScript path answers.
@@ -181,20 +212,20 @@ field, so a renamed field fails a test and not a match.
   `reader.End()`, which refuses a field nobody read. A class holding another's calls
   that loader (`reader.ReadObjects("cells", ReadFloodCell)`, `reader.ReadObject(…)`).
   A new slice adds its classes' functions the same way; a field whose class is not
-  ported yet is passed over by name with `reader.Skip`, never by ending early. A field
+  ported yet is passed over by name with `reader.Skip`, never by ending early (no loader
+  skips one now: a ship loads whole, `ReadShipLayout`). A field
   that may name a file of its own is read through `DataFiles.Read`, which takes the
   object inline or loads the file `{"external": …}` names from the `DataFiles` given
   (`ReadSinkScenario`: its hit's bands, its explicit hit, its pacing).
 - **Test fixtures** (`tests/fixtures/` of the Godot game: explicit hits, wreck hulls,
   scenarios, pinned seeds, test ships) are exported the same way into
   `sim/Core.Tests/Fixtures/` by `make export-fixtures`, and read through
-  `TestData.Fixture`, `Hit`, `FixtureScenario`, `FixtureStructure` and `PinnedSeed`. The
-  exporter takes a source folder and an output folder, `skip=PATH` to leave a file out and
-  `part=FOLDER:PROPERTY` to write only one property's resource of each file of a folder,
-  as `NAME.PROPERTY.json`. The test ships are megabytes each, so only what a ported test
-  reads is written: the Titanic's sisters as their structures alone
-  (`ships/titanic_britannic.structure.json`), and no weak steamer until `test_breaking`
-  is ported. Drop the `part=` when `ShipLayout` loads.
+  `TestData.Fixture`, `Hit`, `FixtureScenario`, `FixtureLayout`, `FixtureStructure` and
+  `PinnedSeed`. The exporter takes a source folder and an output folder, `skip=PATH` to
+  leave a file out and `part=FOLDER:PROPERTY` to write only one property's resource of
+  each file of a folder, as `NAME.PROPERTY.json`; the fixtures are exported whole, the
+  test-only ships with them (megabytes each: the Titanic's sisters and the weak steamer),
+  which `TestData.Fleet()` plays by name as the Godot game's `Fleet` does.
 - **Goldens for data.** The export prints each file's array sizes and
   `tools/godot_goldens/ship_structure.gd` what the Godot classes answer on the loaded
   ships; `ShipDataTests` holds the loaded JSON to both.

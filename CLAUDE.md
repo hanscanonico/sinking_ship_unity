@@ -15,7 +15,8 @@ never edit that repo from a session working here.
 The repo holds the Unity project as the HDRP blank template left it (Unity 6000.6.11f1,
 one `SampleScene`, the three HDRP quality assets in `Assets/Settings/`) and the first
 sim types with their tests: `Ticks`, `SimMath`, `SimRng`, `SeedStreams`, `InputFrame`; the
-maths kit (`Vec2`, `Vec3`, `Rect2`, `Aabb`, `Basis`); a ship's parts (`ShipPlatform`,
+maths kit (`Vec2`, `Vec3`, `Vec4`, `Rect2`, `Aabb`, `Basis`, `Quat`, `Transform3D`,
+`Geometry2D`); a ship's parts (`ShipPlatform`,
 `ShipRamp`, `ShipBlocker`, `ShipRailing`, `ShipLadder`, `ShipBonusSpot`) and, in `Sinking/`,
 her `ShipStructure` with everything it holds, `CellMap`, `SeaPhysics`, `HitBands`,
 `IcebergHit` and the sinking physics' leaves: `Attitude`, `FloodState`, `HitDamage`,
@@ -32,15 +33,27 @@ a timeline's outcome (`OutcomeClassifier`): a ship, a scenario and a seed in, Go
 and Godot's timeline out, number for number until her hull parts once the test rounds what
 Godot rounds as it bakes (`SinkBakeGoldenTests`). The sinking's Godot tests are ported
 with it: the six ships' flooding, the wrecks, the Titanic's night and her sisters.
-`SnapshotField` and
-`BonusState` are ported ahead of the match state that uses them. Not ported yet: what reads
-the timeline in a match (`SinkSchedule`), `ShipLayout`, `Surfaces` and the match itself.
+And the ship as the sim sees her: `ShipLayout` with her `ShipRoom`s and `ShipProp`s (their
+`PropKind`s through `PropKinds`), `Surfaces` — the one door to spatial questions — over
+`SpatialIndex`, `PlaneShapes`, `FloorClearances`, `DoorLeaves`, `PropStands`,
+`FallenFunnels` (`FunnelFall`, `FunnelRest`), `ObstacleContacts` and `RailContacts`, with
+`RoomIndex` and `ShapeStock`; her `Faces` and `Pieces`; `SinkSchedule`, the one water
+authority, with `ShipPose`, `WaterFronts`, `Currents` and `AirVents`; `SimEvent`; and
+`Fleet`. `Surfaces` and `SinkSchedule` are held to the Godot game's answers at seeded
+points and sampled ticks (`SurfacesGoldenTests`, `SinkScheduleGoldenTests`): what is
+counted or chosen the same, what Godot works in 32-bit vectors to a float's precision.
+`SnapshotField`, `BonusState` and, as data alone, `BrawlRules`, `IndexRules`,
+`PlayerState` and `PropState` are ported ahead of the match that uses them. Not ported
+yet: the match itself (`MatchConfig`, `MatchSim`, movement, the brawl) and the bots;
+`SinkSchedule.for_match`, `Currents.of_piece`, `Pieces.seen_from` and
+`Faces.framed_snapshot` come with it.
 `Data/` holds every `data/**/*.tres` of the Godot game as JSON, and
 `Runtime/Data/` the JSON reader and the loaders of the classes ported so far (`DataFiles`
 reads a resource written as a file of its own); a number Godot keeps in a 32-bit float
-is loaded as that float. `ShipLayout`, rooms, props, the match's
-config and the rules but the sinking's pacing are exported but not yet loaded.
-`sim/Core.Tests/Fixtures/` holds the Godot tests' fixtures the same way.
+is loaded as that float. The match's config, the bonuses' and the bots' rules are
+exported but not yet loaded.
+`sim/Core.Tests/Fixtures/` holds the Godot tests' fixtures the same way, the test-only
+ships whole.
 `docs/porting.md` is the rulebook for the port; read it before porting a file. Nothing below `## Bootstrap`
 exists until that list is done, and each item is struck from the list by the PR that does
 it. Do not describe a command in this file before it runs.

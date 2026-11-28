@@ -24,10 +24,11 @@ namespace SinkingShip.Core.Tests
     /// What is chosen off a pose at a point — its cell, whether it is wet, the way out of the
     /// sea — is asserted the same too, and holds at these seeded points; a point lying within
     /// a float's last digit of a face would choose otherwise.
-    /// Once her hull parts her pieces are cut where the sim worked them out and Godot's on
+    /// Once a hinge forms in her hull and it parts, her pieces are cut where the sim worked them out and Godot's on
     /// 32-bit vectors (PieceStructure), and the bakes differ from there (SinkBakeGoldenTests):
-    /// from that tick on her pieces, their spans and which stand are asserted, and her poses
-    /// held only within Parted.
+    /// from that tick on only her pieces, their spans, which stand and how many cells each
+    /// has are asserted — her water stands metres from Godot's by her end, as her bakes do; and where her cells' first water runs (WaterFronts), made
+    /// from the whole timeline, is held only on the runs whose hull stays whole.
     /// </summary>
     public class SinkScheduleGoldenTests
     {
@@ -46,10 +47,8 @@ namespace SinkingShip.Core.Tests
             { "reaches", 1e-9 },
             { "front", 1e-6 },
             { "pours", 1e-9 },
+            { "clock", 1e-9 },
         };
-
-        /// <summary>How near a pose's numbers are held once her hull has parted: metres, or degrees.</summary>
-        private const double Parted = 1.0;
 
         /// <summary>How near two openings' tops stand, in metres, for either to be the way a cell's air goes out.</summary>
         private const double Tied = 1e-5;
@@ -172,6 +171,8 @@ namespace SinkingShip.Core.Tests
 
                         break;
                     case "front":
+                        // Where a cell's first water runs is made from the whole timeline: a hull
+                        // that parts has other fronts than Godot's from the start.
                         if (parts == int.MaxValue)
                         {
                             WaterFronts fronts = schedule.WaterFronts()!;
@@ -198,7 +199,7 @@ namespace SinkingShip.Core.Tests
                         }
                         else
                         {
-                            Loose(pose!.Levels, Numbers(words, 3), line);
+                            Assert.That(pose!.Levels.Length, Is.EqualTo(Numbers(words, 3).Length), line);
                         }
 
                         break;
@@ -238,7 +239,7 @@ namespace SinkingShip.Core.Tests
 
                         break;
                     case "reached":
-                        if (whole)
+                        if (parts == int.MaxValue)
                         {
                             StringBuilder spreading = new StringBuilder();
                             foreach (byte share in pose!.Spreading)
@@ -259,10 +260,6 @@ namespace SinkingShip.Core.Tests
                             if (whole)
                             {
                                 HoldPlace(tally, own, expected, line);
-                            }
-                            else
-                            {
-                                Loose(new[] { own.Transform.Origin.Y }, new[] { expected[13] }, line);
                             }
 
                             Assert.That(own.Levels.Length, Is.EqualTo(Int(words[19])), line);
@@ -360,13 +357,24 @@ namespace SinkingShip.Core.Tests
             return held;
         }
 
-        /// <summary>The second her hull first parts.</summary>
+        /// <summary>
+        /// The second a hinge first forms in her hull, or she first parts: from where her bake
+        /// is no longer Godot's (SinkBakeGoldenTests' "broke").
+        /// </summary>
         private static double FirstParting(SinkTimeline timeline)
         {
             double first = double.PositiveInfinity;
             for (int piece = 1; piece < timeline.Born.Length; piece++)
             {
                 first = Math.Min(first, timeline.Born[piece]);
+            }
+
+            foreach (SinkTimeline.Event told in timeline.Events)
+            {
+                if (told.Kind == SinkTimeline.EventKind.Hinging)
+                {
+                    first = Math.Min(first, told.Seconds);
+                }
             }
 
             return first;
@@ -378,10 +386,6 @@ namespace SinkingShip.Core.Tests
             double[] expected = GoldenText.Numbers(words, 3, 20);
             if (!whole)
             {
-                Loose(
-                    new[] { pose.Sink, pose.TrimDeg, pose.HeelDeg, pose.Transform.Origin.Y },
-                    new[] { expected[0], expected[1], expected[2], expected[13] },
-                    line);
                 Assert.That(string.Join(",", pose.Standing), Is.EqualTo(words[24]), line);
                 return;
             }
@@ -391,7 +395,18 @@ namespace SinkingShip.Core.Tests
             GoldenText.Same(pose.Lurch, expected[16], line);
             tally.Hold("slope", pose.SlopeDeg(), expected[17], line);
             tally.Hold("water", pose.HighestWater(), expected[18], line);
-            GoldenText.Same(schedule.PhysicsAt(tick), expected[19], line);
+
+            // Her paced clock is made from how far she has flooded over the whole timeline: a
+            // hull that parts later paces her a last digit apart from the start.
+            if (schedule.PieceCount() == 1)
+            {
+                GoldenText.Same(schedule.PhysicsAt(tick), expected[19], line);
+            }
+            else
+            {
+                tally.Hold("clock", schedule.PhysicsAt(tick), expected[19], line);
+            }
+
             Assert.That(Word(schedule.PhaseAt(tick)), Is.EqualTo(words[23]), line);
             Assert.That(string.Join(",", pose.Standing), Is.EqualTo(words[24]), line);
             Assert.That(pose.Falls.Count, Is.EqualTo(Int(words[25])), line);
@@ -517,16 +532,6 @@ namespace SinkingShip.Core.Tests
                 Is.EqualTo(AirVents.TopOf(pose.Transform, spans[expected])).Within(Tied),
                 "cell " + cell + ": " + line);
             return 1;
-        }
-
-        /// <summary>Numbers within Parted of a line's, each: a pose after her hull has parted.</summary>
-        private static void Loose(double[] actual, double[] expected, string line)
-        {
-            Assert.That(actual.Length, Is.EqualTo(expected.Length), line);
-            for (int index = 0; index < expected.Length; index++)
-            {
-                Assert.That(actual[index], Is.EqualTo(expected[index]).Within(Parted), line);
-            }
         }
 
         private static double[] Numbers(string[] words, int from)

@@ -133,7 +133,7 @@ namespace SinkingShip.Core
             {
                 Rect2 area = platform.Area;
                 _solids.Add(
-                    new Aabb(
+                    Solid(
                         new Vec3(area.Position.X, platform.Height - layout.DeckThickness, area.Position.Y),
                         new Vec3(area.Size.X, layout.DeckThickness, area.Size.Y)));
             }
@@ -147,7 +147,7 @@ namespace SinkingShip.Core
                 }
 
                 _solids.Add(
-                    new Aabb(
+                    Solid(
                         new Vec3(area.Position.X, blocker.Bottom, area.Position.Y),
                         new Vec3(area.Size.X, blocker.Top - blocker.Bottom, area.Size.Y)));
             }
@@ -437,7 +437,8 @@ namespace SinkingShip.Core
 
             for (int door = 0; door < _doors.Count; door++)
             {
-                made.Blockers.Add(Blocker(turn, DoorLeaves.Leaf(_doors[door], shut[door], LeafThickness)));
+                Aabb leaf = DoorLeaves.Leaf(_doors[door], shut[door], LeafThickness);
+                made.Blockers.Add(Blocker(turn, Solid(leaf.Position, leaf.Size)));
             }
 
             return made;
@@ -446,8 +447,9 @@ namespace SinkingShip.Core
         /// <summary>A box, in ship space, as a box blocker in the frame a turn takes it to.</summary>
         private static ShipBlocker Blocker(Basis turn, Aabb box)
         {
+            // A box's end is the 32-bit sum Godot's AABB has it as (Solid).
             Vec3 a = turn * box.Position;
-            Vec3 b = turn * box.End;
+            Vec3 b = turn * (box.Position + box.Size).Held();
             Vec3 low = a.Min(b);
             Vec3 high = a.Max(b);
             ShipBlocker blocker = new ShipBlocker();
@@ -553,7 +555,7 @@ namespace SinkingShip.Core
             double near = (inner - Plate) * side;
             double far = outer * side;
             _solids.Add(
-                new Aabb(
+                Solid(
                     new Vec3(section.X - (section.Length * 0.5), bottom, SimMath.Min(near, far)),
                     new Vec3(section.Length, top - bottom, SimMath.Abs(far - near))));
         }
@@ -580,6 +582,15 @@ namespace SinkingShip.Core
             }
 
             return edge;
+        }
+
+        /// <summary>
+        /// A box of hers as Godot's AABB holds it, each number the 32-bit float nearest it: her
+        /// solids are her own shape, and two that touch must touch in every frame (Vec3.Held).
+        /// </summary>
+        private static Aabb Solid(Vec3 position, Vec3 size)
+        {
+            return new Aabb(position.Held(), size.Held());
         }
 
         /// <summary>The basis whose columns are three vectors: Godot's Basis(x, y, z).</summary>
