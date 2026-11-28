@@ -678,10 +678,16 @@ namespace SinkingShip.Core
         {
             PropState crate = state.Props[hit.Target - first];
             double mass = _props[crate.Prop].Mass;
-            Vec2 sent = hit.Direction * speed;
+
+            // Worked as Godot's 32-bit vectors work it, each product and the quotient a float
+            // of floats: the shove's speed times the body's mass over the crate's, in that
+            // order, rounds a bit apart from the doubles' for some shoves, and a crate's speed
+            // is held to the bit (test_furniture: a laden crate is sent to the bit).
+            Vec2 sent = (hit.Direction * SimMath.RoundToSingle(speed)).Held();
             if (mass > _rules.BodyMass)
             {
-                sent = sent * _rules.BodyMass / mass;
+                sent = (sent * SimMath.RoundToSingle(_rules.BodyMass)).Held();
+                sent = (sent / SimMath.RoundToSingle(mass)).Held();
             }
 
             crate.Vel = new Vec3(sent.X, crate.Vel.Y, sent.Y);
