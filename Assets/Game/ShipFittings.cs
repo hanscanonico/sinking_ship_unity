@@ -19,8 +19,10 @@ namespace SinkingShip.Game
             {
                 SternGear.Of(fittings.Layout, new HullShape(structure))?.Dress(fittings);
             }
+
             MastFittings.Dress(fittings);
             BoatFittings.Dress(fittings);
+            VentFittings.Dress(fittings);
         }
     }
 }

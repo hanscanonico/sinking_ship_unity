@@ -309,7 +309,7 @@ namespace SinkingShip.Game
             MeshBuilder unsea = new MeshBuilder(1);
             bool stairs = kit == null || !kit.Has(StairFittings.Tread);
             bool boats = kit != null && kit.Has(BoatFittings.Boat) && kit.Has(BoatFittings.Davit);
-            ShipDrawing.Body(layout, open, indoor, unsea, DrawnApart.Of(layout, loop.Runner!.Sim.Schedule), stairs, boats);
+            ShipDrawing.Body(layout, open, indoor, unsea, DrawnApart.Of(layout, loop.Runner!.Sim.Schedule), stairs, boats, VentFittings.Has(kit));
             // Her body never moves within her: a lamp's shadow keeps it (ShipLamps.ShadowTurn).
             Draw(holder, "Body", open.ToMesh("body"), paints, OpenAir | Weathered).staticShadowCaster = true;
             Draw(holder, "Body indoors", indoor.ToMesh("body indoors"), paints, Indoors).staticShadowCaster = true;

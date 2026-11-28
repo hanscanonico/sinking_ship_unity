@@ -86,7 +86,7 @@ namespace SinkingShip.Game
         private static readonly HashSet<string> Casting = new HashSet<string>
         {
             "stair_tread", "stair_plate_tread", "stair_riser", "stair_stringer", "steel_leaf", "wood_leaf",
-            BoatFittings.Boat, BoatFittings.Davit,
+            BoatFittings.Boat, BoatFittings.Davit, VentFittings.Cowl, VentFittings.Mushroom,
         };
 
         public Fittings(ModelKit kit, ShipLayout layout)
