@@ -15,7 +15,7 @@ namespace SinkingShip.Core.Tests
     /// counts the spare meter its Double life gives it, unspent, as more time; and on a listing
     /// deck its footing reads its own grip angle, Sure footing's when it has one.
     /// </summary>
-    [Category("Bots")]
+    [Category("Brains")]
     public class BotBonusesTests
     {
         /// <summary>

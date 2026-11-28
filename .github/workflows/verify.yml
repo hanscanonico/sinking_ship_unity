@@ -9,10 +9,12 @@ concurrency:
   group: verify-${{ github.ref }}
   cancel-in-progress: true
 
-# `make verify` in six jobs side by side, so the gate waits for the slowest of them, not
-# their sum: the gates that run no test, the tests of no category, those of category Long
-# (a match played, a whole ship walked), Bots (the bots' own), Walks (the bots walked over
-# the Titanic and her sisters) and Slow (the Titanic's bakes). Every one must pass.
+# `make verify` in eight jobs side by side, so the gate waits for the slowest of them, not
+# their sum: the gates that run no test, the tests of no category, and those of category
+# Long (a whole ship walked or linted), Bots (the bots' own), Matches (whole matches
+# played), Brains (the bots' brains, bonuses and lanes), Walks (the bots walked up and
+# down the Titanic) and Slow (the Titanic's bakes and her decks walked). Every one must
+# pass. TIMES=1 prints each test's time: what a job that has grown is split by.
 jobs:
   gates:
     runs-on: ubuntu-latest
@@ -50,6 +52,24 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: make test-bots TIMES=1
+  matches:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: make test-matches TIMES=1
+  brains:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: make test-brains TIMES=1
   walks:
     runs-on: ubuntu-latest
     timeout-minutes: 15

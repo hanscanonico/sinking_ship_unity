@@ -10,7 +10,7 @@ namespace SinkingShip.Core.Tests
     /// sea has not reached — and a match like any other from there, continued exactly from
     /// its own snapshot (D5). The jumped match is played by bots.
     /// </summary>
-    [Category("Long")]
+    [Category("Matches")]
     public class MatchJumpTests
     {
         /// <summary>A seed whose match sinks her slowly by the head (seed 9, gone in 43 minutes of physics).</summary>

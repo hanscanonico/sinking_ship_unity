@@ -24,11 +24,24 @@ namespace SinkingShip.Core.Tests
         private const string BridgeName = "docking bridge";
 
         private ShipLayout _layout = null!;
+        private BotFloors? _floors;
 
         [OneTimeSetUp]
         public void BeforeAll()
         {
             _layout = TestData.Fleet().Layout("titanic")!;
+        }
+
+        /// <summary>
+        /// The floors a bot of one of these sims finds its way on, built once for her and handed
+        /// to each (as test_titanic_stair_heads has its own): they answer only for the pose they
+        /// are handed. The Godot tests leave each bot to build its own, the same graph twenty-three
+        /// times over; sharing it shares what that costs, never a decision (BotInputSource).
+        /// </summary>
+        private BotFloors Floors(MatchSim sim)
+        {
+            _floors ??= BotInputSource.FloorsOf(sim.Config);
+            return _floors;
         }
 
         /// <summary>Her docking bridge's platforms, by index.</summary>
@@ -223,7 +236,7 @@ namespace SinkingShip.Core.Tests
                 Sims.Place(sim, 1, new Vec3(middle.X, Bridge, middle.Y));
                 HeldPose.Hold(sim, GraphWalks.Dry(_layout));
                 MatchRunner runner = new MatchRunner(
-                    sim, new List<InputSource> { new BotInputSource(0, TestData.Bot(), sim.Config), new InputSource() });
+                    sim, new List<InputSource> { new BotInputSource(0, TestData.Bot(), sim.Config, Floors(sim)), new InputSource() });
                 int ladder = -1;
                 bool up = false;
                 PlayerState bot = sim.State.Seats[0];
@@ -286,7 +299,7 @@ namespace SinkingShip.Core.Tests
                 Sims.Place(sim, 1, new Vec3(middle.X, Bridge, middle.Y));
                 HeldPose.Hold(sim, GraphWalks.Dry(_layout));
                 MatchRunner runner = new MatchRunner(
-                    sim, new List<InputSource> { new BotInputSource(0, TestData.Bot("easy"), sim.Config), new InputSource() });
+                    sim, new List<InputSource> { new BotInputSource(0, TestData.Bot("easy"), sim.Config, Floors(sim)), new InputSource() });
                 bool there = false;
                 for (int tick = 0; tick < Ticks.FromSeconds(30.0); tick++)
                 {

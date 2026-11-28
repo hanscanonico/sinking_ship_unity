@@ -8,7 +8,7 @@ namespace SinkingShip.Core.Tests
     /// and nothing else (D5): the results screen's numbers must be the same whether a sim is
     /// still around or not. The played match is the bots'.
     /// </summary>
-    [Category("Long")]
+    [Category("Matches")]
     public class MatchStatsTests
     {
         private const PlayerState.Cause Cold = PlayerState.Cause.Cold;

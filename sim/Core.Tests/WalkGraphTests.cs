@@ -1031,7 +1031,7 @@ namespace SinkingShip.Core.Tests
         }
 
         [Test]
-        [Category("Walks")]
+        [Category("Long")]
         public void EachWayOfSearchingKeepsItsOwnClosedPortals()
         {
             // What a search may not go through is worked out once a pose for each way it may go

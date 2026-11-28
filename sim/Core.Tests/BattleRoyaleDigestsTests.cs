@@ -15,7 +15,7 @@ namespace SinkingShip.Core.Tests
     ///   match, written by tools/goldens.py.
     /// The digests are this build's own, never Godot's.
     /// </summary>
-    [Category("Long")]
+    [Category("Matches")]
     public class BattleRoyaleDigestsTests
     {
         private const int Seats = 8;

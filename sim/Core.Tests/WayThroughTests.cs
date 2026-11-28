@@ -17,7 +17,7 @@ namespace SinkingShip.Core.Tests
     /// opened onto a flight's side or high end, or onto a solid's face, is laid so a body goes
     /// through it, or walled (#514). Her other ships lose no portal.
     /// </summary>
-    [Category("Bots")]
+    [Category("Brains")]
     public class WayThroughTests
     {
         private const double BDeck = 2.75;

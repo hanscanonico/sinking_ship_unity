@@ -13,7 +13,7 @@ namespace SinkingShip.Core.Tests
     /// (§7's knobs): each loads and validates, they list easiest first, and every knob that
     /// makes a bot better moves the same way.
     /// </summary>
-    [Category("Bots")]
+    [Category("Brains")]
     public class BotProfileTests
     {
         private static BotProfile Tier(string tier)

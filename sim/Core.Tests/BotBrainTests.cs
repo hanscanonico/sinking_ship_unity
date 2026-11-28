@@ -11,7 +11,7 @@ namespace SinkingShip.Core.Tests
     /// only sends input frames, plays the same on the same seed, finds its way, keeps off
     /// the edges, braces, charges, rides a lurch and swims out.
     /// </summary>
-    [Category("Bots")]
+    [Category("Brains")]
     public class BotBrainTests
     {
         private const long Seed = 1701;

@@ -13,7 +13,7 @@ namespace SinkingShip.Core.Tests
     /// the brawl or the cold; a body inside her as she goes is out with her; and a match
     /// follows her past any attitude (SH32), standing on whichever of her faces turn up.
     /// </summary>
-    [Category("Long")]
+    [Category("Matches")]
     public class MatchEndTests
     {
         private const int Seats = 8;

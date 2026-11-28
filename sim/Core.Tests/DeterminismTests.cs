@@ -16,7 +16,7 @@ namespace SinkingShip.Core.Tests
     /// The transcript and the digest are this build's own, never Godot's: a long match
     /// drifts apart from Godot's (docs/porting.md).
     /// </summary>
-    [Category("Long")]
+    [Category("Matches")]
     public class DeterminismTests
     {
         private const long GoldenSeed = 1701;
