@@ -53,6 +53,19 @@ follows. `CLAUDE.md` holds the architecture; this file holds the mechanics.
   between the two games. It is the one use of reflection in the sim, and has only run
   under .NET: whether an IL2CPP build keeps every field it walks is to be checked with
   the first player build, before a replay or an online match leans on the hash.
+- **A match's choices name files, not `res://` paths.** `MatchChoices` holds its fields as
+  the Godot class does and gives them as name and value (`Fields()`, `Set`) where Godot
+  walks its property list; a scenario ending `.json` and a hit with a `/` in it are paths,
+  a hit by name is a fixture under its `Fixtures` folder (not a choice, not saved), and
+  `Config` answers null where Godot's pushes an error.
+- **A replay's bytes are the sim's own.** `ByteCursor.PutVar` writes a choice as a tag
+  and a bool, a whole number or a text — not Godot's `var_to_bytes` — and the data hash
+  in an `InputLog` is the sim's, so no replay crosses between the two games. A
+  `ReplayFile` is always given the match's rules (Godot loads the default from `res://`),
+  and `ReplayNames.FileName` takes the moment as numbers: the sim reads no clock.
+- **A text the sim prints is formatted by the sim.** `SimText.Fixed` writes a number to so
+  many decimals as Godot's `%.Nf` does (the half rounded to even on the exact value), the
+  same text on every runtime and under every culture; `MatchTranscript` uses nothing else.
 - **A snapshot is a `Dictionary<string, object>`** with the keys of its record's `Fields`
   in their order: a whole number an `int` (the match's seed and its rng's state a
   `long`), an enum its `int`, a point or a speed a `Vec3`, amounts a `double[]`, ints a
@@ -103,7 +116,11 @@ the solids, door leaves and cut edges of `Faces`, `Pieces.CutEdge` and
 `PropStands.Covers`, and the point a body or a crate is moved to out of what holds it
 (`Movement.Hold`, `Hazards.Hold`, `Hazards.Knock`): it then just touches the wall or the
 crate, and the float's last digit says which deck is under it at a seam and whether the
-next pass still finds the two meeting. A new one is added the same way — pinned by a golden or a ported
+next pass still finds the two meeting; and a body in the air — the feet stopped under a
+deck (`Movement.Ceilings`), and its speed and its point each tick it falls
+(`Movement.Forces`, `Movement.Move`): a jump stopped by the steamer's deck head falls to
+her deck in eight ticks to the last digit, and the float says whether it lands on the
+eighth or the ninth (`MatchSimGoldens`). A new one is added the same way — pinned by a golden or a ported
 test, never on a guess.
 
 Every Godot built-in the sim calls (`lerp`, `clamp`, `move_toward`, `snapped`, `wrapf`,
@@ -224,13 +241,30 @@ Each ported unit is checked three ways, strongest first:
    - **Shoves are held over seeded crowds.** `shove_resolver.gd` bends and throws six
      bodies' shoves at once, 250 crowds on each of two ships: who is hit by whom is the
      same, in the same order, and the facing a bent shove takes is within 1.2e-7 rad.
+   - **A match is held with scripted seats.** `match_sim.gd` plays `MatchSim` itself, no
+     bots: every seat handed a seeded frame a tick — a walk, a look, a shove tapped or
+     held, a brace, a jump, a grab. Twenty-four brawls of ninety ticks on the steamer as
+     she settles and heels, eight seats in two rows a shove's reach apart, tell Godot's
+     events one for one (383 of them: shoves landed, bodies bowled, crates grabbed and
+     lost, falls and landings) and after one tick stand within 2e-6 of Godot's; after
+     ten ticks 4 of 360 seats and props have gone another way, after thirty 5, after
+     sixty 8, after ninety 16, the others within 1e-4. The default match on seed 1701 as
+     `MatchSim.Create` makes it — its hit as the transcript tells it, its spawns and
+     looks the same to the last number — tells all 61 events of its first 750 ticks as
+     Godot does and ends them with every seat and prop within 6e-6. It was this golden
+     that showed a fall's landing tick to hang on the float (`Movement.Ceilings`, above).
    - Turn the extension off in the script (`X.native_off = true`, and
      `NativeVersion.expected = "off"` for a class with no switch of its own, such as
      `SinkNative`; `ContactsNative.off = true` for the contacts of `Surfaces`,
      `PropStands` and `Hazards`) so the GDScript path answers.
-3. **Transcripts.** Once `MatchRunner` runs, a bots-only match for a seed is compared with
-   `make match SEED=n` in the Godot repo: the same ship, scenario and hit, and the same
-   kind of match (who is out roughly when and why). Not the same ticks.
+3. **Transcripts.** `make match SEED=n` here is compared with `make match SEED=n` in the
+   Godot repo: the same ship, scenario and hit, and the same kind of match (who is out
+   roughly when and why). Not the same ticks. With every seat standing still on both
+   sides, seed 1701 on the steamer gives the same 121 lines in the same order — the same
+   hit and must-sink lines, the same seats out by the same cause in the same places, the
+   same winner at the same tenth of a second — ten of them up to 0.3 s apart and one
+   seat out 5.6 s sooner here. Once the bots are ported the comparison is of bots-only
+   matches, and a match is then only of the same kind.
 
 ## Data
 
