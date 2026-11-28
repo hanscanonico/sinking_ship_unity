@@ -143,6 +143,29 @@ room's middle on its floor is at the very height of its cell's floor,
 held, two zones as high changed places on three ships. A new one is added the same way — pinned by a golden or a ported
 test, never on a guess.
 
+The tests that play a match pinned these, each named with the test that showed it: a body
+afloat — her origin under the sea (`SinkSchedule.TransformOf`: `test_swimming`, a deck
+exactly `stand_depth` under), a swimmer's speed, the point it is moved to and where it
+comes to rest, and the point of the floor under it (`Movement.Swim`, `Movement.Move`,
+`Movement.ComeToRest`, `BodyWater.OverFloor`: `test_swimming`'s ferry quarters and a
+swimmer lifted under the sky); a standing body's height on its deck (`Movement`'s snap to
+its surface: `test_surfaces`, three bodies one over another, the lowest on a deck 2.6 m
+down); a crate pushed back from the body leaning on it (`Hazards.Collide`:
+`test_cargo_momentum`, where a walk never moves a laden crate) and the speed a shove sends
+a crate at, each product and the quotient a 32-bit one (`Hazards.Shove`: `test_furniture`,
+a laden crate sent to the bit).
+
+Three places follow what GDScript itself does where C# would do otherwise. An array read
+at −1 is its last element there and throws here: a prop hung on railing −1 asks whether
+her last span is gone (`Hazards.SpanGone`, `test_grab`), and a body called grounded over
+no surface, in water, is read at her last platform's height (`Surfaces.HeightAt`,
+`WetMatchGoldenTests`). A Godot test overrides any method of a class of the sim's; here
+the ones a ported test overrides are `virtual` (`SinkSchedule.Posed`, `PieceGoneTick`,
+`Timeline`, `PhysicsTick`, `Passages`). And the Godot game's one shared switch for its
+tests, `Hazards.never_rest`, is a match's own here (`MatchSim.NeverRest`), as a config
+reads its own sea and its own grid (`MatchConfig.Sea`, `Grid`): a test changes its match's
+and puts nothing back.
+
 Every Godot built-in the sim calls (`lerp`, `clamp`, `move_toward`, `snapped`, `wrapf`,
 `is_equal_approx`, `Vector3.slide`, …) is written once in `SimMath` or on the vector type
 with Godot's own formula; read Godot's source for it, do not guess. `Math`/`MathF` are
@@ -273,6 +296,18 @@ Each ported unit is checked three ways, strongest first:
      looks the same to the last number — tells all 61 events of its first 750 ticks as
      Godot does and ends them with every seat and prop within 6e-6. It was this golden
      that showed a fall's landing tick to hang on the float (`Movement.Ceilings`, above).
+   - **And in the water, on a second ship.** `wet_match.gd` plays the trawler the same
+     way: twelve brawls of 120 ticks as an authored sinking takes her main deck a metre
+     under and heels her, every seat with little of its cold meter left, tell Godot's
+     events one for one (227 of them: bodies into the water and out of it, sixty-odd
+     seats out by the cold, crates afloat and lost) and after one tick stand within
+     5e-7 of Godot's; after ten ticks 4 of 144 seats and props have gone another way,
+     after thirty 6, after sixty 5, after 120 6 — all but one in one brawl — the others
+     within 2.5e-5. Three scenes on her, level and calm, their seats stood as
+     `SimFixtures` stands them — a lifebuoy taken off her forecastle rail with a Grab
+     press and let go again, a Double life taken at a bonus spot, four swimmers until
+     the cold has taken three — tell every event of Godot's and keep every seat and prop
+     within 3e-6 at every tick told (`WetMatchGoldenTests`).
    - **The walk graph is held on seeded walks.** `walk_graph.gd` prints, for each of the
      nine ships of `data/ships`, her graph's zones, decks and portals and three hundred
      walks from a point on one platform to the zone of another, her level and dry and
@@ -329,41 +364,44 @@ Each ported unit is checked three ways, strongest first:
 
 ### The Godot tests still to port
 
-`MatchSim` and the bots are here, so nothing below waits for a class any more. Ported
-with `MatchSim`: `test_determinism`, `test_battle_royale_digests`, `test_match_jump`,
-`test_input_log`, the six `test_replay_*`, `test_match_stats`, `test_spectate`,
-`test_movement`, `test_stamina`, `test_brace`, `test_slope`, `test_match_end`,
-`test_shove`, `test_elimination`, `test_sure_footing`, `test_high_jump`,
-`test_strong_arms` and `test_steady`. Where a Godot test plays a bots-only match, so does
-its port (`TestData.Bots`, `BotsOnly`). Ported with the bots: every file of
-`tests/unit/ai` but the extension's, test for test (`test_walk_pieces` without its
-comparison with the extension), the helper `tests/unit/ship_walks.gd` (`ShipWalks`), and
-the bots' tests of files ported before them (`test_breaking`, `test_shape_stock`,
-`test_titanic_docking_bridge`, `test_titanic_ladders`, `test_match_config`, the walk
-graph's lints of `test_ship_layout_lint`). They are `[Category("Bots")]`, or the
-category of the CI job that has room for them (`CLAUDE.md`, Commands).
+Every test of `tests/unit/core` and `tests/unit/ai` that asks the sim alone is ported,
+test for test, the tests that play a `MatchSim` and the halves of tests that do among
+them (#22). Where a Godot test plays a bots-only match, so does its port
+(`TestData.Bots`, `BotsOnly`); `test_match_choices` reads the command line through
+`sim/Match`'s `MatchArgs`, which `sim/Core.Tests` references for it. A test class takes
+the category of the CI job that has room for it (`CLAUDE.md`, Commands). What is left:
 
-- **Whole files, playing a `MatchSim`:** `test_awash_deck_edge`, `test_blockers`,
-  `test_bonus_plan`, `test_bonus_sea`, `test_bonus_taking`, `test_breath`,
-  `test_cargo_momentum`, `test_charge`, `test_double_life`, `test_fate_line`,
-  `test_floating_crates`, `test_grab`, `test_hitstop`, `test_lifebuoys`,
-  `test_match_choices` (its command-line half reads `sim/Match`'s `MatchArgs`),
-  `test_prop_walls`, `test_resting_props`, `test_squeezes`, `test_stair_railings`,
-  `test_still_points`, `test_survival_transcript`, `test_swimming`; and of the sinking's,
-  `test_boats_useless`, `test_flood_full_well`, `test_flood_released`,
-  `test_flood_step_bounds`, `test_flood_step_shipped`, `test_flood_step_sill`,
-  `test_funnel_strike`, `test_titanic_flights`, `test_watertight_doors`.
-- **Tests left out of a file already ported**, each named in its class's comment as
-  waiting for `MatchSim`: port them and strike the comment.
-- **A match's digests are goldens per platform.** `test_battle_royale_digests` and
-  `test_determinism`'s `test_golden_for_this_platform` hold a bots-only match's digests
-  to `sim/Core.Tests/Golden/NAME.<os>-<arch>.txt` (`Goldens.Check`), recorded by
-  `make goldens`: the maths library under `SimMath` is the platform's own, so a build
-  agrees with itself on one platform (D4) and the files differ between them. They are
-  the sim's digests, never Godot's.
+- **Waiting for the net layer:** `test_snapshot_fields`'
+  `test_the_wire_carries_every_field_within_its_quantum` (`WireCodec`), and every file of
+  `tests/unit/net` and `tests/unit/online`.
+- **The Godot game's scenes and art, which the presentation layer here replaces rather
+  than ports** (`tests/unit/match`, `art`, `audio`, `game`; of `tests/unit/core`,
+  `test_ship_scene_*` and `test_bench_config`), and the four tests of the sim's files that
+  ask them: `test_ship_layout_lint`'s
+  `test_lifebuoys_hang_on_sea_facing_spans_fewer_than_her_seats` (`ShipSpace`,
+  `RailBuoys`, `ShipArt`), `test_water_fronts`' `test_inner_waters_mask_agrees_with_wet`
+  (`FrontMask`), `test_walk_graph_titanic_spaces`'
+  `test_every_boiler_room_s_aisles_join_on_the_floor_between_her_boilers` (`ShipSpace`'s
+  machinery) and what `test_replay_listing` asks of `ReplaysMenu`.
 - **Never ported:** the extension's (`test_*_native`, `test_native_version`,
-  `test_sink_native*`; of `tests/unit/ai`, `test_blocked_native`, `test_water_native`,
-  `test_bot_stepped_native`, `test_walk_search_native`, `test_floor_way_native`) and the scenes' (`test_ship_scene_*`, `test_bench_config`).
+  `test_sink_native*`, the four tests of `test_cells_under` and the one of
+  `test_walk_pieces` that hold it to the GDScript; of `tests/unit/ai`,
+  `test_blocked_native`, `test_water_native`, `test_bot_stepped_native`,
+  `test_walk_search_native`, `test_floor_way_native`), and `test_match_config`'s
+  `test_the_data_walk_describes_as_it_did_before_640`, which holds the Godot walk to its
+  own history.
+- **A match's digests are goldens per platform.** `test_battle_royale_digests`,
+  `test_determinism`'s `test_golden_for_this_platform` and `test_survival_transcript`'s
+  golden hold a bots-only match to `sim/Core.Tests/Golden/NAME.<os>-<arch>.txt`
+  (`Goldens.Check`), recorded by `make goldens`: the maths library under `SimMath` is the
+  platform's own, so a build agrees with itself on one platform (D4) and the files differ
+  between them. They are the sim's digests, never Godot's.
+- **What a port says otherwise, its class comment says:** the Godot game hands out one
+  resource a file and its tests ask whether two are the same object, where two reads are
+  two objects here and are asked whether they hold the same numbers
+  (`MatchConfig.Describe`); `assert_push_error` has nothing to hear, the sim logging no
+  errors; and a part a Godot test finds by a blocker's id, which the exported data does
+  not carry, is found by where it stands (`StairRailingsTests`).
 
 ## Data
 

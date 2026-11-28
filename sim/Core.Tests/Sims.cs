@@ -187,7 +187,9 @@ namespace SinkingShip.Core.Tests
 
         /// <summary>
         /// SimFixtures.place: puts a seat standing at a point (ship-local), looking so many
-        /// degrees from the bow toward starboard, at rest.
+        /// degrees from the bow toward starboard, at rest. The point is held as the Godot
+        /// Vector3 a test hands SimFixtures holds it, in 32-bit floats; Swim and Fly, which
+        /// place through this, hold theirs the same.
         /// </summary>
         public static void Place(MatchSim matchSim, int seat, Vec3 pos, double facingDeg = 0.0)
         {
@@ -197,7 +199,7 @@ namespace SinkingShip.Core.Tests
             player.LastLook = InputFrame.QuantizeYaw(SimMath.DegToRad(facingDeg));
             player.Facing = InputFrame.YawAngle(player.LastLook);
             player.Body = PlayerState.PlayerBody.Grounded;
-            player.Surface = matchSim.Surfaces.Under(pos, matchSim.Config.Rules.StepHeight);
+            player.Surface = matchSim.Surfaces.Under(player.Pos, matchSim.Config.Rules.StepHeight);
         }
 
         /// <summary>SimFixtures.hand: puts a prop in a seat's hands, as a Grab press would (#273).</summary>
