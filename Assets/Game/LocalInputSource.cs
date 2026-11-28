@@ -1,0 +1,146 @@
+using System;
+using SinkingShip.Core;
+using UnityEngine.InputSystem;
+
+namespace SinkingShip.Game
+{
+    /// <summary>
+    /// The local player's seat: the keyboard, the mouse and a pad read as held state through
+    /// the Input System, and the look the mouse and the right stick turn. The look is kept
+    /// here unquantized, so the camera turns without lag, and quantized into each frame,
+    /// whose move is relative to it (D3); the pitch never leaves this side (D14). Nothing
+    /// past here knows a key, a mouse or a stick exists. The Godot game's LocalInputSource,
+    /// with its bindings: WASD or the arrows walk, Space jumps, F or the left button shoves,
+    /// Shift or the right button braces, G grabs.
+    /// </summary>
+    public sealed class LocalInputSource : InputSource
+    {
+        public const double PitchLimit = 80.0 * Math.PI / 180.0;
+        public const double MouseRadiansPerPixel = 0.12 * Math.PI / 180.0;
+        public const double StickRadiansPerSecond = 180.0 * Math.PI / 180.0;
+
+        /// <summary>A trigger pulled this far is held.</summary>
+        public const float TriggerHeld = 0.5f;
+
+        /// <summary>Radians from her bow toward starboard, in the plane of the face the seat stands on.</summary>
+        public double Yaw;
+
+        /// <summary>Radians above the horizon: presentation only, never in a frame.</summary>
+        public double Pitch;
+
+        /// <summary>While set the seat stands still — no move, no button, its look kept.</summary>
+        public bool Held;
+
+        private readonly int _seat;
+
+        public LocalInputSource(int seat, double startYaw)
+        {
+            _seat = seat;
+            Yaw = startYaw;
+        }
+
+        /// <summary>
+        /// Turns the look by what the mouse moved this frame and by the right stick, held for
+        /// delta seconds: right turns toward starboard when looking at her bow, up looks up.
+        /// </summary>
+        public void Look(double delta)
+        {
+            double right = 0.0;
+            double up = 0.0;
+            if (Mouse.current != null)
+            {
+                UnityEngine.Vector2 moved = Mouse.current.delta.ReadValue();
+                right += moved.x * MouseRadiansPerPixel;
+                up += moved.y * MouseRadiansPerPixel;
+            }
+
+            if (Gamepad.current != null)
+            {
+                UnityEngine.Vector2 stick = Gamepad.current.rightStick.ReadValue();
+                right += stick.x * StickRadiansPerSecond * delta;
+                up += stick.y * StickRadiansPerSecond * delta;
+            }
+
+            Yaw = Math.IEEERemainder(Yaw + right, 2.0 * Math.PI);
+            Pitch = Math.Min(PitchLimit, Math.Max(-PitchLimit, Pitch + up));
+        }
+
+        /// <summary>
+        /// Carries the look from the plane of one frame's faces to another's (Faces.Up) as the
+        /// seat's floor changes on a ship turning over: it looks the same way across her.
+        /// </summary>
+        public void TurnFace(int from, int to)
+        {
+            Vec3 ahead = Faces.ToFrame(to) * (Faces.ToShip(from) * Axes.Ahead(Yaw));
+            Yaw = Math.Atan2(ahead.Z, ahead.X);
+        }
+
+        public override InputFrame? NextFrame(int tick)
+        {
+            int look = InputFrame.QuantizeYaw(Yaw);
+            if (Held)
+            {
+                return new InputFrame(_seat, tick, new Vec2i(0, 0), 0, look);
+            }
+
+            return new InputFrame(_seat, tick, InputFrame.FromScreen(Stick(), look), Buttons(), look);
+        }
+
+        /// <summary>The move as a screen-relative stick: x right, y down, as InputFrame.FromScreen takes it.</summary>
+        private static Vec2 Stick()
+        {
+            double x = 0.0;
+            double y = 0.0;
+            Keyboard keys = Keyboard.current;
+            if (keys != null)
+            {
+                x += (keys.dKey.isPressed || keys.rightArrowKey.isPressed) ? 1.0 : 0.0;
+                x -= (keys.aKey.isPressed || keys.leftArrowKey.isPressed) ? 1.0 : 0.0;
+                y += (keys.sKey.isPressed || keys.downArrowKey.isPressed) ? 1.0 : 0.0;
+                y -= (keys.wKey.isPressed || keys.upArrowKey.isPressed) ? 1.0 : 0.0;
+            }
+
+            if (Gamepad.current != null)
+            {
+                UnityEngine.Vector2 stick = Gamepad.current.leftStick.ReadValue();
+                x += stick.x;
+                y -= stick.y;
+            }
+
+            return new Vec2(x, y).LimitLength(1.0);
+        }
+
+        private static int Buttons()
+        {
+            Keyboard keys = Keyboard.current;
+            Mouse mouse = Mouse.current;
+            Gamepad pad = Gamepad.current;
+            int buttons = 0;
+            if ((keys != null && keys.fKey.isPressed)
+                || (mouse != null && mouse.leftButton.isPressed)
+                || (pad != null && (pad.buttonWest.isPressed || pad.rightTrigger.ReadValue() > TriggerHeld)))
+            {
+                buttons |= InputFrame.Shove;
+            }
+
+            if ((keys != null && keys.shiftKey.isPressed)
+                || (mouse != null && mouse.rightButton.isPressed)
+                || (pad != null && (pad.rightShoulder.isPressed || pad.leftTrigger.ReadValue() > TriggerHeld)))
+            {
+                buttons |= InputFrame.Brace;
+            }
+
+            if ((keys != null && keys.spaceKey.isPressed) || (pad != null && pad.buttonSouth.isPressed))
+            {
+                buttons |= InputFrame.Jump;
+            }
+
+            if ((keys != null && keys.gKey.isPressed) || (pad != null && pad.leftShoulder.isPressed))
+            {
+                buttons |= InputFrame.Grab;
+            }
+
+            return buttons;
+        }
+    }
+}

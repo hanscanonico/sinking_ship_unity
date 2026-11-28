@@ -1,4 +1,4 @@
-# The sim's gates need only the .NET SDK; `import` is the one target that starts Unity.
+# The sim's gates need only the .NET SDK; import, scene, test-unity and build start Unity (UNITY=), capture the built player.
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo "/c/Program Files/dotnet/dotnet.exe")
 SLN := sim/Sim.slnx
 # The tests run optimised: the suite takes under half the time, to the same bits. CONFIG=Debug for a debugger.
@@ -6,7 +6,11 @@ CONFIG ?= Release
 # The Godot game the data is exported from, and the engine that reads it.
 GODOT_REPO ?= ../sinking_ship
 HERE := $(shell cygpath -m "$(CURDIR)" 2>/dev/null || echo "$(CURDIR)")
+UNITY_PROJECT = $$(cygpath -w . 2>/dev/null || pwd)
+PLAYER := Build/Windows/SinkingShip.exe
+CAPTURES ?= $(HERE)/captures
 
+.PHONY: scene test-unity build capture need-unity
 .PHONY: match test test-quick test-long test-bots test-matches test-brains test-stairs test-walks test-slow format format-check check verify import export-data export-fixtures goldens
 
 # One match, headless, as the Godot game's `make match` transcript, every seat a bot of the
@@ -83,6 +87,42 @@ import:
 	"$(UNITY)" -batchmode -quit -projectPath "$$(cygpath -w . 2>/dev/null || pwd)" -logFile Logs/import.log; \
 	status=$$?; grep -E "error CS" Logs/import.log | sort -u; \
 	[ $$status -eq 0 ] && echo "import: PASS" || { echo "import: FAIL (Logs/import.log)"; exit 1; }
+
+need-unity:
+	@test -n "$(UNITY)" || { echo "set UNITY to the editor named in ProjectSettings/ProjectVersion.txt"; exit 1; }
+	@mkdir -p Logs
+
+# The match scene, its paints and its sky, written from Assets/Game/Editor/SceneAuthoring.cs.
+scene: need-unity
+	"$(UNITY)" -batchmode -quit -projectPath "$(UNITY_PROJECT)" -executeMethod SinkingShip.Game.Editor.SceneAuthoring.Build -logFile Logs/scene.log; \
+	status=$$?; grep -E "error CS|Exception" Logs/scene.log | sort -u; \
+	[ $$status -eq 0 ] && echo "scene: PASS" || { echo "scene: FAIL (Logs/scene.log)"; exit 1; }
+
+# The edit-mode tests (Assets/Tests/EditMode) under the editor's Mono: the sim's golden match.
+test-unity: need-unity
+	"$(UNITY)" -batchmode -projectPath "$(UNITY_PROJECT)" -runTests -testPlatform EditMode -testResults "$(HERE)/Logs/test-unity.xml" -logFile Logs/test-unity.log; \
+	status=$$?; grep -E "error CS|^mono match:" Logs/test-unity.log | sort -u; \
+	grep -oE '<test-run [^>]*' Logs/test-unity.xml | grep -oE '(result|total|passed|failed|inconclusive)="[^"]*"' | tr '\n' ' '; echo; \
+	[ $$status -eq 0 ] && echo "test-unity: PASS" || { echo "test-unity: FAIL (Logs/test-unity.xml, Logs/test-unity.log)"; exit 1; }
+
+# A Windows player in Build/Windows, Data copied into its StreamingAssets (PlayerBuild).
+build: need-unity
+	"$(UNITY)" -batchmode -quit -projectPath "$(UNITY_PROJECT)" -buildTarget Win64 -executeMethod SinkingShip.Game.Editor.PlayerBuild.Windows -logFile Logs/build.log; \
+	status=$$?; grep -E "error CS|^build: " Logs/build.log | sort -u; \
+	[ $$status -eq 0 ] && test -f $(PLAYER) && echo "build: PASS" || { echo "build: FAIL (Logs/build.log)"; exit 1; }
+
+# The capture sweep from the running game (CaptureRun): the built player, windowed, shoots
+# itself into captures/ with captures.txt beside the PNGs, and quits. Every seat a bot, the
+# match played for survival so it lasts to the later shots. SEED=, SHIP=, LATE= seconds, FAST=1.
+capture:
+	@test -f $(PLAYER) || { echo "capture: no $(PLAYER): make build UNITY=… first"; exit 1; }
+	@mkdir -p Logs
+	$(PLAYER) -screen-fullscreen 0 -screen-width 1600 -screen-height 900 -logFile "$(HERE)/Logs/capture.log" \
+		--capture="$(CAPTURES)" --watch --goal=survival --seed=$(or $(SEED),1701) \
+		$(if $(SHIP),--ship=$(SHIP)) $(if $(LATE),--late=$(LATE)) $(if $(FAST),--fast); \
+	status=$$?; grep -E "^(match|capture): |Exception" Logs/capture.log | sort -u; \
+	[ $$status -eq 0 ] && test -f "$(CAPTURES)/captures.txt" && cat "$(CAPTURES)/captures.txt" && echo "capture: PASS" \
+		|| { echo "capture: FAIL (Logs/capture.log)"; exit 1; }
 
 export-data:
 	@test -n "$(GODOT)" || { echo "export-data: set GODOT to the Godot 4 engine the game in GODOT_REPO runs on"; exit 1; }
