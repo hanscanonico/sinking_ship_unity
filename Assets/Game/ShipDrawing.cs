@@ -283,14 +283,16 @@ namespace SinkingShip.Game
         /// <summary>
         /// Her loose props where two snapshots' entries have them: a box for each crate of cargo
         /// and each piece of furniture that is aboard and in nobody's hands, unturned. Her
-        /// lifebuoys are LooseView's.
+        /// lifebuoys are LooseView's. Given on, only those where it is true of: a piece's own
+        /// crates, once she is in pieces.
         /// </summary>
         public static void Props(
             MeshBuilder mesh,
             ShipLayout layout,
             List<Dictionary<string, object>> then,
             List<Dictionary<string, object>> now,
-            float alpha)
+            float alpha,
+            Func<Vec3, bool>? on = null)
         {
             for (int index = 0; index < now.Count && index < layout.Props.Count; index++)
             {
@@ -305,6 +307,10 @@ namespace SinkingShip.Game
                 }
 
                 Vec3 pos = ((Vec3)then[index]["pos"]).Lerp((Vec3)now[index]["pos"], alpha);
+                if (on != null && !on(pos))
+                {
+                    continue;
+                }
                 double half = prop.Radius * CrateSide;
                 mesh.Box(
                     (int)ShipPaint.Tread,

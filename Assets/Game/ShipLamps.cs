@@ -76,7 +76,7 @@ namespace SinkingShip.Game
                 lamp.range = Range;
                 lamp.useColorTemperature = true;
                 lamp.shadows = LightShadows.Soft;
-                data.shapeRadius = Globe * 0.5f;
+                lamp.shapeRadius = Globe * 0.5f;
                 data.SetShadowResolutionLevel(0);
                 data.shadowNearPlane = Globe;
                 data.shadowFadeDistance = ShadowReach;

@@ -93,10 +93,10 @@ HDRP's high-fidelity tier without ray tracing (Realistic look, below), and dress
 the first models (`Assets/Art/Models`, Architecture below): a lamp fitting to each room,
 her doors and their frames, her stairs, her portholes and deckhouse windows. Everything
 else is still a box, a cylinder or her lofted shell — a body is a capsule —, and there is
-no HUD and no sound. Not drawn
-yet: her lifebuoys and bonuses, a door leaf, a fallen funnel, a collapsed deck, the first
-water running over a floor, and the pieces of a hull that has parted (she is drawn whole,
-as her first piece lies).
+no HUD and no sound. Her lifebuoys and the bonuses aboard are drawn (`LooseView`), her
+door leaves, falling funnels and collapsing decks (`StructureView`), and a hull that parts
+piece by piece, each from its own cut layout and pose, open at its torn ends (`MatchView`,
+`HullShape`). Not drawn yet: the first water running over a floor.
 `Assets/Tests/EditMode` plays the golden match under the editor's Mono
 (`make test-unity`) and holds it to the golden .NET is held to on Windows and on Linux,
 and works the table of the sim's maths and reads every number of `Data/` again, to the
