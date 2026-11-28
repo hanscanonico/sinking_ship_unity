@@ -31,11 +31,15 @@ jobs:
       - run: git clean -ffdx -e /Library/
       - run: make import
       - run: make test-unity
-      # A batch run has been seen to empty m_RuntimeSettings in the HDRP global settings
-      # and drop lines from GraphicsSettings.asset, and Unity writes a .meta for every new
-      # file: a run that leaves the checkout changed has found something to commit or undo.
+      # A batch run empties m_RuntimeSettings in the HDRP global settings and can drop
+      # lines from GraphicsSettings.asset: the editor's quirk, restored here with a warning
+      # as CLAUDE.md has a session restore them. Anything else changed — a .meta nobody
+      # committed, an asset rewritten — is something to commit or undo.
       - name: unchanged by Unity
         run: |
+          for quirk in Assets/Settings/HDRPDefaultResources/HDRenderPipelineGlobalSettings.asset ProjectSettings/GraphicsSettings.asset; do
+            git diff --quiet -- "$quirk" || { echo "::warning file=$quirk::the batch run rewrote it; restored"; git checkout -- "$quirk"; }
+          done
           git status --porcelain
           test -z "$(git status --porcelain)" || { echo "unity: the editor changed the checkout"; git diff --stat; exit 1; }
       - if: always()
