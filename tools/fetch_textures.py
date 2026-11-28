@@ -23,9 +23,10 @@ blotches (the smoothness of rusty_metal_sheet, blurred) laid over large surfaces
 to a tile so a deck does not repeat every two; and waterline_rust_base.png, the rust of
 rusty_metal_04 with an alpha that keeps it to a band, for the decal along her waterline.
 
-And one that is no scan and no picture: ripples_normal.png and ripples_detail.png, the slopes
-of a sum of sine waves that tile (RIPPLES below), for the water standing in her rooms. It is
-arithmetic, as her meshes are, and the only map here with no source.
+And two that are no scan and no picture: smoke_base.png, a puff of a funnel's smoke worked out
+of sines (PUFF), and ripples_normal.png and ripples_detail.png, the slopes
+of a sum of sine waves that tile (RIPPLES below), for the water standing in her rooms. They are
+arithmetic, as her meshes are, and the only maps here with no source.
 
 Needs Pillow (`pip install pillow`). Downloads are kept in CACHE (default: a folder in the
 system's temp directory) and fetched once. The requests carry a generic User-Agent and
@@ -230,6 +231,35 @@ def ripples(out):
     print("worked out ripples")
 
 
+# The billows of a puff of smoke, each (turns across, turns up, depth, phase): sines laid over
+# a soft disc, so its edge is ragged and its body uneven.
+PUFF = [
+    (2, 1, 0.30, 0.4), (-1, 3, 0.25, 2.1), (3, -2, 0.20, 4.4), (4, 3, 0.14, 1.3),
+    (-5, 2, 0.10, 3.7), (6, -5, 0.07, 5.2), (-7, -6, 0.05, 0.8), (9, 4, 0.04, 2.6),
+]
+
+
+def puff(out):
+    """A puff of smoke: white, its alpha a soft disc broken by PUFF, falling to nothing at the edge."""
+    size = 128
+    base = Image.new("RGBA", (size, size))
+    for row in range(size):
+        v = (row + 0.5) / size * 2.0 - 1.0
+        for column in range(size):
+            u = (column + 0.5) / size * 2.0 - 1.0
+            billow = 0.0
+            for across, up, depth, phase in PUFF:
+                billow += math.sin(math.pi * (across * u + up * v) + phase) * depth
+            reach = math.sqrt(u * u + v * v) * (1.0 + billow * 0.35)
+            body = max(0.0, 1.0 - reach)
+            alpha = body * body * (3.0 - 2.0 * body) * (0.75 + billow * 0.5)
+            base.putpixel((column, row), (255, 255, 255, int(round(max(0.0, min(1.0, alpha)) * 255))))
+    folder = os.path.join(out, "smoke")
+    os.makedirs(folder, exist_ok=True)
+    base.save(os.path.join(folder, "smoke_base.png"), optimize=True)
+    print("worked out smoke")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", default=os.path.join("Assets", "Art", "Textures"))
@@ -240,6 +270,8 @@ def main():
     for name, (source, size, options) in SETS.items():
         if not args.only or name in args.only:
             pack(args.cache, args.out, name, source, size, options)
+    if not args.only or "smoke" in args.only:
+        puff(args.out)
     if not args.only or "macro" in args.only:
         macro(args.cache, args.out)
     if not args.only or "waterline_rust" in args.only:
