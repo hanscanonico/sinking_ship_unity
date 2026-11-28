@@ -89,8 +89,8 @@ make verify                              # the bar for done on sim work: check, 
 make test                                # the sim suite under dotnet test, no Unity; built optimised (CONFIG=Debug for a debugger)
 make test FILTER=TicksTests              # one test class (any dotnet test --filter expression)
 make test-quick                          # the suite without the tests of any category below
-make test-long                           # the Long category: a whole ship walked or linted
-make test-matches                        # the Matches category: whole matches played, their digests, replays and stats
+make test-long                           # the Long category: a whole ship walked or linted, a replay read
+make test-matches                        # the Matches category: whole matches played, their digests and stats
 make test-bots                           # the Bots category: the bots' own tests
 make test-brains                         # the Brains category: the bots' brains, bonuses and lanes
 make test-walks                          # the Walks category: the bots walked up and down the Titanic

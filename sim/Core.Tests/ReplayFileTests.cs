@@ -11,7 +11,7 @@ namespace SinkingShip.Core.Tests
     /// again, digest for digest (D4). Garbage is refused, and so is a file whose data changed
     /// or whose match did not start at tick 0 (R1, #209). The matches are the bots'.
     /// </summary>
-    [Category("Matches")]
+    [Category("Long")]
     public class ReplayFileTests
     {
         private const long Seed = 1701;

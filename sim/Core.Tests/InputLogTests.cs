@@ -9,7 +9,7 @@ namespace SinkingShip.Core.Tests
     /// comes back as none, and a match replayed from it is the same match, digest for digest
     /// (D4). The replayed match is the bots'.
     /// </summary>
-    [Category("Matches")]
+    [Category("Long")]
     public class InputLogTests
     {
         private const long Seed = 1701;
