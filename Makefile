@@ -61,10 +61,11 @@ test-walks:
 test-slow:
 	$(T) "TestCategory=Slow"
 
-# The goldens (R6), sim/Core.Tests/Golden/NAME.<os>-<arch>.txt: a golden test prints the text
-# it worked out whenever its platform has none or it is not the golden's (Goldens.Check), and
-# tools/goldens.py writes it. RUN=<verify run id> takes CI's from that run's logs; without it
-# the golden tests run here and this machine's are written. PYTHON= names the Python 3.
+# The goldens (R6), sim/Core.Tests/Golden/NAME.txt, one file for every platform: a golden test
+# prints the text it worked out whenever none is recorded or it is not the golden's
+# (Goldens.Check), and tools/goldens.py writes it. Without RUN the golden tests run here and
+# what this machine works out is written; RUN=<verify run id> writes what CI worked out in
+# that run, to see a platform that parts from this one. PYTHON= names the Python 3.
 PYTHON ?= python3
 goldens:
 	$(if $(RUN),$(PYTHON) tools/goldens.py --run $(RUN),"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory=Golden" --logger "console;verbosity=normal" | $(PYTHON) tools/goldens.py --log -)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 using NUnit.Framework;
 
@@ -118,6 +119,30 @@ namespace SinkingShip.Core.Tests
             Held("tan", Math.Tan, x => x);
         }
 
+        /// <summary>
+        /// The doubles nearest a whole count of quarter turns, where what is left of the angle
+        /// is all cancellation, and those nearest a great count, past where π/2 in three parts
+        /// is enough (2^20 quarter turns).
+        /// </summary>
+        [Test]
+        public void TheQuarterTurnsAreThePlatformsWithinAUnitInTheLastPlace()
+        {
+            long off = 0;
+            int asked = 0;
+            for (int turn = 1; turn <= 40000; turn++)
+            {
+                foreach (double angle in new[] { turn * 1.5707963267948966, -turn * 1.5707963267948966, turn * 1048576.0 * 1.5707963267948966 })
+                {
+                    off += Apart("sin", angle, 0.0, Math.Sin(angle));
+                    off += Apart("cos", angle, 0.0, Math.Cos(angle));
+                    off += Apart("tan", angle, 0.0, Math.Tan(angle));
+                    asked += 3;
+                }
+            }
+
+            TestContext.Out.WriteLine("quarter turns: one ulp from the platform's at " + off + " of " + asked + ", never more");
+        }
+
         [Test]
         public void TheArcsAreThePlatformsWithinAUnitInTheLastPlace()
         {
@@ -169,6 +194,20 @@ namespace SinkingShip.Core.Tests
                     Assert.That(Hex(SimMath.RoundToSingle(a)), Is.EqualTo(Hex((double)(float)a)), "to a 32-bit float, " + Hex(a));
                 }
             }
+        }
+
+        /// <summary>
+        /// The sim counts on a * b + c being a product rounded and then a sum rounded, which
+        /// is what .NET and Mono compile it to. A compiler that fuses the two (a C++ one may,
+        /// under IL2CPP, where the processor has the instruction: every ARM64 one) answers
+        /// 2^-54 here, and every digest with it. This is the test's own code, not the sim's:
+        /// it tells of the compiler and the runtime it runs under.
+        /// </summary>
+        [Test]
+        public void AProductIsRoundedBeforeItIsAddedTo()
+        {
+            double a = 1.0 + 7.450580596923828e-09;
+            Assert.That(TimesPlus(a, a, -(1.0 + 1.4901161193847656e-08)), Is.EqualTo(0.0), "(1 + 2^-27)² − (1 + 2^-26), the square rounded first");
         }
 
         [Test]
@@ -326,6 +365,12 @@ namespace SinkingShip.Core.Tests
                 default:
                     return new[] { Math.Abs(numbers.Within(4.0)), numbers.Within(700.0) };
             }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double TimesPlus(double a, double b, double c)
+        {
+            return (a * b) + c;
         }
 
         private static void Same(double worked, double expected)

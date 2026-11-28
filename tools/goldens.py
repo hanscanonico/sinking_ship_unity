@@ -2,13 +2,16 @@
 """Write the goldens a test run printed into sim/Core.Tests/Golden/.
 
 A golden test (Goldens.Check, sim/Core.Tests/Goldens.cs) prints the text it worked out
-whenever its platform has no golden or the text is not the golden's: base64 between a
+whenever no golden is recorded or the text is not the golden's: base64 between a
 `golden FILE begin BYTES SHA256` line and a `golden FILE end` line. This reads those
 blocks back out of a log, checks each against its size and SHA-256, and writes it as
 sim/Core.Tests/Golden/FILE. A log that holds none means every golden it ran matched.
 The Godot game's tools/goldens.py, for this repository's logs.
 
-Usage:  tools/goldens.py --run ID     # a CI verify run's logs, fetched with gh: CI's goldens
+A golden is one file for every platform (sim/Core.Tests/Golden/NAME.txt): what CI printed
+and what this machine prints are the same text, or a platform has parted from the rest.
+
+Usage:  tools/goldens.py --run ID     # a CI verify run's logs, fetched with gh: what CI worked out
         tools/goldens.py --log FILE   # a saved log (`make test-long > FILE`), - for stdin
 """
 
@@ -23,8 +26,8 @@ ROOT = Path(__file__).resolve().parent.parent
 GOLDEN_DIR = ROOT / "sim" / "Core.Tests" / "Golden"
 
 STAMP = re.compile(r"^\ufeff?\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ?(.*)$")
-# A golden's file name is a plain NAME.PLATFORM.txt: nothing that leaves the folder.
-BEGIN = re.compile(r"golden ([a-z0-9_]+\.[a-z0-9_]+-[a-z0-9_]+\.txt) begin (\d+) ([0-9a-f]{64})$")
+# A golden's file name is a plain NAME.txt: nothing that leaves the folder.
+BEGIN = re.compile(r"golden ([a-z0-9_]+\.txt) begin (\d+) ([0-9a-f]{64})$")
 
 
 def text_of(line: str) -> str:

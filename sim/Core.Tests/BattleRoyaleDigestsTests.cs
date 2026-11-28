@@ -9,9 +9,9 @@ namespace SinkingShip.Core.Tests
     /// Ported from the Godot tests/unit/core/test_battle_royale_digests.gd: the battle royale
     /// must not change while other goals join it (#60–#62): a fixed set of bots-only matches
     /// under the default data's goal, struck by the fast explicit hit, played to a fixed stop
-    /// — seed 1 past its end — keep the digests recorded. Recorded per platform, as the golden
-    /// match is (R6, Goldens):
-    ///   sim/Core.Tests/Golden/battle_royale.OS-ARCH.txt, one "seed stop digest" line per
+    /// — seed 1 past its end — keep the digests recorded. Recorded once for every platform, as the
+    /// golden match is (R6, Goldens):
+    ///   sim/Core.Tests/Golden/battle_royale.txt, one "seed stop digest" line per
     ///   match, written by tools/goldens.py.
     /// The digests are this build's own, never Godot's.
     /// </summary>

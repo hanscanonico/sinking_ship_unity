@@ -14,7 +14,8 @@ never edit that repo from a session working here.
 
 The repo holds the Unity project (Unity 6000.6.11f1, HDRP, the three HDRP quality assets
 in `Assets/Settings/`), the first scene (below), and the sim
-with its tests: `Ticks`, `SimMath`, `SimRng`, `SeedStreams`, `InputFrame`; the
+with its tests: `Ticks`, `SimMath` over `ExactMath` (the sim's own trigonometry and
+power), `SimRng`, `SeedStreams`, `InputFrame`; the
 maths kit (`Vec2`, `Vec3`, `Vec4`, `Rect2`, `Aabb`, `Basis`, `Quat`, `Transform3D`,
 `Geometry2D`); a ship's parts (`ShipPlatform`,
 `ShipRamp`, `ShipBlocker`, `ShipRailing`, `ShipLadder`, `ShipBonusSpot`) and, in `Sinking/`,
@@ -92,7 +93,8 @@ funnel, a collapsed deck, the first water running over a floor, and the pieces o
 that has parted (she is drawn whole, as her first piece lies). The template's
 `SampleScene` is still in `Assets/Scenes/`, in no build: delete it.
 `Assets/Tests/EditMode` plays the golden match under the editor's Mono
-(`make test-unity`): on the Windows machine Mono gives .NET's transcript and digest. It
+(`make test-unity`) and holds it to the golden .NET is held to on Windows and on Linux,
+and works the table of the sim's maths again, to the bit. It
 also holds what is drawn to her data's box, and the axes to their handedness.
 `docs/porting.md` is the rulebook for the port; read it before porting a file. The
 bootstrap list at the end is done. Do not describe a command in this file before it runs.
@@ -115,12 +117,12 @@ make test-long TIMES=1                   # any of them with each test's time pri
 make match SEED=1701                     # one bots-only match, headless, as a transcript in the Godot game's format; how fast it stepped goes to stderr
 make match SEED=7 SHIP=trawler FAST=1    # another ship, her sinking on the fast clock (SEATS=, SCENARIO=, HIT=, GOAL=survival, BONUSES=0, SECONDS=, STOP=mm:ss)
 make match SEED=1701 TRACE=out.trace     # the same, with every tick's running digest and every seat's frame written to a file, to find the tick two builds part on
-make goldens PYTHON=python               # write this machine's sim/Core.Tests/Golden/*.<os>-<arch>.txt from what the golden tests print; RUN=<verify run id> writes CI's from that run's logs
+make goldens PYTHON=python               # write sim/Core.Tests/Golden/*.txt, one file for every platform, from what the golden tests print here; RUN=<verify run id> writes what CI printed in that run
 make check                               # the engine-free rule over Packages/com.sinkingship.core (tools/check_engine_free.sh)
 make format                              # dotnet format over the sim and its tests; format-check only verifies
 make import UNITY="/path/to/Unity"       # import this checkout in batch mode and compile every assembly; ends on "import: PASS"
 make scene UNITY="/path/to/Unity"        # rewrite Assets/Scenes/Match.unity, its paints and its sky from Assets/Game/Editor/SceneAuthoring.cs; ends on "scene: PASS"
-make test-unity UNITY="/path/to/Unity"   # the edit-mode tests under the editor's Mono: the golden match against .NET's transcript; ends on "test-unity: PASS"
+make test-unity UNITY="/path/to/Unity"   # the edit-mode tests under the editor's Mono: the golden match and the maths table against the goldens of every platform; ends on "test-unity: PASS"
 make build UNITY="/path/to/Unity"        # a Windows player in Build/Windows (Mono), Data copied into its StreamingAssets; ends on "build: PASS"
 make capture                             # that player shoots itself into captures/ at a few moments of a match, with captures.txt (SEED=, SHIP=, LATE=seconds, FAST=1); ends on "capture: PASS"
 make export-data GODOT="/path/to/godot"  # rewrite Data/ from the Godot game's data/**/*.tres (GODOT_REPO=../sinking_ship); ends on "export: PASS"
@@ -140,10 +142,14 @@ as this list has them. The jobs print each test's time (`TIMES=1`), and a runner
 as long again on a bad day: when a job stays past two minutes, move a class to a job with
 room, or add a job. Nothing merges until all nine are green on the PR head
 (`gh pr checks N --watch`). A match's
-digests are recorded per platform (`sim/Core.Tests/Golden/`, `[Category("Golden")]`): a
-change that moves them re-records this machine's with `make goldens` and CI's with
-`make goldens RUN=<the PR's verify run>`: a golden test whose text is no longer its
-platform's golden fails and prints the new text, which that run's log then carries. CI does not start Unity:
+digests are recorded once for every platform and runtime (`sim/Core.Tests/Golden/NAME.txt`,
+`[Category("Golden")]`): Windows, Linux and the editor's Mono are held to the same file. A
+change that moves them re-records them with `make goldens`, and CI must then pass on what
+this machine wrote. A golden test whose text is not the golden fails and prints the text it
+worked out, which the run's log carries: when CI fails on a golden that passes here, two
+platforms have parted — a determinism bug to find (`make goldens RUN=<that run>` writes
+CI's text to diff, `make match TRACE=` finds the tick; `docs/porting.md`, One answer on
+every machine), never a second golden to record. CI does not start Unity:
 that waits for a CI licence settled with the owner, so `make import` stays a local gate.
 
 `make export-data` and `make export-fixtures` need the Godot engine the game runs on and
@@ -185,7 +191,10 @@ The D-numbers are the plan's; they hold here unchanged.
 
 - The match is an engine-free 30 Hz sim that scenes only draw (D1, D2).
 - Every seat — human, bot, remote — enters as one quantized `InputFrame` per tick (D3).
-- Same seed + same input log ⇒ same digest on the same build (D4).
+- Same seed + same input log ⇒ same digest on the same build (D4) — and here on every
+  platform that build runs on: .NET on Windows and on Linux and the editor's Mono are held
+  to one golden. An IL2CPP player and Apple silicon are not yet (`docs/porting.md`, One
+  answer on every machine).
 - `FromSnapshot(Snapshot())` continues exactly, and presentation reads snapshots only (D5).
 - The ship is data in ship space, never mesh collision; `Surfaces` is the only door to
   spatial questions (D6).
@@ -211,8 +220,12 @@ transcripts (who goes out, when, where), not on hashes.
   an asmdef with `noEngineReferences: true`, and the same sources build as
   `sim/Core/Core.csproj`, so `dotnet test` runs the whole sim suite with no Unity process.
   Nothing in it may use `UnityEngine`, `UnityEditor`, `System.Random` without a seed,
-  `DateTime`, `Stopwatch`, threads, or `Math`/`MathF` anywhere but `SimMath.cs`, which
-  admits only functions that give the same bits on every platform. `make check` enforces it.
+  `DateTime`, `Stopwatch`, threads, a fused or vector instruction, or `Math`/`MathF`
+  anywhere but `SimMath.cs`, which admits only functions that give the same bits on every
+  platform: of `System.Math` that is `Sqrt`, `Floor`, `Ceiling` and `Abs` and nothing else.
+  The sine, cosine, tangent, arcs and power are the sim's own (`ExactMath`, fdlibm's
+  kernels in C#), since the runtime's are its platform's C library's. `make check`
+  enforces it.
 - **The sim is written in C# 9**, the language this editor's compiler accepts; the .NET
   projects pin `LangVersion` 9.0 so a newer feature fails `make test` and not only Unity.
 - **Sim numbers are `double`**, scalars and vector components alike: 64-bit arithmetic is

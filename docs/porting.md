@@ -169,7 +169,8 @@ and puts nothing back.
 Every Godot built-in the sim calls (`lerp`, `clamp`, `move_toward`, `snapped`, `wrapf`,
 `is_equal_approx`, `Vector3.slide`, …) is written once in `SimMath` or on the vector type
 with Godot's own formula; read Godot's source for it, do not guess. `Math`/`MathF` are
-called nowhere else (`make check`).
+called nowhere else (`make check`), and there only for `Sqrt`, `Floor`, `Ceiling` and
+`Abs` (One answer on every machine, below).
 
 ## Order and determinism
 
@@ -185,6 +186,63 @@ called nowhere else (`make check`).
   (`ShipStructure.SectionEnds`).
 - A cache a bot's thread may read is one immutable object swapped whole, never a
   structure changed in place: the sim takes no locks.
+
+## One answer on every machine
+
+A match's digest is the same on every platform and runtime the sim is held on: .NET 10
+on Windows and on Linux (x86-64, CI) and the editor's Mono on Windows. The goldens are one
+file each for that reason (`sim/Core.Tests/Golden/NAME.txt`), where the Godot game keeps
+one a platform. Godot calls its platform's C library and so did this sim at first: a
+Windows and a Linux build parted on a survival match (issue #24), a sine or an arc off
+by a unit in the last place being enough. What keeps the answer one:
+
+- **`System.Math` gives the sim four functions**, `Sqrt`, `Floor`, `Ceiling` and `Abs`,
+  which IEEE 754 gives one answer each. `SimMath` works the rest from those and from
+  arithmetic, the rounding too (`RoundHalfAway`, `RoundHalfEven`, `RoundToSingle`), and
+  `make check` fails on any other call. `Fmod` is C#'s `%`, whose answer is exact by its
+  definition.
+- **The sine, cosine, tangent, arc tangent, arc sine and power are `ExactMath`'s**:
+  FreeBSD msun's fdlibm kernels, written in C# in 64-bit arithmetic, their notice kept in
+  the file. Nothing in them asks the platform. One constant pair is not fdlibm's: its
+  `ivln2_h` has three bits more than its own comment counts on, and its `pow` is a hundred
+  units in the last place out for a number within 2^-20 of one to a power past 2^31.
+  `ExactMathTests` holds each to the platform's own within one unit in the last place
+  over 200,000 seeded numbers a function (on Windows and on Linux the two differ at one
+  call in eight at the most, the arc of two numbers, and never by two units), holds the
+  edges to C99, and holds a table of 2,236
+  answers to the bit (`Golden/exact_math.txt`), which the editor's Mono works again
+  (`MonoMatchTests`).
+- **Add a function the same way**: from fdlibm, in `ExactMath`, with rows in the table.
+  Never `Math.Exp`, `Math.Log` or their kin, however briefly.
+- **A NaN made by arithmetic has a sign that is the processor's** (set on x86-64, clear
+  on ARM64). `ExactMath` answers one NaN always; nothing else in the sim should make one
+  that reaches a snapshot.
+- **A double cast to a whole number must be in its range**: out of it, the answer is the
+  processor's and the runtime's.
+- **No fused multiply-add.** `a * b + c` is a product rounded and a sum rounded. .NET's
+  JIT and Mono's compile it so on x86-64 (a test in `ExactMathTests` and one in
+  `MonoMatchTests` would fail otherwise), and `make check` refuses
+  `Math.FusedMultiplyAdd` and the vector types. **Not shown:** an IL2CPP player, whose
+  C++ the platform's compiler may contract where the processor has the instruction, as
+  every ARM64 one has (a Unity engineer's word on its forum is that IL2CPP promises no
+  determinism between architectures); nor .NET or Mono on ARM64. Before a replay or an online match crosses
+  to an IL2CPP build or to Apple silicon, run `MonoMatchTests`' three tests there (the
+  table, the product, the golden match): they are written to fail loudly.
+- **Numbers are read and written in whole-number arithmetic or by their bits**: the data's
+  JSON by `double.Parse` under the invariant culture, which .NET rounds correctly and
+  Mono rounded the same for every number of the default match (its `DataHash`, a double
+  its bits, is .NET's; the hash is in every replay, so a runtime that read a number
+  otherwise is refused, not played wrong); a transcript by `SimText.Fixed`. `SimText.Num`
+  is the runtime's own text of a double (`"R"`), which runtimes have not always written
+  alike (.NET's changed at Core 3.0): it tells a scenario's clock and `FloodWatch`'s findings, and must not reach
+  anything hashed.
+- **A sort's comparison is a total order** (Order and determinism), so no runtime's way
+  with ties shows.
+
+When two platforms part all the same — a golden passes here and fails on CI — it is a
+bug, never a second golden: `make goldens RUN=<that run>` writes the text CI worked out,
+to diff; `make match TRACE=` on both gives every tick's digest, to find the tick; and
+`exact_math.txt` failing on one of them names the function.
 
 ## Parity with Godot
 
@@ -390,12 +448,12 @@ the category of the CI job that has room for it (`CLAUDE.md`, Commands). What is
   `test_walk_search_native`, `test_floor_way_native`), and `test_match_config`'s
   `test_the_data_walk_describes_as_it_did_before_640`, which holds the Godot walk to its
   own history.
-- **A match's digests are goldens per platform.** `test_battle_royale_digests`,
-  `test_determinism`'s `test_golden_for_this_platform` and `test_survival_transcript`'s
-  golden hold a bots-only match to `sim/Core.Tests/Golden/NAME.<os>-<arch>.txt`
-  (`Goldens.Check`), recorded by `make goldens`: the maths library under `SimMath` is the
-  platform's own, so a build agrees with itself on one platform (D4) and the files differ
-  between them. They are the sim's digests, never Godot's.
+- **A match's digests are one golden for every platform.** `test_battle_royale_digests`,
+  `test_determinism`'s `test_golden_for_this_platform` (`GoldenForEveryPlatform`) and
+  `test_survival_transcript`'s golden hold a bots-only match to
+  `sim/Core.Tests/Golden/NAME.txt` (`Goldens.Check`), recorded by `make goldens`. The
+  Godot game keeps one file a platform, its maths library being the platform's; the sim's
+  is its own (One answer on every machine). They are the sim's digests, never Godot's.
 - **What a port says otherwise, its class comment says:** the Godot game hands out one
   resource a file and its tests ask whether two are the same object, where two reads are
   two objects here and are asked whether they hold the same numbers
