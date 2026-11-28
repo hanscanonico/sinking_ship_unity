@@ -352,7 +352,10 @@ transcripts (who goes out, when, where), not on hashes.
   no state machine decides anything. The seat looked out of and a seat that is out are not
   drawn (the Godot game's rule). A figure is on the rendering layers of where it stands,
   and a capsule of the sim's body about it is its copy in the sea's excluder.
+  Past about seven metres a figure is drawn in its thinned meshes (`_LOD1`, a `LODGroup`).
   `CaptureRun` stands figures for its pictures the same way (`MatchView.Staged`).
+  `--capsules` (`make capture CAPSULES=1`) draws the capsules instead, to time what the
+  people cost.
 - The Godot game's `scenes/match/` is the reference for what a presenter reads from a
   snapshot; its art code is not ported.
 

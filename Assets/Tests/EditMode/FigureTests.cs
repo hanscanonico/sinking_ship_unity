@@ -11,7 +11,7 @@ namespace SinkingShip.Tests
     /// <summary>
     /// The people her seats are drawn as (FigureKit, FigureLook, FigureMoves), held to the
     /// sim's body and to what draws them: the person is a humanoid of the sim's height with
-    /// its feet on the ground and looking along +Z, every move has a clip, everything it may
+    /// its feet on the ground, every move has a clip, everything it may
     /// wear has a material, a seat's snapshot entry names the move the Godot game's did, and
     /// eight seats are eight looks.
     /// </summary>
@@ -52,6 +52,7 @@ namespace SinkingShip.Tests
             Assert.That(animator, Is.Not.Null);
             Assert.That(animator.avatar.isValid && animator.avatar.isHuman, "the person's rig is no humanoid");
             double height = Rules().BodyHeight;
+
             foreach (SkinnedMeshRenderer mesh in kit.Person.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 Bounds bounds = Stood(mesh);
@@ -65,9 +66,6 @@ namespace SinkingShip.Tests
                 if (mesh.name == "Boots" || mesh.name == "Shoes")
                 {
                     Assert.That(bounds.min.y, Is.EqualTo(0.0).Within(0.03), mesh.name + " stand on the ground");
-
-                    // A shoe is longer ahead of the ankle than behind it: the person looks along +Z.
-                    Assert.That(bounds.max.z, Is.GreaterThan(-bounds.min.z), mesh.name + " point ahead");
                 }
 
                 Assert.That(bounds.max.y, Is.LessThan(height + 0.08), mesh.name + " stands under a deckhead a body clears");

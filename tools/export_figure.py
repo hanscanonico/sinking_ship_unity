@@ -11,8 +11,10 @@ Assets/Art/Figures/FIGURE/FIGURE.fbx beside it: the rig named Rig, every mesh th
 under it with its weights and its material slots by name — the game gives each slot its
 material by that name (Assets/Game/Editor/FigureAuthoring.cs) —, and every action of the
 file as a take, a move keyed here (tools/figures/moves.py). Metres stay metres, the figure
-looks along -Y in Blender and along +Z in Unity, and its rest pose is the T-pose Unity's
-humanoid rig is made from (Assets/Game/Editor/FigureImport.cs).
+looks along -Y in Blender, and its rest pose is the T-pose Unity's humanoid rig is made
+from (Assets/Game/Editor/FigureImport.cs). At rest the file looks along -Z in Unity; a
+humanoid clip turns the body by its own hips and shoulders, so every move, the library's or
+one keyed here, looks along +Z, the way its seat does, and the figure is never drawn at rest.
 """
 
 import os
