@@ -28,6 +28,7 @@ FINISHES = {
     "Tread": dict(color=(0.42, 0.30, 0.18), metallic=0.0, roughness=0.7),
     "Dark": dict(color=(0.01, 0.012, 0.015), metallic=0.0, roughness=0.05),
     "Plate": dict(color=(0.09, 0.09, 0.10), metallic=0.6, roughness=0.5),
+    "Canvas": dict(color=(0.62, 0.58, 0.48), metallic=0.0, roughness=0.85),
 }
 
 

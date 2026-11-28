@@ -56,6 +56,7 @@ SETS = {
     "chequer_plate": ("metal_plate", 1024, {}),
     "joinery": ("rosewood_veneer1", 2048, {"matte": True}),
     "tweed": ("poly_wool_herringbone", 1024, {"plain": 0.735, "matte": True}),
+    "canvas": ("rough_linen", 1024, {"plain": 0.9, "matte": True}),
 }
 
 MACRO_FROM = "rusty_metal_sheet"

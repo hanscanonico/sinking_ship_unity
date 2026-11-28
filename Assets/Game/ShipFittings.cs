@@ -13,6 +13,7 @@ namespace SinkingShip.Game
             StairFittings.Dress(fittings);
             PortFittings.Dress(fittings);
             MastFittings.Dress(fittings);
+            BoatFittings.Dress(fittings);
         }
     }
 }

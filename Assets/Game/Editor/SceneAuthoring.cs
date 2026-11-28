@@ -285,6 +285,7 @@ namespace SinkingShip.Game.Editor
                 paints[(int)ShipPaint.Tread],
                 Paint("Pane", new Color(0.012f, 0.016f, 0.02f), 0.96f),
                 paints[(int)ShipPaint.EngineFloor],
+                Surface("Canvas", "canvas", 1.0f, new Color(0.86f, 0.82f, 0.70f), 1f, 0.3f),
             };
             SerializedObject fields = new SerializedObject(kit);
             SerializedProperty list = fields.FindProperty("meshes");
