@@ -457,6 +457,94 @@ namespace SinkingShip.Core.Tests
             return ScenarioOf(new[] { new[] { 0.0, 0.0, 0.0, 0.0 } });
         }
 
+        /// <summary>
+        /// SimFixtures.lurch: a lurch at some seconds swinging the heel by so many degrees and
+        /// back over a duration, telegraphed a warning ahead, unjittered.
+        /// </summary>
+        public static SinkEvent Lurch(double at, double heelDeg, double duration = 3.0, double warning = 1.0)
+        {
+            SinkEvent made = new SinkEvent();
+            made.Kind = SinkEvent.EventKind.Lurch;
+            made.At = at;
+            made.HeelDeg = heelDeg;
+            made.Duration = duration;
+            made.Warning = warning;
+            return made;
+        }
+
+        /// <summary>
+        /// SimFixtures.collapse: the platforms called a name collapsing at some seconds,
+        /// telegraphed a warning ahead, unjittered.
+        /// </summary>
+        public static SinkEvent Collapse(double at, string platform, double warning = 3.0)
+        {
+            SinkEvent made = new SinkEvent();
+            made.Kind = SinkEvent.EventKind.Collapse;
+            made.At = at;
+            made.Platform = platform;
+            made.Warning = warning;
+            return made;
+        }
+
+        /// <summary>SimFixtures.with_events: a scenario with some events.</summary>
+        public static SinkScenario WithEvents(SinkScenario scenario, List<SinkEvent> events)
+        {
+            scenario.Events = events;
+            return scenario;
+        }
+
+        /// <summary>
+        /// SimFixtures.surface_points: a point at every corner of every surface of a layout —
+        /// platforms, the ends of ramps, blocker tops — at its height there.
+        /// </summary>
+        public static List<Vec3> SurfacePoints(ShipLayout layout)
+        {
+            List<Vec3> points = new List<Vec3>();
+            List<Rect2> feet = new List<Rect2>();
+            List<double> heights = new List<double>();
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                feet.Add(platform.Area);
+                heights.Add(platform.Height);
+            }
+
+            foreach (ShipBlocker blocker in layout.Blockers)
+            {
+                Vec2 reach = new Vec2(blocker.Radius, blocker.Radius).Held();
+                Vec2 box = (blocker.Centre - reach).Held();
+                feet.Add(blocker.Shape == ShipBlocker.BlockerShape.Box ? blocker.Area : new Rect2(box, reach * 2.0));
+                heights.Add(blocker.Top);
+            }
+
+            for (int index = 0; index < feet.Count; index++)
+            {
+                Rect2 area = feet[index];
+                foreach (Vec2 corner in new[]
+                {
+                    area.Position,
+                    area.End,
+                    new Vec2(area.Position.X, area.End.Y),
+                    new Vec2(area.End.X, area.Position.Y),
+                })
+                {
+                    points.Add(new Vec3(corner.X, heights[index], corner.Y).Held());
+                }
+            }
+
+            foreach (ShipRamp ramp in layout.Ramps)
+            {
+                for (int end = 0; end < 2; end++)
+                {
+                    foreach (Vec2 corner in ramp.EndEdge(end))
+                    {
+                        points.Add(new Vec3(corner.X, ramp.EndPoint(end).Y, corner.Y).Held());
+                    }
+                }
+            }
+
+            return points;
+        }
+
         /// <summary>SimFixtures.name_of: the name of a layout's platform by its surface, or "" for a ramp, a blocker top or nothing.</summary>
         public static string NameOf(ShipLayout layout, int surface)
         {
