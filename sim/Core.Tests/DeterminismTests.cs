@@ -11,8 +11,9 @@ namespace SinkingShip.Core.Tests
     /// ⇒ same digest (D4), and FromSnapshot(Snapshot()) continues exactly (D5).
     ///
     /// The golden match is seed 1701 with eight seats, every one a bot — what
-    /// `make match SEED=1701` prints. Its transcript is recorded per platform (R6, Goldens):
-    ///   sim/Core.Tests/Golden/golden_1701_8.OS-ARCH.txt, written by tools/goldens.py.
+    /// `make match SEED=1701` prints. Its transcript is recorded once for every platform and
+    /// runtime (R6, Goldens): sim/Core.Tests/Golden/golden_1701_8.txt, written by
+    /// tools/goldens.py; the editor's Mono is held to the same file (MonoMatchTests).
     /// The transcript and the digest are this build's own, never Godot's: a long match
     /// drifts apart from Godot's (docs/porting.md).
     /// </summary>
@@ -546,7 +547,7 @@ namespace SinkingShip.Core.Tests
 
         [Test]
         [Category("Golden")]
-        public void GoldenForThisPlatform()
+        public void GoldenForEveryPlatform()
         {
             string golden = "golden_" + GoldenSeed + "_" + GoldenSeats;
             if (Goldens.Check(golden, Golden.Value.Transcript, "golden"))

@@ -9,8 +9,9 @@ namespace SinkingShip.Core.Tests
     /// survival match told as `make match` tells it (#62): seed 1, eight bots, struck by the
     /// fast explicit hit and played on the fast clock — what
     ///   make match SEED=1 HIT=fast FAST=1 GOAL=survival
-    /// prints. Its transcript is recorded per platform, as the golden match is (R6, Goldens):
-    ///   sim/Core.Tests/Golden/survival_1_8.&lt;os&gt;-&lt;arch&gt;.txt, written by `make goldens`.
+    /// prints. Its transcript is recorded once for every platform, as the golden match is
+    /// (R6, Goldens): sim/Core.Tests/Golden/survival_1_8.txt, written by `make goldens`. It
+    /// is the match a Windows and a Linux build parted on (issue #24).
     /// The Godot game's match is served by a host with nobody connected; here the one loop
     /// steps it (RunMatch.BotsOnly).
     /// </summary>

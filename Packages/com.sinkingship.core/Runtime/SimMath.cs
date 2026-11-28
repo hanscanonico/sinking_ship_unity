@@ -3,9 +3,12 @@ using System;
 namespace SinkingShip.Core
 {
     /// <summary>
-    /// The sim's only door to System.Math. Rounding, roots and whole-number helpers give
-    /// the same bits on every platform; Sin, Cos and Atan2 are the runtime's, so they are kept
-    /// here to be replaced in one place if two machines ever disagree.
+    /// The sim's only door to System.Math, and it opens on four functions: Sqrt, Floor,
+    /// Ceiling and Abs, which IEEE 754 gives one answer each, on every platform and runtime.
+    /// Everything else is worked here from those and from arithmetic — the rounding too —,
+    /// and the trigonometry and the power are the sim's own (ExactMath): the runtime's are
+    /// its platform's C library's, and two platforms parted on them (issue #24). Add no call
+    /// to Math that is not one of the four.
     /// </summary>
     public static class SimMath
     {
@@ -13,11 +16,48 @@ namespace SinkingShip.Core
 
         public const double Pi = 3.1415926535897932384626433833;
 
+        /// <summary>2^52: a double this size or over is whole.</summary>
+        private const double Whole = 4503599627370496.0;
+
         /// <summary>Godot's CMP_EPSILON.</summary>
         public const double Epsilon = 0.00001;
 
         /// <summary>Rounds to the nearest whole number, a half going away from zero.</summary>
-        public static double RoundHalfAway(double value) => Math.Round(value, MidpointRounding.AwayFromZero);
+        public static double RoundHalfAway(double value)
+        {
+            double size = Math.Abs(value);
+            if (!(size < Whole))
+            {
+                return value;
+            }
+
+            double rounded = Math.Floor(size);
+            if (size - rounded >= 0.5)
+            {
+                rounded += 1.0;
+            }
+
+            return BitConverter.DoubleToInt64Bits(value) < 0 ? -rounded : rounded;
+        }
+
+        /// <summary>Rounds to the nearest whole number, a half going to the even one.</summary>
+        public static double RoundHalfEven(double value)
+        {
+            double size = Math.Abs(value);
+            if (!(size < Whole))
+            {
+                return value;
+            }
+
+            double rounded = Math.Floor(size);
+            double rest = size - rounded;
+            if (rest > 0.5 || (rest == 0.5 && rounded - (2.0 * Math.Floor(rounded * 0.5)) != 0.0))
+            {
+                rounded += 1.0;
+            }
+
+            return BitConverter.DoubleToInt64Bits(value) < 0 ? -rounded : rounded;
+        }
 
         /// <summary>Godot's roundi.</summary>
         public static int RoundToInt(double value) => (int)RoundHalfAway(value);
@@ -44,7 +84,7 @@ namespace SinkingShip.Core
             }
 
             double place = PowerOfTwo(exponent - 23);
-            double rounded = Math.Round(value / place, MidpointRounding.ToEven) * place;
+            double rounded = RoundHalfEven(value / place) * place;
             if (Math.Abs(rounded) >= PowerOfTwo(128))
             {
                 return value > 0.0 ? double.PositiveInfinity : double.NegativeInfinity;
@@ -55,21 +95,21 @@ namespace SinkingShip.Core
 
         public static double Sqrt(double value) => Math.Sqrt(value);
 
-        public static double Sin(double angle) => Math.Sin(angle);
+        /// <summary>The sim's own (ExactMath), as Cos, Tan, Atan, Atan2, Asin and Pow are: the same bits everywhere.</summary>
+        public static double Sin(double angle) => ExactMath.Sin(angle);
 
-        public static double Cos(double angle) => Math.Cos(angle);
+        public static double Cos(double angle) => ExactMath.Cos(angle);
 
-        /// <summary>The runtime's, as Sin and Cos are: an angle read off a rotation, for a label or a pose.</summary>
-        public static double Atan2(double y, double x) => Math.Atan2(y, x);
+        /// <summary>An angle read off a rotation, for a label or a pose.</summary>
+        public static double Atan2(double y, double x) => ExactMath.Atan2(y, x);
 
-        /// <summary>The runtime's, as Sin and Cos are.</summary>
-        public static double Tan(double angle) => Math.Tan(angle);
+        public static double Tan(double angle) => ExactMath.Tan(angle);
 
-        /// <summary>The runtime's, as Sin and Cos are: Godot's asin holds its argument within -1…1 first.</summary>
-        public static double Asin(double value) => value < -1.0 ? -Pi / 2.0 : (value > 1.0 ? Pi / 2.0 : Math.Asin(value));
+        /// <summary>Godot's asin holds its argument within -1…1 first.</summary>
+        public static double Asin(double value) => value < -1.0 ? -Pi / 2.0 : (value > 1.0 ? Pi / 2.0 : ExactMath.Asin(value));
 
-        /// <summary>The runtime's, as Sin and Cos are: a cube root of a flow, a share to a power.</summary>
-        public static double Pow(double value, double power) => Math.Pow(value, power);
+        /// <summary>A cube root of a flow, a share to a power.</summary>
+        public static double Pow(double value, double power) => ExactMath.Pow(value, power);
 
         /// <summary>Godot's deg_to_rad and rad_to_deg.</summary>
         public static double DegToRad(double degrees) => degrees * (Pi / 180.0);
@@ -178,6 +218,6 @@ namespace SinkingShip.Core
         public static double MoveToward(double from, double to, double delta) =>
             Math.Abs(to - from) <= delta ? to : from + (Sign(to - from) * delta);
 
-        public static double Atan(double value) => Math.Atan(value);
+        public static double Atan(double value) => ExactMath.Atan(value);
     }
 }

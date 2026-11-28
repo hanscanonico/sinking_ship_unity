@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using NUnit.Framework;
@@ -10,18 +9,19 @@ namespace SinkingShip.Core.Tests
     /// <summary>
     /// The goldens (R6), as the Godot game's tests/unit/goldens.gd keeps them: text a test
     /// works out — a match's transcript, a run of digests — held to
-    /// sim/Core.Tests/Golden/NAME.OS-ARCH.txt. Recorded per platform: a build agrees with
-    /// itself on one platform (D4), not across them — the maths library under Math is the
-    /// platform's own.
+    /// sim/Core.Tests/Golden/NAME.txt. One file for every platform and runtime, where the
+    /// Godot game keeps one a platform: the sim's maths is its own (ExactMath), so Windows,
+    /// Linux and the editor's Mono work out the same text, and a platform that does not
+    /// fails here (docs/porting.md, One answer on every machine).
     ///
-    /// Whenever this platform has no golden, or the text is not its golden, the text is
+    /// Whenever a golden is not recorded, or the text is not the golden, the text is
     /// printed whole: base64 between two marker lines that name the file and give its size
     /// and SHA-256 —
-    ///   golden NAME.PLATFORM.txt begin BYTES SHA256
+    ///   golden NAME.txt begin BYTES SHA256
     ///   …base64, Line characters a line…
-    ///   golden NAME.PLATFORM.txt end
-    /// so a CI run's log carries CI's goldens, and a local run this machine's
-    /// (tools/goldens.py writes them from either).
+    ///   golden NAME.txt end
+    /// so a run's log carries what that machine worked out, CI's as a local one's
+    /// (tools/goldens.py writes the files from either).
     /// </summary>
     public static class Goldens
     {
@@ -30,38 +30,15 @@ namespace SinkingShip.Core.Tests
 
         public static string Dir => Path.Combine(Path.GetDirectoryName(TestData.Root)!, "sim", "Core.Tests", "Golden");
 
-        /// <summary>This platform as the goldens' file names spell it: linux-x86_64, macos-arm64, …</summary>
-        public static string Platform()
-        {
-            string os = RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
-                ? "windows"
-                : (RuntimeInformation.IsOSPlatform(OSPlatform.OSX) ? "macos" : "linux");
-            string arch;
-            switch (RuntimeInformation.ProcessArchitecture)
-            {
-                case Architecture.X64:
-                    arch = "x86_64";
-                    break;
-                case Architecture.Arm64:
-                    arch = "arm64";
-                    break;
-                default:
-                    arch = RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
-                    break;
-            }
-
-            return os + "-" + arch;
-        }
-
-        /// <summary>The file a golden's text is recorded in for this platform.</summary>
+        /// <summary>The file a golden's text is recorded in.</summary>
         public static string FileOf(string golden)
         {
-            return golden + "." + Platform() + ".txt";
+            return golden + ".txt";
         }
 
         /// <summary>
-        /// Holds a text to a golden's file for this platform: equal when recorded, pending
-        /// when this platform has none (what names it in the message). Short of
+        /// Holds a text to a golden's file: equal when recorded, pending when there is
+        /// none (what names it in the message). Short of
         /// equal, it prints the text for tools/goldens.py. True when there was a golden to
         /// compare with.
         /// </summary>
@@ -73,7 +50,7 @@ namespace SinkingShip.Core.Tests
             {
                 Show(file, text);
                 TestContext.Out.WriteLine(
-                    "pending: no " + what + " recorded for " + Platform() + ": make goldens writes it");
+                    "pending: no " + what + " recorded: make goldens writes it");
                 return false;
             }
 
@@ -83,7 +60,7 @@ namespace SinkingShip.Core.Tests
                 Show(file, text);
             }
 
-            Assert.That(text, Is.EqualTo(recorded), file + ": tools/goldens.py records it again");
+            Assert.That(text, Is.EqualTo(recorded), file + ": the same on every platform (make goldens records it again, where the change is meant)");
             return true;
         }
 
