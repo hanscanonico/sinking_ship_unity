@@ -69,6 +69,23 @@ namespace SinkingShip.Game
             /// <summary>The seconds of match time it is taken at, or 0 for the early shots' or the late ones' own.</summary>
             public readonly double Seconds;
 
+            /// <summary>People stood for the picture (SeatFigures.Staged), or null; a swimmer's feet are put under the sea where it is.</summary>
+            public readonly SeatFigures.Staged[]? People;
+
+            /// <summary>A shot of people stood at places of hers, from feet at a point of ship space.</summary>
+            public Shot(string name, bool late, Vec3 feet, double yawDeg, double pitchDeg, SeatFigures.Staged[] people)
+            {
+                Seconds = 0.0;
+                Name = name;
+                Late = late;
+                Feet = feet;
+                Spawn = -1;
+                YawDeg = yawDeg;
+                PitchDeg = pitchDeg;
+                Aboard = true;
+                People = people;
+            }
+
             /// <summary>A shot from where a seat spawns.</summary>
             public Shot(string name, bool late, int spawn, double yawDeg, double pitchDeg)
             {
@@ -80,6 +97,7 @@ namespace SinkingShip.Game
                 PitchDeg = pitchDeg;
                 Aboard = true;
                 Seconds = 0.0;
+                People = null;
             }
 
             /// <summary>A shot from feet at a point of ship space: a place aboard her no seat spawns at.</summary>
@@ -93,6 +111,7 @@ namespace SinkingShip.Game
                 YawDeg = yawDeg;
                 PitchDeg = pitchDeg;
                 Aboard = true;
+                People = null;
             }
 
             /// <summary>
@@ -109,6 +128,7 @@ namespace SinkingShip.Game
                 PitchDeg = pitchDeg;
                 Aboard = false;
                 Seconds = 0.0;
+                People = null;
             }
         }
 
@@ -150,6 +170,73 @@ namespace SinkingShip.Game
             new Shot("40_a_porthole_in_a_cabin", false, new Vec3(-10.7, -2.6, -3.2), -90.0, 0.0),
             new Shot("41_her_deckhouse_windows", false, new Vec3(-4.6, 0.0, 4.7), -105.0, 0.0),
             new Shot("42_her_portholes_from_off_her", false, new Vec3(-8.0, 0.5, -11.0), 0.0),
+            new Shot(
+                "50_a_person_from_the_front", false, new Vec3(-11.0, 0.0, 2.6), 0.0, -4.0,
+                new[] { new SeatFigures.Staged(new Vec3(-8.6, 0.0, 2.6), 180.0, FigureMove.Idle, 0.2f, 0) }),
+            new Shot(
+                "51_a_person_from_behind", false, new Vec3(-11.0, 0.0, 2.6), 0.0, -4.0,
+                new[] { new SeatFigures.Staged(new Vec3(-8.6, 0.0, 2.6), 0.0, FigureMove.Idle, 0.2f, 0) }),
+            new Shot(
+                "52_a_face", false, new Vec3(-9.9, 0.0, 2.6), 0.0, 0.0,
+                new[] { new SeatFigures.Staged(new Vec3(-8.6, 0.0, 2.6), 180.0, FigureMove.Idle, 0.2f, 1) }),
+            new Shot(
+                "53_eight_people", false, new Vec3(-13.8, 0.0, -0.2), 0.0, -3.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-9.0, 0.0, -3.1), 185.0, FigureMove.Idle, 0.0f, 0),
+                    new SeatFigures.Staged(new Vec3(-8.2, 0.0, -2.2), 170.0, FigureMove.Idle, 0.3f, 1),
+                    new SeatFigures.Staged(new Vec3(-8.8, 0.0, -1.3), 190.0, FigureMove.Idle, 0.6f, 2),
+                    new SeatFigures.Staged(new Vec3(-8.0, 0.0, -0.4), 175.0, FigureMove.Idle, 0.8f, 3),
+                    new SeatFigures.Staged(new Vec3(-8.7, 0.0, 0.5), 180.0, FigureMove.Idle, 0.1f, 4),
+                    new SeatFigures.Staged(new Vec3(-7.9, 0.0, 1.4), 200.0, FigureMove.Idle, 0.4f, 5),
+                    new SeatFigures.Staged(new Vec3(-8.6, 0.0, 2.3), 165.0, FigureMove.Idle, 0.7f, 6),
+                    new SeatFigures.Staged(new Vec3(-8.1, 0.0, 3.2), 180.0, FigureMove.Idle, 0.9f, 7),
+                }),
+            new Shot(
+                "54_walking_and_running", false, new Vec3(-8.9, 0.0, -3.4), 90.0, -6.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-10.4, 0.0, 1.2), 0.0, FigureMove.Walk, 0.22f, 3),
+                    new SeatFigures.Staged(new Vec3(-8.9, 0.0, 1.9), 0.0, FigureMove.Run, 0.30f, 1),
+                    new SeatFigures.Staged(new Vec3(-7.4, 0.0, 2.6), 0.0, FigureMove.Run, 0.78f, 5),
+                }),
+            new Shot(
+                "55_on_a_stair", false, new Vec3(-8.3, 0.0, 3.6), 180.0, 2.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-11.9, 0.36, 3.6), 180.0, FigureMove.Walk, 0.25f, 0),
+                    new SeatFigures.Staged(new Vec3(-13.0, 0.8, 4.0), 0.0, FigureMove.Walk, 0.7f, 4),
+                }),
+            new Shot(
+                "56_in_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -4.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-10.2, -2.6, 3.9), 228.0, FigureMove.Idle, 0.3f, 2),
+                    new SeatFigures.Staged(new Vec3(-9.1, -2.6, 2.6), 215.0, FigureMove.Idle, 0.7f, 6),
+                }),
+            new Shot(
+                "57_swimming_beside_her", false, new Vec3(-9.0, 0.0, 4.45), 90.0, -52.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-9.6, 0.0, 7.4), 10.0, FigureMove.Swim, 0.3f, 3),
+                    new SeatFigures.Staged(new Vec3(-8.2, 0.0, 8.3), 250.0, FigureMove.Tread, 0.3f, 1),
+                }),
+            new Shot(
+                "58_a_shove", false, new Vec3(-8.7, 0.0, -2.0), 90.0, -5.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-9.3, 0.0, 1.6), 0.0, FigureMove.Shove, 0.0f, 6),
+                    new SeatFigures.Staged(new Vec3(-8.35, 0.0, 1.6), 180.0, FigureMove.Stagger, 0.4f, 2),
+                    new SeatFigures.Staged(new Vec3(-10.7, 0.0, 1.0), 20.0, FigureMove.Windup, 0.9f, 7),
+                }),
+            new Shot(
+                "59_a_jump_and_a_crawl", false, new Vec3(-8.7, 0.0, -2.0), 90.0, -8.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-10.4, 0.5, 1.6), 0.0, FigureMove.Fall, 0.3f, 0),
+                    new SeatFigures.Staged(new Vec3(-8.8, 0.0, 1.8), 0.0, FigureMove.Crawl, 0.3f, 4),
+                    new SeatFigures.Staged(new Vec3(-7.6, 0.0, 1.5), 180.0, FigureMove.Climb, 0.3f, 5),
+                }),
             new Shot("33_a_watertight_door_closing", true, new Vec3(-5.6, -2.6, 0.0), 0.0, 0.0, 26.0),
             new Shot("34_a_watertight_door_closing_from_forward", true, new Vec3(-1.2, -2.6, 0.1), 180.0, 0.0, 27.0),
             new Shot("35_a_watertight_door_shut", true, new Vec3(-5.6, -2.6, 0.0), 0.0, 0.0, 60.0),
@@ -159,6 +246,13 @@ namespace SinkingShip.Game
             new Shot("13_listing_over_the_side", true, 7, 90.0, -18.0),
             new Shot("14_listing_off_her_starboard_bow", true, new Vec3(36.0, 2.4, 24.0), -3.0),
             new Shot("15_listing_over_her_starboard_side", true, new Vec3(2.0, 19.0, 26.0), -35.0),
+            new Shot(
+                "60_braced_on_the_listing_deck", true, new Vec3(-11.0, 0.0, 2.6), 0.0, -4.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-8.6, 0.0, 2.7), 180.0, FigureMove.Brace, 0.2f, 0),
+                    new SeatFigures.Staged(new Vec3(-7.9, 0.0, 1.3), 240.0, FigureMove.Brace, 0.6f, 5),
+                }),
             new Shot("23_water_in_her_hold", true, new Vec3(5.0, -2.6, -2.8), 25.0, -12.0),
             new Shot("24_listing_off_her_starboard_quarter", true, new Vec3(-34.0, 3.0, 20.0), 0.0),
         };
@@ -184,9 +278,18 @@ namespace SinkingShip.Game
             double late = loop.Arguments.Late > 0.0 ? loop.Arguments.Late : LateSeconds;
             StringBuilder told = new StringBuilder();
             bool played = false;
+            string[] only = loop.Arguments.Shots.Length != 0 ? loop.Arguments.Shots.Split(',') : Array.Empty<string>();
+            int taken = 0;
             foreach (Shot shot in Shots)
             {
-                if (shot.Late && !played)
+                // --shots=50,51 takes only the shots whose names begin so, and times no frames.
+                if (only.Length != 0 && !Array.Exists(only, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal)))
+                {
+                    continue;
+                }
+
+                taken++;
+                if (shot.Late && !played && only.Length == 0)
                 {
                     played = true;
                     List<float> frames = new List<float>();
@@ -221,6 +324,7 @@ namespace SinkingShip.Game
                 view.StationYaw = SimMath.DegToRad(shot.YawDeg);
                 view.StationPitch = SimMath.DegToRad(shot.PitchDeg);
                 view.StationInWorld = !shot.Aboard;
+                view.Staged = shot.People != null ? Stood(shot.People, runner) : null;
                 yield return new WaitForSecondsRealtime(SettleSeconds);
 
                 ScreenCapture.CaptureScreenshot(Path.Combine(folder, shot.Name + ".png"));
@@ -230,11 +334,39 @@ namespace SinkingShip.Game
                 }
 
                 told.Append(Told(shot.Name, runner));
+                view.Staged = null;
             }
 
             File.WriteAllText(Path.Combine(folder, "captures.txt"), told.ToString(), new UTF8Encoding(false));
-            Debug.Log("capture: " + (Shots.Length + 1) + " shots in " + folder);
+            Debug.Log("capture: " + (taken + (played ? 1 : 0)) + " shots in " + folder);
             Application.Quit(0);
+        }
+
+        /// <summary>
+        /// The people of a shot as they are stood: a swimmer's or a treader's feet as far under
+        /// the sea, where it is at that place of hers now, as the sim has a swimmer's.
+        /// </summary>
+        private static SeatFigures.Staged[] Stood(SeatFigures.Staged[] people, MatchRunner runner)
+        {
+            ShipPose pose = runner.Sim.Pose();
+            double depth = runner.Sim.Config.Rules.SwimDepth;
+            SeatFigures.Staged[] stood = new SeatFigures.Staged[people.Length];
+            for (int at = 0; at < people.Length; at++)
+            {
+                SeatFigures.Staged one = people[at];
+                Vec3 feet = one.Feet;
+                if (one.Move == FigureMove.Swim || one.Move == FigureMove.Tread)
+                {
+                    for (int pass = 0; pass < 4; pass++)
+                    {
+                        feet = new Vec3(feet.X, feet.Y - pose.WorldHeight(feet) - depth, feet.Z);
+                    }
+                }
+
+                stood[at] = new SeatFigures.Staged(feet, one.FacingDeg, one.Move, one.Share, one.Look);
+            }
+
+            return stood;
         }
 
         /// <summary>

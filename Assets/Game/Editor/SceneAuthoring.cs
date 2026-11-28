@@ -198,6 +198,7 @@ namespace SinkingShip.Game.Editor
             viewFields.FindProperty("excluder").objectReferenceValue =
                 AssetDatabase.LoadAssetAtPath<Material>(ExcluderMaterial);
             viewFields.FindProperty("kit").objectReferenceValue = Kit(paints);
+            viewFields.FindProperty("figures").objectReferenceValue = FigureAuthoring.Kit();
             Fill(viewFields.FindProperty("paints"), paints);
             Fill(viewFields.FindProperty("innerWater"), water);
             viewFields.ApplyModifiedPropertiesWithoutUndo();
@@ -581,6 +582,9 @@ namespace SinkingShip.Game.Editor
             Set(water.enable, true);
 
             EditorUtility.SetDirty(profile);
+
+            // Skin scatters light under it by a profile HDRP must be told of here.
+            Set(Add<DiffusionProfileList>(profile).diffusionProfiles, new[] { FigureAuthoring.Scatter() });
             return profile;
         }
 

@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-3374937018997019916
+--- !u!114 &-8177129854871513812
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -46,7 +46,7 @@ MonoBehaviour:
   m_HighQualityFiltering:
     m_OverrideState: 0
     m_Value: 1
---- !u!114 &-2314095322242108361
+--- !u!114 &-3324957587536979732
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -78,10 +78,10 @@ MonoBehaviour:
   m_Name: MatchIndoors
   m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.VolumeProfile
   components:
-  - {fileID: 4458599629506718887}
-  - {fileID: -2314095322242108361}
-  - {fileID: -3374937018997019916}
---- !u!114 &4458599629506718887
+  - {fileID: 7146140166138388451}
+  - {fileID: -3324957587536979732}
+  - {fileID: -8177129854871513812}
+--- !u!114 &7146140166138388451
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}

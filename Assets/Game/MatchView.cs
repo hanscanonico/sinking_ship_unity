@@ -151,6 +151,15 @@ namespace SinkingShip.Game
         /// <summary>The models she is dressed with, or null.</summary>
         public ModelKit? Kit => kit;
 
+        [SerializeField]
+        [Tooltip("The people her seats are drawn as (SeatFigures); none, and a seat is a capsule.")]
+        private FigureKit? figures;
+
+        /// <summary>People stood at places of hers for a picture, or null: the capture sweep's.</summary>
+        public IReadOnlyList<SeatFigures.Staged>? Staged { get; set; }
+
+        private SeatFigures? _figures;
+
         /// <summary>
         /// A place to look from instead of a seat's — feet in ship space, a look yaw from her
         /// bow toward starboard and a pitch, in radians —, or null: the capture sweep's.
@@ -275,6 +284,11 @@ namespace SinkingShip.Game
                 kept.sharedMaterial = excluder;
                 kept.shadowCastingMode = ShadowCastingMode.Off;
                 _bodiesUnsea[seat] = kept;
+            }
+
+            if (figures != null && !loop.Arguments.Capsules)
+            {
+                _figures = new SeatFigures(figures, transform, config.Seats);
             }
 
             eyes.nearClipPlane = Near;
@@ -640,21 +654,43 @@ namespace SinkingShip.Game
                         pieceAt, pieceTurn, up, feet, local ? loop.Local!.Yaw : facing, local ? loop.Local!.Pitch : 0.0);
                 }
 
+                // A body is as tall as the sim has it where it is: on all fours in a crawl space,
+                // so nothing of it stands up through the deck over it.
+                MatchSim sim = loop.Runner!.Sim;
+                Vec3 inFrame = Faces.ToShip(up).Transposed() * feet;
+                float tall = (float)rules.HeightAt((piece == 0 ? sim.Faces : sim.Pieces.Faces(piece)).Surfaces(up), inFrame);
                 Renderer drawn = _bodies[index];
-                drawn.enabled = !(bool)entryNow["out"] && index != eyeSeat;
-                bool within = _cells != null && _cells.CellAt(feet + new Vec3(0.0, rules.BodyHeight * 0.5, 0.0)) != CellMap.None;
+                bool shown = !(bool)entryNow["out"] && index != eyeSeat;
+                drawn.enabled = shown && _figures == null;
+                bool within = _cells != null && _cells.CellAt(feet + new Vec3(0.0, tall * 0.5, 0.0)) != CellMap.None;
                 drawn.renderingLayerMask = within ? Indoors : OpenAir;
-                _bodiesUnsea[index].enabled = drawn.enabled && within;
+                _bodiesUnsea[index].enabled = shown && within;
                 Quaternion stands = pieceTurn * Axes.Rotation(Faces.ToShip(up) * new Basis(Vec3.Up, -facing));
                 Transform placed = drawn.transform;
-                placed.SetPositionAndRotation(
-                    pieceAt + (pieceTurn * Axes.Point(feet)) + (stands * Vector3.up * ((float)rules.BodyHeight * 0.5f)),
-                    stands);
+                Vector3 stood = pieceAt + (pieceTurn * Axes.Point(feet));
+                placed.SetPositionAndRotation(stood + (stands * Vector3.up * (tall * 0.5f)), stands);
                 placed.localScale = new Vector3(
                     (float)rules.BodyRadius / CapsuleRadius,
-                    (float)rules.BodyHeight / CapsuleHeight,
+                    tall / CapsuleHeight,
                     (float)rules.BodyRadius / CapsuleRadius);
+                if (_figures != null && shown)
+                {
+                    float sea = up == (int)Faces.Up.Deck ? (float)(now.OfPiece(piece).WaterHeight(feet) - feet.Y) : (float)rules.SwimDepth;
+                    _figures.Show(
+                        index, stood, stands, within ? Indoors : OpenAir, entryNow, tall < (float)rules.BodyHeight,
+                        Mathf.Clamp(sea, 0.6f, (float)rules.BodyHeight), Time.deltaTime);
+                }
+                else
+                {
+                    _figures?.Hide(index);
+                }
             }
+
+            _figures?.Stage(
+                _ship,
+                Staged ?? (IReadOnlyList<SeatFigures.Staged>)Array.Empty<SeatFigures.Staged>(),
+                point => _cells != null && _cells.CellAt(point) != CellMap.None,
+                (float)rules.SwimDepth);
 
             // A body the eyes stand inside is not drawn: it would fill the view with its inside.
             for (int index = 0; index < _bodies.Length; index++)
@@ -668,6 +704,7 @@ namespace SinkingShip.Game
                 {
                     drawn.enabled = false;
                     _bodiesUnsea[index].enabled = false;
+                    _figures?.Hide(index);
                 }
             }
 

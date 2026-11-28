@@ -87,16 +87,17 @@ And the first scene, `Assets/Scenes/Match.unity`, the build's only one, with the
 presentation layer that draws it, `Assets/Game/` (asmdef `SinkingShip.Game`; Architecture
 below): the steamer, or any ship of `Data/ships`, drawn from her data under a physically
 based sky and the HDRP ocean, a match of the sim's played in it in first person — you at
-seat 0, a bot at every other, each a capsule. Her generated meshes are painted in scanned
+seat 0, a bot at every other, each a person of 1912 (Architecture below). Her generated meshes are painted in scanned
 CC0 materials at real size (`Assets/Art/Textures`, `Assets/Art/SOURCES.md`) and lit in
 HDRP's high-fidelity tier without ray tracing (Realistic look, below), and dressed with
 the first models (`Assets/Art/Models`, Architecture below): a lamp fitting to each room,
 her doors and their frames, her stairs, her portholes and deckhouse windows. Everything
-else is still a box, a cylinder or her lofted shell — a body is a capsule —, and there is
-no HUD and no sound. Her lifebuoys and the bonuses aboard are drawn (`LooseView`), her
-door leaves, falling funnels and collapsing decks (`StructureView`), and a hull that parts
-piece by piece, each from its own cut layout and pose, open at its torn ends (`MatchView`,
-`HullShape`). Not drawn yet: the first water running over a floor.
+else is still a box, a cylinder or her lofted shell, and there is no HUD and no sound; the
+seat looked out of has no body of its own, no arms before its eyes. Her lifebuoys and the
+bonuses aboard are drawn (`LooseView`), her door leaves, falling funnels and collapsing
+decks (`StructureView`), and a hull that parts piece by piece, each from its own cut layout
+and pose, open at its torn ends (`MatchView`, `HullShape`). Not drawn yet: the first water
+running over a floor.
 `Assets/Tests/EditMode` plays the golden match under the editor's Mono
 (`make test-unity`) and holds it to the golden .NET is held to on Windows and on Linux,
 and works the table of the sim's maths and reads every number of `Data/` again, to the
@@ -128,10 +129,11 @@ make format                              # dotnet format over the sim and its te
 make import UNITY="/path/to/Unity"       # import this checkout in batch mode and compile every assembly; ends on "import: PASS"
 make textures PYTHON=python              # fetch the CC0 sets of Assets/Art/SOURCES.md from Poly Haven and pack them for HDRP into Assets/Art/Textures (tools/fetch_textures.py; needs Pillow; SETS="deck_planks …" for some)
 make models BLENDER="/path/to/blender"   # write every Assets/Art/Models/NAME/Source~/NAME.blend out again as its NAME.fbx (tools/export_model.py; Blender 4.5; MODELS="lamps doors" for some); ends on "models: PASS"
-make scene UNITY="/path/to/Unity"        # rewrite Assets/Scenes/Match.unity, its paints, its model kit and its volume profiles from Assets/Game/Editor/SceneAuthoring.cs; ends on "scene: PASS"
+make figures BLENDER="/path/to/blender"  # write every Assets/Art/Figures/NAME/Source~/NAME.blend out again as its NAME.fbx (tools/export_figure.py); ends on "figures: PASS"
+make scene UNITY="/path/to/Unity"        # rewrite Assets/Scenes/Match.unity, its paints, its model kit, its figure kit and its volume profiles from Assets/Game/Editor/SceneAuthoring.cs; ends on "scene: PASS"
 make test-unity UNITY="/path/to/Unity"   # the edit-mode tests under the editor's Mono: the golden match, the maths table and the data's numbers against the goldens of every platform; ends on "test-unity: PASS"
 make build UNITY="/path/to/Unity"        # a Windows player in Build/Windows (Mono), Data copied into its StreamingAssets; ends on "build: PASS"
-make capture                             # that player shoots itself into captures/ at a few moments of a match, with captures.txt (SEED=, SHIP=, LATE=seconds, FAST=1, W= H= the window, CAPTURES=folder); ends on "capture: PASS"
+make capture                             # that player shoots itself into captures/ at a few moments of a match, with captures.txt (SEED=, SHIP=, LATE=seconds, FAST=1, W= H= the window, CAPTURES=folder, SHOTS=50,51 only the shots whose names begin so); ends on "capture: PASS"
 make export-data GODOT="/path/to/godot"  # rewrite Data/ from the Godot game's data/**/*.tres (GODOT_REPO=../sinking_ship); ends on "export: PASS"
 make export-fixtures GODOT="/path/to/godot"  # rewrite sim/Core.Tests/Fixtures/ from the Godot game's tests/fixtures the same way
 ```
@@ -336,6 +338,24 @@ transcripts (who goes out, when, where), not on hashes.
   tile, what tint —, the volume profiles `MatchSky` and `MatchIndoors`, the camera's frame
   settings and what the look needs turned on in the HDRP assets (`make scene`). Nothing of
   HDRP's global settings is edited: the camera overrides its frame settings itself.
+- **A seat is drawn as a person** (`SeatFigures`, one `SeatFigure` a seat, from the
+  `FigureKit` asset `make scene` writes): the rigged person of `Assets/Art/Figures`, a
+  Unity humanoid, dressed as its seat's `FigureLook` has it — one of three sets of clothes,
+  a cap or none, one of three skins, and the seat's colour as its coat or shirt —, stood by
+  `MatchView` where the two snapshots have the seat (feet on the sim's point, turned by the
+  sim's look) and posed from the seat's entry and nothing else (`FigureMoves`, the Godot
+  game's `BrawlerAnimation`): standing, walking or running by how fast the sim has it
+  going — a stride as long as the ground covered, so no foot skates —, in the air, landed,
+  staggered, winding up, shoving, braced, on all fours where the sim has it crawl, climbing,
+  treading water or swimming with the sea's face at its collar. Every clip is under one
+  mixer of Unity's Playables, weighted and timed by the figure; no clip moves its root, and
+  no state machine decides anything. The seat looked out of and a seat that is out are not
+  drawn (the Godot game's rule). A figure is on the rendering layers of where it stands,
+  and a capsule of the sim's body about it is its copy in the sea's excluder.
+  Past about seven metres a figure is drawn in its thinned meshes (`_LOD1`, a `LODGroup`).
+  `CaptureRun` stands figures for its pictures the same way (`MatchView.Staged`).
+  `--capsules` (`make capture CAPSULES=1`) draws the capsules instead, to time what the
+  people cost.
 - The Godot game's `scenes/match/` is the reference for what a presenter reads from a
   snapshot; its art code is not ported.
 
@@ -374,6 +394,24 @@ transcripts (who goes out, when, where), not on hashes.
   modelled to the size most of her data has and fitted to the rest at placement, so a
   model's dimensions are in its script and in the `…Fittings` class that places it, both.
   `Assets/Art/SOURCES.md` lists the models; a model carries no texture of its own.
+- **People are MakeHuman's, dressed and moved from CC0 sources**: the one exception to
+  "modelled here", decided with the owner, since a believable body and face are not made
+  in an afternoon. The body, its rig, its skins, eyes, hair, clothes and shoes are
+  MakeHuman's own system assets (CC0), put together in Blender with MPFB (MakeHuman Plugin
+  For Blender, a GPL tool whose output carries no licence of its own); the clothes are
+  theirs, sorted into parts and written again as weave under a tint, so a seat's colours
+  are the game's and the cut is plain enough for 1912; the flat cap and the braces are
+  modelled here. The moves are the Quaternius Universal Animation Library's (CC0),
+  retargeted by Unity's humanoid rig, and where it has none — a wind-up, a shove, a brace,
+  a stagger, a crawl, a climb — keyed here. No Mixamo, no store asset, no generator: a
+  community MakeHuman asset is used only if its own file says CC0. A figure is
+  `Assets/Art/Figures/NAME/`: `Source~/NAME.blend`, `NAME.fbx` and `Textures/`, built by
+  `tools/figures/` (`person.py` makes the file from nothing, `tools/fetch_figures.py`
+  fetches what it needs by pinned address and checksum) and written by
+  `tools/export_figure.py` (`make figures`); the library's file is committed as it came,
+  `Assets/Art/Figures/moves/`. A figure, unlike a model, carries its own textures: skin
+  and clothes are unwrapped, not tiled. Its size is the sim's: the crown of a bare head at
+  `body_height`, eyes at the camera's 1.6 m.
 - **Rendering is HDRP's high-fidelity tier without hardware ray tracing** (the owner's
   main machine is Apple silicon, where HDRP has none): screen-space global illumination
   and reflections, contact shadows, high-quality shadow filtering, volumetric clouds and
