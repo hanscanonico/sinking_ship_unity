@@ -22,9 +22,6 @@ namespace SinkingShip.Core
     /// the band where nobody walks (BrawlRules) — and then to the axis nearest up: a ship
     /// lolling at 45° does not flip a match between two frames, and a brace holds where it
     /// is through the band.
-    ///
-    /// The Godot game's framed_snapshot — a match's snapshot with its seats' points in a
-    /// frame — comes with the match's state, whose snapshot it reads.
     /// </summary>
     public sealed class Faces
     {
@@ -470,6 +467,36 @@ namespace SinkingShip.Core
         public static void OutOf(PlayerState player, int up)
         {
             Turned(player, ToShip(up));
+        }
+
+        /// <summary>
+        /// A snapshot with its seats' points in a frame — the one a seat of it stands in
+        /// (MatchState.UpOf): what a reader that asks that frame's Surfaces about them reads —
+        /// a bot's view, the HUD's crosshair. Itself on her decks.
+        /// </summary>
+        public static Dictionary<string, object> FramedSnapshot(Dictionary<string, object> snapshot, int up)
+        {
+            if (up == (int)Up.Deck)
+            {
+                return snapshot;
+            }
+
+            Basis turn = ToFrame(up);
+            List<Dictionary<string, object>> seats = new List<Dictionary<string, object>>();
+            foreach (Dictionary<string, object> entry in (List<Dictionary<string, object>>)snapshot["seats"])
+            {
+                Dictionary<string, object> made = new Dictionary<string, object>(entry);
+                foreach (string key in new[] { "pos", "vel", "held_vel", "climb_to" })
+                {
+                    made[key] = turn * (Vec3)entry[key];
+                }
+
+                seats.Add(made);
+            }
+
+            Dictionary<string, object> framed = new Dictionary<string, object>(snapshot);
+            framed["seats"] = seats;
+            return framed;
         }
 
         private static void Turned(PlayerState player, Basis turn)

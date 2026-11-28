@@ -20,6 +20,7 @@ namespace SinkingShip.Core
         /// The file she was loaded from, by its name without its ending: what the Godot game
         /// reads off her resource_path (Fleet.NameOf). Empty for one made in code.
         /// </summary>
+        [Unsaved]
         public string ResourceName = "";
 
         /// <summary>Height of the main deck above the sea when the ship is level and unsunk.</summary>

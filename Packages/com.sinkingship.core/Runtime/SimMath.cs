@@ -161,5 +161,11 @@ namespace SinkingShip.Core
         public static int Abs(int value) => value < 0 ? -value : value;
 
         public static int Sign(int value) => value > 0 ? 1 : (value < 0 ? -1 : 0);
+
+        /// <summary>Godot's move_toward: from, moved toward to by delta and never past it.</summary>
+        public static double MoveToward(double from, double to, double delta) =>
+            Math.Abs(to - from) <= delta ? to : from + (Sign(to - from) * delta);
+
+        public static double Atan(double value) => Math.Atan(value);
     }
 }

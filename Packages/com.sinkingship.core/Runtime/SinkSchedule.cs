@@ -28,9 +28,8 @@ namespace SinkingShip.Core
     /// way, once built it is a pure function of (ship, scenario, seed, tick) — nothing a
     /// player does moves it, and it is never stored in a snapshot (D5).
     ///
-    /// The Godot game's for_match — the schedule of a MatchConfig's match — comes with the
-    /// match's config, and its walk of a piece's cells in the game's extension (NativePose)
-    /// is not ported: the GDScript it stands in for is the one path here.
+    /// The Godot game's walk of a piece's cells in the game's extension (NativePose) is not
+    /// ported: the GDScript it stands in for is the one path here.
     /// </summary>
     public class SinkSchedule
     {
@@ -420,6 +419,46 @@ namespace SinkingShip.Core
                 ShipPose parent = PiecePose(timeline.Parents[piece], frame, next, weight, born);
                 _anchors.Add(parent.Transform * _pivots[piece]);
             }
+        }
+
+        /// <summary>
+        /// What makes a schedule of a tool's own (ForMatch, MatchConfig.ScheduleAs): its
+        /// constructor, where the Godot game is handed its class.
+        /// </summary>
+        public delegate SinkSchedule Maker(
+            SinkScenario scenario,
+            double freeboard,
+            SimRng? sinkStream,
+            ShipStructure? structure,
+            SeaPhysics? sea,
+            MustSink.Choice? chosen,
+            string? dataRoot);
+
+        /// <summary>
+        /// The schedule of a config's match: its scenario on its ship, its sinking as the
+        /// config has it baked or received (MatchConfig.Sinking), its funnels' falls placed on
+        /// her decks (PlaceFalls). Built as madeAs, a SinkSchedule of a tool's own
+        /// (MatchConfig.ScheduleAs), when one is given — the same schedule, its class another.
+        /// Its sea and its pacing are the config's Data folder's.
+        /// </summary>
+        public static SinkSchedule ForMatch(MatchConfig config, Maker? madeAs = null)
+        {
+            SimRng sinkStream = SeedStreams.Derive(config.MatchSeed, "sink");
+            Maker kind = madeAs != null
+                ? madeAs
+                : (scenario, freeboard, stream, structure, sea, chosen, dataRoot) =>
+                    new SinkSchedule(scenario, freeboard, stream, structure, sea, chosen, dataRoot);
+            bool sinks = config.Ship.Structure != null && config.Scenario.IsPhysical();
+            SinkSchedule schedule = kind(
+                config.Scenario,
+                config.Ship.Freeboard,
+                sinkStream,
+                config.Ship.Structure,
+                sinks ? config.Sea() : null,
+                config.Sinking(),
+                config.DataRoot);
+            schedule.PlaceFalls(config.Ship, config.Rules.RailingHeight, config.Grid());
+            return schedule;
         }
 
         /// <summary>

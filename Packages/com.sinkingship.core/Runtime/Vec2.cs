@@ -80,6 +80,23 @@ namespace SinkingShip.Core
             return this;
         }
 
+        /// <summary>Godot's move_toward: this vector moved toward another by delta, never past it.</summary>
+        public Vec2 MoveToward(Vec2 to, double delta)
+        {
+            Vec2 vd = to - this;
+            double len = vd.Length();
+            return len <= delta || len < SimMath.Epsilon ? to : this + (vd / len * delta);
+        }
+
+        /// <summary>Godot's angle: the angle from +x to this vector, atan2(y, x).</summary>
+        public double Angle() => SimMath.Atan2(Y, X);
+
+        /// <summary>Godot's angle_to: the signed angle from this vector to another.</summary>
+        public double AngleTo(Vec2 to) => SimMath.Atan2((X * to.Y) - (Y * to.X), Dot(to));
+
+        /// <summary>Godot's is_zero_approx: both components within its epsilon of zero.</summary>
+        public bool IsZeroApprox() => SimMath.IsZeroApprox(X) && SimMath.IsZeroApprox(Y);
+
         /// <summary>Godot's orthogonal: (y, -x).</summary>
         public Vec2 Orthogonal() => new Vec2(Y, -X);
 

@@ -215,6 +215,28 @@ namespace SinkingShip.Core
         }
 
         /// <summary>
+        /// The currents of a piece of a config's match, under a schedule: null without a
+        /// structure — no cells, no openings, nothing moves.
+        /// </summary>
+        public static Currents? OfPiece(MatchConfig config, SinkSchedule schedule, int piece)
+        {
+            ShipStructure? structure = piece == 0 ? config.Ship.Structure : schedule.StructureOf(piece);
+            if (structure == null)
+            {
+                return null;
+            }
+
+            List<ShipOpening> more = new List<ShipOpening>();
+            if (schedule.Damage() != null)
+            {
+                more.AddRange(schedule.Damage()!.Openings);
+            }
+
+            more.AddRange(schedule.Failing());
+            return new Currents(config.Rules, structure, more, config.Sea().Gravity);
+        }
+
+        /// <summary>
         /// Its openings among a pose's passages (ShipPose.Passages), in passage order: per one,
         /// the opening, its passage's place among them, its first side, its second — a cell, or
         /// -1 for the sea — as the currents match them (WaterFronts).

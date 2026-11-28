@@ -90,6 +90,19 @@ namespace SinkingShip.Core
         public double QuickFailing = 1.0;
 
         /// <summary>
+        /// A copy of the scenario, as the Godot game duplicates one: its numbers its own, its
+        /// keyframes and events lists of its own of the same ones, its hit's bands, its explicit
+        /// hit and its pacing the same ones.
+        /// </summary>
+        public SinkScenario Copy()
+        {
+            SinkScenario made = (SinkScenario)MemberwiseClone();
+            made.Keyframes = new List<SinkKeyframe>(Keyframes);
+            made.Events = new List<SinkEvent>(Events);
+            return made;
+        }
+
+        /// <summary>
         /// How the sinking is paced (Q20): its own pacing, or the shared one, read from the
         /// Data folder at a path.
         /// </summary>
