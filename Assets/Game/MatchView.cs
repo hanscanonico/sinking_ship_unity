@@ -443,8 +443,10 @@ namespace SinkingShip.Game
 
                 if (piece.Lamps != null && lampsDue)
                 {
-                    piece.Lamps.Show(pieceNow, Axes.ToSim(piece.Holder.InverseTransformPoint(eyes.transform.position)));
+                    piece.Lamps.Show(pieceNow);
                 }
+
+                piece.Lamps?.Shade(Axes.ToSim(piece.Holder.InverseTransformPoint(eyes.transform.position)));
             }
 
             ShowSeats(runner.Sim.Config.Rules, previous, current, then, now, alpha);

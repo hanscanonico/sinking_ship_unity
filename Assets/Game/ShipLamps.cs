@@ -34,10 +34,14 @@ namespace SinkingShip.Game
         public const float ShadowReach = 14f;
 
         /// <summary>
-        /// How many lamps cast shadows at once, the nearest the eye within ShadowReach: a
-        /// lamp's kept shadow is six faces of the cached atlas, which holds about ten.
+        /// How many lamps cast shadows at once, the nearest the eye within ShadowReach, and
+        /// how many pixels square each face of a lamp's shadow is: a lamp's kept shadow is six
+        /// faces of the cached atlas, 4096 square, which holds some forty at this size. A lamp
+        /// without its shadow lights through her walls, so every lamp near enough to light
+        /// what the eye sees keeps one; a globe's shadow is soft, and wants no more pixels.
         /// </summary>
-        public const int Shadowed = 8;
+        public const int Shadowed = 32;
+        public const int ShadowPixels = 256;
         public const float Reach = 40f;
 
         /// <summary>
@@ -95,7 +99,8 @@ namespace SinkingShip.Game
                 lamp.useColorTemperature = true;
                 lamp.shadows = LightShadows.None;
                 lamp.shapeRadius = Globe * 0.5f;
-                data.SetShadowResolutionLevel(0);
+                data.SetShadowResolutionOverride(true);
+                data.SetShadowResolution(ShadowPixels);
                 data.shadowNearPlane = Globe;
                 data.shadowFadeDistance = ShadowReach;
                 data.shadowUpdateMode = ShadowUpdateMode.OnDemand;
@@ -139,14 +144,18 @@ namespace SinkingShip.Game
             }
         }
 
-        /// <summary>Lights each lamp as the pose has its room, and shadows the nearest the eye, a point in this ship space.</summary>
-        public void Show(ShipPose pose, Vec3 eye)
+        /// <summary>
+        /// Shadows the lit lamps nearest the eye, a point in this ship space, and no others:
+        /// every frame, as the eye goes, so a lamp near enough to be seen never lights
+        /// through a wall for want of its shadow.
+        /// </summary>
+        public void Shade(Vec3 eye)
         {
             _near.Clear();
             for (int index = 0; index < _lamps.Count; index++)
             {
                 double far = (_places[index] - eye).Length();
-                if (far < ShadowReach && (ShipPower.Power)pose.LitAt(_places[index]) != ShipPower.Power.Dark)
+                if (far < ShadowReach && _lamps[index].enabled)
                 {
                     _near.Add((far, index));
                 }
@@ -167,7 +176,11 @@ namespace SinkingShip.Game
                     _lamps[index].shadows = wanted;
                 }
             }
+        }
 
+        /// <summary>Lights each lamp as the pose has its room.</summary>
+        public void Show(ShipPose pose)
+        {
             for (int index = 0; index < _lamps.Count; index++)
             {
                 ShipPower.Power lit = (ShipPower.Power)pose.LitAt(_places[index]);
