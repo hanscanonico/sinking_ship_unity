@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using SinkingShip.Core;
 using SinkingShip.Core.Sinking;
 using UnityEngine;
@@ -59,16 +60,59 @@ namespace SinkingShip.Game
                 }
 
                 bool alongX = axis == 2;
-                ShipBlocker? wall = Wall(layout, opening, alongX);
-                if (porthole && alongX && shell != null && opening.Joins.Contains(ShipOpening.Sea))
+                foreach (ShipOpening port in porthole ? Ports(opening) : new List<ShipOpening> { opening })
                 {
-                    OnHerSide(fittings, shell, opening, wall);
-                }
-                else if (wall != null)
-                {
-                    OnAWall(fittings, opening, wall, alongX, porthole);
+                    ShipBlocker? wall = Wall(layout, port, alongX);
+                    if (porthole && alongX && shell != null && port.Joins.Contains(ShipOpening.Sea))
+                    {
+                        OnHerSide(fittings, shell, port, wall);
+                    }
+                    else if (wall != null)
+                    {
+                        OnAWall(fittings, port, wall, alongX, porthole);
+                    }
                 }
             }
+        }
+
+        /// <summary>
+        /// The ports a porthole opening stands for, each an opening of its own: a ship's data
+        /// may make one opening of a row of them, its area a whole number of ports, and the
+        /// row is so many ports Glass across spread evenly along it — the Godot game's
+        /// ShipFittings.glass_of.
+        /// </summary>
+        public static List<ShipOpening> Ports(ShipOpening opening)
+        {
+            List<ShipOpening> ports = new List<ShipOpening>();
+            int across = opening.Facing();
+            if (across != 0 && across != 2)
+            {
+                ports.Add(opening);
+                return ports;
+            }
+
+            int along = 2 - across;
+            double port = Math.PI * Glass * Glass * 0.25;
+            int count = Math.Max(1, (int)Math.Round(opening.FlowArea() / port));
+            if (count == 1)
+            {
+                ports.Add(opening);
+                return ports;
+            }
+
+            double length = opening.Size[along];
+            double wide = Math.Min(opening.Size.Y, length / count);
+            for (int index = 0; index < count; index++)
+            {
+                ShipOpening one = opening.Copy();
+                double at = opening.Centre[along] + (length * (((index + 0.5) / count) - 0.5));
+                one.Centre = along == 0 ? new Vec3(at, opening.Centre.Y, opening.Centre.Z) : new Vec3(opening.Centre.X, opening.Centre.Y, at);
+                one.Size = along == 0 ? new Vec3(wide, opening.Size.Y, 0.0) : new Vec3(0.0, opening.Size.Y, wide);
+                one.Area = 0.0;
+                ports.Add(one);
+            }
+
+            return ports;
         }
 
         /// <summary>A porthole through her side: its rim on her shell, turned as her plating lies there, and the port inside.</summary>
