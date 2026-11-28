@@ -45,6 +45,33 @@ namespace SinkingShip.Tests
         }
 
         [Test]
+        public void APortholeRowIsSoManyPortsAlongIt()
+        {
+            // The Titanic's data makes one opening of a row of four ports over 10.6 m.
+            ShipOpening row = new ShipOpening
+            {
+                Kind = ShipOpening.OpeningKind.Porthole,
+                Centre = new Vec3(20.0, 4.0, 13.0),
+                Size = new Vec3(10.6225, 0.32, 0.0),
+                Area = 0.3217,
+            };
+            List<ShipOpening> ports = PortFittings.Ports(row);
+            Assert.That(ports.Count, Is.EqualTo(4));
+            Assert.That(ports[0].Centre.X, Is.EqualTo(20.0 - (10.6225 * 0.375)).Within(1e-9), "the first a half-gap in from the row's end");
+            Assert.That(ports[3].Centre.X, Is.EqualTo(20.0 + (10.6225 * 0.375)).Within(1e-9));
+            foreach (ShipOpening port in ports)
+            {
+                Assert.That(Math.Max(port.Size.X, port.Size.Y), Is.EqualTo(0.32).Within(1e-9), "each a port's size, not the row's");
+                Assert.That(port.Centre.Z, Is.EqualTo(13.0));
+                Assert.That(port.Facing(), Is.EqualTo(2));
+            }
+
+            // A port of its own stays as it is.
+            ShipOpening one = new ShipOpening { Kind = ShipOpening.OpeningKind.Porthole, Size = new Vec3(0.32, 0.32, 0.0), Area = 0.0804 };
+            Assert.That(PortFittings.Ports(one), Is.EqualTo(new[] { one }));
+        }
+
+        [Test]
         public void APartLiesAlongTheAxesItIsPlacedBy()
         {
             ModelKit kit = Kit();
