@@ -1132,7 +1132,7 @@ namespace SinkingShip.Core
         /// or -1 when it never is: what puts out whoever is still in it then — the whole ship's,
         /// GoneTick, without a physical sinking.
         /// </summary>
-        public int PieceGoneTick(int piece)
+        public virtual int PieceGoneTick(int piece)
         {
             return _goneTicks.Count != 0 ? _goneTicks[piece] : _goneTick;
         }
@@ -1373,7 +1373,12 @@ namespace SinkingShip.Core
         private Transform3D TransformOf(double sink, double trimDeg, double heelDeg)
         {
             Basis tilt = new Basis(Vec3.Back, -SimMath.DegToRad(trimDeg)) * new Basis(Vec3.Right, SimMath.DegToRad(heelDeg));
-            Vec3 origin = new Vec3(0.0, _freeboard - sink, 0.0) + _pivot - (tilt * _pivot);
+
+            // How far she has dropped is held as a Godot Vector3 holds it: a deck an authored
+            // sinking puts a rule's depth under the sea (stand_depth, 0.4 m) stands that depth
+            // under it as the 32-bit float has it, a hair over, and a swimmer over it swims
+            // on where the double, a hair under, stood it up (test_swimming's submerged edge).
+            Vec3 origin = new Vec3(0.0, _freeboard - sink, 0.0).Held() + _pivot - (tilt * _pivot);
             return new Transform3D(tilt, origin);
         }
     }

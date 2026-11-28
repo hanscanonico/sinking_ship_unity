@@ -124,7 +124,10 @@ namespace SinkingShip.Core
                 return feet;
             }
 
-            return new Vec3(feet.X, SimMath.Max(feet.Y, surfaces.HeightAt(crossed, feet)), feet.Z);
+            // Held as a Godot Vector3 holds it: the floor's height as a 32-bit float is the
+            // floor of the room's cell as her data has it, and the double, a hair lower, lies
+            // in the cell under the room (test_swimming, the ferry's crew quarters).
+            return new Vec3(feet.X, SimMath.Max(feet.Y, surfaces.HeightAt(crossed, feet)), feet.Z).Held();
         }
 
         /// <summary>

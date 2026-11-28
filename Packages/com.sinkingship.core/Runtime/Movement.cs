@@ -592,12 +592,15 @@ namespace SinkingShip.Core
                 for (int index = 0; index < live.Count; index++)
                 {
                     steppedFrom[index] = live[index].Pos;
-                    if (live[index].Body == PlayerState.PlayerBody.Airborne)
+                    if (live[index].Body == PlayerState.PlayerBody.Airborne
+                        || live[index].Body == PlayerState.PlayerBody.Swimming)
                     {
                         // A body in the air is moved as Godot's 32-bit vectors move it (Held, and
                         // in Forces): a fall that ends level with a deck to the last digit — eight
                         // ticks from under the steamer's deck head — lands on the tick the floats
-                        // say (MatchSimGoldens).
+                        // say (MatchSimGoldens). A swimmer too (Swim, ComeToRest): one lifted off
+                        // its rest stands, a tick on, at the very height ComeToRest still puts it
+                        // back from, and the float says which side of it (test_swimming).
                         live[index].Pos =
                             (live[index].Pos + (live[index].Vel * SimMath.RoundToSingle(dt)).Held()).Held();
                     }
@@ -1230,7 +1233,8 @@ namespace SinkingShip.Core
                 rise -= _rules.Gravity * dt;
             }
 
-            player.Vel = new Vec3(planar.X, rise, planar.Y);
+            // Held as Godot holds a swimmer's speed: see Move.
+            player.Vel = new Vec3(planar.X, rise, planar.Y).Held();
         }
 
         /// <summary>
@@ -1446,7 +1450,12 @@ namespace SinkingShip.Core
             double rise = player.Vel.Y;
             if (player.Pos.Y < bottom)
             {
-                player.Pos = player.Pos.WithY(bottom);
+                // Held as a Godot Vector3 holds it: a room's floor is the floor of its cell as
+                // the ship's 32-bit data has it, and feet put on it at the double's height, a
+                // hair lower, lay in the cell under it and read that cell's water — none, so a
+                // swimmer in a room 0.4 m deep stood up dry (test_swimming, the ferry's crew
+                // quarters over their bilge).
+                player.Pos = player.Pos.WithY(bottom).Held();
                 rise = SimMath.Max(rise, 0.0);
             }
 
@@ -1460,7 +1469,9 @@ namespace SinkingShip.Core
                 && player.Pos.Y >= rest - (speed * dt);
             if (risen || settled)
             {
-                player.Pos = player.Pos.WithY(rest);
+                // Held, as its bottom above and its move (Move): where it rests is a height
+                // its next tick's rise is measured from to the last digit.
+                player.Pos = player.Pos.WithY(rest).Held();
                 rise = 0.0;
             }
             else if (rise > 0.0)
@@ -1468,12 +1479,12 @@ namespace SinkingShip.Core
                 double under = BodyHeadroom.Swimming(_surfaces, _rules, from, Vec2.Zero, sea, bottom, height);
                 if (player.Pos.Y > under)
                 {
-                    player.Pos = player.Pos.WithY(under);
+                    player.Pos = player.Pos.WithY(under).Held();
                     rise = 0.0;
                 }
             }
 
-            player.Vel = player.Vel.WithY(rise);
+            player.Vel = player.Vel.WithY(rise).Held();
         }
 
         /// <summary>

@@ -192,7 +192,7 @@ namespace SinkingShip.Core.Tests
         public static void Place(MatchSim matchSim, int seat, Vec3 pos, double facingDeg = 0.0)
         {
             PlayerState player = matchSim.State.Seats[seat];
-            player.Pos = pos;
+            player.Pos = pos.Held();
             player.Vel = Vec3.Zero;
             player.LastLook = InputFrame.QuantizeYaw(SimMath.DegToRad(facingDeg));
             player.Facing = InputFrame.YawAngle(player.LastLook);
@@ -231,7 +231,7 @@ namespace SinkingShip.Core.Tests
             Place(matchSim, seat, pos, facingDeg);
             PlayerState player = matchSim.State.Seats[seat];
             double sea = matchSim.Pose().WaterHeight(pos);
-            player.Pos = player.Pos.WithY(sea - matchSim.Config.Rules.SwimDepth);
+            player.Pos = player.Pos.WithY(sea - matchSim.Config.Rules.SwimDepth).Held();
             player.Body = PlayerState.PlayerBody.Swimming;
             player.Surface = Surfaces.None;
         }
@@ -241,7 +241,7 @@ namespace SinkingShip.Core.Tests
         {
             Place(matchSim, seat, pos);
             PlayerState player = matchSim.State.Seats[seat];
-            player.Vel = vel;
+            player.Vel = vel.Held();
             player.Body = PlayerState.PlayerBody.Airborne;
             player.Surface = Surfaces.None;
             player.FallFrom = pos.Y;
