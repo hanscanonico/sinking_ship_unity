@@ -16,9 +16,6 @@ namespace SinkingShip.Core.Tests
     /// The Godot game hands out one resource a file, and its tests ask whether a match's
     /// bonus rules are that resource; a file read twice is two objects here, so they are
     /// asked whether they hold the same numbers (MatchConfig.Describe).
-    ///
-    /// Left out of test_the_match_data_plays_five_kinds_on_the_default_bonus_rules: the
-    /// command line's match (MatchArgs, MatchChoices), which waits for #11.
     /// </summary>
     public class BonusRulesTests
     {
@@ -51,6 +48,11 @@ namespace SinkingShip.Core.Tests
                 Assert.That(config.Problems(), Is.Empty, name);
             }
 
+            MatchChoices chosen = SinkingShip.Match.MatchArgs.Parse(System.Array.Empty<string>()).Choices.WithSeed("7");
+            Assert.That(
+                MatchConfig.Describe(chosen.Config(TestData.MatchRules())!.BonusRules),
+                Is.EqualTo(MatchConfig.Describe(rules)),
+                "the command line's match too");
             List<string> titles = new List<string>();
             foreach (BonusKind kind in rules.Kinds)
             {

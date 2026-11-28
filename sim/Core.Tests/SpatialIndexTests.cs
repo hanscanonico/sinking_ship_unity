@@ -5,15 +5,12 @@ using NUnit.Framework;
 namespace SinkingShip.Core.Tests
 {
     /// <summary>
-    /// Ported from the Godot tests/unit/core/test_spatial_index.gd. The spatial index (SH18):
+    /// Ported from the Godot tests/unit/core/test_spatial_index.gd, test for test. The spatial index (SH18):
     /// a uniform grid in ship space behind Surfaces, the bodies' contacts and the shoves'
     /// candidates, whose answers are a scan's in a scan's order — it changes how fast the sim
     /// answers, never what (D4).
-    /// Left out until MatchSim is ported: the second half of
-    /// test_iteration_order_is_deterministic (a crowd of eight pushed apart on the data's
-    /// grid as on one cell) and of test_body_crossing_cells_is_found_from_both (two bodies
-    /// pushed apart and a shove landing across a line of the grid); their first halves,
-    /// asked of the SpatialIndex itself, are here.
+    /// The Godot suite changes the one shared IndexRules for a match and puts it back; a
+    /// config reads its own here (MatchConfig.Grid), so the test's match's own is changed.
     /// </summary>
     public class SpatialIndexTests
     {
@@ -368,6 +365,67 @@ namespace SinkingShip.Core.Tests
                 Assert.That(built[1].Near(box), Is.EqualTo(first), "a second grid built the same answers the same");
                 Assert.That(built[0].Near(box), Is.EqualTo(first), "asked again — a block it keeps — the same");
             }
+
+            // Bodies pressed together push apart pair by pair in seat order, each push moving
+            // the next pair: a crowd on a grid of the data's cells ends every tick exactly
+            // where it ends with one cell, a scan of every pair. Each pair below stands across
+            // a line of the grid, out of touch as the pass begins. Of the first three, the
+            // first two overlap by 0.1 m, and pushing apart carries the second into the third,
+            // a hair farther than touching; the next three stand on one spot, and their first
+            // two pushes carry the second 0.7 m into the fourth, 1.25 m off. The last walks
+            // and shoves.
+            double bodyCell = IndexRules.LoadDefault(TestData.Root).BodyCell;
+            double line = -15.0 + (8.0 * bodyCell);
+            Vec3 spot = new Vec3(line - 0.825, 0.0, 0.0).Held();
+            double next = line + (bodyCell * 2.0);
+            Vec3[] spots =
+            {
+                new Vec3(next - 1.115, 0.0, 3.0),
+                new Vec3(next - 0.415, 0.0, 3.0),
+                new Vec3(next + 0.415, 0.0, 3.0),
+                spot,
+                spot,
+                spot,
+                (spot + new Vec3(1.25, 0.0, 0.0)).Held(),
+                new Vec3(next + 4.0, 0.0, -2.0),
+            };
+            List<Dictionary<string, object>>[] snapshots =
+            {
+                new List<Dictionary<string, object>>(), new List<Dictionary<string, object>>(),
+            };
+            for (int way = 0; way < 2; way++)
+            {
+                MatchConfig config = TestData.Config(8);
+                if (way == 1)
+                {
+                    IndexRules grid = config.Grid();
+                    grid.SurfaceCell = double.PositiveInfinity;
+                    grid.BodyCell = double.PositiveInfinity;
+                    grid.SurfaceBand = double.PositiveInfinity;
+                    grid.ScanOver = double.PositiveInfinity;
+                }
+
+                MatchSim sim = MatchSim.Create(config);
+                for (int seat = 0; seat < 8; seat++)
+                {
+                    Sims.Place(sim, seat, spots[seat], 90.0 * seat);
+                }
+
+                InputFrame frame = Sims.Frame(7, Vec2.Left, InputFrame.Shove);
+                for (int tick = 0; tick < 45; tick++)
+                {
+                    Sims.Step(sim, frame);
+                    snapshots[way].Add(sim.Snapshot());
+                }
+            }
+
+            for (int tick = 0; tick < snapshots[0].Count; tick++)
+            {
+                Assert.That(
+                    Snapshots.Differs(snapshots[0][tick], snapshots[1][tick]),
+                    Is.Empty,
+                    "the crowd moves, pushes and shoves as without the index, tick " + tick);
+            }
         }
 
         [Test]
@@ -389,6 +447,33 @@ namespace SinkingShip.Core.Tests
             {
                 Assert.That(index.Near(box), Is.EqualTo(new[] { 0 }), "found from the cell of " + TestData.Text(box));
             }
+
+            // Two bodies touching across a line of the bodies' grid — the flat deck's cells
+            // run from x -15, every 2 m — are pushed apart, and a shove from one side lands
+            // across it.
+            MatchSim sim = Sims.Sim(2);
+            double line = -15.0 + (8.0 * IndexRules.LoadDefault(TestData.Root).BodyCell);
+            Sims.Place(sim, 0, new Vec3(line - 0.3, 0.0, 0.0));
+            Sims.Place(sim, 1, new Vec3(line + 0.3, 0.0, 0.0));
+            Sims.Step(sim);
+            double apart = sim.State.Seats[1].Pos.X - sim.State.Seats[0].Pos.X;
+            Assert.That(apart, Is.EqualTo(TestData.Rules().BodyRadius * 2.0).Within(0.0001), "pushed apart");
+            List<SimEvent> events = Sims.Step(sim, Sims.Frame(0, Vec2.Zero, InputFrame.Shove));
+            events.AddRange(Sims.Step(sim, Sims.Frame(0), 12));
+            Assert.That(
+                Sims.Of(events, SimEvent.EventKind.ShoveLanded).Count, Is.EqualTo(1), "the shove lands across the line");
+
+            // A shove at nearly its full reach lands on a body whose square is wholly in the
+            // next cell: the candidates come from a box grown by the reach, not by a body alone.
+            MatchSim far = Sims.Sim(2);
+            Sims.Place(far, 0, new Vec3(line - 0.6, 0.0, 0.0));
+            Sims.Place(far, 1, new Vec3(line + 1.0, 0.0, 0.0));
+            List<SimEvent> reached = Sims.Step(far, Sims.Frame(0, Vec2.Zero, InputFrame.Shove));
+            reached.AddRange(Sims.Step(far, Sims.Frame(0), 12));
+            Assert.That(
+                Sims.Of(reached, SimEvent.EventKind.ShoveLanded).Count,
+                Is.EqualTo(1),
+                "a shove 0.8 m past both edges lands in the next cell");
         }
 
         [Test]

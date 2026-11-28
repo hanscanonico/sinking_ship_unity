@@ -6,8 +6,8 @@ namespace SinkingShip.Core.Tests
     /// <summary>
     /// The small questions a ship's parts answer themselves. The Godot game asks them only
     /// through Surfaces and the sinking (tests/unit/core/test_surfaces.gd,
-    /// test_railings.gd, test_flood_stepper.gd), which are not ported yet, so these are
-    /// this repo's own, worked by hand from the Godot functions.
+    /// test_railings.gd, test_flood_stepper.gd); these are this repo's own beside those
+    /// tests' ports, worked by hand from the Godot functions.
     /// </summary>
     public class ShipPartsTests
     {
