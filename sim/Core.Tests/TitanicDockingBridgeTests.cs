@@ -12,8 +12,6 @@ namespace SinkingShip.Core.Tests
     /// the poop — the plate's to starboard, its mirror to port (est.) —, no steeper than it
     /// walks, and a normal bot goes up by either, from aft of its foot as from forward; an
     /// easy bot too, most times, holding each ladder's middle (BotStair, #447).
-    /// Left out until its units are ported:
-    /// test_a_body_falling_past_the_bridge_edge_by_a_ladder_head_is_held_off_it (MatchSim).
     /// </summary>
     public class TitanicDockingBridgeTests
     {
@@ -326,6 +324,36 @@ namespace SinkingShip.Core.Tests
                 up,
                 Is.GreaterThanOrEqualTo((int)System.Math.Ceiling(starts.Count * 0.75)),
                 "up from most starts; not from " + string.Join(", ", stuck));
+        }
+
+        [Test]
+        [Category("Long")]
+        public void ABodyFallingPastTheBridgeEdgeByALadderHeadIsHeldOffIt()
+        {
+            BrawlRules rules = TestData.Rules();
+            ShipRamp starboard = Ladders()[0].Area.GetCenter().Y > 0.0 ? Ladders()[0] : Ladders()[1];
+            double head = starboard.Area.End.X;
+            MatchSim sim = Sims.Sim(1, null, _layout);
+            HeldPose.Hold(sim, HeldPose.Flooded(_layout, -_layout.Freeboard, new Dictionary<string, double[]>()));
+            double side = starboard.Area.End.Y + 0.25;
+            Vec3 start = new Vec3(head - 0.6, Bridge - (rules.StepHeight * 0.5), side).Held();
+            Sims.Fly(sim, 0, start, new Vec3(2.0, 0.0, 0.0));
+            double x = start.X;
+            for (int tick = 0; tick < 30; tick++)
+            {
+                Sims.Step(sim);
+                PlayerState falling = sim.State.Seats[0];
+                Assert.That(falling.Pos.X, Is.GreaterThanOrEqualTo(x), "tick " + tick + ": on forward, never back out");
+                Assert.That(
+                    falling.Pos.X,
+                    Is.LessThanOrEqualTo(head - rules.BodyRadius + 1e-4),
+                    "tick " + tick + ": off the edge");
+                x = falling.Pos.X;
+            }
+
+            PlayerState body = sim.State.Seats[0];
+            Assert.That(body.Body, Is.EqualTo(PlayerState.PlayerBody.Grounded), "landed");
+            Assert.That(body.Pos.Y, Is.EqualTo(Poop).Within(0.0001), "on the poop, not up on the bridge's deck");
         }
     }
 }

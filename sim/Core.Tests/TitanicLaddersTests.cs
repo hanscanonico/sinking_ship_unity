@@ -9,8 +9,6 @@ namespace SinkingShip.Core.Tests
     /// ladders (SH5): her well decks stand ten metres out of the sea, past any edge's
     /// climb_reach, so a body shoved over her rail there climbs back aboard up a ladder down
     /// her side — one each side of both wells — or not at all.
-    /// Left out until its units are ported: test_a_swimmer_climbs_back_aboard_up_a_ladder
-    /// (MatchSim).
     /// </summary>
     public class TitanicLaddersTests
     {
@@ -87,6 +85,61 @@ namespace SinkingShip.Core.Tests
             {
                 Assert.That(TestData.NameOf(_layout, climbed[0].Surface), Is.EqualTo("after well deck"), "up the ladder");
             }
+        }
+
+        /// <summary>
+        /// A two-seat match on her, held level at her freeboard: seat 1 standing on the
+        /// forward well deck, out of the way.
+        /// </summary>
+        private MatchSim Sim()
+        {
+            MatchSim sim = Sims.Sim(2, TestData.Calm(), _layout);
+            Sims.Place(sim, 1, new Vec3(82.0, 0.0, 0.0));
+            return sim;
+        }
+
+        [Test]
+        [Category("Long")]
+        public void ASwimmerClimbsBackAboardUpALadder()
+        {
+            // Over the after well deck's port rail, where a body shoved over her side comes
+            // down, ten metres under the deck: up the ladder, before the cold takes it.
+            BrawlRules rules = TestData.Rules();
+            ShipLadder? ladder = Ladder("after well deck", true);
+            Assert.That(ladder, Is.Not.Null, "the ladder");
+            if (ladder == null)
+            {
+                return;
+            }
+
+            MatchSim sim = Sim();
+            Vec2 middle = ((ladder.From + ladder.To) * 0.5).Held();
+            Sims.Swim(sim, 0, new Vec3(middle.X, 0.0, middle.Y - rules.BodyRadius - 0.2));
+            PlayerState swimmer = sim.State.Seats[0];
+            InputFrame starboard = Sims.Frame(0, new Vec2(0.0, 1.0));
+            List<SimEvent> climbed = new List<SimEvent>();
+            int ticks = Ticks.FromSeconds(rules.ColdMeter + 10.0);
+            for (int tick = 0; tick < ticks; tick++)
+            {
+                foreach (SimEvent simEvent in Sims.Step(sim, starboard))
+                {
+                    if (simEvent.Kind == SimEvent.EventKind.ClimbedOut)
+                    {
+                        climbed.Add(simEvent);
+                    }
+                }
+
+                if (climbed.Count != 0 || swimmer.IsOut())
+                {
+                    break;
+                }
+            }
+
+            Assert.That(swimmer.IsOut(), Is.False, "the cold did not take it");
+            Assert.That(climbed.Count, Is.EqualTo(1), "it climbed out");
+            Assert.That(swimmer.Body, Is.EqualTo(PlayerState.PlayerBody.Grounded));
+            Assert.That(TestData.NameOf(_layout, swimmer.Surface), Is.EqualTo("after well deck"), "up the ladder");
+            Assert.That(swimmer.Pos.Y, Is.EqualTo(0.0), "standing on the deck");
         }
     }
 }

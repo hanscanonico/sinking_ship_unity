@@ -5,12 +5,11 @@ using SinkingShip.Core.Sinking;
 namespace SinkingShip.Core.Tests
 {
     /// <summary>
-    /// Ported from the Godot tests/unit/core/test_ladders_hug_hull.gd. A boarding ladder
+    /// Ported from the Godot tests/unit/core/test_ladders_hug_hull.gd, test for test. A boarding ladder
     /// hangs down her side on her shell (D6, SH5): from its deck to under the sea, following
     /// her flare and her bilge — the Titanic's flare out of her well decks' edges and come in
     /// under the sea — never through her plating; and a body climbing it hangs outside her
     /// shell at every height.
-    /// Left out until MatchSim is ported: test_a_climber_up_the_titanic_hangs_outside_her_shell.
     /// </summary>
     public class LaddersHugHullTests
     {
@@ -142,6 +141,78 @@ namespace SinkingShip.Core.Tests
             Vec3 rising = new Vec3(-100.0, -2.0, -9.5);
             double shell = structure.HalfBreadth(-100.0, -2.0, -1);
             Assert.That(structure.OffHull(outside, rising, 0.4).Z, Is.EqualTo(-(shell + 0.4)).Within(Near), "out");
+        }
+
+        [Test]
+        [Category("Long")]
+        public void AClimberUpTheTitanicHangsOutsideHerShell()
+        {
+            // A swimmer at the after well's port ladder, pressing in to her side: it climbs,
+            // and every tick it hangs on the ladder its body stands outside her plating.
+            ShipLayout layout = TestData.Fleet().Layout("titanic")!;
+            BrawlRules rules = TestData.Rules();
+            ShipLadder? ladder = null;
+            foreach (ShipLadder each in layout.Ladders)
+            {
+                if (layout.Platforms[each.Platform].Name == "after well deck" && each.From.Y < 0.0)
+                {
+                    ladder = each;
+                }
+            }
+
+            Assert.That(ladder, Is.Not.Null, "the ladder");
+            if (ladder == null)
+            {
+                return;
+            }
+
+            MatchSim sim = Sims.Sim(2, TestData.Calm(), layout);
+            Sims.Place(sim, 1, new Vec3(82.0, 0.0, 0.0));
+            Vec2 middle = ((ladder.From + ladder.To) * 0.5).Held();
+
+            // Just off it where a swimmer takes hold, a reach up her flare over the water.
+            Vec2[] foot = layout.LadderAt(ladder, -layout.Freeboard + rules.ClimbReach);
+            double outboard = foot[0].Y - rules.BodyRadius - 0.2;
+            Sims.Swim(sim, 0, new Vec3(middle.X, 0.0, outboard));
+            PlayerState climber = sim.State.Seats[0];
+            InputFrame starboard = Sims.Frame(0, new Vec2(0.0, 1.0));
+            int hung = 0;
+            bool climbed = false;
+            int ticks = Ticks.FromSeconds(rules.ColdMeter + 10.0);
+            for (int tick = 0; tick < ticks; tick++)
+            {
+                bool wasClimbing = climber.IsClimbing();
+                foreach (SimEvent simEvent in Sims.Step(sim, starboard))
+                {
+                    climbed = climbed || simEvent.Kind == SimEvent.EventKind.ClimbedOut;
+                }
+
+                if (climbed)
+                {
+                    break;
+                }
+
+                if (!(wasClimbing && climber.IsClimbing()))
+                {
+                    continue;
+                }
+
+                Vec3 feet = climber.Pos;
+                if (feet.Y < climber.ClimbTo.Y - 1.0)
+                {
+                    hung += 1;
+                    double shell = layout.Structure!.HalfBreadth(feet.X, feet.Y, -1);
+                    Assert.That(
+                        -feet.Z,
+                        Is.GreaterThan(shell + rules.BodyRadius - 0.01),
+                        "outside her shell at " + SimText.Fixed(feet.Y, 2) + " m: " + SimText.Fixed(-feet.Z, 2)
+                        + " against " + SimText.Fixed(shell, 2));
+                }
+            }
+
+            Assert.That(climbed, Is.True, "it climbed out");
+            Assert.That(hung, Is.GreaterThan(30), "it hung on her side on the way up");
+            Assert.That(TestData.NameOf(layout, climber.Surface), Is.EqualTo("after well deck"), "up the ladder");
         }
     }
 }
