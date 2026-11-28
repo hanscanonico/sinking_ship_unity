@@ -9,8 +9,6 @@ namespace SinkingShip.Core.Tests
     /// Ported from the Godot tests/unit/core/test_ship_structure_lint.gd. §5b.2's structure
     /// lint, run over every ship under Data/ships/ that has a structure: the shape of the
     /// physics' view of a ship, not any one ship's numbers.
-    /// Left out until their units are ported: test_every_room_lies_in_exactly_one_cell
-    /// and test_every_wall_top_is_at_or_under_the_deck_above (ShipLayout, ShipRoom).
     /// </summary>
     public class ShipStructureLintTests
     {
@@ -22,6 +20,7 @@ namespace SinkingShip.Core.Tests
 
         /// <summary>How far past an opening a point is out of its cell.</summary>
         private const double StepOut = 0.05;
+        private const double AlongWall = 0.5;
 
         [Test]
         public void EveryEnclosedVolumeIsInACell()
@@ -51,6 +50,57 @@ namespace SinkingShip.Core.Tests
         {
             Assert.That(TestData.Structured, Does.Contain("steamer"), "the steamer has a structure");
             Assert.That(TestData.Ship("steamer").Field("structure")!.IsNull, Is.False);
+        }
+
+        [Test]
+        public void EveryRoomLiesInExactlyOneCell()
+        {
+            foreach (string path in TestData.Structured)
+            {
+                ShipLayout layout = TestData.Layout(path);
+                ShipStructure structure = layout.Structure!;
+                List<string> roomNames = new List<string>();
+                foreach (ShipRoom room in layout.Rooms)
+                {
+                    roomNames.Add(room.Name);
+                    Vec2 middle = room.Area.GetCenter();
+                    Vec3 floorPoint = new Vec3(middle.X, room.FloorHeight + Touch, middle.Y).Held();
+                    List<FloodCell> holding = CellsAt(structure, floorPoint);
+                    Assert.That(holding.Count, Is.EqualTo(1), path + ": room " + room.Name + " stands in one cell");
+                    List<FloodCell> listing = new List<FloodCell>();
+                    foreach (FloodCell each in structure.Cells)
+                    {
+                        if (each.Rooms.Contains(room.Name))
+                        {
+                            listing.Add(each);
+                        }
+                    }
+
+                    Assert.That(listing.Count, Is.EqualTo(1), path + ": one cell lists room " + room.Name);
+                    if (holding.Count != 1 || listing.Count != 1)
+                    {
+                        continue;
+                    }
+
+                    FloodCell cell = holding[0];
+                    Assert.That(listing[0], Is.SameAs(cell), path + ": room " + room.Name + " is listed by its cell");
+                    foreach (Vec2 corner in new[] { room.Area.Position, room.Area.End })
+                    {
+                        Assert.That(
+                            InBox(cell, new Vec3(corner.X, room.FloorHeight, corner.Y).Held(), Touch),
+                            Is.True,
+                            path + ": room " + room.Name + " lies wholly in " + cell.Name);
+                    }
+                }
+
+                foreach (FloodCell cell in structure.Cells)
+                {
+                    foreach (string roomName in cell.Rooms)
+                    {
+                        Assert.That(roomNames, Does.Contain(roomName), path + ": " + cell.Name + " lists a room there is");
+                    }
+                }
+            }
         }
 
         [Test]
@@ -200,6 +250,54 @@ namespace SinkingShip.Core.Tests
         }
 
         [Test]
+        public void EveryWallTopIsAtOrUnderTheDeckAbove()
+        {
+            foreach (string path in TestData.Structured)
+            {
+                ShipLayout layout = TestData.Layout(path);
+                ShipStructure structure = layout.Structure!;
+                foreach (ShipWall wall in structure.Walls)
+                {
+                    // The deck above: the lowest one over the wall higher than every floor of
+                    // the cells it parts — a cell's own, or the highest of its rooms' under the
+                    // wall's top where a floor stands inside it (the trawler's compartments,
+                    // keel to deck).
+                    double floors = double.NegativeInfinity;
+                    foreach (string cellName in wall.Cells)
+                    {
+                        int cell = structure.CellNamed(cellName);
+                        floors = Math.Max(floors, FloorOf(layout, cell, wall.Top));
+                    }
+
+                    int steps = Math.Max(1, (int)Math.Ceiling((wall.Span.Y - wall.Span.X) / AlongWall));
+                    for (int step = 0; step < steps + 1; step++)
+                    {
+                        double along = SimMath.Lerp(wall.Span.X + Touch, wall.Span.Y - Touch, (double)step / steps);
+                        double x = wall.Axis == ShipWall.WallAxis.Across ? wall.At : along;
+                        double z = wall.Axis == ShipWall.WallAxis.Across ? along : wall.At;
+                        double deck = double.PositiveInfinity;
+                        foreach (ShipPlatform platform in layout.Platforms)
+                        {
+                            if (platform.Height > floors + Touch && platform.Contains(x, z))
+                            {
+                                deck = Math.Min(deck, platform.Height);
+                            }
+                        }
+
+                        string over = "(" + TestData.Hundredths(x) + ", " + TestData.Hundredths(z) + ")";
+                        Assert.That(
+                            wall.Top <= deck + (Touch * 0.1),
+                            Is.True,
+                            path + ": " + wall.Name + "'s top at " + TestData.Hundredths(wall.Top) + " under the deck over "
+                            + over);
+                        Assert.That(
+                            deck, Is.Not.EqualTo(double.PositiveInfinity), path + ": a deck over " + wall.Name + " at " + over);
+                    }
+                }
+            }
+        }
+
+        [Test]
         public void EveryCellLeaksItsAir()
         {
             // A pocket loses its air through its cell's rivets and seams, by construction (est.
@@ -286,6 +384,25 @@ namespace SinkingShip.Core.Tests
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// The floor of a layout's cell under a height: the highest of its rooms' there, or
+        /// its box's bottom.
+        /// </summary>
+        private static double FloorOf(ShipLayout layout, int index, double under)
+        {
+            FloodCell cell = layout.Structure!.Cells[index];
+            double highest = cell.Low.Y;
+            foreach (ShipRoom room in layout.Rooms)
+            {
+                if (cell.Rooms.Contains(room.Name) && room.FloorHeight < under)
+                {
+                    highest = Math.Max(highest, room.FloorHeight);
+                }
+            }
+
+            return highest;
         }
     }
 }
