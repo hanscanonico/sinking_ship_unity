@@ -304,14 +304,19 @@ Each ported unit is checked three ways, strongest first:
 
 ### The Godot tests still to port
 
-`MatchSim` is here, so nothing below waits for a class any more except where said. Ported
-with it: `test_determinism` (but its golden for a platform), `test_match_jump`,
+`MatchSim` and the bots are here, so nothing below waits for a class any more. Ported
+with `MatchSim`: `test_determinism`, `test_battle_royale_digests`, `test_match_jump`,
 `test_input_log`, the six `test_replay_*`, `test_match_stats`, `test_spectate`,
 `test_movement`, `test_stamina`, `test_brace`, `test_slope`, `test_match_end`,
 `test_shove`, `test_elimination`, `test_sure_footing`, `test_high_jump`,
-`test_strong_arms` and `test_steady`. Where a Godot test plays a bots-only match only to
-have a match with something in it, its seats here are `ScriptedSeat`s — seeded walks,
-looks, shoves, braces and jumps — until the bots are ported; put the bots back then.
+`test_strong_arms` and `test_steady`. Where a Godot test plays a bots-only match, so does
+its port (`TestData.Bots`, `BotsOnly`). Ported with the bots: every file of
+`tests/unit/ai` but the extension's, test for test (`test_walk_pieces` without its
+comparison with the extension), the helper `tests/unit/ship_walks.gd` (`ShipWalks`), and
+the bots' tests of files ported before them (`test_breaking`, `test_shape_stock`,
+`test_titanic_docking_bridge`, `test_titanic_ladders`, `test_match_config`, the walk
+graph's lints of `test_ship_layout_lint`). They are `[Category("Bots")]`, and those that
+walk bots over the Titanic or her sisters `[Category("Walks")]`.
 
 - **Whole files, playing a `MatchSim`:** `test_awash_deck_edge`, `test_blockers`,
   `test_bonus_plan`, `test_bonus_sea`, `test_bonus_taking`, `test_breath`,
@@ -325,11 +330,15 @@ looks, shoves, braces and jumps — until the bots are ported; put the bots back
   `test_funnel_strike`, `test_titanic_flights`, `test_watertight_doors`.
 - **Tests left out of a file already ported**, each named in its class's comment as
   waiting for `MatchSim`: port them and strike the comment.
-- **Waiting for the bots (#12):** `test_battle_royale_digests` and
-  `test_determinism`'s `test_golden_for_this_platform` (a bots-only match's digest),
-  and everything under `tests/unit/ai`.
+- **A match's digests are goldens per platform.** `test_battle_royale_digests` and
+  `test_determinism`'s `test_golden_for_this_platform` hold a bots-only match's digests
+  to `sim/Core.Tests/Golden/NAME.<os>-<arch>.txt` (`Goldens.Check`), recorded by
+  `make goldens`: the maths library under `SimMath` is the platform's own, so a build
+  agrees with itself on one platform (D4) and the files differ between them. They are
+  the sim's digests, never Godot's.
 - **Never ported:** the extension's (`test_*_native`, `test_native_version`,
-  `test_sink_native*`) and the scenes' (`test_ship_scene_*`, `test_bench_config`).
+  `test_sink_native*`; of `tests/unit/ai`, `test_blocked_native`, `test_water_native`,
+  `test_bot_stepped_native`, `test_walk_search_native`, `test_floor_way_native`) and the scenes' (`test_ship_scene_*`, `test_bench_config`).
 
 ## Data
 
