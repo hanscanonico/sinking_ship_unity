@@ -1,0 +1,296 @@
+using System;
+using System.Collections.Generic;
+using SinkingShip.Core;
+using SinkingShip.Core.Sinking;
+using UnityEngine;
+
+namespace SinkingShip.Game
+{
+    /// <summary>
+    /// Her lifebuoys and the bonuses aboard, drawn from two snapshots (D5) in her ship space,
+    /// beside what MatchView draws. A lifebuoy is a ring, quartered in two paints: hung on
+    /// its railing's outboard face under the cap rail, facing the sea; held before its
+    /// holder's chest, out ahead of it where it looks, facing that way — before the eyes of
+    /// the player holding it —; lying flat where it lies loose, afloat or not; and hidden
+    /// once lost. A bonus is an upright cylinder of its kind's size in its kind's colour, lit
+    /// from within so it shows in a dark room, standing on its spot. The Godot game's
+    /// PropPlacing (its rings) and BonusGreybox. It decides nothing of the match.
+    ///
+    /// Not drawn yet: a bonus's badge over it, the marks a seat wearing a bonus has, and —
+    /// once her hull parts — the piece of her a ring or a bonus lies on: both are drawn in the
+    /// space of her first piece, as her props are.
+    /// </summary>
+    public sealed class LooseView : MonoBehaviour
+    {
+        /// <summary>How high over its holder's feet a held ring's middle is carried, and how far ahead.</summary>
+        public const float HeldHeight = 1.05f;
+        public const float HeldAhead = 0.45f;
+
+        /// <summary>How far under the cap rail a hung ring's top is, and how far outboard of the rail's line its face is.</summary>
+        public const float UnderCap = 0.03f;
+        public const float HungOut = 0.035f;
+
+        /// <summary>How many quarters a ring is painted in, alternating its two paints.</summary>
+        public const int RingBands = 4;
+
+        /// <summary>How bright a bonus's own light is, in nits for a mark of full white.</summary>
+        public const float BonusGlow = 40f;
+
+        /// <summary>Unity's cylinder mesh: two high, one across.</summary>
+        private const float CylinderHeight = 2f;
+        private const float CylinderRadius = 0.5f;
+
+        private const int RingSegments = 48;
+        private const int TubeSegments = 12;
+
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+        private static readonly int EmissiveColor = Shader.PropertyToID("_EmissiveColor");
+
+        [SerializeField]
+        private MatchLoop loop = null!;
+
+        [SerializeField]
+        private MatchView view = null!;
+
+        [SerializeField]
+        [Tooltip("A lifebuoy's two paints: its white and its bands.")]
+        private Material[] ring = Array.Empty<Material>();
+
+        [SerializeField]
+        [Tooltip("What a bonus is drawn in: its colour and its light are set per bonus.")]
+        private Material glow = null!;
+
+        private readonly List<(int Prop, MeshRenderer Drawn)> _rings = new List<(int, MeshRenderer)>();
+        private readonly List<MeshRenderer> _bonuses = new List<MeshRenderer>();
+        private Mesh _cylinder = null!;
+        private CellMap? _cells;
+        private bool _made;
+
+        private void LateUpdate()
+        {
+            MatchRunner? runner = loop.Runner;
+            if (runner == null || view.Ship == null)
+            {
+                return;
+            }
+
+            MatchConfig config = runner.Sim.Config;
+            if (!_made)
+            {
+                Make(config);
+            }
+
+            Dictionary<string, object> previous = loop.Previous;
+            Dictionary<string, object> current = loop.Current;
+            ShowRings(config, previous, current, loop.Alpha);
+            ShowBonuses(config, current);
+        }
+
+        /// <summary>One ring for every lifebuoy of hers, under her ship's node; the bonuses' shapes are made as they come.</summary>
+        private void Make(MatchConfig config)
+        {
+            _made = true;
+            ShipLayout layout = config.Ship;
+            if (layout.Structure != null)
+            {
+                _cells = new CellMap(layout.Structure);
+            }
+
+            _cylinder = Resources.GetBuiltinResource<Mesh>("Cylinder.fbx");
+            Mesh? mesh = null;
+            for (int index = 0; index < layout.Props.Count; index++)
+            {
+                ShipProp prop = layout.Props[index];
+                if (prop.Kind != ShipDrawing.Lifebuoy)
+                {
+                    continue;
+                }
+
+                mesh ??= Ring((float)(prop.Radius - prop.Height), (float)prop.Height);
+                MeshRenderer drawn = Made("Lifebuoy " + index, mesh, ring);
+                _rings.Add((index, drawn));
+            }
+        }
+
+        private void ShowRings(
+            MatchConfig config,
+            Dictionary<string, object> previous,
+            Dictionary<string, object> current,
+            float alpha)
+        {
+            ShipLayout layout = config.Ship;
+            List<Dictionary<string, object>> propsThen = (List<Dictionary<string, object>>)previous["props"];
+            List<Dictionary<string, object>> propsNow = (List<Dictionary<string, object>>)current["props"];
+            List<Dictionary<string, object>> seatsThen = (List<Dictionary<string, object>>)previous["seats"];
+            List<Dictionary<string, object>> seatsNow = (List<Dictionary<string, object>>)current["seats"];
+            foreach ((int index, MeshRenderer drawn) in _rings)
+            {
+                if (index >= propsNow.Count)
+                {
+                    drawn.enabled = false;
+                    continue;
+                }
+
+                ShipProp prop = layout.Props[index];
+                Dictionary<string, object> now = propsNow[index];
+                Dictionary<string, object> then = index < propsThen.Count ? propsThen[index] : now;
+                PropState.PropBody state = (PropState.PropBody)(int)now["state"];
+                drawn.enabled = state != PropState.PropBody.Lost;
+                if (!drawn.enabled)
+                {
+                    continue;
+                }
+
+                bool steady = (int)then["state"] == (int)now["state"] && (int)then["holder"] == (int)now["holder"];
+                Vec3 pos = steady ? ((Vec3)then["pos"]).Lerp((Vec3)now["pos"], alpha) : (Vec3)now["pos"];
+                Vec3 middle;
+                Vec3 facing;
+                switch (state)
+                {
+                    case PropState.PropBody.Hung:
+                        Vec2 outward = layout.RailingOutward(prop.Railing);
+                        facing = new Vec3(outward.X, 0.0, outward.Y);
+                        double drop = ShipDrawing.RailThickness + UnderCap + prop.Radius;
+                        middle = pos
+                            + new Vec3(0.0, config.Rules.RailingHeight - drop, 0.0)
+                            + (facing * (HungOut + (ShipDrawing.RailThickness * 0.5)));
+                        break;
+                    case PropState.PropBody.Held:
+                        int holder = (int)now["holder"];
+                        Dictionary<string, object>? holderNow = MatchState.EntryOf(seatsNow, holder);
+                        if (holderNow == null)
+                        {
+                            facing = Vec3.Up;
+                            middle = pos + new Vec3(0.0, HeldHeight, 0.0);
+                            break;
+                        }
+
+                        Dictionary<string, object> holderThen = MatchState.EntryOf(seatsThen, holder) ?? holderNow;
+                        Vec3 feet = ((Vec3)holderThen["pos"]).Lerp((Vec3)holderNow["pos"], alpha);
+                        double from = (double)holderThen["facing"];
+                        double yaw = holder == loop.LocalSeat && loop.Local != null
+                            ? loop.Local.Yaw
+                            : from + (SimMath.AngleDifference(from, (double)holderNow["facing"]) * alpha);
+                        facing = new Vec3(Math.Cos(yaw), 0.0, Math.Sin(yaw));
+                        middle = feet + new Vec3(0.0, HeldHeight, 0.0) + (facing * HeldAhead);
+                        break;
+                    default:
+                        facing = Vec3.Up;
+                        middle = pos + new Vec3(0.0, prop.Height, 0.0);
+                        break;
+                }
+
+                Vector3 normal = Axes.Point(facing);
+                Vector3 across = Mathf.Abs(normal.y) > 0.9f ? Vector3.forward : Vector3.up;
+                drawn.transform.SetLocalPositionAndRotation(Axes.Point(middle), Quaternion.LookRotation(normal, across));
+                drawn.renderingLayerMask = LayersAt(middle);
+            }
+        }
+
+        /// <summary>Every bonus aboard the snapshot has, at its spot; every other shape hidden.</summary>
+        private void ShowBonuses(MatchConfig config, Dictionary<string, object> current)
+        {
+            List<Dictionary<string, object>> aboard = current.TryGetValue("bonuses", out object? listed)
+                ? (List<Dictionary<string, object>>)listed
+                : new List<Dictionary<string, object>>();
+            List<BonusKind> kinds = config.BonusRules?.Kinds ?? new List<BonusKind>();
+            List<ShipBonusSpot> spots = config.Ship.BonusSpots;
+            while (_bonuses.Count < aboard.Count)
+            {
+                _bonuses.Add(Made("Bonus " + _bonuses.Count, _cylinder, new[] { glow }));
+            }
+
+            for (int index = 0; index < _bonuses.Count; index++)
+            {
+                MeshRenderer drawn = _bonuses[index];
+                int kindAt = index < aboard.Count ? (int)aboard[index]["kind"] : -1;
+                int spotAt = index < aboard.Count ? (int)aboard[index]["spot"] : -1;
+                drawn.enabled = kindAt >= 0 && kindAt < kinds.Count && spotAt >= 0 && spotAt < spots.Count;
+                if (!drawn.enabled)
+                {
+                    continue;
+                }
+
+                BonusKind kind = kinds[kindAt];
+                Vec3 middle = spots[spotAt].Point + new Vec3(0.0, kind.Height * 0.5, 0.0);
+                Transform placed = drawn.transform;
+                placed.SetLocalPositionAndRotation(Axes.Point(middle), Quaternion.identity);
+                placed.localScale = new Vector3(
+                    (float)kind.Radius / CylinderRadius,
+                    (float)kind.Height / CylinderHeight,
+                    (float)kind.Radius / CylinderRadius);
+                Color mark = new Color((float)kind.Mark.X, (float)kind.Mark.Y, (float)kind.Mark.Z);
+                MaterialPropertyBlock coat = new MaterialPropertyBlock();
+                coat.SetColor(BaseColor, mark);
+                coat.SetColor(EmissiveColor, mark.linear * BonusGlow);
+                drawn.SetPropertyBlock(coat);
+                drawn.renderingLayerMask = LayersAt(middle);
+            }
+        }
+
+        /// <summary>The rendering layers of a thing at a point of her: inside one of her cells, those the sky does not light.</summary>
+        private uint LayersAt(Vec3 point)
+        {
+            return _cells != null && _cells.CellAt(point) != CellMap.None ? MatchView.Indoors : MatchView.OpenAir;
+        }
+
+        private MeshRenderer Made(string named, Mesh mesh, Material[] materials)
+        {
+            GameObject made = new GameObject(named, typeof(MeshFilter), typeof(MeshRenderer));
+            made.transform.SetParent(view.Ship, false);
+            made.GetComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer drawn = made.GetComponent<MeshRenderer>();
+            drawn.sharedMaterials = materials;
+            return drawn;
+        }
+
+        /// <summary>
+        /// A ring round its own z, its middle at the origin: a tube of a radius about a circle
+        /// of another, in RingBands quarters that alternate between two submeshes.
+        /// </summary>
+        public static Mesh Ring(float radius, float tube)
+        {
+            List<Vector3> points = new List<Vector3>();
+            List<Vector3> normals = new List<Vector3>();
+            for (int around = 0; around <= RingSegments; around++)
+            {
+                float turn = around * 2f * Mathf.PI / RingSegments;
+                Vector3 out1 = new Vector3(Mathf.Cos(turn), Mathf.Sin(turn), 0f);
+                for (int about = 0; about <= TubeSegments; about++)
+                {
+                    float roll = about * 2f * Mathf.PI / TubeSegments;
+                    Vector3 normal = (out1 * Mathf.Cos(roll)) + (Vector3.forward * Mathf.Sin(roll));
+                    points.Add((out1 * radius) + (normal * tube));
+                    normals.Add(normal);
+                }
+            }
+
+            List<int>[] bands = { new List<int>(), new List<int>() };
+            int row = TubeSegments + 1;
+            for (int around = 0; around < RingSegments; around++)
+            {
+                List<int> band = bands[around * RingBands / RingSegments % 2];
+                for (int about = 0; about < TubeSegments; about++)
+                {
+                    int a = (around * row) + about;
+                    int b = a + row;
+                    // Unity's front face is the one cross(v1 - v0, v2 - v0) points out of: out of the tube.
+                    band.Add(a);
+                    band.Add(b);
+                    band.Add(a + 1);
+                    band.Add(b);
+                    band.Add(b + 1);
+                    band.Add(a + 1);
+                }
+            }
+
+            Mesh mesh = new Mesh { name = "ring", subMeshCount = 2 };
+            mesh.SetVertices(points);
+            mesh.SetNormals(normals);
+            mesh.SetTriangles(bands[0], 0);
+            mesh.SetTriangles(bands[1], 1);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+    }
+}

@@ -240,7 +240,7 @@ namespace SinkingShip.Game
         /// <summary>
         /// Her loose props where two snapshots' entries have them: a box for each crate of cargo
         /// and each piece of furniture that is aboard and in nobody's hands, unturned. Her
-        /// lifebuoys are not drawn.
+        /// lifebuoys are LooseView's.
         /// </summary>
         public static void Props(
             MeshBuilder mesh,

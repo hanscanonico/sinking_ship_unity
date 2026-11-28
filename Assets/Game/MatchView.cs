@@ -18,7 +18,7 @@ namespace SinkingShip.Game
     /// physics nothing. It also weathers her — a decal of rust along her waterline —, drifts
     /// the ripples of the water inside her, and brings in indoors' look as the eye goes inside.
     ///
-    /// Not drawn yet: her bonuses, a fallen funnel, a collapsed deck, a door leaf,
+    /// Her lifebuoys and the bonuses aboard are LooseView's. Not drawn yet: a fallen funnel, a collapsed deck, a door leaf,
     /// and her pieces once her hull parts — a parted ship is still drawn whole, as her
     /// first piece lies, though each seat stands where its own piece does.
     /// </summary>
@@ -32,6 +32,9 @@ namespace SinkingShip.Game
 
         /// <summary>Close enough that a wall a body is pinned against, its radius away, is never cut.</summary>
         public const float Near = 0.05f;
+
+        /// <summary>Her first piece's node, which follows her pose: what is drawn in her ship space hangs under it (LooseView). Null before Start.</summary>
+        public Transform? Ship => _ship;
 
         /// <summary>Unity's capsule mesh: two high, one across.</summary>
         private const float CapsuleHeight = 2f;
