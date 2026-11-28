@@ -2,26 +2,29 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Text;
 using SinkingShip.Core;
+using SinkingShip.Core.Ai;
 using SinkingShip.Core.Sinking;
 
 namespace SinkingShip.Match
 {
     /// <summary>
-    /// `make match`: one match, headless, as fast as it runs, printed as a transcript — its
+    /// `make match`: one bots-only match, headless, as fast as it runs, printed as a transcript — its
     /// iceberg hit and how the must-sink rule came to it (after its goal, under
     /// --goal=survival), one line per exit and per thing the physics does, then the verdict
     /// and the digest — and, under survival, how many seats were still in at the plunge —,
     /// and where the sinking stood at the end and how its bake ends. STOP= (--stop) stops a
     /// match still on then, unfinished; the bake's time and the timeline's size go to stderr,
-    /// as the time is the machine's, not the match's.
+    /// as the time is the machine's, not the match's. TRACE= (--trace) writes the running
+    /// digest of every tick to a file, for finding the tick two builds part on.
     ///
     ///   dotnet run --project sim/Match -- --data=Data --seed=1701 --seats=8
     ///
-    /// The Godot game's tools/run_match.gd, without its bots and its host: until the bots are
-    /// ported every seat stands still (IdleInputSource), and the match is stepped by the one
-    /// loop itself (MatchRunner).
+    /// The Godot game's tools/run_match.gd, without its host: every seat is a bot of the
+    /// config's tier (BotInputSource), and the match is stepped by the one loop itself
+    /// (MatchRunner).
     /// </summary>
     public static class RunMatch
     {
@@ -62,14 +65,20 @@ namespace SinkingShip.Match
             return null;
         }
 
-        /// <summary>A config's match with every seat standing still.</summary>
-        public static MatchRunner Idle(MatchConfig config)
+        /// <summary>A config's match with every seat a bot of its tier.</summary>
+        public static MatchRunner BotsOnly(MatchConfig config)
         {
-            return new MatchRunner(MatchSim.Create(config), IdleInputSource.Fill(config));
+            return new MatchRunner(
+                MatchSim.Create(config),
+                BotInputSource.Fill(config, BotProfile.ForTier(config.DataRoot, config.BotTier)!));
         }
 
-        /// <summary>Steps a runner to the end of its match, or to so many ticks.</summary>
-        public static string Transcript(MatchRunner runner, int maxTicks)
+        /// <summary>
+        /// Steps a runner to the end of its match, or to so many ticks; with a trace, one line
+        /// per tick written there (Traced), as
+        /// tools/godot_goldens/match_transcript.gd writes the Godot game's.
+        /// </summary>
+        public static string Transcript(MatchRunner runner, int maxTicks, TextWriter? trace = null)
         {
             MatchTranscript told = new MatchTranscript();
             told.Hit(runner.Sim.Schedule);
@@ -78,16 +87,55 @@ namespace SinkingShip.Match
             while (!runner.IsOver() && runner.Tick() < maxTicks)
             {
                 told.Add(runner.Step());
+                if (trace != null)
+                {
+                    trace.Write(Traced(runner));
+                }
             }
 
             told.Finish(runner);
             return told.Text();
         }
 
+        /// <summary>
+        /// A trace's line for the tick a runner has just stepped: its tick, its running digest
+        /// and every seat's frame of the tick before — walk, buttons and look.
+        /// </summary>
+        public static string Traced(MatchRunner runner)
+        {
+            StringBuilder line = new StringBuilder();
+            line.Append(runner.Tick().ToString(CultureInfo.InvariantCulture));
+            line.Append(' ').Append(runner.Digest.Hex().Substring(0, 16));
+            for (int seat = 0; seat < runner.Sim.Config.Seats; seat++)
+            {
+                InputFrame frame = runner.InputLog.Frame(runner.Tick() - 1, seat)!.Value;
+                line.Append(' ').Append(frame.Move.X.ToString(CultureInfo.InvariantCulture));
+                line.Append(',').Append(frame.Move.Y.ToString(CultureInfo.InvariantCulture));
+                line.Append(',').Append(frame.Buttons.ToString(CultureInfo.InvariantCulture));
+                line.Append(',').Append(frame.LookYaw.ToString(CultureInfo.InvariantCulture));
+            }
+
+            return line.Append((char)10).ToString();
+        }
+
         public static int Main(string[] arguments)
         {
             Console.OutputEncoding = new UTF8Encoding(false);
-            MatchArgs args = MatchArgs.Parse(arguments);
+            string tracePath = "";
+            List<string> passed = new List<string>();
+            foreach (string argument in arguments)
+            {
+                if (argument.StartsWith("--trace=", StringComparison.Ordinal))
+                {
+                    tracePath = argument.Substring("--trace=".Length);
+                }
+                else
+                {
+                    passed.Add(argument);
+                }
+            }
+
+            MatchArgs args = MatchArgs.Parse(passed.ToArray());
             foreach (string unknown in args.Unknown)
             {
                 Console.Error.WriteLine("unknown argument " + unknown);
@@ -115,8 +163,18 @@ namespace SinkingShip.Match
             }
 
             watch.Restart();
-            MatchRunner runner = Idle(config);
-            string transcript = Transcript(runner, Ticks.FromSeconds(args.Seconds));
+            MatchRunner runner = BotsOnly(config);
+            string transcript;
+            if (tracePath.Length != 0)
+            {
+                using StreamWriter trace = new StreamWriter(tracePath, false, new UTF8Encoding(false));
+                transcript = Transcript(runner, Ticks.FromSeconds(args.Seconds), trace);
+            }
+            else
+            {
+                transcript = Transcript(runner, Ticks.FromSeconds(args.Seconds));
+            }
+
             Console.Error.WriteLine(
                 "match " + watch.Elapsed.TotalSeconds.ToString("F2", CultureInfo.InvariantCulture) + " s · "
                 + runner.Tick().ToString(CultureInfo.InvariantCulture) + " ticks");
