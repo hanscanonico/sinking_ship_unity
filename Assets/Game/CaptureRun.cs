@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
@@ -267,9 +268,13 @@ namespace SinkingShip.Game
             view.Watched = -1;
         }
 
+        /// <summary>How near the line a seat looks along another's body is in its way, in metres.</summary>
+        public const double BodyInTheWay = 1.2;
+
         /// <summary>
         /// The seat still in that sees furthest the way it faces, by the sim's own line of
-        /// sight (Surfaces.LineOfSight) from its eyes: the one whose view is worth a shot.
+        /// sight (Surfaces.LineOfSight) from its eyes and no further than another seat's body
+        /// standing in its way: the one whose view is worth a shot.
         /// </summary>
         private int Clearest()
         {
@@ -296,6 +301,21 @@ namespace SinkingShip.Game
                     }
 
                     seen = reach;
+                }
+
+                for (int other = 0; other < seats.Count; other++)
+                {
+                    if (other == seat || (bool)seats[other]["out"])
+                    {
+                        continue;
+                    }
+
+                    Vec3 to = (Vec3)seats[other]["pos"] - (Vec3)seats[seat]["pos"];
+                    double along = to.Dot(ahead);
+                    if (along > 0.0 && (to - (ahead * along)).Length() < BodyInTheWay)
+                    {
+                        seen = Math.Min(seen, along);
+                    }
                 }
 
                 if (seen > furthest)

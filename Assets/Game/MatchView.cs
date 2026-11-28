@@ -18,8 +18,9 @@ namespace SinkingShip.Game
     /// physics nothing. It also weathers her — a decal of rust along her waterline —, drifts
     /// the ripples of the water inside her, and brings in indoors' look as the eye goes inside.
     ///
-    /// Her lifebuoys and the bonuses aboard are LooseView's. Not drawn yet: a fallen funnel, a collapsed deck, a door leaf,
-    /// and her pieces once her hull parts — a parted ship is still drawn whole, as her
+    /// Her lifebuoys and the bonuses aboard are LooseView's; her door leaves, her funnels and
+    /// the decks that collapse, StructureView's. Not drawn yet: her pieces once her hull
+    /// parts — a parted ship is still drawn whole, as her
     /// first piece lies, though each seat stands where its own piece does.
     /// </summary>
     public sealed class MatchView : MonoBehaviour
@@ -175,7 +176,7 @@ namespace SinkingShip.Game
             MeshBuilder open = new MeshBuilder(ShipDrawing.Paints);
             MeshBuilder indoor = new MeshBuilder(ShipDrawing.Paints);
             MeshBuilder unsea = new MeshBuilder(1);
-            ShipDrawing.Body(layout, open, indoor, unsea);
+            ShipDrawing.Body(layout, open, indoor, unsea, DrawnApart.Of(layout, loop.Runner.Sim.Schedule));
             Draw("Body", open.ToMesh("body"), paints, OpenAir | Weathered);
             Draw("Body indoors", indoor.ToMesh("body indoors"), paints, Indoors);
             Draw("Sea excluder", unsea.ToMesh("sea excluder"), new[] { excluder }, OpenAir).shadowCastingMode = ShadowCastingMode.Off;

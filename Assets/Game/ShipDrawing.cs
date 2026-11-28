@@ -59,9 +59,11 @@ namespace SinkingShip.Game
         /// Her body — everything but her railings — into three builders: open, the faces that
         /// look at the open air; indoor, those that look into one of her cells, which the sky
         /// does not light; and excluder, a copy of the indoor ones, which the sea is not drawn
-        /// over. A ship with no structure has no cells, and is all open.
+        /// over. A ship with no structure has no cells, and is all open. What is drawn apart —
+        /// a deck that collapses, a funnel — is left out (StructureView draws it).
         /// </summary>
-        public static void Body(ShipLayout layout, MeshBuilder open, MeshBuilder indoor, MeshBuilder excluder)
+        public static void Body(
+            ShipLayout layout, MeshBuilder open, MeshBuilder indoor, MeshBuilder excluder, DrawnApart? apart = null)
         {
             MeshBuilder mesh = open;
             HullShape? shape = null;
@@ -78,12 +80,10 @@ namespace SinkingShip.Game
 
             foreach (ShipPlatform platform in layout.Platforms)
             {
-                Rect2 area = platform.Area;
-                mesh.Box(
-                    (int)ShipPaint.Ceiling,
-                    (int)ShipPaint.Deck,
-                    Axes.Point(area.Position.X, platform.Height - DeckThickness, area.Position.Y),
-                    Axes.Point(area.End.X, platform.Height, area.End.Y));
+                if (apart == null || !apart.Platforms.Contains(platform))
+                {
+                    Platform(mesh, platform);
+                }
             }
 
             foreach (ShipRamp ramp in layout.Ramps)
@@ -93,7 +93,10 @@ namespace SinkingShip.Game
 
             foreach (ShipBlocker blocker in layout.Blockers)
             {
-                Blocker(mesh, blocker);
+                if (apart == null || !apart.Blockers.Contains(blocker))
+                {
+                    Blocker(mesh, blocker);
+                }
             }
 
             // Her ladders hang outside her shell, and her shell is where it is.
@@ -109,6 +112,37 @@ namespace SinkingShip.Game
             {
                 HullDrawing.Into(mesh, layout, shape);
             }
+        }
+
+        /// <summary>A deck: a plank top over a painted underside, DeckThickness deep under its height.</summary>
+        public static void Platform(MeshBuilder mesh, ShipPlatform platform)
+        {
+            Rect2 area = platform.Area;
+            mesh.Box(
+                (int)ShipPaint.Ceiling,
+                (int)ShipPaint.Deck,
+                Axes.Point(area.Position.X, platform.Height - DeckThickness, area.Position.Y),
+                Axes.Point(area.End.X, platform.Height, area.End.Y));
+        }
+
+        /// <summary>
+        /// Sets a builder of a part of her drawn apart to sort its faces as Body sorts hers —
+        /// into those looking into a cell, and a copy of those for the sea's excluder — and to
+        /// bring its corners in onto her shell.
+        /// </summary>
+        public static void Inside(ShipLayout layout, MeshBuilder open, MeshBuilder indoor, MeshBuilder excluder)
+        {
+            if (layout.Structure == null || layout.Structure.Sections.Count < 2)
+            {
+                return;
+            }
+
+            HullShape shell = new HullShape(layout.Structure);
+            open.Indoors = Indoors(layout);
+            open.Coat = Coat(layout);
+            open.Indoor = indoor;
+            open.Excluder = excluder;
+            open.Fit = point => Fitted(shell, point);
         }
 
         /// <summary>
