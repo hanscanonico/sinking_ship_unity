@@ -266,6 +266,35 @@ Each ported unit is checked three ways, strongest first:
    seat out 5.6 s sooner here. Once the bots are ported the comparison is of bots-only
    matches, and a match is then only of the same kind.
 
+### The Godot tests still to port
+
+`MatchSim` is here, so nothing below waits for a class any more except where said. Ported
+with it: `test_determinism` (but its golden for a platform), `test_match_jump`,
+`test_input_log`, the six `test_replay_*`, `test_match_stats`, `test_spectate`,
+`test_movement`, `test_stamina`, `test_brace`, `test_slope`, `test_match_end`,
+`test_shove`, `test_elimination`, `test_sure_footing`, `test_high_jump`,
+`test_strong_arms` and `test_steady`. Where a Godot test plays a bots-only match only to
+have a match with something in it, its seats here are `ScriptedSeat`s — seeded walks,
+looks, shoves, braces and jumps — until the bots are ported; put the bots back then.
+
+- **Whole files, playing a `MatchSim`:** `test_awash_deck_edge`, `test_blockers`,
+  `test_bonus_plan`, `test_bonus_sea`, `test_bonus_taking`, `test_breath`,
+  `test_cargo_momentum`, `test_charge`, `test_double_life`, `test_fate_line`,
+  `test_floating_crates`, `test_grab`, `test_hitstop`, `test_lifebuoys`,
+  `test_match_choices` (its command-line half reads `sim/Match`'s `MatchArgs`),
+  `test_prop_walls`, `test_resting_props`, `test_squeezes`, `test_stair_railings`,
+  `test_still_points`, `test_survival_transcript`, `test_swimming`; and of the sinking's,
+  `test_boats_useless`, `test_flood_full_well`, `test_flood_released`,
+  `test_flood_step_bounds`, `test_flood_step_shipped`, `test_flood_step_sill`,
+  `test_funnel_strike`, `test_titanic_flights`, `test_watertight_doors`.
+- **Tests left out of a file already ported**, each named in its class's comment as
+  waiting for `MatchSim`: port them and strike the comment.
+- **Waiting for the bots (#12):** `test_battle_royale_digests` and
+  `test_determinism`'s `test_golden_for_this_platform` (a bots-only match's digest),
+  and everything under `tests/unit/ai`.
+- **Never ported:** the extension's (`test_*_native`, `test_native_version`,
+  `test_sink_native*`) and the scenes' (`test_ship_scene_*`, `test_bench_config`).
+
 ## Data
 
 Ships and balance numbers are exported from the Godot `.tres` files to JSON under `Data/`
