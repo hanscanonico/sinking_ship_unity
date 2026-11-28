@@ -262,7 +262,8 @@ namespace SinkingShip.Game
         /// deck forward of it and her boats from off her side, where she stows one (a box of
         /// her blockers at a Lifeboat fitting); her first mast from abaft it; her first
         /// funnel from abaft it, each from as far as it is tall; her first ventilator from
-        /// forward of it. A yaw is from her bow toward starboard.
+        /// forward of it; her rudder and propeller from abaft her quarter, under the sea. A yaw
+        /// is from her bow toward starboard.
         /// </summary>
         private static List<Shot> Placed(ShipLayout layout)
         {
@@ -319,6 +320,18 @@ namespace SinkingShip.Game
                 Vec3 feet = new Vec3(vent.Centre.X + 4.0, vent.Bottom, vent.Centre.Y + 2.0);
                 Vec3 at = new Vec3(vent.Centre.X, vent.Bottom, vent.Centre.Y);
                 placed.Add(new Shot("74_a_ventilator", false, feet, Yaw(at - feet), 4.0));
+            }
+
+            if (layout.Structure != null && layout.Structure.Sections.Count > 1)
+            {
+                SternGear? gear = SternGear.Of(layout, new HullShape(layout.Structure));
+                if (gear != null)
+                {
+                    Vec3 hub = new Vec3(gear.HubAt.X, gear.HubAt.Y, 0.0);
+                    double off = Math.Max(3.0, 1.6 * Math.Max(gear.Screw, 1.0));
+                    Vec3 feet = new Vec3(hub.X - off, hub.Y - 1.6, off);
+                    placed.Add(new Shot("75_her_stern_gear", false, feet, Yaw(hub - feet), 0.0));
+                }
             }
 
             return placed;

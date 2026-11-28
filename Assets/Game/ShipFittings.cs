@@ -1,3 +1,5 @@
+using SinkingShip.Core.Sinking;
+
 namespace SinkingShip.Game
 {
     /// <summary>
@@ -12,6 +14,11 @@ namespace SinkingShip.Game
             DoorFittings.Dress(fittings);
             StairFittings.Dress(fittings);
             PortFittings.Dress(fittings);
+            ShipStructure? structure = fittings.Layout.Structure;
+            if (structure != null && structure.Sections.Count > 1)
+            {
+                SternGear.Of(fittings.Layout, new HullShape(structure))?.Dress(fittings);
+            }
             MastFittings.Dress(fittings);
             BoatFittings.Dress(fittings);
         }
