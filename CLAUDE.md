@@ -89,8 +89,7 @@ based sky and the HDRP ocean, a match of the sim's played in it in first person 
 seat 0, a bot at every other, each a capsule. A greybox in plain paint: no texture, no
 model, no HUD, no sound. Not drawn yet: her lifebuoys and bonuses, a door leaf, a fallen
 funnel, a collapsed deck, the first water running over a floor, and the pieces of a hull
-that has parted (she is drawn whole, as her first piece lies). The template's
-`SampleScene` is still in `Assets/Scenes/`, in no build: delete it.
+that has parted (she is drawn whole, as her first piece lies).
 `Assets/Tests/EditMode` plays the golden match under the editor's Mono
 (`make test-unity`): on the Windows machine Mono gives .NET's transcript and digest. It
 also holds what is drawn to her data's box, and the axes to their handedness.
