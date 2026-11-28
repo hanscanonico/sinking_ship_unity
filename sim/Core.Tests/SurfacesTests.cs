@@ -529,7 +529,7 @@ namespace SinkingShip.Core.Tests
             List<ShipProp> crates = new List<ShipProp> { TestData.Crate(Vec3.Zero) };
             ShipLayout crated = TestData.Crated(crates);
             Surfaces cargo = TestData.Surfaces(crated);
-            cargo.Honour(level, new List<int>(), TestData.PropStates(crated));
+            cargo.Honour(level, new List<int>(), PropState.FromLayout(crated));
             Vec3 beside = new Vec3(crates[0].Radius, 0.0, 0.0).Held();
             Assert.That(
                 cargo.ObstacleContacts(beside, rules.BodyRadius, rules.BodyHeight, rules.StepHeight),

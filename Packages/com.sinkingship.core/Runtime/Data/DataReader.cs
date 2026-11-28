@@ -169,6 +169,26 @@ namespace SinkingShip.Core.Data
             return read;
         }
 
+        /// <summary>A packed array of 64-bit floats, each as written.</summary>
+        public double[] ReadDoubleArray(string name)
+        {
+            List<JsonValue> items = Items(name);
+            double[] read = new double[items.Count];
+            for (int index = 0; index < items.Count; index++)
+            {
+                read[index] = AsDouble(items[index], name);
+            }
+
+            return read;
+        }
+
+        /// <summary>A colour: red, green, blue and alpha, each the 32-bit float Godot's colours hold.</summary>
+        public Vec4 ReadColor(string name)
+        {
+            double[] parts = Numbers(Raw(name), name, 4);
+            return new Vec4(parts[0], parts[1], parts[2], parts[3]);
+        }
+
         public List<string> ReadStrings(string name)
         {
             List<string> read = new List<string>();

@@ -5,12 +5,6 @@ namespace SinkingShip.Core
     /// <summary>
     /// One seat's body and timers. Every field here is in the snapshot (D5): a field
     /// that affects the future and is missing from ToDict() is a continuation bug.
-    ///
-    /// Its fields only, as the Godot game's PlayerState declares them, for what moves a
-    /// body's points between her frames and her pieces (Faces, Pieces): what it answers and
-    /// does (is_out, is_staggered, is_charged, is_frozen, is_climbing, forget_hit,
-    /// braced_against, freeze, add_bonus, spend_bonus), its FIELDS and its to_dict and
-    /// from_dict come with the bodies.
     /// </summary>
     public sealed class PlayerState
     {
@@ -185,6 +179,221 @@ namespace SinkingShip.Core
         public PlayerState(int seatId = 0)
         {
             Seat = seatId;
+        }
+
+        public bool IsOut()
+        {
+            return Body == PlayerBody.Out;
+        }
+
+        public bool IsStaggered()
+        {
+            return StaggerTicks > 0;
+        }
+
+        public bool IsCharged()
+        {
+            return Charge > 0;
+        }
+
+        public bool IsFrozen()
+        {
+            return Hitstop > 0;
+        }
+
+        public bool IsClimbing()
+        {
+            return ClimbLeft > 0;
+        }
+
+        /// <summary>The shove or the crate that sent this body no longer counts as what moves it.</summary>
+        public void ForgetHit()
+        {
+            LastHitBy = -1;
+            LastHitCrate = -1;
+        }
+
+        /// <summary>
+        /// Whether this body braces against something coming at it along a direction: braced,
+        /// with that inside the front arc of arcDeg either side of its facing.
+        /// </summary>
+        public bool BracedAgainst(Vec2 direction, double arcDeg)
+        {
+            return Bracing && SimMath.Abs(Vec2.FromAngle(Facing).AngleTo(-direction)) <= SimMath.DegToRad(arcDeg);
+        }
+
+        /// <summary>
+        /// Freezes this body for some ticks — a longer stop already running wins — holding a
+        /// velocity back until the stop ends; with no stop it moves at once.
+        /// </summary>
+        public void Freeze(Vec3 velocity, int ticks)
+        {
+            Hitstop = SimMath.Max(Hitstop, ticks);
+            if (IsFrozen())
+            {
+                HeldVel = velocity;
+                Vel = Vec3.Zero;
+            }
+            else
+            {
+                Vel = velocity;
+            }
+        }
+
+        /// <summary>
+        /// Takes a bonus of a kind, by its index among the bonus rules' kinds: one more of
+        /// that kind beside those it has, kept in their kinds' order (Godot's bsearch for the
+        /// place after the last of that kind).
+        /// </summary>
+        public void AddBonus(int kind)
+        {
+            int at = 0;
+            while (at < Bonuses.Count && Bonuses[at] <= kind)
+            {
+                at++;
+            }
+
+            Bonuses.Insert(at, kind);
+        }
+
+        /// <summary>Spends one of its bonuses of a kind, which it has.</summary>
+        public void SpendBonus(int kind)
+        {
+            Bonuses.RemoveAt(Bonuses.IndexOf(kind));
+        }
+
+        /// <summary>What ToDict() carries, one row per key in its order (SnapshotField).</summary>
+        public static readonly IReadOnlyList<SnapshotField.Row> Fields = new[]
+        {
+            new SnapshotField.Row("seat", SnapshotField.Kind.Int),
+            new SnapshotField.Row("piece", SnapshotField.Kind.Int),
+            new SnapshotField.Row(
+                "out", SnapshotField.Kind.Bool, digest: false, why: "derived from the body, which is digested"),
+            new SnapshotField.Row("place", SnapshotField.Kind.Int),
+            new SnapshotField.Row("out_tick", SnapshotField.Kind.Int),
+            new SnapshotField.Row("out_cause", SnapshotField.Kind.Int),
+            new SnapshotField.Row("pos", SnapshotField.Kind.Lengths),
+            new SnapshotField.Row("vel", SnapshotField.Kind.Speeds),
+            new SnapshotField.Row("facing", SnapshotField.Kind.Angle),
+            new SnapshotField.Row("surface", SnapshotField.Kind.Int),
+            new SnapshotField.Row("body", SnapshotField.Kind.Int, key: "state"),
+            new SnapshotField.Row("fall_from", SnapshotField.Kind.Length),
+            new SnapshotField.Row("jumped", SnapshotField.Kind.Bool),
+            new SnapshotField.Row("action", SnapshotField.Kind.Int),
+            new SnapshotField.Row("action_ticks", SnapshotField.Kind.Int),
+            new SnapshotField.Row("shove_spent", SnapshotField.Kind.Bool),
+            new SnapshotField.Row("shove_facing", SnapshotField.Kind.Angle),
+            new SnapshotField.Row("charge", SnapshotField.Kind.Int),
+            new SnapshotField.Row("bracing", SnapshotField.Kind.Bool),
+            new SnapshotField.Row("stamina", SnapshotField.Kind.Amount),
+            new SnapshotField.Row("stamina_wait", SnapshotField.Kind.Int),
+            new SnapshotField.Row("exhausted", SnapshotField.Kind.Bool),
+            new SnapshotField.Row("stagger_ticks", SnapshotField.Kind.Int, key: "stagger"),
+            new SnapshotField.Row("hitstop", SnapshotField.Kind.Int),
+            new SnapshotField.Row("held_vel", SnapshotField.Kind.Speeds),
+            new SnapshotField.Row("cold", SnapshotField.Kind.Amount),
+            new SnapshotField.Row("breath", SnapshotField.Kind.Amount),
+            new SnapshotField.Row("wet_ticks", SnapshotField.Kind.Int),
+            new SnapshotField.Row("shoves", SnapshotField.Kind.Int),
+            new SnapshotField.Row("climb_left", SnapshotField.Kind.Int, key: "climb"),
+            new SnapshotField.Row("climb_to", SnapshotField.Kind.Lengths),
+            new SnapshotField.Row("last_hit_by", SnapshotField.Kind.Int),
+            new SnapshotField.Row("last_hit_at", SnapshotField.Kind.Int),
+            new SnapshotField.Row("last_hit_crate", SnapshotField.Kind.Int),
+            new SnapshotField.Row("staggered_at", SnapshotField.Kind.Int),
+            new SnapshotField.Row("bonuses", SnapshotField.Kind.Ints),
+            new SnapshotField.Row("prev_buttons", SnapshotField.Kind.Int),
+            new SnapshotField.Row("last_input", SnapshotField.Kind.Ints),
+        };
+
+        public Dictionary<string, object> ToDict()
+        {
+            return new Dictionary<string, object>
+            {
+                { "seat", Seat },
+                { "piece", Piece },
+                { "out", IsOut() },
+                { "place", Place },
+                { "out_tick", OutTick },
+                { "out_cause", (int)OutCause },
+                { "pos", Pos },
+                { "vel", Vel },
+                { "facing", Facing },
+                { "surface", Surface },
+                { "state", (int)Body },
+                { "fall_from", FallFrom },
+                { "jumped", Jumped },
+                { "action", (int)Action },
+                { "action_ticks", ActionTicks },
+                { "shove_spent", ShoveSpent },
+                { "shove_facing", ShoveFacing },
+                { "charge", Charge },
+                { "bracing", Bracing },
+                { "stamina", Stamina },
+                { "stamina_wait", StaminaWait },
+                { "exhausted", Exhausted },
+                { "stagger", StaggerTicks },
+                { "hitstop", Hitstop },
+                { "held_vel", HeldVel },
+                { "cold", Cold },
+                { "breath", Breath },
+                { "wet_ticks", WetTicks },
+                { "shoves", Shoves },
+                { "climb", ClimbLeft },
+                { "climb_to", ClimbTo },
+                { "last_hit_by", LastHitBy },
+                { "last_hit_at", LastHitAt },
+                { "last_hit_crate", LastHitCrate },
+                { "staggered_at", StaggeredAt },
+                { "bonuses", new List<int>(Bonuses) },
+                { "prev_buttons", PrevButtons },
+                { "last_input", new List<int> { LastMove.X, LastMove.Y, LastLook, LastButtons } },
+            };
+        }
+
+        public static PlayerState FromDict(Dictionary<string, object> entry)
+        {
+            PlayerState player = new PlayerState((int)entry["seat"]);
+            player.Piece = (int)entry["piece"];
+            player.Place = (int)entry["place"];
+            player.OutTick = (int)entry["out_tick"];
+            player.OutCause = (Cause)(int)entry["out_cause"];
+            player.Pos = (Vec3)entry["pos"];
+            player.Vel = (Vec3)entry["vel"];
+            player.Facing = (double)entry["facing"];
+            player.Surface = (int)entry["surface"];
+            player.Body = (PlayerBody)(int)entry["state"];
+            player.FallFrom = (double)entry["fall_from"];
+            player.Jumped = (bool)entry["jumped"];
+            player.Action = (PlayerAction)(int)entry["action"];
+            player.ActionTicks = (int)entry["action_ticks"];
+            player.ShoveSpent = (bool)entry["shove_spent"];
+            player.ShoveFacing = (double)entry["shove_facing"];
+            player.Charge = (int)entry["charge"];
+            player.Bracing = (bool)entry["bracing"];
+            player.Stamina = (double)entry["stamina"];
+            player.StaminaWait = (int)entry["stamina_wait"];
+            player.Exhausted = (bool)entry["exhausted"];
+            player.StaggerTicks = (int)entry["stagger"];
+            player.Hitstop = (int)entry["hitstop"];
+            player.HeldVel = (Vec3)entry["held_vel"];
+            player.Cold = (double)entry["cold"];
+            player.Breath = (double)entry["breath"];
+            player.WetTicks = (int)entry["wet_ticks"];
+            player.Shoves = (int)entry["shoves"];
+            player.ClimbLeft = (int)entry["climb"];
+            player.ClimbTo = (Vec3)entry["climb_to"];
+            player.LastHitBy = (int)entry["last_hit_by"];
+            player.LastHitAt = (int)entry["last_hit_at"];
+            player.LastHitCrate = (int)entry["last_hit_crate"];
+            player.StaggeredAt = (int)entry["staggered_at"];
+            player.Bonuses = new List<int>((List<int>)entry["bonuses"]);
+            player.PrevButtons = (int)entry["prev_buttons"];
+            List<int> lastInput = (List<int>)entry["last_input"];
+            player.LastMove = new Vec2i(lastInput[0], lastInput[1]);
+            player.LastLook = lastInput[2];
+            player.LastButtons = lastInput[3];
+            return player;
         }
     }
 }

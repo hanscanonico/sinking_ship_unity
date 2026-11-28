@@ -9,8 +9,6 @@ namespace SinkingShip.Core.Tests
     /// prop whose circle's box, Slack wider, reaches it — exactly those, in index order,
     /// however the props are spread over its cells, moved between them, taken off or off the
     /// grid — and so with every prop a question rounding the point finds.
-    /// The props a match starts with are TestData.PropStates', PropState.from_layout coming
-    /// with the match's state.
     /// </summary>
     public class PropStandsTests
     {
@@ -67,7 +65,7 @@ namespace SinkingShip.Core.Tests
             List<ShipProp> props = new List<ShipProp> { crate };
             ShipLayout layout = TestData.Crated(props);
             PropStands stands = new PropStands(layout, Area);
-            stands.StandAll(TestData.PropStates(layout));
+            stands.StandAll(PropState.FromLayout(layout));
             double x = 0.5 + 1e-8;
             Assert.That(x, Is.GreaterThan(crate.Radius), "a hair past its edge, in double precision");
             Assert.That(stands.Covers(0, x, 0.0), Is.True, "on it in single, as Surfaces asks");
@@ -81,7 +79,7 @@ namespace SinkingShip.Core.Tests
             rng.Seed = 273;
             ShipLayout layout = Layout(rng, Count);
             PropStands stands = new PropStands(layout, Area);
-            stands.StandAll(TestData.PropStates(layout));
+            stands.StandAll(PropState.FromLayout(layout));
             for (int query = 0; query < 400; query++)
             {
                 double x = rng.RandfRange(Area.Position.X - 3.0, Area.End.X + 3.0);
@@ -109,7 +107,7 @@ namespace SinkingShip.Core.Tests
             rng.Seed = 294;
             ShipLayout layout = Layout(rng, 3);
             PropStands stands = new PropStands(layout, Area);
-            List<PropState> crates = TestData.PropStates(layout);
+            List<PropState> crates = PropState.FromLayout(layout);
             stands.StandAll(crates);
             PropState moved = crates[1];
             Vec3 from = moved.Pos;

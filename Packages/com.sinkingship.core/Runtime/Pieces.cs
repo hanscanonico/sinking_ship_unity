@@ -16,9 +16,6 @@ namespace SinkingShip.Core
     /// its Surfaces per frame, the one door to every spatial question on it (D13) — built the
     /// first time it is. A piece's layout numbers its railings and ladders its own way: Rail()
     /// turns one of its railings into hers.
-    ///
-    /// The Godot game's seen_from — a match's snapshot with every seat's points in a piece's
-    /// space — comes with the match's state, whose snapshot it reads.
     /// </summary>
     public sealed class Pieces
     {
@@ -418,6 +415,50 @@ namespace SinkingShip.Core
             player.HeldVel = turn * player.HeldVel;
             player.ClimbTo = arriving * (leaving * player.ClimbTo);
             player.Piece = to;
+        }
+
+        /// <summary>
+        /// A snapshot with every seat's points in a piece's space, under a pose — the whole
+        /// ship's: a seat on another piece carried there through the world, as it stands now,
+        /// on no surface of this one. Itself while she is whole.
+        /// </summary>
+        public static Dictionary<string, object> SeenFrom(Dictionary<string, object> snapshot, int piece, ShipPose pose)
+        {
+            if (pose.Pieces.Count == 0)
+            {
+                return snapshot;
+            }
+
+            Transform3D into = pose.OfPiece(piece).Transform.AffineInverse();
+            List<Dictionary<string, object>> seats = new List<Dictionary<string, object>>();
+            foreach (Dictionary<string, object> entry in (List<Dictionary<string, object>>)snapshot["seats"])
+            {
+                if ((int)entry["piece"] == piece)
+                {
+                    seats.Add(entry);
+                    continue;
+                }
+
+                Dictionary<string, object> made = new Dictionary<string, object>(entry);
+                Transform3D from = pose.OfPiece((int)entry["piece"]).Transform;
+                Basis turn = into.Basis * from.Basis;
+                foreach (string key in new[] { "pos", "climb_to" })
+                {
+                    made[key] = into * (from * (Vec3)entry[key]);
+                }
+
+                foreach (string key in new[] { "vel", "held_vel" })
+                {
+                    made[key] = turn * (Vec3)entry[key];
+                }
+
+                made["surface"] = Surfaces.None;
+                seats.Add(made);
+            }
+
+            Dictionary<string, object> seen = new Dictionary<string, object>(snapshot);
+            seen["seats"] = seats;
+            return seen;
         }
 
         /// <summary>

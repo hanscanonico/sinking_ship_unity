@@ -4,10 +4,9 @@ using NUnit.Framework;
 namespace SinkingShip.Core.Tests
 {
     /// <summary>
-    /// Ported from the Godot tests/unit/core/test_props.gd: the one test of it that asks the
-    /// steamer's layout and its Surfaces alone.
-    /// Left out until MatchSim is ported, each playing a match (two of them BrawlRules'
-    /// problems, which come with it):
+    /// Ported from the Godot tests/unit/core/test_props.gd: the tests of it that ask the
+    /// steamer's layout and its Surfaces, or the rules and the match's config, alone.
+    /// Left out until MatchSim is ported (#11), each playing a match:
     /// test_crate_holds_below_its_grip_angle, test_sliding_crate_staggers_a_brawler,
     /// test_shoved_crate_moves_less_than_a_brawler,
     /// test_crate_state_survives_snapshot_continuation, test_a_wall_stops_a_crate,
@@ -26,7 +25,6 @@ namespace SinkingShip.Core.Tests
     /// test_a_floating_crate_still_stops_a_body_walking_into_it,
     /// test_a_floating_crate_settles_on_its_floor_as_the_water_falls_back,
     /// test_a_floating_crate_survives_snapshot_continuation,
-    /// test_a_crate_draft_as_tall_as_a_crate_is_refused,
     /// test_a_brawler_jumps_onto_a_still_crate_and_drops_off_a_sliding_one and
     /// test_a_crate_goes_down_a_stair_opening.
     /// </summary>
@@ -75,6 +73,38 @@ namespace SinkingShip.Core.Tests
             }
 
             Assert.That(onTheLid, Is.EqualTo(2), "two on the hatch's lid");
+        }
+
+        [Test]
+        public void ACrateDraftAsTallAsACrateIsRefused()
+        {
+            BrawlRules rules = TestData.Rules();
+            ShipProp crateDef = TestData.Layout("steamer").Props[0];
+            MatchConfig config = TestData.Config(1, null, 1, TestData.Layout("steamer"));
+            Assert.That(config.Problems(), Is.Empty, "the shipped rules float her crates");
+            rules.CrateDraft = crateDef.Height;
+            config = new MatchConfig(TestData.Root, 1, 1, rules, TestData.Layout("steamer"), TestData.Calm());
+            Assert.That(
+                config.Problems(),
+                Does.Contain("match: crate_draft must be below every crate's height"),
+                "a crate floats with its top out of the water");
+            rules = TestData.Rules();
+            rules.CrateFloatDrag = 1.5;
+            rules.CrateFloatPull = 1.5;
+            rules.CrateAdriftDepth = rules.CrateLiftDepth;
+            Assert.That(
+                rules.Problems(),
+                Is.EqualTo(
+                    new List<string>
+                    {
+                        "brawl rules: crate_float_drag must not exceed 1",
+                        "brawl rules: crate_float_pull must not exceed 1",
+                        "brawl rules: crate_adrift_depth must be more than crate_lift_depth",
+                    }));
+            rules.CrateDraft = 0.0;
+            rules.CrateFloatPull = 0.0;
+            Assert.That(rules.Problems(), Does.Contain("brawl rules: crate_draft must be positive"));
+            Assert.That(rules.Problems(), Does.Contain("brawl rules: crate_float_pull must be positive"));
         }
     }
 }

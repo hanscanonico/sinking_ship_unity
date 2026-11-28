@@ -11,6 +11,7 @@ namespace SinkingShip.Core
     {
         public static readonly Vec3 Zero = new Vec3(0.0, 0.0, 0.0);
         public static readonly Vec3 Up = new Vec3(0.0, 1.0, 0.0);
+        public static readonly Vec3 Down = new Vec3(0.0, -1.0, 0.0);
         public static readonly Vec3 Right = new Vec3(1.0, 0.0, 0.0);
 
         /// <summary>Godot's FORWARD: toward -z.</summary>

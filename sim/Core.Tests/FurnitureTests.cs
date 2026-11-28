@@ -3,13 +3,11 @@ using NUnit.Framework;
 namespace SinkingShip.Core.Tests
 {
     /// <summary>
-    /// Ported from the Godot tests/unit/core/test_furniture.gd: the one test of it that asks
-    /// a prop's kind alone.
-    /// Left out until MatchSim is ported, each playing a match (one of them BrawlRules'
-    /// problems, which come with it):
+    /// Ported from the Godot tests/unit/core/test_furniture.gd: the tests of it that ask
+    /// a prop's kind or the brawl's rules alone.
+    /// Left out until MatchSim is ported (#11), each playing a match:
     /// test_a_table_stands_in_the_water_until_it_floats,
     /// test_a_chair_afloat_in_water_wavering_at_its_draft_is_announced_once,
-    /// test_an_aground_slack_as_deep_as_the_water_that_lifts_cargo_is_refused,
     /// test_furniture_afloat_rides_pressed_under_a_roof_where_cargo_is_lost,
     /// test_furniture_falling_into_the_water_comes_down_afloat_where_cargo_is_lost,
     /// test_a_walker_pushes_a_chair_before_it_and_leans_on_cargo,
@@ -41,6 +39,15 @@ namespace SinkingShip.Core.Tests
             {
                 Assert.That(kinds.Named(name)!.Problems(), Is.Empty, name);
             }
+        }
+
+        [Test]
+        public void AnAgroundSlackAsDeepAsTheWaterThatLiftsCargoIsRefused()
+        {
+            BrawlRules rules = TestData.Rules();
+            rules.CrateAgroundSlack = rules.CrateLiftDepth;
+            Assert.That(
+                rules.Problems(), Does.Contain("brawl rules: crate_aground_slack must be less than crate_lift_depth"));
         }
     }
 }

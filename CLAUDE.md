@@ -42,16 +42,19 @@ authority, with `ShipPose`, `WaterFronts`, `Currents` and `AirVents`; `SimEvent`
 `Fleet`. `Surfaces` and `SinkSchedule` are held to the Godot game's answers at seeded
 points and sampled ticks (`SurfacesGoldenTests`, `SinkScheduleGoldenTests`): what is
 counted or chosen the same, what Godot works in 32-bit vectors to a float's precision.
-`SnapshotField`, `BonusState` and, as data alone, `BrawlRules`, `IndexRules`,
-`PlayerState` and `PropState` are ported ahead of the match that uses them. Not ported
-yet: the match itself (`MatchConfig`, `MatchSim`, movement, the brawl) and the bots;
-`SinkSchedule.for_match`, `Currents.of_piece`, `Pieces.seen_from` and
-`Faces.framed_snapshot` come with it.
+And the bodies and the brawl: `Movement` (with `BodyHeadroom`, `BodyHold`, `BodyWater`),
+`Hazards`, `Falls`, `ShoveResolver`, `SeatRules`, `BonusKind` and `BonusRules`, the whole
+of `BrawlRules`, `PlayerState` and `PropState`, and the match's data and state —
+`MatchRules`, `MatchConfig` (which owns the data root and hands the sea, the grid and the
+prop kinds down) and `MatchState` with `SnapshotField` and `BonusState`. `Movement` and
+`Hazards` are held to the Godot game's over seeded episodes on the steamer and
+`ShoveResolver` over seeded crowds (`MovementGoldenTests`, `ShoveResolverGoldenTests`).
+Not ported yet: the match's loop (`MatchSim`, `MatchRunner`, the choices, the transcript
+and the replay), which most of the bodies' Godot tests wait for, and the bots.
 `Data/` holds every `data/**/*.tres` of the Godot game as JSON, and
 `Runtime/Data/` the JSON reader and the loaders of the classes ported so far (`DataFiles`
 reads a resource written as a file of its own); a number Godot keeps in a 32-bit float
-is loaded as that float. The match's config, the bonuses' and the bots' rules are
-exported but not yet loaded.
+is loaded as that float. The bots' rules are exported but not yet loaded.
 `sim/Core.Tests/Fixtures/` holds the Godot tests' fixtures the same way, the test-only
 ships whole.
 `docs/porting.md` is the rulebook for the port; read it before porting a file. Nothing below `## Bootstrap`

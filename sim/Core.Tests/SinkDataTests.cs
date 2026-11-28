@@ -11,7 +11,7 @@ namespace SinkingShip.Core.Tests
     /// pacing, SinkPacing) on the exported Data, a resource written as a file of its own
     /// ({"external": path}, DataFiles), and the two small value classes ported with them
     /// (SnapshotField, BonusState). These are the sim's own tests: the Godot game's resources
-    /// load themselves, and its test_snapshot_fields.gd is MatchState's and waits for it.
+    /// load themselves, and its test_snapshot_fields.gd is SnapshotFieldsTests.
     /// </summary>
     public class SinkDataTests
     {

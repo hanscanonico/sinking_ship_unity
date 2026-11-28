@@ -1,3 +1,5 @@
+using System.IO;
+
 namespace SinkingShip.Core.Data
 {
     /// <summary>
@@ -109,6 +111,96 @@ namespace SinkingShip.Core.Data
             made.CrateAgroundSlack = reader.ReadDouble("crate_aground_slack");
             made.StruckKnockback = reader.ReadDouble("struck_knockback");
             made.StruckStagger = reader.ReadDouble("struck_stagger");
+            reader.End();
+            return made;
+        }
+
+        public static BonusKind ReadBonusKind(JsonValue value, string where)
+        {
+            DataReader reader = new DataReader(value, "BonusKind", where);
+            BonusKind made = new BonusKind();
+            made.Title = reader.ReadString("title");
+            made.Radius = reader.ReadDouble("radius");
+            made.Height = reader.ReadDouble("height");
+            made.Mark = reader.ReadColor("mark");
+            made.Icon = reader.ReadString("icon");
+            made.SpareMeter = reader.ReadBool("spare_meter");
+            made.JumpHeight = reader.ReadDouble("jump_height");
+            made.GripAngleDeg = reader.ReadDouble("grip_angle_deg");
+            made.StandLimitDeg = reader.ReadDouble("stand_limit_deg");
+            made.KnockbackShare = reader.ReadDouble("knockback_share");
+            made.ClimbReach = reader.ReadDouble("climb_reach");
+            made.LadderSpeedMult = reader.ReadDouble("ladder_speed_mult");
+            made.StackShare = reader.ReadDouble("stack_share");
+            reader.End();
+            return made;
+        }
+
+        /// <summary>
+        /// The bonus rules, each kind written inline or as a file of its own, read from the
+        /// files when it is one. A kind two rules name by its file is one kind to each of
+        /// them, not the same one: the Godot game keeps each file's resource once.
+        /// </summary>
+        public static BonusRules ReadBonusRules(JsonValue value, string where, DataFiles? files = null)
+        {
+            DataReader reader = new DataReader(value, "BonusRules", where);
+            BonusRules made = new BonusRules();
+            made.Kinds = reader.ReadObjects("kinds", (item, at) => DataFiles.Read(item, at, files, ReadBonusKind));
+            made.Odds = reader.ReadDoubleArray("odds");
+            made.First = reader.ReadDouble("first");
+            made.Interval = reader.ReadDouble("interval");
+            made.Jitter = reader.ReadDouble("jitter");
+            made.MostAboard = reader.ReadInt("most_aboard");
+            reader.End();
+            return made;
+        }
+
+        /// <summary>
+        /// The match rules, what they play — the brawl rules, the ship, her sinking, the bonus
+        /// rules — written inline or as files of their own under the Data folder at dataRoot,
+        /// which the rules keep (MatchRules.DataRoot). A ship read from a file goes by that
+        /// file's name (Fleet.NameOf), her props' kinds the Data folder's.
+        /// </summary>
+        public static MatchRules ReadMatchRules(JsonValue value, string where, string dataRoot)
+        {
+            DataFiles files = new DataFiles(dataRoot);
+            DataReader reader = new DataReader(value, "MatchRules", where);
+            MatchRules made = new MatchRules();
+            made.DataRoot = dataRoot;
+            made.Seats = reader.ReadInt("seats");
+            made.Humans = reader.ReadInt("humans");
+            made.BotTier = reader.ReadString("bot_tier");
+            made.Countdown = reader.ReadDouble("countdown");
+            JsonValue? rules = reader.ReadObject("rules");
+            made.Rules = rules == null ? null : DataFiles.Read(rules, reader.At("rules"), files, ReadBrawlRules);
+            JsonValue? ship = reader.ReadObject("ship");
+            if (ship != null)
+            {
+                PropKinds kinds = new PropKinds(dataRoot);
+                made.Ship = DataFiles.Read(
+                    ship, reader.At("ship"), files, (item, at) => ShipLoaders.ReadShipLayout(item, at, kinds));
+                string? file = DataFiles.ExternalPath(ship);
+                if (file != null)
+                {
+                    made.Ship.ResourceName = Path.GetFileNameWithoutExtension(file);
+                }
+            }
+
+            JsonValue? sinking = reader.ReadObject("sinking");
+            made.Sinking = sinking == null
+                ? null
+                : DataFiles.Read(
+                    sinking,
+                    reader.At("sinking"),
+                    files,
+                    (item, at) => SinkingLoaders.ReadSinkScenario(item, at, files));
+            made.FastClock = reader.ReadDouble("fast_clock");
+            made.Goal = (MatchRules.MatchGoal)reader.ReadEnum("goal", MatchRules.GoalCount);
+            JsonValue? bonusRules = reader.ReadObject("bonus_rules");
+            made.BonusRules = bonusRules == null
+                ? null
+                : DataFiles.Read(
+                    bonusRules, reader.At("bonus_rules"), files, (item, at) => ReadBonusRules(item, at, files));
             reader.End();
             return made;
         }

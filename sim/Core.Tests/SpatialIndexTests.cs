@@ -9,9 +9,6 @@ namespace SinkingShip.Core.Tests
     /// a uniform grid in ship space behind Surfaces, the bodies' contacts and the shoves'
     /// candidates, whose answers are a scan's in a scan's order — it changes how fast the sim
     /// answers, never what (D4).
-    /// The eyes a line of sight is asked between stand BrawlRules.head_height over the feet
-    /// in the Godot suite; that method comes with the match, so here it is worked out as it
-    /// works it out for a standing body: halfway from swim_depth to body_height.
     /// Left out until MatchSim is ported: the second half of
     /// test_iteration_order_is_deterministic (a crowd of eight pushed apart on the data's
     /// grid as on one cell) and of test_body_crossing_cells_is_found_from_both (two bodies
@@ -178,15 +175,6 @@ namespace SinkingShip.Core.Tests
             return "[" + string.Join(", ", told) + "]";
         }
 
-        /// <summary>
-        /// How far over its feet a standing body's eyes are reckoned (BrawlRules.head_height,
-        /// which comes with the match): halfway from swim_depth to the top of its head.
-        /// </summary>
-        private static double HeadHeight(BrawlRules rules)
-        {
-            return (rules.SwimDepth + rules.BodyHeight) * 0.5;
-        }
-
         /// <summary>Every query the index stands behind, asked of a ship's Surfaces at two points.</summary>
         private static string[] Answers(Surfaces surfaces, Vec3 from, Vec3 to, ShipPose pose)
         {
@@ -194,7 +182,7 @@ namespace SinkingShip.Core.Tests
             double step = rules.StepHeight;
             double radius = rules.BodyRadius;
             double tall = rules.BodyHeight;
-            Vec3 eye = (Vec3.Up * HeadHeight(rules)).Held();
+            Vec3 eye = (Vec3.Up * rules.HeadHeight()).Held();
             return new[]
             {
                 surfaces.Under(from, step).ToString(),
@@ -508,7 +496,7 @@ namespace SinkingShip.Core.Tests
             SimRng dice = new SimRng();
             dice.Seed = 1803;
             ShipPose pose = new ShipPose(0.0, 0.0, 0.0, Transform3D.Identity);
-            Vec3 eye = (Vec3.Up * HeadHeight(TestData.Rules())).Held();
+            Vec3 eye = (Vec3.Up * TestData.Rules().HeadHeight()).Held();
             Surfaces scan = new Surfaces(layout, Grid(double.PositiveInfinity));
             Surfaces banded = new Surfaces(layout, Grid(1.0, 3.0));
             Surfaces fallingBack = new Surfaces(layout, Grid(1.0, 3.0, 8.0));

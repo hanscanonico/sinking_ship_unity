@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using SinkingShip.Core.Data;
 
@@ -7,11 +8,6 @@ namespace SinkingShip.Core
     /// The brawl's tuning (§6), authored in seconds, metres and degrees; the numbers
     /// live in Data/rules/brawl.json. Durations are converted to ticks once per match
     /// by Ticks; nothing here is read as a clock.
-    ///
-    /// Its numbers only, as the Godot game's BrawlRules declares them: what it works out
-    /// of them (fastest_speed, pulls_at, idle_slide, wet_angle, head_height,
-    /// swim_depth_of, height_at, height_on, headroom, headroom_on, problems) comes with
-    /// the bodies that ask it.
     /// </summary>
     public sealed class BrawlRules
     {
@@ -417,6 +413,437 @@ namespace SinkingShip.Core
         {
             string file = Path.Combine(dataRoot, RulesPath);
             return RulesLoaders.ReadBrawlRules(Json.Parse(File.ReadAllText(file)), RulesPath);
+        }
+
+        /// <summary>A copy of the rules, for a match or a test to change without changing the loaded ones.</summary>
+        public BrawlRules Copy()
+        {
+            return (BrawlRules)MemberwiseClone();
+        }
+
+        /// <summary>
+        /// The fastest these rules move anything across her deck — a walk, a vault, a shove's
+        /// knockback, quick or charged, a crate's: what the online prediction takes another body
+        /// or a crate to come at, at most (ContactWatch, R7). No bonus gives a speed as fast
+        /// (BonusKind.Problems).
+        /// </summary>
+        public double FastestSpeed()
+        {
+            return SimMath.Max(
+                SimMath.Max(WalkSpeed, VaultSpeed),
+                SimMath.Max(ChargedKnockback, SimMath.Max(Knockback, CrateKnockback)));
+        }
+
+        /// <summary>
+        /// Whether a deck tilted so pulls a body standing idle on it harder than slide_friction
+        /// holds it back. A grip angle must be one where it does, or a body past it would hold
+        /// all the same — theirs (Problems), and any a bonus gives (BonusKind.Problems).
+        /// </summary>
+        public bool PullsAt(double slopeDeg)
+        {
+            return IdleSlide(slopeDeg) > 0.0;
+        }
+
+        /// <summary>
+        /// How fast a deck tilted so speeds up a body sliding idle on it, in m/s²: its pull less
+        /// slide_friction (Movement), none where slide_friction holds it.
+        /// </summary>
+        public double IdleSlide(double slopeDeg)
+        {
+            return SimMath.Max((Gravity * SimMath.Sin(SimMath.DegToRad(slopeDeg))) - SlideFriction, 0.0);
+        }
+
+        /// <summary>
+        /// The slope a body holding to an angle on a dry deck — a grip angle or a stand limit,
+        /// its seat's — holds to with water so deep over its floor (#620): its friction, the
+        /// angle's tangent, times wet_grip for its wet soles, less the share of its weight the
+        /// water carries, depth over body_height. Dry, the angle itself.
+        /// </summary>
+        public double WetAngle(double angleDeg, double depth)
+        {
+            if (depth <= 0.0)
+            {
+                return angleDeg;
+            }
+
+            double buoyed = SimMath.Clamp(depth / BodyHeight, 0.0, 1.0);
+            return SimMath.RadToDeg(SimMath.Atan(SimMath.Tan(SimMath.DegToRad(angleDeg)) * WetGrip * (1.0 - buoyed)));
+        }
+
+        /// <summary>
+        /// How far over its feet a swimmer's head is reckoned, for whether it is in trapped air
+        /// (Q22): halfway from the waterline it floats at, swim_depth, to the top of its head —
+        /// of a body so tall, so a crawler's as much lower as it is (SwimDepthOf).
+        /// </summary>
+        public double HeadHeight()
+        {
+            return HeadHeight(BodyHeight);
+        }
+
+        public double HeadHeight(double height)
+        {
+            return Shrunk((SwimDepth + BodyHeight) * 0.5, height);
+        }
+
+        /// <summary>
+        /// How far under the water a swimmer so tall floats: swim_depth standing, and a crawler
+        /// as low for its height — its head rides above the water in a space too low to stand in.
+        /// </summary>
+        public double SwimDepthOf()
+        {
+            return SwimDepthOf(BodyHeight);
+        }
+
+        public double SwimDepthOf(double height)
+        {
+            return Shrunk(SwimDepth, height);
+        }
+
+        /// <summary>A length of a standing body, on a body so tall: itself standing.</summary>
+        private double Shrunk(double length, double height)
+        {
+            if (height >= BodyHeight)
+            {
+                return length;
+            }
+
+            return length * height / BodyHeight;
+        }
+
+        /// <summary>
+        /// How tall a body with its feet at a point is: crawl_height in a crawl space, where the
+        /// headroom over its floor is less than body_height — crawling follows from where a body
+        /// is, never from a button (D3) — and body_height anywhere else.
+        /// </summary>
+        public double HeightAt(Surfaces surfaces, Vec3 feet)
+        {
+            return HeightOn(surfaces, feet, surfaces.Landing(feet));
+        }
+
+        /// <summary>
+        /// HeightAt for a body whose landing — surfaces.Landing(feet) — is ground, found
+        /// already: the same answer without asking for it twice.
+        /// </summary>
+        public double HeightOn(Surfaces surfaces, Vec3 feet, int ground)
+        {
+            if (HeadroomOn(surfaces, feet, ground) < BodyHeight)
+            {
+                return CrawlHeight;
+            }
+
+            return BodyHeight;
+        }
+
+        /// <summary>
+        /// The headroom over a body with its feet at a point, as the surfaces have her: from its
+        /// floor — the deck or stair under it; a blocker's top or a crate's lid stands on one
+        /// (Surfaces.Footing) and is no floor of its own, so a swimmer over a boiler is in its
+        /// room's water — up to the lowest underside more than step_height over its feet
+        /// (Surfaces.Ceiling). Infinite with nothing over it, or nothing under.
+        /// </summary>
+        public double Headroom(Surfaces surfaces, Vec3 feet)
+        {
+            return HeadroomOn(surfaces, feet, surfaces.Landing(feet));
+        }
+
+        /// <summary>Headroom for a body whose landing — surfaces.Landing(feet) — is ground, found already.</summary>
+        public double HeadroomOn(Surfaces surfaces, Vec3 feet, int ground)
+        {
+            if (ground != Surfaces.None)
+            {
+                ground = surfaces.Footing(ground);
+            }
+
+            if (ground == Surfaces.None)
+            {
+                return double.PositiveInfinity;
+            }
+
+            return surfaces.Ceiling(feet, StepHeight) - surfaces.HeightAt(ground, feet);
+        }
+
+        /// <summary>
+        /// Every reason these numbers cannot run a match; empty when they can. The Godot game
+        /// reads each field by its name; here each is written beside it.
+        /// </summary>
+        public List<string> Problems()
+        {
+            List<string> found = new List<string>();
+            foreach ((string field, double value) in new[]
+            {
+                ("walk_speed", WalkSpeed),
+                ("ground_accel", GroundAccel),
+                ("ground_friction", GroundFriction),
+                ("body_radius", BodyRadius),
+                ("body_give", BodyGive),
+                ("body_height", BodyHeight),
+                ("gravity", Gravity),
+                ("body_impact_speed", BodyImpactSpeed),
+                ("shove_windup", ShoveWindup),
+                ("shove_active", ShoveActive),
+                ("shove_reach", ShoveReach),
+                ("grab_reach", GrabReach),
+                ("knockback", Knockback),
+                ("stagger", Stagger),
+                ("stagger_guard", StaggerGuard),
+                ("stagger_friction", StaggerFriction),
+                ("slide_friction", SlideFriction),
+                ("vault_speed", VaultSpeed),
+                ("railing_height", RailingHeight),
+                ("step_height", StepHeight),
+                ("brace_drain", BraceDrain),
+                ("charge_threshold", ChargeThreshold),
+                ("charge_walk", ChargeWalk),
+                ("stamina_max", StaminaMax),
+                ("stamina_regen", StaminaRegen),
+                ("jump_height", JumpHeight),
+                ("crawl_height", CrawlHeight),
+                ("crawl_speed", CrawlSpeed),
+                ("swim_speed", SwimSpeed),
+                ("swim_depth", SwimDepth),
+                ("dunk_drag", DunkDrag),
+                ("dunk_depth", DunkDepth),
+                ("float_speed", FloatSpeed),
+                ("wade_depth", WadeDepth),
+                ("stand_depth", StandDepth),
+                ("wade_speed", WadeSpeed),
+                ("wade_speed_deep", WadeSpeedDeep),
+                ("current_reach", CurrentReach),
+                ("topple_hv", ToppleHv),
+                ("pour_topple", PourTopple),
+                ("blast_time", BlastTime),
+                ("blast_reach", BlastReach),
+                ("blast_speed", BlastSpeed),
+                ("blast_full_air", BlastFullAir),
+                ("breath_meter", BreathMeter),
+                ("breath_regen", BreathRegen),
+                ("cold_meter", ColdMeter),
+                ("cold_regen", ColdRegen),
+                ("pocket_cold_rate", PocketColdRate),
+                ("climb_reach", ClimbReach),
+                ("climb_time", ClimbTime),
+                ("ladder_speed", LadderSpeed),
+                ("body_mass", BodyMass),
+                ("crate_impact_speed", CrateImpactSpeed),
+                ("crate_knockback", CrateKnockback),
+                ("railing_hp", RailingHp),
+                ("railing_break_speed", RailingBreakSpeed),
+                ("crate_draft", CrateDraft),
+                ("crate_lift_depth", CrateLiftDepth),
+                ("crate_float_drag", CrateFloatDrag),
+                ("crate_float_pull", CrateFloatPull),
+                ("crate_adrift_depth", CrateAdriftDepth),
+                ("crate_aground_slack", CrateAgroundSlack),
+                ("struck_knockback", StruckKnockback),
+                ("struck_stagger", StruckStagger),
+            })
+            {
+                if (value <= 0.0)
+                {
+                    found.Add("brawl rules: " + field + " must be positive");
+                }
+            }
+
+            foreach ((string field, double value) in new[]
+            {
+                ("shove_recovery", ShoveRecovery),
+                ("recoil", Recoil),
+                ("vault_lift", VaultLift),
+                ("fall_stagger_per_m", FallStaggerPerM),
+                ("charge_cost", ChargeCost),
+                ("stamina_regen_delay", StaminaRegenDelay),
+                ("hitstop", Hitstop),
+                ("hitstop_braced", HitstopBraced),
+                ("jump_cost", JumpCost),
+                ("climb_penalty", ClimbPenalty),
+                ("credit_window", CreditWindow),
+                ("vault_damage", VaultDamage),
+                ("crate_damage", CrateDamage),
+                ("current_least_flow", CurrentLeastFlow),
+                ("current_least", CurrentLeast),
+            })
+            {
+                if (value < 0.0)
+                {
+                    found.Add("brawl rules: " + field + " must not be negative");
+                }
+            }
+
+            foreach ((string field, double value) in new[]
+            {
+                ("shove_cone_deg", ShoveConeDeg),
+                ("autoaim_cone_deg", AutoaimConeDeg),
+                ("grab_cone_deg", GrabConeDeg),
+                ("brace_arc_deg", BraceArcDeg),
+            })
+            {
+                if (value < 0.0 || value > 180.0)
+                {
+                    found.Add("brawl rules: " + field + " must be within 0…180");
+                }
+            }
+
+            if (RestaggerMult < 1.0)
+            {
+                found.Add("brawl rules: restagger_mult must be at least 1");
+            }
+
+            if (GripAngleDeg <= 0.0 || GripAngleDeg >= 90.0)
+            {
+                found.Add("brawl rules: grip_angle_deg must be within 0…90");
+            }
+            else if (!PullsAt(GripAngleDeg))
+            {
+                found.Add("brawl rules: slide_friction must be below the pull at the grip angle");
+            }
+
+            if (StandLimitDeg <= GripAngleDeg || BraceHoldsTo < StandLimitDeg)
+            {
+                found.Add("brawl rules: the grip angle, stand limit and brace's hold must rise");
+            }
+            else if (BraceHoldsTo >= 90.0)
+            {
+                found.Add("brawl rules: brace_holds_to must be under 90");
+            }
+
+            if (StepHeight >= BodyHeight)
+            {
+                found.Add("brawl rules: step_height must be below body_height");
+            }
+
+            if (CrawlHeight >= BodyHeight)
+            {
+                found.Add("brawl rules: crawl_height must be below body_height");
+            }
+
+            if (BraceReduction < 0.0 || BraceReduction > 1.0)
+            {
+                found.Add("brawl rules: brace_reduction must be within 0…1");
+            }
+
+            foreach ((string field, double value) in new[]
+            {
+                ("air_control", AirControl),
+                ("body_restitution", BodyRestitution),
+                ("crate_restitution", CrateRestitution),
+                ("crate_brace_reduction", CrateBraceReduction),
+                ("current_wade_share", CurrentWadeShare),
+                ("wet_grip", WetGrip),
+            })
+            {
+                if (value < 0.0 || value > 1.0)
+                {
+                    found.Add("brawl rules: " + field + " must be within 0…1");
+                }
+            }
+
+            // A railing must hold a jumper, so a perch keeps its defence: only the seat that took High
+            // jump, by its kind's jump (BonusKind), gives that up.
+            if (JumpHeight >= RailingHeight)
+            {
+                found.Add("brawl rules: jump_height must be below railing_height");
+            }
+
+            // Compared in ticks, as the sim counts them: a threshold that rounds onto the
+            // windup would make every held tap a charge.
+            int thresholdTicks = Ticks.FromSeconds(ChargeThreshold);
+            if (thresholdTicks <= Ticks.FromSeconds(ShoveWindup))
+            {
+                found.Add("brawl rules: charge_threshold must be more ticks than shove_windup");
+            }
+
+            if (Ticks.FromSeconds(ChargeFull) <= thresholdTicks)
+            {
+                found.Add("brawl rules: charge_full must be more ticks than charge_threshold");
+            }
+
+            if (ChargedKnockback < Knockback)
+            {
+                found.Add("brawl rules: charged_knockback must be at least knockback");
+            }
+
+            if (HitstopCharged < Hitstop)
+            {
+                found.Add("brawl rules: hitstop_charged must be at least hitstop");
+            }
+
+            if (ChargeWalk > WalkSpeed)
+            {
+                found.Add("brawl rules: charge_walk must not exceed walk_speed");
+            }
+
+            if (ChargeCost > StaminaMax)
+            {
+                found.Add("brawl rules: charge_cost must not exceed stamina_max");
+            }
+
+            if (JumpCost > StaminaMax)
+            {
+                found.Add("brawl rules: jump_cost must not exceed stamina_max");
+            }
+
+            // A swimmer's head rides above the sea, and wading is shallower than swimming.
+            if (SwimDepth >= BodyHeight)
+            {
+                found.Add("brawl rules: swim_depth must be below body_height");
+            }
+
+            if (WadeDepth >= SwimDepth)
+            {
+                found.Add("brawl rules: wade_depth must be below swim_depth");
+            }
+
+            if (StandDepth > WadeDepth)
+            {
+                found.Add("brawl rules: stand_depth must not exceed wade_depth");
+            }
+
+            if (PocketColdRate > 1.0)
+            {
+                found.Add("brawl rules: pocket_cold_rate must not exceed the open water's 1");
+            }
+
+            if (StaggerGuard <= Stagger)
+            {
+                found.Add("brawl rules: stagger_guard must be more than stagger");
+            }
+
+            if (WadeSpeed > WalkSpeed)
+            {
+                found.Add("brawl rules: wade_speed must not exceed walk_speed");
+            }
+
+            if (WadeSpeedDeep > WadeSpeed)
+            {
+                found.Add("brawl rules: wade_speed_deep must not exceed wade_speed");
+            }
+
+            if (CrawlSpeed > WalkSpeed)
+            {
+                found.Add("brawl rules: crawl_speed must not exceed walk_speed");
+            }
+
+            if (CrateFloatDrag > 1.0)
+            {
+                found.Add("brawl rules: crate_float_drag must not exceed 1");
+            }
+
+            if (CrateFloatPull > 1.0)
+            {
+                found.Add("brawl rules: crate_float_pull must not exceed 1");
+            }
+
+            if (CrateAdriftDepth <= CrateLiftDepth)
+            {
+                found.Add("brawl rules: crate_adrift_depth must be more than crate_lift_depth");
+            }
+
+            if (CrateAgroundSlack >= CrateLiftDepth)
+            {
+                found.Add("brawl rules: crate_aground_slack must be less than crate_lift_depth");
+            }
+
+            return found;
         }
     }
 }

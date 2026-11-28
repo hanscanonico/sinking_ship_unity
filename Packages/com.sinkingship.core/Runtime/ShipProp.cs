@@ -14,6 +14,7 @@ namespace SinkingShip.Core
         /// The kinds there are (PropKinds), which whoever loads or makes it gives it: what
         /// PropKind.named reads off the Godot game's files. Never in her data.
         /// </summary>
+        [Unsaved]
         public PropKinds? Kinds;
 
         /// <summary>Its kind (PropKind), by the name of its file under data/props/.</summary>
