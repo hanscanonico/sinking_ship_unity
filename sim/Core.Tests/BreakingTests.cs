@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using SinkingShip.Core.Ai;
 using SinkingShip.Core.Sinking;
 
 namespace SinkingShip.Core.Tests
@@ -21,8 +22,7 @@ namespace SinkingShip.Core.Tests
     /// carries them, which the railings it asks of do not depend on.
     /// Left out until their units are ported:
     /// test_body_belongs_to_the_piece_under_it and test_continuation_is_exact_across_a_break
-    /// (MatchSim, MatchJump) and test_bots_find_no_way_across_the_gap (BotInputSource,
-    /// BotFloors, WalkGraph).
+    /// (MatchSim, MatchJump).
     /// </summary>
     public class BreakingTests
     {
@@ -784,6 +784,37 @@ namespace SinkingShip.Core.Tests
         private static SinkSchedule WeakSchedule(ShipLayout layout)
         {
             return TestData.BreakingSchedule(layout);
+        }
+
+        [Test]
+        [Category("Bots")]
+        public void BotsFindNoWayAcrossTheGap()
+        {
+            // D10: once she has broken, the way a bot finds on a piece of her is that piece's walk
+            // graph alone (BotFloors.Footing): every doorway and stair it leads through stands on
+            // the piece's own stretch, none across the gap to another.
+            MatchConfig config = Sims.Breaking(2, null);
+            SinkSchedule schedule = config.Schedule();
+            SinkTimeline.Event parted = EventsOf(schedule.Timeline()!, SinkTimeline.EventKind.Parted)[0];
+            ShipPose pose = schedule.PoseAt(schedule.PhysicsTick(parted.Seconds) + Ticks.Rate);
+            BotFloors floors = BotInputSource.FloorsOf(config);
+            Assert.That(pose.Standing.Length, Is.EqualTo(2), "she is in two pieces");
+            foreach (int piece in pose.Standing)
+            {
+                Vec2 span = schedule.SpanOf(piece);
+                WalkGraph graph = floors.Graph(BotFloors.Footing(piece, (int)Faces.Up.Deck));
+                Assert.That(graph.ZoneCount(), Is.GreaterThan(0), "piece " + piece + " has floors to walk");
+                foreach (WalkGraph.Portal portal in graph.Portals())
+                {
+                    foreach (Vec3 at in new[] { portal.Entry, portal.Exit })
+                    {
+                        Assert.That(
+                            at.X >= span.X - 1e-3 && at.X <= span.Y + 1e-3,
+                            Is.True,
+                            "piece " + piece + "'s way at x " + at.X + " stays on it");
+                    }
+                }
+            }
         }
     }
 }

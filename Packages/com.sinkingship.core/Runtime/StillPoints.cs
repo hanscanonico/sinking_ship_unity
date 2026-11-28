@@ -320,7 +320,10 @@ namespace SinkingShip.Core
             for (int index = 0; index < _points.Length; index++)
             {
                 Vec3 at = _points[index];
-                int cell = _map == null ? CellMap.None : _map.CellAt(at);
+                // The cell the Godot game's 32-bit point lies in: a room's middle on its floor, at
+                // the very height her cell's floor is drawn at, stands a hair inside that cell
+                // there and in the one under it as a double (test_walk_graph's crawl space).
+                int cell = _map == null ? CellMap.None : _map.CellAt(at.Held());
                 _cells[index] = cell;
                 _ownFloors[index] = cell == CellMap.None ? at : new Vec3(at.X, _map!.FloorOf(cell), at.Z);
             }

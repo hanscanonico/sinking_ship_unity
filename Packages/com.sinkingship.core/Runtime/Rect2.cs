@@ -29,6 +29,9 @@ namespace SinkingShip.Core
         /// <summary>Its greatest corner: its position plus its size.</summary>
         public Vec2 End => Held(Position + Size);
 
+        /// <summary>Godot's get_area: its width by its depth, as one 32-bit float.</summary>
+        public double GetArea() => SimMath.RoundToSingle(Size.X * Size.Y);
+
         public static bool operator ==(Rect2 a, Rect2 b) => a.Equals(b);
 
         public static bool operator !=(Rect2 a, Rect2 b) => !a.Equals(b);

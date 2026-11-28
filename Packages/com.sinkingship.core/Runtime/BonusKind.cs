@@ -12,6 +12,14 @@ namespace SinkingShip.Core
     /// </summary>
     public sealed class BonusKind
     {
+        /// <summary>
+        /// The file it was read from, under the Data folder, or none for one written inline or
+        /// made in code: what tells a kind two readers each read from one file as the same kind
+        /// (BotProfile.WorthOf), as the Godot game's one resource a file is.
+        /// </summary>
+        [Unsaved]
+        public string ResourcePath = "";
+
         /// <summary>What the feed and the HUD call it.</summary>
         public string Title = "";
 

@@ -7,26 +7,63 @@ CONFIG ?= Release
 GODOT_REPO ?= ../sinking_ship
 HERE := $(shell cygpath -m "$(CURDIR)" 2>/dev/null || echo "$(CURDIR)")
 
-.PHONY: match test test-quick test-long test-slow format format-check check verify import export-data export-fixtures
+.PHONY: match test test-quick test-long test-bots test-matches test-brains test-stairs test-walks test-slow format format-check check verify import export-data export-fixtures goldens
 
-# One match, headless, as the Godot game's `make match` transcript: every seat stands idle until
-# the bots are ported. SEED=, SHIP=, SEATS=, SCENARIO=, HIT=, FAST=1, GOAL=, BONUSES=0, SECONDS=, STOP=.
+# One match, headless, as the Godot game's `make match` transcript, every seat a bot of the
+# match's tier. SEED=, SHIP=, SEATS=, SCENARIO=, HIT=, FAST=1, GOAL=, BONUSES=0, SECONDS=, STOP=, TRACE=.
 match:
-	@"$(DOTNET)" run --project sim/Match -c $(CONFIG) -v q -- --data=Data --fixtures=sim/Core.Tests/Fixtures 		$(if $(SEED),--seed=$(SEED)) $(if $(SHIP),--ship=$(SHIP)) $(if $(SEATS),--seats=$(SEATS)) 		$(if $(SCENARIO),--scenario=$(SCENARIO)) $(if $(HIT),--hit=$(HIT)) $(if $(FAST),--fast) 		$(if $(GOAL),--goal=$(GOAL)) $(if $(BONUSES),--bonuses=$(BONUSES)) 		$(if $(SECONDS),--seconds=$(SECONDS)) $(if $(STOP),--stop=$(STOP))
+	@"$(DOTNET)" run --project sim/Match -c $(CONFIG) -v q -- --data=Data --fixtures=sim/Core.Tests/Fixtures 		$(if $(SEED),--seed=$(SEED)) $(if $(SHIP),--ship=$(SHIP)) $(if $(SEATS),--seats=$(SEATS)) 		$(if $(SCENARIO),--scenario=$(SCENARIO)) $(if $(HIT),--hit=$(HIT)) $(if $(FAST),--fast) 		$(if $(GOAL),--goal=$(GOAL)) $(if $(BONUSES),--bonuses=$(BONUSES)) 		$(if $(SECONDS),--seconds=$(SECONDS)) $(if $(STOP),--stop=$(STOP)) $(if $(TRACE),--trace=$(TRACE))
+
+# TIMES=1 prints every test with the time it took, as CI does: what to split a job by.
+LOGGER := $(if $(TIMES),--logger "console;verbosity=normal")
 
 test:
-	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) $(if $(FILTER),--filter "$(FILTER)")
+	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) $(if $(FILTER),--filter "$(FILTER)") $(LOGGER)
 
-# The suite in the three parts CI runs side by side: the tests of no category, those that play
-# a match or walk a whole ship (Long), and the Titanic's bakes (Slow, whatever else a test is).
+# The suite in the eight parts CI runs side by side, a test in the first of these its
+# categories name: the Titanic's bakes (Slow), the bots walked up her ladders and along her
+# shell (Walks), down her stairs and through her doorways (Stairs), their brains and
+# bonuses (Brains), whole matches played (Matches), a whole ship walked or linted (Long),
+# the bots' own (Bots), and the tests of no category (test-quick).
+T := "$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) $(LOGGER) --filter
+NOT_SLOW := TestCategory!=Slow
+NOT_WALKS := $(NOT_SLOW)&TestCategory!=Walks
+NOT_STAIRS := $(NOT_WALKS)&TestCategory!=Stairs
+NOT_BRAINS := $(NOT_STAIRS)&TestCategory!=Brains
+NOT_MATCHES := $(NOT_BRAINS)&TestCategory!=Matches
+NOT_LONG := $(NOT_MATCHES)&TestCategory!=Long
+
 test-quick:
-	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory!=Slow&TestCategory!=Long"
+	$(T) "$(NOT_LONG)&TestCategory!=Bots"
+
+test-bots:
+	$(T) "TestCategory=Bots&$(NOT_LONG)"
 
 test-long:
-	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory=Long&TestCategory!=Slow"
+	$(T) "TestCategory=Long&$(NOT_MATCHES)"
+
+test-matches:
+	$(T) "TestCategory=Matches&$(NOT_BRAINS)"
+
+test-brains:
+	$(T) "TestCategory=Brains&$(NOT_STAIRS)"
+
+test-stairs:
+	$(T) "TestCategory=Stairs&$(NOT_WALKS)"
+
+test-walks:
+	$(T) "TestCategory=Walks&$(NOT_SLOW)"
 
 test-slow:
-	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory=Slow"
+	$(T) "TestCategory=Slow"
+
+# The goldens (R6), sim/Core.Tests/Golden/NAME.<os>-<arch>.txt: a golden test prints the text
+# it worked out whenever its platform has none or it is not the golden's (Goldens.Check), and
+# tools/goldens.py writes it. RUN=<verify run id> takes CI's from that run's logs; without it
+# the golden tests run here and this machine's are written. PYTHON= names the Python 3.
+PYTHON ?= python3
+goldens:
+	$(if $(RUN),$(PYTHON) tools/goldens.py --run $(RUN),"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) --filter "TestCategory=Golden" --logger "console;verbosity=normal" | $(PYTHON) tools/goldens.py --log -)
 
 format:
 	"$(DOTNET)" format $(SLN)

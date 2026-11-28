@@ -8,10 +8,9 @@ namespace SinkingShip.Core.Tests
     /// Ported from the Godot tests/unit/core/test_match_jump.gd: a match jumped to a moment
     /// of its sinking (MatchJump): a snapshot at that tick, live, every seat on footing the
     /// sea has not reached — and a match like any other from there, continued exactly from
-    /// its own snapshot (D5). The Godot test plays the jumped match with bots; until they are
-    /// ported (#12) its seats are scripted (ScriptedSeat).
+    /// its own snapshot (D5). The jumped match is played by bots.
     /// </summary>
-    [Category("Long")]
+    [Category("Matches")]
     public class MatchJumpTests
     {
         /// <summary>A seed whose match sinks her slowly by the head (seed 9, gone in 43 minutes of physics).</summary>
@@ -52,7 +51,7 @@ namespace SinkingShip.Core.Tests
             MatchConfig config = MatchConfig.FromRules(TestData.MatchRules(), Seed);
             int tick = config.Schedule().PhysicsTick(Phys);
             MatchSim jumped = MatchSim.FromSnapshot(MatchJump.Snapshot(config, tick), config);
-            MatchRunner played = new MatchRunner(jumped, ScriptedSeat.Fill(config));
+            MatchRunner played = new MatchRunner(jumped, TestData.Bots(config));
             Dictionary<string, object> start = played.Sim.Snapshot();
             played.Run(Ticks.Rate * 3);
             Dictionary<string, object> midway = played.Sim.Snapshot();

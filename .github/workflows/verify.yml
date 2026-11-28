@@ -9,10 +9,13 @@ concurrency:
   group: verify-${{ github.ref }}
   cancel-in-progress: true
 
-# `make verify` in four jobs side by side, so the gate waits for the slowest of them, not
-# their sum: the gates that run no test, the tests of no category, those of category Long
-# (a match played, a whole ship walked) and those of category Slow (the Titanic's bakes).
-# Every one must pass.
+# `make verify` in nine jobs side by side, so the gate waits for the slowest of them, not
+# their sum: the gates that run no test, the tests of no category, and those of category
+# Bots (the bots' own), Long (a whole ship walked or linted), Matches (whole matches
+# played), Brains (the bots' brains and bonuses), Stairs (the bots down the Titanic's
+# stairs and through her doorways), Walks (up her ladders and along her shell) and Slow
+# (the Titanic's bakes). Every one must pass. TIMES=1 prints each test's time: what a job
+# that has grown is split by.
 jobs:
   gates:
     runs-on: ubuntu-latest
@@ -31,7 +34,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: make test-quick
+      - run: make test-quick TIMES=1
   long:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -40,7 +43,52 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: make test-long
+      - run: make test-long TIMES=1
+  bots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: make test-bots TIMES=1
+  matches:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: make test-matches TIMES=1
+  brains:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: make test-brains TIMES=1
+  stairs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: make test-stairs TIMES=1
+  walks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: make test-walks TIMES=1
   slow:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -49,4 +97,4 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: make test-slow
+      - run: make test-slow TIMES=1

@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
+using SinkingShip.Core.Ai;
+using SinkingShip.Core.Sinking;
 
 namespace SinkingShip.Core.Tests
 {
@@ -10,11 +12,7 @@ namespace SinkingShip.Core.Tests
     /// over every layout under Data/ships/: it holds the shape of a ship, not any one ship's
     /// numbers. The Godot lint also runs over every ship's baked authoring scene
     /// (ShipSceneBake, the Godot editor's): there is none here, so a layout is her data's.
-    /// Left out until their units are ported: test_every_elevated_platform_has_a_ramp,
-    /// test_poop_deck_has_two_routes, test_no_single_route_perch, test_no_sealed_room and
-    /// test_every_lower_deck_has_two_stairs_up (WalkGraph); test_every_flight_is_walked_end_to_end,
-    /// test_the_flight_rule_bites and
-    /// test_every_room_has_a_doorway_a_body_goes_out_and_in_through (WayThrough); and
+    /// Left out until its units are ported:
     /// test_lifebuoys_hang_on_sea_facing_spans_fewer_than_her_seats (ShipSpace, RailBuoys,
     /// ShipArt).
     /// </summary>
@@ -942,6 +940,502 @@ namespace SinkingShip.Core.Tests
                     Assert.That(contacts.Count == 0, Is.True, named + " is held back");
                 }
             }
+        }
+
+        /// <summary>
+        /// How many ramps join each open deck of a layout — the platforms of one
+        /// height that touch — by the deck's zone in a graph.
+        /// </summary>
+        private static int[] Routes(ShipLayout layout, Surfaces surfaces, WalkGraph graph)
+        {
+            int[] routes = new int[graph.ZoneCount()];
+            for (int ramp = 0; ramp < layout.Ramps.Count; ramp++)
+            {
+                foreach (int platform in surfaces.Joins(surfaces.RampSurface(ramp)))
+                {
+                    if (platform != Surfaces.None)
+                    {
+                        routes[graph.DeckOf(platform)] += 1;
+                    }
+                }
+            }
+
+            return routes;
+        }
+
+        private static WalkGraph Graph(ShipLayout layout, Surfaces surfaces)
+        {
+            return new WalkGraph(layout, surfaces, TestData.Rules());
+        }
+
+        /// <summary>
+        /// Every flight of a layout's a body cannot walk end to end (#360), described: one
+        /// stacked under another, or under a floor too low to crawl under, looked every
+        /// WayThrough.Stride along it; or one a solid stands in, more than a step over
+        /// its treads, whose face a body walks into (WayThrough.SolidIn, #541).
+        /// </summary>
+        private static List<string> FlightProblems(ShipLayout layout)
+        {
+            BrawlRules rules = TestData.Rules();
+            Surfaces surfaces = TestData.Surfaces(layout);
+            List<string> found = new List<string>();
+            for (int index = 0; index < layout.Ramps.Count; index++)
+            {
+                string fault = WayThrough.FlightFault(surfaces, rules, layout, index);
+                if (fault == "")
+                {
+                    Vec3 held = WayThrough.SolidIn(surfaces, rules, layout, index);
+                    if (held != Vec3.Inf)
+                    {
+                        fault = "a solid stands in its run at " + TestData.Text(held);
+                    }
+                }
+
+                if (fault != "")
+                {
+                    found.Add("ramp " + index + " at " + TestData.Text(layout.Ramps[index].Area.Position) + ": " + fault);
+                }
+            }
+
+            return found;
+        }
+
+        /// <summary>
+        /// Every room of a layout's with a doorway onto a floor and none a body goes out
+        /// through, or none it comes in through, described: a doorway whose mouth a flight's
+        /// side or high end fills, or that opens onto a solid's face, is no way. A doorway onto
+        /// a flight, and a flight's end in the room, are its ways both ways; a doorway onto no
+        /// floor is not counted.
+        /// </summary>
+        private static List<string> RoomWayProblems(ShipLayout layout)
+        {
+            Surfaces surfaces = TestData.Surfaces(layout);
+            BrawlRules rules = TestData.Rules();
+            List<string> found = new List<string>();
+            foreach (ShipRoom room in layout.Rooms)
+            {
+                bool ontoFloor = false;
+                bool goesOut = false;
+                bool comesIn = false;
+                foreach (ShipRamp ramp in layout.Ramps)
+                {
+                    for (int end = 0; end < 2; end++)
+                    {
+                        if (room.Holds(ramp.EndPoint(end), rules.StepHeight))
+                        {
+                            goesOut = true;
+                            comesIn = true;
+                        }
+                    }
+                }
+
+                foreach (ShipRoom.Door door in room.Doors(surfaces, rules.CrawlHeight, rules.StepHeight))
+                {
+                    Vec2 lead = door.Middle() + (door.Outward * rules.BodyRadius * 2.0);
+                    int onto = surfaces.Under(new Vec3(lead.X, room.FloorHeight, lead.Y), rules.StepHeight);
+                    if (door.Width() < rules.BodyRadius * 2.0 || onto == Surfaces.None)
+                    {
+                        continue;
+                    }
+
+                    if (surfaces.IsRamp(onto))
+                    {
+                        goesOut = true;
+                        comesIn = true;
+                        continue;
+                    }
+
+                    ontoFloor = true;
+                    if (!double.IsNaN(WayThrough.Doorway(surfaces, rules, door, room.FloorHeight, door.Outward)))
+                    {
+                        goesOut = true;
+                    }
+
+                    if (!double.IsNaN(WayThrough.Doorway(surfaces, rules, door, room.FloorHeight, -door.Outward)))
+                    {
+                        comesIn = true;
+                    }
+                }
+
+                List<string> missing = new List<string>();
+                if (!goesOut)
+                {
+                    missing.Add("out");
+                }
+
+                if (!comesIn)
+                {
+                    missing.Add("in");
+                }
+
+                if (ontoFloor && missing.Count != 0)
+                {
+                    found.Add(
+                        room.Name + " at " + TestData.Text(room.Area.Position) + ": no doorway a body goes "
+                        + string.Join(" or ", missing) + " through");
+                }
+            }
+
+            return found;
+        }
+
+        /// <summary>The first platform standing at the main deck's height — the origin's (D6).</summary>
+        private static int MainDeck(ShipLayout layout)
+        {
+            for (int index = 0; index < layout.Platforms.Count; index++)
+            {
+                if (SimMath.IsZeroApprox(layout.Platforms[index].Height))
+                {
+                    return index;
+                }
+            }
+
+            return Surfaces.None;
+        }
+
+        [Test]
+        public void EveryElevatedPlatformHasARamp()
+        {
+            // A deck may be several platforms that touch (the main deck round its stair
+            // openings): the deck needs a ramp, not each of its rectangles.
+            foreach (KeyValuePair<string, ShipLayout> entry in Layouts())
+            {
+                ShipLayout layout = entry.Value;
+                Surfaces surfaces = TestData.Surfaces(layout);
+                WalkGraph graph = Graph(layout, surfaces);
+                int[] routes = Routes(layout, surfaces, graph);
+                double lowest = double.PositiveInfinity;
+                foreach (ShipPlatform platform in layout.Platforms)
+                {
+                    lowest = Math.Min(lowest, platform.Height);
+                }
+
+                for (int index = 0; index < layout.Platforms.Count; index++)
+                {
+                    if (layout.Platforms[index].Height > lowest)
+                    {
+                        Assert.That(
+                            routes[graph.DeckOf(index)],
+                            Is.GreaterThan(0),
+                            entry.Key + ": platform " + index + " has no ramp");
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void PoopDeckHasTwoRoutes()
+        {
+            int poopDecks = 0;
+            foreach (KeyValuePair<string, ShipLayout> entry in Layouts())
+            {
+                ShipLayout layout = entry.Value;
+                Surfaces surfaces = TestData.Surfaces(layout);
+                WalkGraph graph = Graph(layout, surfaces);
+                int[] routes = Routes(layout, surfaces, graph);
+                for (int index = 0; index < layout.Platforms.Count; index++)
+                {
+                    if (layout.Platforms[index].Name == "poop deck")
+                    {
+                        poopDecks += 1;
+                        Assert.That(
+                            routes[graph.DeckOf(index)],
+                            Is.GreaterThanOrEqualTo(2),
+                            entry.Key + ": the poop deck needs two routes");
+                    }
+                }
+            }
+
+            Assert.That(poopDecks, Is.GreaterThan(0), "the steamer has a poop deck");
+        }
+
+        /// <summary>
+        /// The perches of a layout under a scenario's sinking with fewer than two
+        /// routes, by name. A perch is a platform that, at some second of the sinking, is the
+        /// highest one standing and dry.
+        /// </summary>
+        private static List<string> LonePerches(ShipLayout layout, SinkScenario scenario)
+        {
+            Surfaces surfaces = TestData.Surfaces(layout);
+            WalkGraph graph = Graph(layout, surfaces);
+            int[] routes = Routes(layout, surfaces, graph);
+            SinkSchedule schedule = new SinkSchedule(
+                scenario, layout.Freeboard, SeedStreams.Derive(1, "sink"), layout.Structure, null, null, TestData.Root);
+            List<string> lone = new List<string>();
+            for (int tick = 0; tick < schedule.EndTick(); tick += Ticks.Rate)
+            {
+                ShipPose pose = schedule.PoseAt(tick);
+                surfaces.Honour(pose);
+                int perch = surfaces.HighestPlatform(pose);
+                if (perch == Surfaces.None || surfaces.Flooded(perch, pose))
+                {
+                    continue;
+                }
+
+                string perchName = layout.Platforms[perch].Name;
+                if (routes[graph.DeckOf(perch)] < 2 && !lone.Contains(perchName))
+                {
+                    lone.Add(perchName);
+                }
+            }
+
+            return lone;
+        }
+
+        [Test]
+        public void NoSingleRoutePerch()
+        {
+            // Q6, from SH26: nothing times a perch's fall any more, so every perch the sinking
+            // leaves highest has two ways up — the steamer's bridge, its two stairs
+            // side by side down its forward face; from SH27, by the stern, her forecastle, its
+            // two stairs.
+            ShipLayout layout = TestData.Layout("steamer");
+            SinkScenario scenario = TestData.Scenario("steamer_open_sea").Copy();
+            scenario.ExplicitHit = TestData.Hit("fast");
+            Assert.That(LonePerches(layout, scenario), Is.Empty);
+            ShipLayout oneWay = TestData.Layout("steamer");
+            List<ShipRamp> ramps = new List<ShipRamp>();
+            foreach (ShipRamp ramp in layout.Ramps)
+            {
+                if (!(SimMath.IsEqualApprox(ramp.StartHeight, 4.7) && ramp.Area.Position.Y > 0.0))
+                {
+                    ramps.Add(ramp);
+                }
+            }
+
+            Assert.That(ramps.Count, Is.EqualTo(layout.Ramps.Count - 1), "the bridge has its starboard stair");
+            oneWay.Ramps = ramps;
+            Assert.That(
+                LonePerches(oneWay, scenario), Is.EqualTo(new List<string> { "bridge" }), "without it, the rule bites");
+        }
+
+        [Test]
+        public void NoSealedRoom()
+        {
+            // Every room, and every platform, can be walked to from the main deck: through
+            // doorways and up and down ramps, on a level ship.
+            BrawlRules rules = TestData.Rules();
+            foreach (KeyValuePair<string, ShipLayout> entry in Layouts())
+            {
+                string path = entry.Key;
+                ShipLayout layout = entry.Value;
+                Surfaces surfaces = TestData.Surfaces(layout);
+                WalkGraph graph = Graph(layout, surfaces);
+
+                // Level, every cell of hers dry: a deck under her waterline is dry inside her
+                // (the trawler's lower deck, rev 4).
+                ShipPose level = layout.Structure != null
+                    ? HeldPose.Flooded(layout, -layout.Freeboard, new Dictionary<string, double[]>())
+                    : new SinkSchedule(
+                        TestData.Calm(), layout.Freeboard, SeedStreams.Derive(1, "sink"), null, null, null, TestData.Root)
+                        .PoseAt(0);
+                int mainDeck = MainDeck(layout);
+                Assert.That(mainDeck, Is.Not.EqualTo(Surfaces.None), path + ": a main deck");
+                if (mainDeck == Surfaces.None)
+                {
+                    continue;
+                }
+
+                Vec2 middle = layout.Platforms[mainDeck].Area.GetCenter();
+                Vec3 start = new Vec3(middle.X, 0.0, middle.Y);
+                int startSurface = surfaces.Under(start, rules.StepHeight);
+                int startZone = graph.ZoneAt(start, startSurface);
+                bool[] reached = new bool[graph.ZoneCount()];
+                for (int zone = 0; zone < graph.ZoneCount(); zone++)
+                {
+                    List<WalkGraph.Portal> route = graph.Route(start, startSurface, zone, level);
+                    reached[zone] = zone == startZone || route.Count != 0;
+                }
+
+                for (int room = 0; room < layout.Rooms.Count; room++)
+                {
+                    Assert.That(reached[room], Is.True, path + ": " + layout.Rooms[room].Name + " is sealed");
+                }
+
+                for (int index = 0; index < layout.Platforms.Count; index++)
+                {
+                    ShipPlatform platform = layout.Platforms[index];
+                    bool walkable = reached[graph.DeckOf(index)];
+                    for (int room = 0; room < layout.Rooms.Count; room++)
+                    {
+                        ShipRoom onIt = layout.Rooms[room];
+                        if (SimMath.IsEqualApprox(onIt.FloorHeight, platform.Height))
+                        {
+                            walkable = walkable || (reached[room] && onIt.Area.Intersects(platform.Area));
+                        }
+                    }
+
+                    Assert.That(walkable, Is.True, path + ": platform " + index + " cannot be walked to");
+                }
+            }
+        }
+
+        [Test]
+        public void EveryFlightIsWalkedEndToEnd()
+        {
+            foreach (KeyValuePair<string, ShipLayout> entry in Layouts())
+            {
+                Assert.That(FlightProblems(entry.Value), Is.Empty, entry.Key);
+            }
+        }
+
+        [Test]
+        public void TheFlightRuleBites()
+        {
+            // The flat deck with a flight up a metre over x 0…4 — test data — under a roof, or with
+            // another flight stacked over it on up from its head to two metres.
+            Func<double, bool, ShipLayout> built = (roofHeight, stacked) =>
+            {
+                ShipLayout layout = TestData.Layout("flat_deck");
+                layout.Platforms = new List<ShipPlatform>(layout.Platforms);
+                ShipPlatform roof = new ShipPlatform();
+                roof.Area = new Rect2(0.0, -4.0, 4.0, 8.0);
+                roof.Height = roofHeight;
+                layout.Platforms.Add(roof);
+                List<ShipRamp> ramps = new List<ShipRamp>();
+                List<Vec2> flights = new List<Vec2> { new Vec2(0.0, 1.0) };
+                if (stacked)
+                {
+                    flights.Add(new Vec2(2.0, 1.0));
+                }
+
+                foreach (Vec2 heights in flights)
+                {
+                    ShipRamp ramp = new ShipRamp();
+                    ramp.Area = new Rect2(0.0, -1.0, 4.0, 2.0);
+                    ramp.Axis = ShipRamp.RampAxis.X;
+                    ramp.StartHeight = heights.X;
+                    ramp.EndHeight = heights.Y;
+                    ramps.Add(ramp);
+                }
+
+                layout.Ramps = ramps;
+                return layout;
+            };
+            Assert.That(FlightProblems(built(3.0, false)), Is.Empty, "a roof high over it");
+            List<string> low = FlightProblems(built(1.6, false));
+            Assert.That(low.Count, Is.EqualTo(1), "0.6 m over its head is too low for anybody");
+            if (low.Count != 0)
+            {
+                Assert.That(low[0], Does.Contain("too low to crawl"));
+            }
+
+            List<string> stackedFound = FlightProblems(built(3.0, true));
+            Assert.That(
+                stackedFound, Is.EqualTo(new List<string> { "ramp 0 at (0.0, -1.0): stacked under another flight" }));
+
+            // And a block across its run over x 1.5…2.5, from the deck up to a metre: more than a step
+            // over the treads there, so a body walks into its face (#541).
+            ShipLayout blocked = built(3.0, false);
+            ShipBlocker block = new ShipBlocker();
+            block.Area = new Rect2(1.5, -1.2, 1.0, 2.4);
+            block.Top = 1.0;
+            blocked.Blockers = new List<ShipBlocker> { block };
+            List<string> solid = FlightProblems(blocked);
+            Assert.That(solid.Count, Is.EqualTo(1), "a solid standing in its run");
+            if (solid.Count != 0)
+            {
+                Assert.That(solid[0], Does.Contain("a solid stands in its run"));
+            }
+        }
+
+        [Test]
+        public void EveryRoomHasADoorwayABodyGoesOutAndInThrough()
+        {
+            // The rule bites: the flat deck with a cabin walled round over x -3…0, z -3…0, its one
+            // door to starboard, and a flight down along her outside it, test data: beside the door,
+            // its side fills the door's mouth; a metre further out, a body walks out and back in.
+            Func<double, ShipLayout> cabin = flightAt =>
+            {
+                ShipLayout layout = TestData.Layout("flat_deck");
+                List<ShipBlocker> blockers = new List<ShipBlocker>();
+                Rect2[] boxes =
+                {
+                    new Rect2(-3.1, -3.1, 3.2, Wall),
+                    new Rect2(-3.1, -3.1, Wall, 3.2),
+                    new Rect2(-0.1, -3.1, Wall, 3.2),
+                    new Rect2(-3.1, -0.1, 1.05, Wall),
+                    new Rect2(-0.95, -0.1, 1.05, Wall),
+                };
+                foreach (Rect2 box in boxes)
+                {
+                    ShipBlocker wall = new ShipBlocker();
+                    wall.Area = box;
+                    wall.Top = 2.5;
+                    blockers.Add(wall);
+                }
+
+                layout.Blockers = blockers;
+                ShipRoom room = new ShipRoom();
+                room.Name = "cabin";
+                room.Area = new Rect2(-3.0, -3.0, 3.0, 3.0);
+                layout.Rooms = new List<ShipRoom> { room };
+                ShipRamp ramp = new ShipRamp();
+                ramp.Area = new Rect2(-3.0, flightAt, 4.0, 1.2);
+                ramp.Axis = ShipRamp.RampAxis.X;
+                ramp.StartHeight = 1.6;
+                ramp.EndHeight = 0.0;
+                layout.Ramps = new List<ShipRamp> { ramp };
+                return layout;
+            };
+            Assert.That(
+                RoomWayProblems(cabin(0.1)),
+                Is.EqualTo(new List<string> { "cabin at (-3.0, -3.0): no doorway a body goes out or in through" }),
+                "the flight's side in the door's mouth");
+            Assert.That(RoomWayProblems(cabin(1.1)), Is.Empty, "clear of it");
+            foreach (KeyValuePair<string, ShipLayout> entry in Layouts())
+            {
+                Assert.That(RoomWayProblems(entry.Value), Is.Empty, entry.Key);
+            }
+        }
+
+        [Test]
+        public void EveryLowerDeckHasTwoStairsUp()
+        {
+            int lowerDecks = 0;
+            foreach (KeyValuePair<string, ShipLayout> entry in Layouts())
+            {
+                ShipLayout layout = entry.Value;
+                Surfaces surfaces = TestData.Surfaces(layout);
+                WalkGraph graph = Graph(layout, surfaces);
+
+                // Per deck below the main deck, the ramps that climb out of it.
+                SortedDictionary<int, int> stairs = new SortedDictionary<int, int>();
+                for (int index = 0; index < layout.Platforms.Count; index++)
+                {
+                    if (layout.Platforms[index].Height < 0.0)
+                    {
+                        stairs[graph.DeckOf(index)] = 0;
+                    }
+                }
+
+                for (int ramp = 0; ramp < layout.Ramps.Count; ramp++)
+                {
+                    int[] joined = surfaces.Joins(surfaces.RampSurface(ramp));
+                    if (Array.IndexOf(joined, Surfaces.None) >= 0)
+                    {
+                        continue;
+                    }
+
+                    int low = layout.Ramps[ramp].StartHeight < layout.Ramps[ramp].EndHeight ? 0 : 1;
+                    int deck = graph.DeckOf(joined[low]);
+                    if (stairs.ContainsKey(deck))
+                    {
+                        stairs[deck] += 1;
+                    }
+                }
+
+                foreach (KeyValuePair<int, int> deck in stairs)
+                {
+                    lowerDecks += 1;
+                    Assert.That(
+                        deck.Value,
+                        Is.GreaterThanOrEqualTo(2),
+                        entry.Key + ": the deck of zone " + deck.Key + " needs two stairs up");
+                }
+            }
+
+            Assert.That(lowerDecks, Is.GreaterThan(0), "the steamer has a lower deck");
         }
     }
 }

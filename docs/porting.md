@@ -66,6 +66,16 @@ follows. `CLAUDE.md` holds the architecture; this file holds the mechanics.
 - **A text the sim prints is formatted by the sim.** `SimText.Fixed` writes a number to so
   many decimals as Godot's `%.Nf` does (the half rounded to even on the exact value), the
   same text on every runtime and under every culture; `MatchTranscript` uses nothing else.
+- **The bots (`ai/`).** A profile's knob is read and set by its Godot name where the
+  Godot code does (`BotProfile.Get`, `Set`: a list pairing each name with its field, no
+  reflection); `BotProfile.ForTier` and `Tiers` take the data root, and `Tiers` sorts on a
+  total order. A bonus's worth is looked up by the file its kind was loaded from
+  (`BonusKind.ResourcePath`, which the loader sets as Godot's `load` sets a resource's
+  path; `BotProfile.WorthOf`). `BotTargeting` breaks a tie of two marks as near by their
+  seats. `BotBrain.intent` is `Does` (a field cannot take its enum's name) and `_steer` is
+  `SteerFor`. A snapshot's entry a bot has none of is `null` where Godot hands an empty
+  dictionary. Nothing of the extension's twin paths is ported (those of `WalkGraph`, `WalkSearch`, `BotReckoning`, `BotRefuge`,
+  `BotFloorWay` and `WalkPieces`, and what only feeds them).
 - **A snapshot is a `Dictionary<string, object>`** with the keys of its record's `Fields`
   in their order: a whole number an `int` (the match's seed and its rng's state a
   `long`), an enum its `int`, a point or a speed a `Vec3`, amounts a `double[]`, ints a
@@ -120,7 +130,17 @@ next pass still finds the two meeting; and a body in the air — the feet stoppe
 deck (`Movement.Ceilings`), and its speed and its point each tick it falls
 (`Movement.Forces`, `Movement.Move`): a jump stopped by the steamer's deck head falls to
 her deck in eight ticks to the last digit, and the float says whether it lands on the
-eighth or the ninth (`MatchSimGoldens`). A new one is added the same way — pinned by a golden or a ported
+eighth or the ninth (`MatchSimGoldens`); and where the bots' searches break a tie: a way's
+cost over the walk graph is a sum of 32-bit distances between 32-bit points
+(`WalkSearch.Apart`, a portal's ends and the point a zone is entered at held: with them in
+doubles 21 of 2,700 seeded routes took the other of two ways as long,
+`WalkGraphGoldenTests`), the way round over the floor is searched on a 32-bit grid with
+32-bit distances (`BotFloorWay.Find`: of two ways as long over its squares the other was
+taken, and a bot turned otherwise four seconds into a match, `BotFloorWayGoldenTests`),
+and a still point lies in the cell its 32-bit self lies in (`StillPoints.Locate`: a
+room's middle on its floor is at the very height of its cell's floor,
+`test_walk_graph`'s crawl space). The heights `StillPoints` then works with stay doubles:
+held, two zones as high changed places on three ships. A new one is added the same way — pinned by a golden or a ported
 test, never on a guess.
 
 Every Godot built-in the sim calls (`lerp`, `clamp`, `move_toward`, `snapped`, `wrapf`,
@@ -253,6 +273,22 @@ Each ported unit is checked three ways, strongest first:
      looks the same to the last number — tells all 61 events of its first 750 ticks as
      Godot does and ends them with every seat and prop within 6e-6. It was this golden
      that showed a fall's landing tick to hang on the float (`Movement.Ceilings`, above).
+   - **The walk graph is held on seeded walks.** `walk_graph.gd` prints, for each of the
+     nine ships of `data/ships`, her graph's zones, decks and portals and three hundred
+     walks from a point on one platform to the zone of another, her level and dry and
+     with her main deck a metre under: what is counted or chosen — each zone's room, each
+     platform's deck, each portal's zones and ramp, the zones of both points, whether a
+     way is found, which portals it goes through, the highest zone reached — is the
+     same, all 2,700 routes of it; a portal's ends, the point steered to and a way's
+     cost are held within 5e-6 of their size. It does not hold her graph once she has
+     broken or turned onto a side (`WalkPieces`, `Faces`' frames): those are held by the
+     ported tests alone.
+   - **Ways round over the floor are held square for square.** `floor_way.gd` asks
+     `BotFloorWay` for 250 seeded walks on each of three ships, to a point within five
+     metres: the way over its squares, over the finer ones and as far as it gets are
+     Godot's squares, every one, and the point a bot is walked to is within 5e-6 m. A
+     bot's walk on from there (`BotFooting`, `BotStair`, its reckoning) has no golden of
+     its own: it is held by the ported tests and by the transcripts below.
    - Turn the extension off in the script (`X.native_off = true`, and
      `NativeVersion.expected = "off"` for a class with no switch of its own, such as
      `SinkNative`; `ContactsNative.off = true` for the contacts of `Surfaces`,
@@ -263,19 +299,49 @@ Each ported unit is checked three ways, strongest first:
    sides, seed 1701 on the steamer gives the same 121 lines in the same order — the same
    hit and must-sink lines, the same seats out by the same cause in the same places, the
    same winner at the same tenth of a second — ten of them up to 0.3 s apart and one
-   seat out 5.6 s sooner here. Once the bots are ported the comparison is of bots-only
-   matches, and a match is then only of the same kind.
+   seat out 5.6 s sooner here. With the bots at every seat a match is of the same kind
+   and no more: `tools/godot_goldens/match_transcript.gd` plays the Godot game's match with
+   its extension off and, with `--trace=FILE`, writes every tick's digest and every
+   seat's frame as `make match TRACE=FILE` does here, so the first line two traces part
+   on is the first tick the matches do. Every seat's frame is Godot's for the first three
+   to six seconds (ticks 103 to 188 over thirteen matches), until one seat's look or walk
+   comes out a single step of its quantum off — a 32-bit angle against a 64-bit one at a
+   rounding's edge — and from there the brawl is another brawl. What holds, over
+   twenty-one seeds on the steamer (1701, 1 to 20), two on the trawler and two on the
+   Titanic, a fast match and a survival one:
+   - the hit and the must-sink line are the same in every match, and the sinking's own
+     lines the same in the same order to the tenth of a second on the steamer and on the
+     trawler's seed 1701; the trawler's seed 7 and the survival match tell the same
+     things up to 1.6 s apart and the Titanic's up to a minute apart over her fifteen
+     minutes (her bake as a match here bakes it, above);
+   - on the steamer the winner is found at 6:33 on average in Godot and 6:19 here
+     (medians 7:04 and 6:49, from 2:28 to 11:26 and from 2:17 to 11:30), the first seat is
+     out at 1:08 and 1:09, a match's middle exit falls at 2:46 in both, 146 of 147 exits
+     are by the cold in both, and a match sees 3.3 and 3.2 bonuses taken, 2.9 and 2.2
+     railings broken, 4.9 and 5.0 crates lost or afloat;
+   - a match that lasts till she goes ends at the same moment in both (seed 17 at 11:26
+     and 11:30, seed 18 at 7:03 and 7:04, seed 19 at 7:21 and 7:20), and a match the
+     brawl ends sooner in one ends sooner by minutes: the winner is the same seat in six
+     of the twenty-one.
+   What turned up on the way was not chance and is the use of the trace: a bot four
+   seconds into three matches turned by another square of its way round, which was the
+   floor way's search summing its costs in doubles (`BotFloorWay.Find`, above).
 
 ### The Godot tests still to port
 
-`MatchSim` is here, so nothing below waits for a class any more except where said. Ported
-with it: `test_determinism` (but its golden for a platform), `test_match_jump`,
+`MatchSim` and the bots are here, so nothing below waits for a class any more. Ported
+with `MatchSim`: `test_determinism`, `test_battle_royale_digests`, `test_match_jump`,
 `test_input_log`, the six `test_replay_*`, `test_match_stats`, `test_spectate`,
 `test_movement`, `test_stamina`, `test_brace`, `test_slope`, `test_match_end`,
 `test_shove`, `test_elimination`, `test_sure_footing`, `test_high_jump`,
-`test_strong_arms` and `test_steady`. Where a Godot test plays a bots-only match only to
-have a match with something in it, its seats here are `ScriptedSeat`s — seeded walks,
-looks, shoves, braces and jumps — until the bots are ported; put the bots back then.
+`test_strong_arms` and `test_steady`. Where a Godot test plays a bots-only match, so does
+its port (`TestData.Bots`, `BotsOnly`). Ported with the bots: every file of
+`tests/unit/ai` but the extension's, test for test (`test_walk_pieces` without its
+comparison with the extension), the helper `tests/unit/ship_walks.gd` (`ShipWalks`), and
+the bots' tests of files ported before them (`test_breaking`, `test_shape_stock`,
+`test_titanic_docking_bridge`, `test_titanic_ladders`, `test_match_config`, the walk
+graph's lints of `test_ship_layout_lint`). They are `[Category("Bots")]`, or the
+category of the CI job that has room for them (`CLAUDE.md`, Commands).
 
 - **Whole files, playing a `MatchSim`:** `test_awash_deck_edge`, `test_blockers`,
   `test_bonus_plan`, `test_bonus_sea`, `test_bonus_taking`, `test_breath`,
@@ -289,11 +355,15 @@ looks, shoves, braces and jumps — until the bots are ported; put the bots back
   `test_funnel_strike`, `test_titanic_flights`, `test_watertight_doors`.
 - **Tests left out of a file already ported**, each named in its class's comment as
   waiting for `MatchSim`: port them and strike the comment.
-- **Waiting for the bots (#12):** `test_battle_royale_digests` and
-  `test_determinism`'s `test_golden_for_this_platform` (a bots-only match's digest),
-  and everything under `tests/unit/ai`.
+- **A match's digests are goldens per platform.** `test_battle_royale_digests` and
+  `test_determinism`'s `test_golden_for_this_platform` hold a bots-only match's digests
+  to `sim/Core.Tests/Golden/NAME.<os>-<arch>.txt` (`Goldens.Check`), recorded by
+  `make goldens`: the maths library under `SimMath` is the platform's own, so a build
+  agrees with itself on one platform (D4) and the files differ between them. They are
+  the sim's digests, never Godot's.
 - **Never ported:** the extension's (`test_*_native`, `test_native_version`,
-  `test_sink_native*`) and the scenes' (`test_ship_scene_*`, `test_bench_config`).
+  `test_sink_native*`; of `tests/unit/ai`, `test_blocked_native`, `test_water_native`,
+  `test_bot_stepped_native`, `test_walk_search_native`, `test_floor_way_native`) and the scenes' (`test_ship_scene_*`, `test_bench_config`).
 
 ## Data
 

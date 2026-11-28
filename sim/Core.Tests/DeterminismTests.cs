@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using SinkingShip.Core.Ai;
 using SinkingShip.Core.Sinking;
 
 namespace SinkingShip.Core.Tests
@@ -9,46 +10,58 @@ namespace SinkingShip.Core.Tests
     /// Ported from the Godot tests/unit/core/test_determinism.gd: same seed + same input log
     /// ⇒ same digest (D4), and FromSnapshot(Snapshot()) continues exactly (D5).
     ///
-    /// The Godot suite's golden match is seed 1701 with eight seats, every one a bot. Until
-    /// the bots are ported (#12) its seats here are scripted (ScriptedSeat): seeded walks at
-    /// one another, shoves tapped and held, braces, jumps and grabs — what the checks need in
-    /// flight, a shove, a stagger and a fall, and the test says so if a seed does not bring
-    /// them. The digest is the sim's own, never Godot's.
-    /// Left out until the bots are (#12): test_golden_for_this_platform, the bots' match's
-    /// transcript recorded per platform.
+    /// The golden match is seed 1701 with eight seats, every one a bot — what
+    /// `make match SEED=1701` prints. Its transcript is recorded per platform (R6, Goldens):
+    ///   sim/Core.Tests/Golden/golden_1701_8.OS-ARCH.txt, written by tools/goldens.py.
+    /// The transcript and the digest are this build's own, never Godot's: a long match
+    /// drifts apart from Godot's (docs/porting.md).
     /// </summary>
-    [Category("Long")]
+    [Category("Matches")]
     public class DeterminismTests
     {
         private const long GoldenSeed = 1701;
         private const int GoldenSeats = 8;
 
+        /// <summary>`make match`'s STOP (MatchArgs): no match is capped, the tool stops one still on.</summary>
+        private const int MaxTicks = 900 * Ticks.Rate;
+
         /// <summary>
         /// The golden match's opening — past the hit, into the flooding — where the checks
-        /// that play it again stop: twice in process, its replay, its continuation.
+        /// that play it again stop: twice in process, its replay, its continuation. The golden
+        /// transcript alone takes it to its end.
         /// </summary>
         private const int CheckedTicks = 100 * Ticks.Rate;
         private const int ResumeEvery = 7;
 
         /// <summary>The golden match's opening, played once for every test that only reads it.</summary>
         private static readonly Lazy<(MatchRunner Runner, string Transcript)> Opened =
-            new Lazy<(MatchRunner Runner, string Transcript)>(Play);
+            new Lazy<(MatchRunner Runner, string Transcript)>(() => Play());
+
+        /// <summary>
+        /// The golden match played to its end, once for the suite: from SH26 it lasts minutes
+        /// (the sinking is the physics').
+        /// </summary>
+        private static readonly Lazy<(MatchRunner Runner, string Transcript)> Golden =
+            new Lazy<(MatchRunner Runner, string Transcript)>(() => Play(MaxTicks));
 
         private static MatchConfig DefaultConfig()
         {
             return MatchConfig.FromRules(TestData.MatchRules(), GoldenSeed, GoldenSeats);
         }
 
-        /// <summary>The golden match, its seats scripted, stopped at CheckedTicks, and its transcript.</summary>
-        private static (MatchRunner Runner, string Transcript) Play()
+        /// <summary>
+        /// The golden match, every seat a bot as `make match` seats them, stopped at so many
+        /// ticks, and its transcript.
+        /// </summary>
+        private static (MatchRunner Runner, string Transcript) Play(int maxTicks = CheckedTicks)
         {
             MatchConfig config = DefaultConfig();
-            MatchRunner runner = new MatchRunner(MatchSim.Create(config), ScriptedSeat.Fill(config));
+            MatchRunner runner = TestData.BotsOnly(config);
             MatchTranscript told = new MatchTranscript();
             told.Hit(runner.Sim.Schedule);
             told.Goal(runner.Sim.Config);
             told.Bonuses(runner.Sim.Config);
-            while (!runner.IsOver() && runner.Tick() < CheckedTicks)
+            while (!runner.IsOver() && runner.Tick() < maxTicks)
             {
                 told.Add(runner.Step());
             }
@@ -531,11 +544,22 @@ namespace SinkingShip.Core.Tests
             }
         }
 
+        [Test]
+        [Category("Golden")]
+        public void GoldenForThisPlatform()
+        {
+            string golden = "golden_" + GoldenSeed + "_" + GoldenSeats;
+            if (Goldens.Check(golden, Golden.Value.Transcript, "golden"))
+            {
+                Assert.That(Golden.Value.Runner.IsOver(), Is.True, "the golden match ends");
+            }
+        }
+
         /// <summary>
         /// A client resets one sim to snapshot after snapshot (MatchSim.Restore). Restored to
         /// a snapshot after running well past it — the bridge down, railings broken that the
         /// snapshot has whole — a sim goes on exactly as the match went on from there: the
-        /// steamer, eight scripted seats, the bridge going early and two railings broken by hand.
+        /// steamer, eight bots, the bridge going early and two railings broken by hand.
         /// </summary>
         [Test]
         public void RestoreOnAUsedSimContinuesExactly()
@@ -544,7 +568,7 @@ namespace SinkingShip.Core.Tests
             SinkEvent bridge = TestData.Collapse(0.0, "bridge", 1.0);
             TestData.WithEvents(sinking, new List<SinkEvent> { bridge });
             MatchConfig config = TestData.Config(8, sinking, GoldenSeed, TestData.Layout("steamer"));
-            MatchRunner runner = new MatchRunner(MatchSim.Create(config), ScriptedSeat.Fill(config));
+            MatchRunner runner = new MatchRunner(MatchSim.Create(config), BotInputSource.Fill(config, TestData.Bot()));
             Dictionary<int, Dictionary<string, object>> truth = new Dictionary<int, Dictionary<string, object>>
             {
                 { runner.Tick(), runner.Snapshot },

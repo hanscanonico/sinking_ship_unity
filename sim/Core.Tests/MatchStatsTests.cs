@@ -6,10 +6,9 @@ namespace SinkingShip.Core.Tests
     /// <summary>
     /// Ported from the Godot tests/unit/core/test_match_stats.gd: MatchStats reads the events
     /// and nothing else (D5): the results screen's numbers must be the same whether a sim is
-    /// still around or not. The Godot test's played match is the bots'; until they are ported
-    /// (#12) its seats are scripted (ScriptedSeat).
+    /// still around or not. The played match is the bots'.
     /// </summary>
-    [Category("Long")]
+    [Category("Matches")]
     public class MatchStatsTests
     {
         private const PlayerState.Cause Cold = PlayerState.Cause.Cold;
@@ -146,7 +145,7 @@ namespace SinkingShip.Core.Tests
             MatchConfig config = MatchConfig.FromRules(TestData.MatchRules(), 1701, 6);
             config.Scenario = config.Scenario.Copy();
             config.Scenario.ExplicitHit = TestData.Hit("fast");
-            MatchRunner runner = new MatchRunner(MatchSim.Create(config), ScriptedSeat.Fill(config));
+            MatchRunner runner = TestData.BotsOnly(config);
             MatchStats live = new MatchStats(6, runner.Sim.Config.CountdownTicks);
             List<SimEvent> events = new List<SimEvent>();
             while (!runner.IsOver())

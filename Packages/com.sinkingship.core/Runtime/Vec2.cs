@@ -100,6 +100,22 @@ namespace SinkingShip.Core
         /// <summary>Godot's orthogonal: (y, -x).</summary>
         public Vec2 Orthogonal() => new Vec2(Y, -X);
 
+        /// <summary>Godot's Vector2.cross: the z of the two as 3D vectors' cross product.</summary>
+        public double Cross(Vec2 other) => (X * other.Y) - (Y * other.X);
+
+        /// <summary>Godot's Vector2.floor.</summary>
+        public Vec2 Floor() => new Vec2(SimMath.Floor(X), SimMath.Floor(Y));
+
+        public double DistanceSquaredTo(Vec2 to) => ((X - to.X) * (X - to.X)) + ((Y - to.Y) * (Y - to.Y));
+
+        /// <summary>Godot's Vector2.rotated: turned by an angle, in radians.</summary>
+        public Vec2 Rotated(double by)
+        {
+            double sine = SimMath.Sin(by);
+            double cosine = SimMath.Cos(by);
+            return new Vec2((X * cosine) - (Y * sine), (X * sine) + (Y * cosine));
+        }
+
         /// <summary>Each component held between two vectors' own.</summary>
         public Vec2 Clamp(Vec2 min, Vec2 max) => new Vec2(SimMath.Clamp(X, min.X, max.X), SimMath.Clamp(Y, min.Y, max.Y));
 

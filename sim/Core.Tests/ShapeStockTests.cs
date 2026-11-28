@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
+using SinkingShip.Core.Ai;
 using SinkingShip.Core.Sinking;
 
 namespace SinkingShip.Core.Tests
@@ -15,8 +16,7 @@ namespace SinkingShip.Core.Tests
     /// schedule, its faces and its config's stock and never steps it; here they are built as
     /// MatchSim builds them: her schedule (TestData.BreakingSchedule), a stock, her decks'
     /// Surfaces out of it and her Faces over them.
-    /// Left out until its units are ported: test_bots_take_the_floors_a_warmer_built_ahead
-    /// (WalkGraph, BotInputSource).
+    /// test_bots_take_the_floors_a_warmer_built_ahead plays a match of her (Sims.Breaking).
     /// </summary>
     public class ShapeStockTests
     {
@@ -150,6 +150,25 @@ namespace SinkingShip.Core.Tests
                     Assert.That(placed.OfPiece(piece).Transform, Is.EqualTo(pose.OfPiece(piece).Transform));
                 }
             }
+        }
+
+        [Test]
+        [Category("Bots")]
+        public void BotsTakeTheFloorsAWarmerBuiltAhead()
+        {
+            MatchConfig config = Sims.Breaking(1, null);
+            MatchSim sim = MatchSim.Create(config);
+            Pieces pieces = new Pieces(
+                config.Ship, sim.Schedule, sim.Faces, config.Rules.BraceHoldsTo, true, TestData.Sea(), config.Shapes());
+            Faces built = pieces.Faces(1);
+            WalkGraph graph = new WalkGraph(
+                built.Layout((int)Faces.Up.Deck), built.Surfaces((int)Faces.Up.Deck), config.Rules);
+            string key = ShapeStock.Key("walk", 1, (int)Faces.Up.Deck, new double[0]);
+            config.Shapes().Offer(key, new object[] { built, graph });
+            BotFloors floors = BotInputSource.FloorsOf(config);
+            Assert.That(floors.Surfaces(1), Is.SameAs(built.Surfaces((int)Faces.Up.Deck)));
+            Assert.That(floors.Graph(Faces.UpCount), Is.SameAs(graph));
+            Assert.That(config.Shapes().Has(key), Is.False, "claimed by one reader");
         }
     }
 }
