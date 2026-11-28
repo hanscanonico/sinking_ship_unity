@@ -16,7 +16,7 @@ namespace SinkingShip.Core.Tests
     /// and where a Godot test asks whether a config's ship is a file's resource it is asked
     /// here whether it goes by that name and holds the same numbers (MatchConfig.Describe).
     ///
-    /// Left out: test_a_fast_match_is_deterministic waits for MatchRunner (RunMatch.bots_only);
+    /// Left out:
     /// test_the_data_walk_describes_as_it_did_before_640 holds the Godot walk to the text it
     /// wrote before it kept each script's field names, which is that walk's own history — the
     /// sim's walk has one way and its text is its own.
@@ -323,6 +323,22 @@ namespace SinkingShip.Core.Tests
             kind.SeaColdRate = rate;
             Assert.That(after, Is.Not.EqualTo(before), "another ring, another match");
             Assert.That(config.DataHash(), Is.EqualTo(before), "and its own again");
+        }
+
+        [Test]
+        [Category("Bots")]
+        public void AFastMatchIsDeterministic()
+        {
+            List<string> digests = new List<string>();
+            for (int run = 0; run < 2; run++)
+            {
+                MatchRunner runner = TestData.BotsOnly(HitFast(1701, true));
+                runner.Run(Ticks.FromSeconds(40.0));
+                digests.Add(runner.Digest.Hex());
+            }
+
+            Assert.That(digests[0], Is.Not.EqualTo(string.Empty));
+            Assert.That(digests[1], Is.EqualTo(digests[0]), "the same seed, inputs and pace, the same digest");
         }
     }
 }

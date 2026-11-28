@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using SinkingShip.Core.Ai;
 
 namespace SinkingShip.Core.Tests
 {
@@ -11,10 +12,7 @@ namespace SinkingShip.Core.Tests
     /// the poop — the plate's to starboard, its mirror to port (est.) —, no steeper than it
     /// walks, and a normal bot goes up by either, from aft of its foot as from forward; an
     /// easy bot too, most times, holding each ladder's middle (BotStair, #447).
-    /// Left out until their units are ported:
-    /// test_a_normal_bot_climbs_either_ladder_from_aft_or_from_forward and
-    /// test_an_easy_bot_climbs_a_ladder_from_most_starts (MatchSim, MatchRunner, WalkGraph,
-    /// BotInputSource) and
+    /// Left out until its units are ported:
     /// test_a_body_falling_past_the_bridge_edge_by_a_ladder_head_is_held_off_it (MatchSim).
     /// </summary>
     public class TitanicDockingBridgeTests
@@ -191,6 +189,130 @@ namespace SinkingShip.Core.Tests
                 Is.True,
                 "the port one its mirror across her");
             Assert.That(_layout.Problems(_layout.MinSeats), Is.Empty, "she lints clean");
+        }
+
+        /// <summary>
+        /// A normal bot on the poop climbs onto the docking bridge by either ladder, from aft of
+        /// its foot — behind the capstan the plate draws on each ladder's line, which the bot
+        /// turns round (BotFooting.ClearHeading, #445) — as from forward; the world held dry, and
+        /// a seat standing on the bridge to go for.
+        /// </summary>
+        [Test]
+        [Category("Bots")]
+        public void ANormalBotClimbsEitherLadderFromAftOrFromForward()
+        {
+            Surfaces surfaces = TestData.Surfaces(_layout);
+            BrawlRules rules = TestData.Rules();
+            WalkGraph graph = new WalkGraph(_layout, surfaces, rules);
+            int goal = graph.DeckOf(BridgePlatforms()[0]);
+            Vec2 middle = _layout.Platforms[BridgePlatforms()[0]].Area.GetCenter();
+            HashSet<double> climbed = new HashSet<double>();
+
+            // Aft of each ladder's foot on its line, and forward on the poop to either side.
+            Vec3[] starts =
+            {
+                new Vec3(-134.0, Poop, 4.125),
+                new Vec3(-134.0, Poop, -4.25),
+                new Vec3(-118.0, Poop, 3.0),
+                new Vec3(-118.0, Poop, -3.0),
+            };
+            foreach (Vec3 start in starts)
+            {
+                MatchSim sim = Sims.Sim(2, null, _layout);
+                Sims.Place(sim, 0, start);
+                Sims.Place(sim, 1, new Vec3(middle.X, Bridge, middle.Y));
+                HeldPose.Hold(sim, GraphWalks.Dry(_layout));
+                MatchRunner runner = new MatchRunner(
+                    sim, new List<InputSource> { new BotInputSource(0, TestData.Bot(), sim.Config), new InputSource() });
+                int ladder = -1;
+                bool up = false;
+                PlayerState bot = sim.State.Seats[0];
+                for (int tick = 0; tick < Ticks.FromSeconds(30.0); tick++)
+                {
+                    runner.Step();
+                    bot = sim.State.Seats[0];
+                    if (surfaces.IsRamp(bot.Surface))
+                    {
+                        ladder = bot.Surface - surfaces.PlatformCount();
+                    }
+                    else if (graph.ZoneAt(bot.Pos, bot.Surface) == goal)
+                    {
+                        up = true;
+                        break;
+                    }
+                }
+
+                Assert.That(up, Is.True, "from " + start + ": up on the bridge, not at " + bot.Pos);
+                Assert.That(bot.Pos.Y, Is.EqualTo(Bridge).Within(0.05), "from " + start + ": on its deck");
+                if (ladder >= 0)
+                {
+                    climbed.Add(System.Math.Sign(_layout.Ramps[ladder].Area.GetCenter().Y));
+                }
+            }
+
+            Assert.That(climbed.Count, Is.EqualTo(2), "up the ladder to starboard and the one to port");
+        }
+
+        /// <summary>
+        /// An easy bot on the poop goes up a ladder to the docking bridge from most places aft of
+        /// either ladder's foot and from forward: it holds the 1 m ladder's middle, rather than
+        /// stepping off its open side near its head, round and round (#447). The world held dry.
+        /// </summary>
+        [Test]
+        [Category("Bots")]
+        public void AnEasyBotClimbsALadderFromMostStarts()
+        {
+            Surfaces surfaces = TestData.Surfaces(_layout);
+            BrawlRules rules = TestData.Rules();
+            WalkGraph graph = new WalkGraph(_layout, surfaces, rules);
+            int goal = graph.DeckOf(BridgePlatforms()[0]);
+            Vec2 middle = _layout.Platforms[BridgePlatforms()[0]].Area.GetCenter();
+            List<Vec3> starts = new List<Vec3> { new Vec3(-118.0, Poop, 0.0) };
+            foreach (double x in new[] { -132.4, -134.0, -136.0 })
+            {
+                foreach (double z in new[] { 3.0, 4.125, 5.2 })
+                {
+                    starts.Add(new Vec3(x, Poop, z).Held());
+                    starts.Add(new Vec3(x, Poop, -z).Held());
+                }
+            }
+
+            int up = 0;
+            List<string> stuck = new List<string>();
+            foreach (Vec3 start in starts)
+            {
+                MatchSim sim = Sims.Sim(2, null, _layout);
+                Sims.Place(sim, 0, start);
+                Sims.Place(sim, 1, new Vec3(middle.X, Bridge, middle.Y));
+                HeldPose.Hold(sim, GraphWalks.Dry(_layout));
+                MatchRunner runner = new MatchRunner(
+                    sim, new List<InputSource> { new BotInputSource(0, TestData.Bot("easy"), sim.Config), new InputSource() });
+                bool there = false;
+                for (int tick = 0; tick < Ticks.FromSeconds(30.0); tick++)
+                {
+                    runner.Step();
+                    PlayerState bot = sim.State.Seats[0];
+                    if (!surfaces.IsRamp(bot.Surface) && graph.ZoneAt(bot.Pos, bot.Surface) == goal)
+                    {
+                        there = true;
+                        break;
+                    }
+                }
+
+                if (there)
+                {
+                    up += 1;
+                }
+                else
+                {
+                    stuck.Add(start.ToString());
+                }
+            }
+
+            Assert.That(
+                up,
+                Is.GreaterThanOrEqualTo((int)System.Math.Ceiling(starts.Count * 0.75)),
+                "up from most starts; not from " + string.Join(", ", stuck));
         }
     }
 }
