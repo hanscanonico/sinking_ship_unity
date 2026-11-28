@@ -65,10 +65,14 @@ namespace SinkingShip.Game
         [Tooltip("HDRP's water exclusion material: the sea is not drawn over a face in it.")]
         private Material excluder = null!;
 
+        /// <summary>HDRP's water exclusion material, which LooseView's things inside her are copied in too.</summary>
+        public Material Excluder => excluder;
+
         private sealed class Leaf
         {
             public ShipOpening Door = null!;
             public MeshRenderer Drawn = null!;
+            public MeshRenderer Twin = null!;
         }
 
         private sealed class Funnel
@@ -142,7 +146,9 @@ namespace SinkingShip.Game
                 {
                     MeshRenderer drawn = Made("Door " + door.Name, view.Ship!, leafMesh, paints, MatchView.Indoors);
                     drawn.enabled = false;
-                    _leaves.Add(new Leaf { Door = door, Drawn = drawn });
+                    MeshRenderer twin = Twin(drawn, excluder);
+                    twin.enabled = false;
+                    _leaves.Add(new Leaf { Door = door, Drawn = drawn, Twin = twin });
                 }
             }
 
@@ -217,6 +223,7 @@ namespace SinkingShip.Game
                     DoorLeaves.ShutIn(then, leaf.Door.Name), DoorLeaves.ShutIn(now, leaf.Door.Name), alpha);
                 bool burst = now.Opened.TryGetValue(leaf.Door.Name, out int opened) && opened >= 2;
                 leaf.Drawn.enabled = shut > 0.0 && !burst;
+                leaf.Twin.enabled = false;
                 if (!leaf.Drawn.enabled)
                 {
                     continue;
@@ -227,10 +234,29 @@ namespace SinkingShip.Game
                 Vector3 size = Axes.Point(box.Size);
                 placed.SetLocalPositionAndRotation(Axes.Point(box.GetCenter()), Quaternion.identity);
                 placed.localScale = new Vector3(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z));
-                leaf.Drawn.renderingLayerMask = _cells != null && _cells.CellAt(box.GetCenter()) != CellMap.None
-                    ? MatchView.Indoors
-                    : MatchView.OpenAir;
+                bool inside = _cells != null && _cells.CellAt(box.GetCenter()) != CellMap.None;
+                leaf.Drawn.renderingLayerMask = inside ? MatchView.Indoors : MatchView.OpenAir;
+                leaf.Twin.enabled = inside;
             }
+        }
+
+        /// <summary>
+        /// A copy of a renderer in the sea's excluder, under it so it goes where it goes: the
+        /// sea is not drawn over a face of it. Off until its owner says the thing is inside her.
+        /// </summary>
+        public static MeshRenderer Twin(MeshRenderer drawn, Material excluder)
+        {
+            Mesh mesh = drawn.GetComponent<MeshFilter>().sharedMesh;
+            Material[] materials = new Material[Mathf.Max(1, mesh.subMeshCount)];
+            for (int index = 0; index < materials.Length; index++)
+            {
+                materials[index] = excluder;
+            }
+
+            MeshRenderer twin = Made(drawn.name + " sea excluder", drawn.transform, mesh, materials, MatchView.OpenAir);
+            twin.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            twin.enabled = false;
+            return twin;
         }
 
         /// <summary>Each funnel standing as its fall, if the pose has one for it, has it at a fractional tick.</summary>
