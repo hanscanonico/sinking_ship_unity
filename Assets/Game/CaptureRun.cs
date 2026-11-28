@@ -259,9 +259,10 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// Shots placed by her data, so any ship has them: a boat at its station from the
-        /// deck inboard of it and her boats from off her side, where she stows one (a box of
-        /// her blockers at a Lifeboat fitting); her first mast from its foot; her first
-        /// funnel from abaft it. A yaw is from her bow toward starboard.
+        /// deck forward of it and her boats from off her side, where she stows one (a box of
+        /// her blockers at a Lifeboat fitting); her first mast from abaft it; her first
+        /// funnel from abaft it, each from as far as it is tall; her first ventilator from
+        /// forward of it. A yaw is from her bow toward starboard.
         /// </summary>
         private static List<Shot> Placed(ShipLayout layout)
         {
@@ -285,7 +286,8 @@ namespace SinkingShip.Game
 
                     Vec2 middle = boat.Area.GetCenter();
                     double side = fitting.Side;
-                    placed.Add(new Shot("70_a_boat_at_her_station", false, new Vec3(middle.X - 3.0, boat.Bottom, middle.Y - (side * 4.5)), side * 70.0, 6.0));
+                    Vec3 beside = new Vec3(boat.Area.End.X + 3.0, boat.Bottom, middle.Y - (side * 0.6));
+                    placed.Add(new Shot("70_a_boat_at_her_station", false, beside, Yaw(new Vec3(middle.X, boat.Bottom + 1.0, middle.Y) - beside), 4.0));
                     Vec3 off = new Vec3(middle.X - 30.0, boat.Bottom + 3.0, middle.Y + (side * 34.0));
                     placed.Add(new Shot("71_her_boats_from_off_her", false, off, Yaw(new Vec3(middle.X, boat.Bottom, middle.Y) - off), -4.0));
                     break;
@@ -296,16 +298,27 @@ namespace SinkingShip.Game
                 && blocker.Radius < ShipDrawing.FunnelRadius && blocker.Top - blocker.Bottom > 5.0 && blocker.Name.Length == 0);
             if (mast != null)
             {
-                placed.Add(new Shot("72_her_mast", false, new Vec3(mast.Centre.X - 5.0, mast.Bottom, mast.Centre.Y + 1.5), -10.0, 48.0));
+                double back = Math.Max(5.0, 0.6 * (mast.Top - mast.Bottom));
+                placed.Add(new Shot("72_her_mast", false, new Vec3(mast.Centre.X - back, mast.Bottom, mast.Centre.Y + 1.5), -10.0, 42.0));
             }
 
             ShipBlocker? funnel = layout.Blockers.Find(blocker => blocker.Shape == ShipBlocker.BlockerShape.Cylinder
                 && blocker.Radius >= ShipDrawing.FunnelRadius && blocker.Name.Length == 0);
             if (funnel != null)
             {
-                Vec3 feet = new Vec3(funnel.Centre.X - funnel.Radius - 6.0, funnel.Bottom, funnel.Centre.Y + 2.5);
+                double back = funnel.Radius + Math.Max(6.0, 0.8 * (funnel.Top - funnel.Bottom));
+                Vec3 feet = new Vec3(funnel.Centre.X - back, funnel.Bottom, funnel.Centre.Y + 2.5);
                 Vec3 at = new Vec3(funnel.Centre.X, funnel.Bottom, funnel.Centre.Y);
                 placed.Add(new Shot("73_her_funnel", false, feet, Yaw(at - feet), 34.0));
+            }
+
+            ShipBlocker? vent = layout.Blockers.Find(blocker => blocker.Shape == ShipBlocker.BlockerShape.Cylinder
+                && blocker.Radius < ShipDrawing.FunnelRadius && blocker.Top - blocker.Bottom <= 5.0 && blocker.Name.Length == 0);
+            if (vent != null)
+            {
+                Vec3 feet = new Vec3(vent.Centre.X + 4.0, vent.Bottom, vent.Centre.Y + 2.0);
+                Vec3 at = new Vec3(vent.Centre.X, vent.Bottom, vent.Centre.Y);
+                placed.Add(new Shot("74_a_ventilator", false, feet, Yaw(at - feet), 4.0));
             }
 
             return placed;
