@@ -6,9 +6,12 @@ using UnityEngine.Rendering;
 namespace SinkingShip.Game
 {
     /// <summary>
-    /// Flat-shaded faces gathered into one mesh, a submesh per paint. Every face is given the
-    /// way it looks, so its winding is worked out here and never by the caller: the mirror
-    /// between the sim's axes and Unity's (Axes) cannot turn a face inside out.
+    /// Faces gathered into one mesh, a submesh per paint. Every face is given the way it
+    /// looks, so its winding is worked out here and never by the caller: the mirror between
+    /// the sim's axes and Unity's (Axes) cannot turn a face inside out. Every corner carries
+    /// where it is on its paint, in metres — a flat face laid out along the two of her axes it
+    /// lies nearest, so a plank or a plate is its real size wherever it is drawn and a deck's
+    /// planks run fore and aft — and the tangent that goes with it.
     /// </summary>
     public sealed class MeshBuilder
     {
@@ -31,6 +34,12 @@ namespace SinkingShip.Game
         public MeshBuilder? Indoor;
         public MeshBuilder? Excluder;
 
+        /// <summary>
+        /// The paint a face sorted into Indoor takes, by the point it looks at, the way it looks
+        /// and the paint it was given: a room's own floor, walls and deckhead. Null to keep it.
+        /// </summary>
+        public Func<Vector3, Vector3, int, int>? Coat;
+
         /// <summary>While set, every face is this builder's own whatever it looks at: her shell's outside.</summary>
         public bool Outdoors;
 
@@ -43,6 +52,8 @@ namespace SinkingShip.Game
 
         private readonly List<Vector3> _points = new List<Vector3>();
         private readonly List<Vector3> _normals = new List<Vector3>();
+        private readonly List<Vector2> _places = new List<Vector2>();
+        private readonly List<Vector4> _tangents = new List<Vector4>();
         private readonly List<int>[] _triangles;
 
         public MeshBuilder(int paints)
@@ -109,7 +120,7 @@ namespace SinkingShip.Game
                 d = swap;
             }
 
-            Sorted((a + b + c + d) * 0.25f, normal, out MeshBuilder into, out MeshBuilder? copy);
+            Sorted((a + b + c + d) * 0.25f, normal, ref paint, out MeshBuilder into, out MeshBuilder? copy);
             into.Add(paint, normal, a, b, c);
             into.Add(paint, normal, a, c, d);
             Vector3 lift = normal * Proud;
@@ -135,8 +146,36 @@ namespace SinkingShip.Game
                 c = swap;
             }
 
-            Sorted((a + b + c) / 3f, normal, out MeshBuilder into, out MeshBuilder? copy);
+            Sorted((a + b + c) / 3f, normal, ref paint, out MeshBuilder into, out MeshBuilder? copy);
             into.Add(paint, normal, a, b, c);
+            Vector3 lift = normal * Proud;
+            copy?.Add(0, normal, a + lift, b + lift, c + lift);
+        }
+
+        /// <summary>
+        /// A triangle of a curved skin, seen from the side its corners' normals point to: each
+        /// corner with its own normal and its own place on the paint, in metres.
+        /// </summary>
+        public void Curved(
+            int paint, Vector3 a, Vector3 b, Vector3 c, Vector3 na, Vector3 nb, Vector3 nc, Vector2 ua, Vector2 ub, Vector2 uc)
+        {
+            Vector3 normal = Vector3.Cross(b - a, c - a);
+            if (normal.sqrMagnitude < 1e-12f)
+            {
+                return;
+            }
+
+            normal.Normalize();
+            if (Vector3.Dot(normal, na + nb + nc) < 0f)
+            {
+                normal = -normal;
+                (b, c) = (c, b);
+                (nb, nc) = (nc, nb);
+                (ub, uc) = (uc, ub);
+            }
+
+            Sorted((a + b + c) / 3f, normal, ref paint, out MeshBuilder into, out MeshBuilder? copy);
+            into.Add(paint, a, b, c, na, nb, nc, ua, ub, uc);
             Vector3 lift = normal * Proud;
             copy?.Add(0, normal, a + lift, b + lift, c + lift);
         }
@@ -205,8 +244,66 @@ namespace SinkingShip.Game
             Block(paint, (from + to) * 0.5f, side * half, over * half, along * 0.5f);
         }
 
-        /// <summary>An upright cylinder, its sides smooth and its top closed: always this builder's own.</summary>
-        public void Cylinder(int paint, Vector3 foot, float radius, float height, int sides)
+        /// <summary>
+        /// A round bar from one point to another, its sides smooth and its ends open: a rail, a
+        /// stanchion, a rung. Sorted indoors or out by its middle, a copy of it a little wider
+        /// going to Excluder with it.
+        /// </summary>
+        public void Rod(int paint, Vector3 from, Vector3 to, float thickness, int sides = 8)
+        {
+            Vector3 along = to - from;
+            float length = along.magnitude;
+            if (length < 1e-5f)
+            {
+                return;
+            }
+
+            along /= length;
+            Vector3 side = Vector3.Cross(along, Mathf.Abs(along.y) > 0.99f ? Vector3.right : Vector3.up).normalized;
+            Vector3 over = Vector3.Cross(along, side);
+            float radius = thickness * 0.5f;
+            Sorted((from + to) * 0.5f, side, ref paint, out MeshBuilder into, out MeshBuilder? copy);
+            into.Tube(paint, from, to, along, side, over, radius, sides);
+            copy?.Tube(0, from, to, along, side, over, radius + Proud, sides);
+        }
+
+        private void Tube(int paint, Vector3 from, Vector3 to, Vector3 along, Vector3 side, Vector3 over, float radius, int sides)
+        {
+            float length = (to - from).magnitude;
+            int first = _points.Count;
+            for (int step = 0; step <= sides; step++)
+            {
+                float angle = step * Mathf.PI * 2f / sides;
+                Vector3 outward = (side * Mathf.Cos(angle)) + (over * Mathf.Sin(angle));
+                Vector4 lengthwise = new Vector4(along.x, along.y, along.z, -1f);
+                _points.Add(from + (outward * radius));
+                _points.Add(to + (outward * radius));
+                _normals.Add(outward);
+                _normals.Add(outward);
+                _places.Add(new Vector2(0f, angle * radius));
+                _places.Add(new Vector2(length, angle * radius));
+                _tangents.Add(lengthwise);
+                _tangents.Add(lengthwise);
+            }
+
+            List<int> triangles = _triangles[paint];
+            for (int step = 0; step < sides; step++)
+            {
+                int at = first + (step * 2);
+                triangles.Add(at);
+                triangles.Add(at + 3);
+                triangles.Add(at + 1);
+                triangles.Add(at);
+                triangles.Add(at + 2);
+                triangles.Add(at + 3);
+            }
+        }
+
+        /// <summary>
+        /// An upright cylinder, its sides smooth and its top closed unless it is open: always
+        /// this builder's own. Its paint runs round it, a metre to a metre.
+        /// </summary>
+        public void Cylinder(int paint, Vector3 foot, float radius, float height, int sides, bool open = false)
         {
             Vector3 rise = Vector3.up * height;
             int first = _points.Count;
@@ -214,10 +311,15 @@ namespace SinkingShip.Game
             {
                 float angle = step * Mathf.PI * 2f / sides;
                 Vector3 outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                Vector4 round = new Vector4(-outward.z, 0f, outward.x, -1f);
                 _points.Add(foot + (outward * radius));
                 _points.Add(foot + (outward * radius) + rise);
                 _normals.Add(outward);
                 _normals.Add(outward);
+                _places.Add(new Vector2(angle * radius, foot.y));
+                _places.Add(new Vector2(angle * radius, foot.y + height));
+                _tangents.Add(round);
+                _tangents.Add(round);
             }
 
             List<int> into = _triangles[paint];
@@ -232,7 +334,7 @@ namespace SinkingShip.Game
                 into.Add(at + 2);
             }
 
-            for (int step = 0; step < sides; step++)
+            for (int step = 0; step < sides && !open; step++)
             {
                 float angle = step * Mathf.PI * 2f / sides;
                 float next = (step + 1) * Mathf.PI * 2f / sides;
@@ -268,6 +370,8 @@ namespace SinkingShip.Game
             mesh.Clear();
             mesh.SetVertices(_points);
             mesh.SetNormals(_normals);
+            mesh.SetUVs(0, _places);
+            mesh.SetTangents(_tangents);
             mesh.subMeshCount = _triangles.Length;
             for (int paint = 0; paint < _triangles.Length; paint++)
             {
@@ -281,38 +385,116 @@ namespace SinkingShip.Game
         {
             _points.Clear();
             _normals.Clear();
+            _places.Clear();
+            _tangents.Clear();
             foreach (List<int> triangles in _triangles)
             {
                 triangles.Clear();
             }
         }
 
-        /// <summary>The builder a face at a centre with a normal is painted into, and the one a copy of it goes to, if any.</summary>
-        private void Sorted(Vector3 centre, Vector3 normal, out MeshBuilder into, out MeshBuilder? copy)
+        /// <summary>
+        /// The builder a face at a centre with a normal is painted into, the one a copy of it
+        /// goes to, if any, and the paint it takes there.
+        /// </summary>
+        private void Sorted(Vector3 centre, Vector3 normal, ref int paint, out MeshBuilder into, out MeshBuilder? copy)
         {
             into = this;
             copy = null;
-            if (Indoors != null && !Outdoors && Indoors(centre + (normal * Probe)))
+            Vector3 probe = centre + (normal * Probe);
+            if (Indoors != null && !Outdoors && Indoors(probe))
             {
                 into = Indoor ?? this;
                 copy = Excluder;
+                if (Coat != null)
+                {
+                    paint = Coat(probe, normal, paint);
+                }
             }
         }
 
-        /// <summary>Three corners, already wound to be seen from the side their normal points to.</summary>
+        /// <summary>
+        /// Three corners of a flat face, already wound to be seen from the side their normal
+        /// points to, laid out on their paint along the two axes the face lies nearest: a
+        /// floor's along her and across her, a wall's along it and up.
+        /// </summary>
         private void Add(int paint, Vector3 normal, Vector3 a, Vector3 b, Vector3 c)
         {
+            Vector3 along = Vector3.forward;
+            Vector3 up = Vector3.up;
+            float x = Mathf.Abs(normal.x);
+            float y = Mathf.Abs(normal.y);
+            float z = Mathf.Abs(normal.z);
+            if (y >= x && y >= z)
+            {
+                up = Vector3.right;
+            }
+            else if (z > x)
+            {
+                along = Vector3.right;
+            }
+
+            Add(
+                paint,
+                a,
+                b,
+                c,
+                normal,
+                normal,
+                normal,
+                new Vector2(Vector3.Dot(a, along), Vector3.Dot(a, up)),
+                new Vector2(Vector3.Dot(b, along), Vector3.Dot(b, up)),
+                new Vector2(Vector3.Dot(c, along), Vector3.Dot(c, up)));
+        }
+
+        /// <summary>Three corners as they are: each its normal and its place, the tangent worked out from the places.</summary>
+        private void Add(
+            int paint, Vector3 a, Vector3 b, Vector3 c, Vector3 na, Vector3 nb, Vector3 nc, Vector2 ua, Vector2 ub, Vector2 uc)
+        {
+            Vector3 one = b - a;
+            Vector3 other = c - a;
+            Vector2 placeOne = ub - ua;
+            Vector2 placeOther = uc - ua;
+            float area = (placeOne.x * placeOther.y) - (placeOther.x * placeOne.y);
+            Vector3 alongU = Vector3.forward;
+            Vector3 alongV = Vector3.up;
+            if (Mathf.Abs(area) > 1e-12f)
+            {
+                alongU = ((one * placeOther.y) - (other * placeOne.y)) / area;
+                alongV = ((other * placeOne.x) - (one * placeOther.x)) / area;
+            }
+
             int first = _points.Count;
             _points.Add(a);
             _points.Add(b);
             _points.Add(c);
-            _normals.Add(normal);
-            _normals.Add(normal);
-            _normals.Add(normal);
+            _normals.Add(na);
+            _normals.Add(nb);
+            _normals.Add(nc);
+            _places.Add(ua);
+            _places.Add(ub);
+            _places.Add(uc);
+            _tangents.Add(Tangent(na, alongU, alongV));
+            _tangents.Add(Tangent(nb, alongU, alongV));
+            _tangents.Add(Tangent(nc, alongU, alongV));
             List<int> into = _triangles[paint];
             into.Add(first);
             into.Add(first + 1);
             into.Add(first + 2);
+        }
+
+        /// <summary>A corner's tangent: the way its paint runs, square to its normal, and which hand its other axis is on.</summary>
+        private static Vector4 Tangent(Vector3 normal, Vector3 alongU, Vector3 alongV)
+        {
+            Vector3 tangent = alongU - (normal * Vector3.Dot(normal, alongU));
+            if (tangent.sqrMagnitude < 1e-12f)
+            {
+                tangent = Vector3.Cross(normal, Mathf.Abs(normal.y) > 0.99f ? Vector3.right : Vector3.up);
+            }
+
+            tangent.Normalize();
+            float hand = Vector3.Dot(Vector3.Cross(normal, tangent), alongV) < 0f ? -1f : 1f;
+            return new Vector4(tangent.x, tangent.y, tangent.z, hand);
         }
 
         private void Side(int paint, Vector3 centre, Vector3 across, Vector3 along, Vector3 facing)

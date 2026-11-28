@@ -165,12 +165,29 @@ namespace SinkingShip.Game
                 Transform upper = Node("standing", node);
                 if (top > foot)
                 {
-                    Part(layout, upper, "standing", mesh => mesh.Cylinder(
-                        (int)ShipPaint.Funnel,
-                        Axes.Point(blocker.Centre.X, foot, blocker.Centre.Y),
-                        (float)blocker.Radius,
-                        top - (float)foot,
-                        FunnelSides));
+                    // Buff to her black top, the fifth of her height ShipDrawing gives a funnel.
+                    float band = Mathf.Max(
+                        (float)foot,
+                        Mathf.Lerp((float)blocker.Bottom, top, 1f - ShipDrawing.FunnelTop));
+                    Part(layout, upper, "standing", mesh =>
+                    {
+                        if (band > (float)foot)
+                        {
+                            mesh.Cylinder(
+                                (int)ShipPaint.Funnel,
+                                Axes.Point(blocker.Centre.X, foot, blocker.Centre.Y),
+                                (float)blocker.Radius,
+                                band - (float)foot,
+                                FunnelSides);
+                        }
+
+                        mesh.Cylinder(
+                            (int)ShipPaint.FunnelTop,
+                            Axes.Point(blocker.Centre.X, band, blocker.Centre.Y),
+                            (float)blocker.Radius,
+                            top - band,
+                            FunnelSides);
+                    });
                 }
 
                 _funnels.Add(new Funnel { Fitting = standing.Value, Standing = upper, Foot = foot });

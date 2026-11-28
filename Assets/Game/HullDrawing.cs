@@ -53,43 +53,95 @@ namespace SinkingShip.Game
                     double aftTop = aftLine[aftLine.Length - 1].Y;
                     double foreTop = foreLine[foreLine.Length - 1].Y;
                     double shared = Math.Min(aftTop, foreTop);
-                    int under = Rings(Below(aftLine, shared), Below(foreLine, shared), aft, fore, boot, out Vector3[] aftRing, out Vector3[] foreRing);
-                    Loft(mesh, aftRing, foreRing, side, under);
-                    tops[side] = new[] { aftRing[aftRing.Length - 1], foreRing[foreRing.Length - 1] };
+                    int under = Rings(Below(aftLine, shared), Below(foreLine, shared), boot, out Vec2[] aftRing, out Vec2[] foreRing);
+                    Skin aftSkin = new Skin(shape, side, station, aft, aftRing, 0.0);
+                    Skin foreSkin = new Skin(shape, side, station + 1, fore, foreRing, 0.0);
+                    Loft(mesh, aftSkin, foreSkin, under);
+                    tops[side] = new[] { aftSkin.Points[aftRing.Length - 1], foreSkin.Points[foreRing.Length - 1] };
                     double halfway = (aft + fore) * 0.5;
                     if (aftTop > shared + Step)
                     {
                         Vec2[] over = Above(aftLine, shared);
-                        Loft(mesh, Ring(over, aft), Ring(over, halfway), side, 0);
+                        double girth = Length(Below(aftLine, shared));
+                        Loft(mesh, new Skin(shape, side, station, aft, over, girth), new Skin(shape, side, station, halfway, over, girth), 0);
                     }
 
                     if (foreTop > shared + Step)
                     {
                         Vec2[] over = Above(foreLine, shared);
-                        Loft(mesh, Ring(over, halfway), Ring(over, fore), side, 0);
+                        double girth = Length(Below(foreLine, shared));
+                        Loft(mesh, new Skin(shape, side, station + 1, halfway, over, girth), new Skin(shape, side, station + 1, fore, over, girth), 0);
                     }
                 }
 
                 Lid(mesh, layout, (aft + fore) * 0.5, tops[1][0], tops[0][0], tops[0][1], tops[1][1]);
             }
 
-            // Flat across her stern, port to starboard.
-            int bottom = Rings(lines[0][0], lines[1][0], stations[0], stations[0], boot, out Vector3[] starboard, out Vector3[] port);
-            for (int point = 0; point + 1 < starboard.Length; point++)
+            // Flat across her stern, port to starboard, where she does not round in to a point there.
+            int bottom = Rings(lines[0][0], lines[1][0], boot, out Vec2[] starboardRing, out Vec2[] portRing);
+            for (int point = 0; point + 1 < starboardRing.Length; point++)
             {
                 mesh.Outdoors = true;
                 mesh.Sheet(
                     point < bottom ? (int)ShipPaint.HullBottom : (int)ShipPaint.Hull,
                     (int)ShipPaint.Ceiling,
-                    port[point],
-                    starboard[point],
-                    starboard[point + 1],
-                    port[point + 1],
+                    Axes.Point(stations[0], portRing[point].Y, portRing[point].X),
+                    Axes.Point(stations[0], starboardRing[point].Y, starboardRing[point].X),
+                    Axes.Point(stations[0], starboardRing[point + 1].Y, starboardRing[point + 1].X),
+                    Axes.Point(stations[0], portRing[point + 1].Y, portRing[point + 1].X),
                     Vector3.back);
                 mesh.Outdoors = false;
             }
 
             Plating(mesh, layout, shape);
+        }
+
+        /// <summary>
+        /// A ring of her skin at a place along her: its points, the way her plating looks at
+        /// each — square to the ring, and leaning as her breadth at that height changes from
+        /// the station before to the one after, so her plating is shaded as one skin and not
+        /// as the flats it is drawn in — and where each is on her paint: how far along her,
+        /// and how far round her girth from her keel.
+        /// </summary>
+        private readonly struct Skin
+        {
+            public readonly Vector3[] Points;
+            public readonly Vector3[] Normals;
+            public readonly Vector2[] Places;
+
+            public Skin(HullShape shape, int side, int station, double x, Vec2[] ring, double girth)
+            {
+                double way = side == 0 ? 1.0 : -1.0;
+                List<Vec2[]> lines = shape.Lines[side];
+                int before = Math.Max(station - 1, 0);
+                int after = Math.Min(station + 1, lines.Count - 1);
+                double span = shape.Stations[after] - shape.Stations[before];
+                Points = new Vector3[ring.Length];
+                Normals = new Vector3[ring.Length];
+                Places = new Vector2[ring.Length];
+                for (int point = 0; point < ring.Length; point++)
+                {
+                    Vec2 at = ring[point];
+                    if (point > 0)
+                    {
+                        girth += at.DistanceTo(ring[point - 1]);
+                    }
+
+                    Vec2 run = ring[Math.Min(point + 1, ring.Length - 1)] - ring[Math.Max(point - 1, 0)];
+                    double length = run.Length();
+                    Vec2 outward = length > 1e-9 ? new Vec2(run.Y, -run.X) * (way / length) : new Vec2(way, 0.0);
+                    double own = Math.Abs(at.X);
+                    double aft = HullShape.At(lines[before], at.Y, way);
+                    double fore = HullShape.At(lines[after], at.Y, way);
+                    double lean = span > 0.0
+                        ? ((double.IsNaN(fore) ? own : fore) - (double.IsNaN(aft) ? own : aft)) / span
+                        : 0.0;
+                    Vec3 normal = new Vec3(-lean * Math.Abs(outward.X), outward.Y, outward.X);
+                    Points[point] = Axes.Point(x, at.Y, at.X);
+                    Normals[point] = Axes.Point(normal).normalized;
+                    Places[point] = new Vector2((float)x, (float)girth);
+                }
+            }
         }
 
         /// <summary>The part of a side's line at or under a height, cut where it crosses it.</summary>
@@ -146,25 +198,23 @@ namespace SinkingShip.Game
         /// line cut at her boot line, and each part walked by the share of its length at which
         /// either line has a corner, so both rings keep every corner of their own line — a
         /// ring is its section's side exactly — and her boot line is a row of every loft.
-        /// Returns how many rows lie under her boot line.
+        /// Each ring in (z, y), as her lines are. Returns how many rows lie under her boot line.
         /// </summary>
-        private static int Rings(Vec2[] aftLine, Vec2[] foreLine, double aft, double fore, double boot, out Vector3[] aftRing, out Vector3[] foreRing)
+        private static int Rings(Vec2[] aftLine, Vec2[] foreLine, double boot, out Vec2[] aftRing, out Vec2[] foreRing)
         {
             Split(aftLine, boot, out Vec2[] aftUnder, out Vec2[] aftOver);
             Split(foreLine, boot, out Vec2[] foreUnder, out Vec2[] foreOver);
             List<double> under = Shares(aftUnder, foreUnder);
             List<double> over = Shares(aftOver, foreOver);
-            List<Vector3> aftPoints = new List<Vector3>();
-            List<Vector3> forePoints = new List<Vector3>();
+            List<Vec2> aftPoints = new List<Vec2>();
+            List<Vec2> forePoints = new List<Vec2>();
             for (int part = 0; part < 2; part++)
             {
                 List<double> shares = part == 0 ? under : over;
                 for (int index = part; index < shares.Count; index++)
                 {
-                    Vec2 a = Along(part == 0 ? aftUnder : aftOver, shares[index]);
-                    Vec2 f = Along(part == 0 ? foreUnder : foreOver, shares[index]);
-                    aftPoints.Add(Axes.Point(aft, a.Y, a.X));
-                    forePoints.Add(Axes.Point(fore, f.Y, f.X));
+                    aftPoints.Add(Along(part == 0 ? aftUnder : aftOver, shares[index]));
+                    forePoints.Add(Along(part == 0 ? foreUnder : foreOver, shares[index]));
                 }
             }
 
@@ -248,48 +298,49 @@ namespace SinkingShip.Game
             return line[0];
         }
 
-        /// <summary>A line at a station as a ring: a strip of her side over a step in her sheer.</summary>
-        private static Vector3[] Ring(Vec2[] line, double x)
-        {
-            Vector3[] ring = new Vector3[line.Length];
-            for (int point = 0; point < ring.Length; point++)
-            {
-                ring[point] = Axes.Point(x, line[point].Y, line[point].X);
-            }
-
-            return ring;
-        }
-
         /// <summary>
-        /// The plates between two rings of a side — 0 starboard, 1 port —, the rows under a
-        /// count in her bottom's paint: hull paint outside, white inside.
+        /// The plates between two rings of a side, the rows under a count in her bottom's
+        /// paint: hull paint outside, and inside her what the room it looks into has on its walls.
         /// </summary>
-        private static void Loft(MeshBuilder mesh, Vector3[] aft, Vector3[] fore, int side, int rowsUnder)
+        private static void Loft(MeshBuilder mesh, Skin aft, Skin fore, int rowsUnder)
         {
-            // Along her crossed with up her side looks inboard to starboard, outboard to port.
-            // Each plate is two triangles, each looking its own way: a plate from a full
-            // section to one that has closed to a point is far from flat.
-            float sign = side == 0 ? -1f : 1f;
-            for (int row = 0; row + 1 < aft.Length; row++)
+            // Each plate is two triangles: a plate from a full section to one that has closed
+            // to a point is far from flat.
+            for (int row = 0; row + 1 < aft.Points.Length; row++)
             {
                 int paint = row < rowsUnder ? (int)ShipPaint.HullBottom : (int)ShipPaint.Hull;
-                mesh.Outdoors = true;
-                mesh.Sheet(
-                    paint,
-                    (int)ShipPaint.Ceiling,
-                    aft[row],
-                    fore[row],
-                    fore[row + 1],
-                    Vector3.Cross(fore[row] - aft[row], fore[row + 1] - fore[row]) * sign);
-                mesh.Sheet(
-                    paint,
-                    (int)ShipPaint.Ceiling,
-                    aft[row],
-                    fore[row + 1],
-                    aft[row + 1],
-                    Vector3.Cross(fore[row + 1] - aft[row + 1], aft[row + 1] - aft[row]) * sign);
-                mesh.Outdoors = false;
+                Plate(mesh, paint, aft, row, fore, row, fore, row + 1);
+                Plate(mesh, paint, aft, row, fore, row + 1, aft, row + 1);
             }
+        }
+
+        /// <summary>One triangle of her plating, seen from outside in its paint and from inside her in white.</summary>
+        private static void Plate(MeshBuilder mesh, int paint, Skin one, int a, Skin two, int b, Skin three, int c)
+        {
+            mesh.Outdoors = true;
+            mesh.Curved(
+                paint,
+                one.Points[a],
+                two.Points[b],
+                three.Points[c],
+                one.Normals[a],
+                two.Normals[b],
+                three.Normals[c],
+                one.Places[a],
+                two.Places[b],
+                three.Places[c]);
+            mesh.Outdoors = false;
+            mesh.Curved(
+                (int)ShipPaint.Ceiling,
+                one.Points[a],
+                two.Points[b],
+                three.Points[c],
+                -one.Normals[a],
+                -two.Normals[b],
+                -three.Normals[c],
+                one.Places[a],
+                two.Places[b],
+                three.Places[c]);
         }
 
         /// <summary>
@@ -310,7 +361,7 @@ namespace SinkingShip.Game
                 }
             }
 
-            mesh.Sheet((int)ShipPaint.Hull, (int)ShipPaint.Ceiling, aftPort, aftStarboard, foreStarboard, forePort, Vector3.up);
+            mesh.Sheet((int)ShipPaint.Deck, (int)ShipPaint.Ceiling, aftPort, aftStarboard, foreStarboard, forePort, Vector3.up);
         }
 
         /// <summary>

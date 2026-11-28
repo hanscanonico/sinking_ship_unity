@@ -10,13 +10,14 @@ namespace SinkingShip.Game
     /// A ship's meshes, generated from her ShipLayout and nothing else (D6): a plank top on
     /// every platform over a painted underside, treads up every ramp, a box or a cylinder for
     /// every blocker — her walls among them, the gaps between them her doorways —, a ladder
-    /// down her side from every boarding ladder, and her shell (HullDrawing). In her own
+    /// down her side from every boarding ladder, and her shell (HullDrawing); each face in
+    /// the paint of what it is (ShipPaint), and inside her of the room it looks into (Coat). In her own
     /// space, in Unity's axes (Axes). Drawn only: the sim never reads a mesh, and no collider
     /// is made of one.
     /// </summary>
     public static class ShipDrawing
     {
-        public const int Paints = 8;
+        public const int Paints = 15;
 
         /// <summary>A deck's planks and the plating under them, together.</summary>
         public const float DeckThickness = 0.1f;
@@ -32,13 +33,19 @@ namespace SinkingShip.Game
         public const string Lifebuoy = "lifebuoy";
 
         /// <summary>How far inside her shell a corner that stood past it is drawn.</summary>
-        public const float ShellInset = 0.02f;
+        public const float ShellInset = 0.08f;
 
         public const float StepRise = 0.2f;
         public const float TreadThickness = 0.04f;
         public const float StringerDepth = 0.25f;
-        public const float RailThickness = 0.05f;
+        public const float RailThickness = 0.045f;
         public const float PostSpacing = 1.5f;
+
+        /// <summary>The share of a funnel's height, from its top, that is black.</summary>
+        public const float FunnelTop = 0.2f;
+
+        /// <summary>A face looks this far up or down at the least to be a floor or a deckhead.</summary>
+        public const float Level = 0.7f;
         public const float LadderThickness = 0.05f;
         public const float RungSpacing = 0.35f;
 
@@ -65,6 +72,7 @@ namespace SinkingShip.Game
                 HullShape shell = new HullShape(layout.Structure);
                 shape = shell;
                 mesh.Indoors = Indoors(layout);
+                mesh.Coat = Coat(layout);
                 mesh.Indoor = indoor;
                 mesh.Excluder = excluder;
                 mesh.Fit = point => Fitted(shell, point);
@@ -131,6 +139,7 @@ namespace SinkingShip.Game
 
             HullShape shell = new HullShape(layout.Structure);
             open.Indoors = Indoors(layout);
+            open.Coat = Coat(layout);
             open.Indoor = indoor;
             open.Excluder = excluder;
             open.Fit = point => Fitted(shell, point);
@@ -189,12 +198,55 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
-        /// Her railings but those gone: a top rail and one halfway up on posts along every span,
-        /// as high as the rules have a railing stand.
+        /// The paint a face inside her takes from the cell it looks into (MeshBuilder.Coat): a
+        /// deck's planks, a wall's or a deckhead's white become the floor, the walls and the
+        /// deckhead of the kind of room her structure says is there — where people live,
+        /// matchboard over dark boards; her machinery, painted plate over chequer plate; a
+        /// hold, a store or a tank, worn steel over worn planks. Her iron and her stairs keep
+        /// their own.
+        /// </summary>
+        public static Func<Vector3, Vector3, int, int>? Coat(ShipLayout layout)
+        {
+            if (layout.Structure == null || layout.Structure.Sections.Count < 2)
+            {
+                return null;
+            }
+
+            ShipStructure structure = layout.Structure;
+            CellMap cells = new CellMap(structure);
+            return (point, normal, paint) =>
+            {
+                if (paint != (int)ShipPaint.Deck && paint != (int)ShipPaint.Ceiling && paint != (int)ShipPaint.House)
+                {
+                    return paint;
+                }
+
+                int cell = cells.CellAt(Axes.ToSim(point));
+                if (cell == CellMap.None)
+                {
+                    return paint;
+                }
+
+                bool floor = normal.y > Level;
+                switch (structure.Cells[cell].Kind)
+                {
+                    case FloodCell.CellKind.Accommodation:
+                        return floor ? (int)ShipPaint.CabinFloor : (int)ShipPaint.CabinWall;
+                    case FloodCell.CellKind.Machinery:
+                        return floor ? (int)ShipPaint.EngineFloor : (int)ShipPaint.Ceiling;
+                    default:
+                        return floor ? (int)ShipPaint.HoldFloor : (int)ShipPaint.HoldWall;
+                }
+            };
+        }
+
+        /// <summary>
+        /// Her railings but those gone: a top rail and two under it on stanchions along every
+        /// span, as high as the rules have a railing stand.
         /// </summary>
         public static void Railings(MeshBuilder mesh, ShipLayout layout, double railingHeight, ICollection<int> gone)
         {
-            int paint = (int)ShipPaint.Steel;
+            int paint = (int)ShipPaint.Rail;
             for (int index = 0; index < layout.Railings.Count; index++)
             {
                 if (gone.Contains(index))
@@ -207,13 +259,14 @@ namespace SinkingShip.Game
                 Vector3 from = Axes.Point(railing.From.X, deck, railing.From.Y);
                 Vector3 to = Axes.Point(railing.To.X, deck, railing.To.Y);
                 Vector3 top = Vector3.up * ((float)railingHeight - (RailThickness * 0.5f));
-                mesh.Bar(paint, from + top, to + top, RailThickness);
-                mesh.Bar(paint, from + (top * 0.5f), to + (top * 0.5f), RailThickness * 0.6f);
+                mesh.Rod(paint, from + top, to + top, RailThickness);
+                mesh.Rod(paint, from + (top * 0.66f), to + (top * 0.66f), RailThickness * 0.5f);
+                mesh.Rod(paint, from + (top * 0.33f), to + (top * 0.33f), RailThickness * 0.5f);
                 int posts = Mathf.Max(1, Mathf.CeilToInt((to - from).magnitude / PostSpacing));
                 for (int post = 0; post <= posts; post++)
                 {
                     Vector3 at = Vector3.Lerp(from, to, (float)post / posts);
-                    mesh.Bar(paint, at, at + top, RailThickness);
+                    mesh.Rod(paint, at, at + top, RailThickness * 0.8f);
                 }
             }
         }
@@ -310,13 +363,17 @@ namespace SinkingShip.Game
                 return;
             }
 
-            int coat = blocker.Radius >= FunnelRadius ? (int)ShipPaint.Funnel : (int)ShipPaint.Steel;
-            mesh.Cylinder(
-                coat,
-                Axes.Point(blocker.Centre.X, bottom, blocker.Centre.Y),
-                (float)blocker.Radius,
-                top - bottom,
-                blocker.Radius >= FunnelRadius ? 32 : 12);
+            Vector3 foot = Axes.Point(blocker.Centre.X, bottom, blocker.Centre.Y);
+            if (blocker.Radius < FunnelRadius)
+            {
+                mesh.Cylinder((int)ShipPaint.Steel, foot, (float)blocker.Radius, top - bottom, 16);
+                return;
+            }
+
+            // A funnel: buff, and black from its top down a fifth of it.
+            float buff = (top - bottom) * (1f - FunnelTop);
+            mesh.Cylinder((int)ShipPaint.Funnel, foot, (float)blocker.Radius, buff, 48, true);
+            mesh.Cylinder((int)ShipPaint.FunnelTop, foot + (Vector3.up * buff), (float)blocker.Radius, top - bottom - buff, 48);
         }
 
         /// <summary>
@@ -344,7 +401,7 @@ namespace SinkingShip.Game
             {
                 mesh.Bar(paint, lines[index - 1][0], lines[index][0], LadderThickness);
                 mesh.Bar(paint, lines[index - 1][1], lines[index][1], LadderThickness);
-                mesh.Bar(paint, lines[index][0], lines[index][1], LadderThickness * 0.6f);
+                mesh.Rod(paint, lines[index][0], lines[index][1], LadderThickness * 0.6f);
             }
         }
     }

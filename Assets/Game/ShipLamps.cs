@@ -8,28 +8,44 @@ using UnityEngine.Rendering.HighDefinition;
 namespace SinkingShip.Game
 {
     /// <summary>
-    /// A lamp under the ceiling of every room of hers a body can stand in, lit as the pose
+    /// A lamp under the deckhead of every room of hers a body can stand in, lit as the pose
     /// has the room's cell lit (ShipPose.LitAt): warm on her generator, a dim red on her
-    /// emergency power, dark on nothing. In physical units — a bulb's lumens — and without
-    /// shadows, so a lamp shines through a wall onto the next room's far side: crude.
+    /// emergency power, dark on nothing. A bulb of 1912 in physical units: a filament's
+    /// lumens and colour, a globe's width — so what it shines on has no pin of a highlight —
+    /// and a shadow, for the lamps near the eye; one further off than ShadowReach casts none,
+    /// and one further than Reach is not lit at all. A lamp lights what is inside her and
+    /// nothing in the open air. Each has its globe, a small sphere that glows as bright as
+    /// the lamp is.
     /// </summary>
     public sealed class ShipLamps
     {
-        public const float Lumens = 1800f;
-        public const float EmergencyLumens = 120f;
-        public const float Kelvin = 3400f;
+        /// <summary>A filament lamp of some seventy candlepower in an opal globe, and what colour it burns.</summary>
+        public const float Lumens = 900f;
+        public const float EmergencyLumens = 80f;
+        public const float Kelvin = 2900f;
         public const float Range = 9f;
 
+        /// <summary>How wide a lamp's globe is: the light's own width, and the sphere drawn for it.</summary>
+        public const float Globe = 0.12f;
+
+        /// <summary>How far from the eye a lamp still casts shadows, and how far it is still lit.</summary>
+        public const float ShadowReach = 14f;
+        public const float Reach = 40f;
+
         /// <summary>How high over its room's floor a lamp hangs.</summary>
-        public const double Height = 2.0;
+        public const double Height = 2.12;
 
         private static readonly Color Emergency = new Color(1f, 0.16f, 0.08f);
+        private static readonly int EmissiveColor = Shader.PropertyToID("_EmissiveColor");
 
         private readonly List<Light> _lamps = new List<Light>();
+        private readonly List<Renderer> _globes = new List<Renderer>();
         private readonly List<Vec3> _places = new List<Vec3>();
+        private readonly MaterialPropertyBlock _glow = new MaterialPropertyBlock();
 
-        public ShipLamps(ShipLayout layout, Transform ship)
+        public ShipLamps(ShipLayout layout, Transform ship, Material globe, Material excluder)
         {
+            Mesh sphere = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
             foreach (ShipRoom room in layout.Rooms)
             {
                 if (room.CrawlSpace)
@@ -43,14 +59,40 @@ namespace SinkingShip.Game
                 made.transform.SetParent(ship, false);
                 made.transform.localPosition = Axes.Point(place);
                 Light lamp = made.AddComponent<Light>();
-                made.AddComponent<HDAdditionalLightData>();
+                HDAdditionalLightData data = made.AddComponent<HDAdditionalLightData>();
                 lamp.type = LightType.Point;
                 lamp.lightUnit = LightUnit.Lumen;
                 lamp.range = Range;
-                lamp.shadows = LightShadows.None;
                 lamp.useColorTemperature = true;
+                lamp.shadows = LightShadows.Soft;
+                data.shapeRadius = Globe * 0.5f;
+                data.SetShadowResolutionLevel(0);
+                data.shadowNearPlane = Globe;
+                data.shadowFadeDistance = ShadowReach;
+                data.fadeDistance = Reach;
+                data.affectsVolumetric = false;
+                data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
                 _lamps.Add(lamp);
                 _places.Add(place);
+
+                GameObject drawn = new GameObject("Globe", typeof(MeshFilter), typeof(MeshRenderer));
+                drawn.transform.SetParent(made.transform, false);
+                drawn.transform.localScale = Vector3.one * Globe;
+                drawn.GetComponent<MeshFilter>().sharedMesh = sphere;
+                MeshRenderer renderer = drawn.GetComponent<MeshRenderer>();
+                renderer.sharedMaterial = globe;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.renderingLayerMask = MatchView.Indoors;
+                _globes.Add(renderer);
+
+                // The sea is not drawn over a globe inside her.
+                GameObject unsea = new GameObject("Sea excluder", typeof(MeshFilter), typeof(MeshRenderer));
+                unsea.transform.SetParent(drawn.transform, false);
+                unsea.transform.localScale = Vector3.one * 1.05f;
+                unsea.GetComponent<MeshFilter>().sharedMesh = sphere;
+                MeshRenderer kept = unsea.GetComponent<MeshRenderer>();
+                kept.sharedMaterial = excluder;
+                kept.shadowCastingMode = ShadowCastingMode.Off;
             }
         }
 
@@ -60,10 +102,20 @@ namespace SinkingShip.Game
             {
                 ShipPower.Power lit = (ShipPower.Power)pose.LitAt(_places[index]);
                 Light lamp = _lamps[index];
+                float lumens = lit == ShipPower.Power.Emergency ? EmergencyLumens : Lumens;
                 lamp.enabled = lit != ShipPower.Power.Dark;
-                lamp.intensity = lit == ShipPower.Power.Emergency ? EmergencyLumens : Lumens;
+                lamp.intensity = lumens;
                 lamp.colorTemperature = Kelvin;
                 lamp.color = lit == ShipPower.Power.Emergency ? Emergency : Color.white;
+
+                // A globe that sends so many lumens every way is this bright to look at: its
+                // candelas over the disc it shows, in nits.
+                float nits = lit == ShipPower.Power.Dark
+                    ? 0f
+                    : lumens / (4f * Mathf.PI) / (Mathf.PI * Globe * Globe * 0.25f);
+                Color colour = lit == ShipPower.Power.Emergency ? Emergency : Mathf.CorrelatedColorTemperatureToRGB(Kelvin);
+                _glow.SetColor(EmissiveColor, colour * nits);
+                _globes[index].SetPropertyBlock(_glow);
             }
         }
     }

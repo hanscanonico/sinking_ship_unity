@@ -87,10 +87,13 @@ And the first scene, `Assets/Scenes/Match.unity`, the build's only one, with the
 presentation layer that draws it, `Assets/Game/` (asmdef `SinkingShip.Game`; Architecture
 below): the steamer, or any ship of `Data/ships`, drawn from her data under a physically
 based sky and the HDRP ocean, a match of the sim's played in it in first person — you at
-seat 0, a bot at every other, each a capsule. A greybox in plain paint: no texture, no
-model, no HUD, no sound. Not drawn yet: her lifebuoys and bonuses, a door leaf, a fallen
-funnel, a collapsed deck, the first water running over a floor, and the pieces of a hull
-that has parted (she is drawn whole, as her first piece lies).
+seat 0, a bot at every other, each a capsule. Her generated meshes are painted in scanned
+CC0 materials at real size (`Assets/Art/Textures`, `Assets/Art/SOURCES.md`) and lit in
+HDRP's high-fidelity tier without ray tracing (Realistic look, below); no model yet —
+every form is still a box, a cylinder or her lofted shell —, no HUD, no sound. Not drawn
+yet: her lifebuoys and bonuses, a door leaf, a fallen funnel, a collapsed deck, the first
+water running over a floor, and the pieces of a hull that has parted (she is drawn whole,
+as her first piece lies).
 `Assets/Tests/EditMode` plays the golden match under the editor's Mono
 (`make test-unity`) and holds it to the golden .NET is held to on Windows and on Linux,
 and works the table of the sim's maths and reads every number of `Data/` again, to the
@@ -120,10 +123,11 @@ make goldens PYTHON=python               # write sim/Core.Tests/Golden/*.txt, on
 make check                               # the engine-free rule over Packages/com.sinkingship.core (tools/check_engine_free.sh)
 make format                              # dotnet format over the sim and its tests; format-check only verifies
 make import UNITY="/path/to/Unity"       # import this checkout in batch mode and compile every assembly; ends on "import: PASS"
-make scene UNITY="/path/to/Unity"        # rewrite Assets/Scenes/Match.unity, its paints and its sky from Assets/Game/Editor/SceneAuthoring.cs; ends on "scene: PASS"
+make textures PYTHON=python              # fetch the CC0 sets of Assets/Art/SOURCES.md from Poly Haven and pack them for HDRP into Assets/Art/Textures (tools/fetch_textures.py; needs Pillow; SETS="deck_planks …" for some)
+make scene UNITY="/path/to/Unity"        # rewrite Assets/Scenes/Match.unity, its paints and its volume profiles from Assets/Game/Editor/SceneAuthoring.cs; ends on "scene: PASS"
 make test-unity UNITY="/path/to/Unity"   # the edit-mode tests under the editor's Mono: the golden match, the maths table and the data's numbers against the goldens of every platform; ends on "test-unity: PASS"
 make build UNITY="/path/to/Unity"        # a Windows player in Build/Windows (Mono), Data copied into its StreamingAssets; ends on "build: PASS"
-make capture                             # that player shoots itself into captures/ at a few moments of a match, with captures.txt (SEED=, SHIP=, LATE=seconds, FAST=1); ends on "capture: PASS"
+make capture                             # that player shoots itself into captures/ at a few moments of a match, with captures.txt (SEED=, SHIP=, LATE=seconds, FAST=1, W= H= the window, CAPTURES=folder); ends on "capture: PASS"
 make export-data GODOT="/path/to/godot"  # rewrite Data/ from the Godot game's data/**/*.tres (GODOT_REPO=../sinking_ship); ends on "export: PASS"
 make export-fixtures GODOT="/path/to/godot"  # rewrite sim/Core.Tests/Fixtures/ from the Godot game's tests/fixtures the same way
 ```
@@ -173,13 +177,20 @@ back; WASD or the arrows walk, Space jumps, F or the left button shoves, Shift o
 button braces, G grabs; a pad works too.
 
 `make capture` is how a look is judged: it needs a `make build` of the head it shoots
-(seven minutes the first time, two after), takes two minutes, and writes fifteen PNGs and
-`captures/captures.txt` — what the sim has at each shot (trim, list, the water in each
-cell, where the eye is) and the frame times of a stretch played with the cap off. Read the
-PNGs; hold each to its line. `make scene` rewrites the scene from code: the scene is never
+(seven minutes the first time, three after), takes four minutes, and writes twenty-six
+PNGs at 1920 by 1080 and `captures/captures.txt` — what the sim has at each shot (trim,
+list, the water in each cell, where the eye is), the frame times of a stretch played with
+the cap off (the median, the 99th percentile, the worst, and how many of the slow frames
+were a step of the sim or had a garbage collection; `frames.txt` has every frame), and
+under `costs` what a frame pays for each costly part of the look, each turned off in turn
+inside the one run. Read the PNGs; hold each to its line. `make scene` rewrites the scene from code: the scene is never
 edited by hand, so a change to it is a diff in `SceneAuthoring.cs`. `make scene`,
 `make test-unity` and `make build` each start an editor on this folder, so run them one
-at a time and with no editor open on it.
+at a time and with no editor open on it. A batch run of the editor has been seen to
+rewrite `Assets/Settings/HDRPDefaultResources/HDRenderPipelineGlobalSettings.asset` with
+its `m_RuntimeSettings` list emptied, and to drop lines from
+`ProjectSettings/GraphicsSettings.asset`: look at `git status` after every Unity run and
+`git checkout` both unless the change is one you made.
 
 `Packages/manifest.json` is kept to what the game uses, and one tool: `com.unity.pipeline`,
 which lets the Unity CLI (`unity`, in `%LOCALAPPDATA%\Unity\bin` on the Windows machine)
@@ -280,32 +291,64 @@ transcripts (who goes out, when, where), not on hashes.
   side, keel to sheer, lofted through every corner — and a deck or a wall that stands past
   it is cut small and brought in onto it (`MeshBuilder.Fit`), so nothing of her inside
   shows through her plating.
+- **A face is painted as what it is** (`ShipPaint`), and its corners carry where they are
+  on that paint in metres, with tangents (`MeshBuilder`): a flat face is laid out along
+  the two of her axes it lies nearest, her shell along her and round her girth, so a
+  material's tiling is one over the width of its scan and planks run fore and aft. Her
+  shell is shaded as one skin (`HullDrawing`), and her ends are drawn as a ship's — a
+  rounded counter under her poop, a bow up to her forecastle — where her data has only
+  the pod she floats by (`HullShape.Lift`).
 - **A face that looks into one of her cells is indoors**: `MeshBuilder` sorts it into a
-  second mesh on rendering layer 2, which the sky does not light (the volume profile's
-  indirect lighting controller) — `ShipLamps` light her rooms, as the pose has each lit —,
-  and copies it into the sea's excluder, so the HDRP ocean is not drawn inside her. The
-  water inside her is `InnerWater`'s: each cell's at the level the pose has, from the sim
-  and nothing else.
+  second mesh on the rendering layer `MatchView.Inside`, which the sky does not light (the
+  volume profile's indirect lighting controller) and her lamps do — `ShipLamps`, as the
+  pose has each room lit, shadowed near the eye —, gives it the paint of the kind of room
+  her structure says it looks into (`ShipDrawing.Coat`: accommodation, machinery, the
+  rest), and copies it into the sea's excluder, so the HDRP ocean is not drawn inside her.
+  Whatever else stands inside her needs its own copy in an excluder — her railings, her
+  props, a body, a lamp's globe — or the sea is drawn over it once it is under the
+  waterline. The water inside her is `InnerWater`'s: each cell's at the level the pose
+  has, from the sim and nothing else. As the eye goes into a cell the `Indoors` volume's
+  weight comes up (`MatchView`): indoors' exposure and white balance, over the open air's.
 - **The scene is code**: `Assets/Game/Editor/SceneAuthoring.cs` writes `Match.unity`, the
-  paints in `Assets/Art/Materials/` and the sky's volume profile (`make scene`).
+  paints in `Assets/Art/Materials/` — each a line: which scanned set, how many metres to a
+  tile, what tint —, the volume profiles `MatchSky` and `MatchIndoors`, the camera's frame
+  settings and what the look needs turned on in the HDRP assets (`make scene`). Nothing of
+  HDRP's global settings is edited: the camera overrides its frame settings itself.
 - The Godot game's `scenes/match/` is the reference for what a presenter reads from a
   snapshot; its art code is not ported.
 
 ## Realistic look
 
 - Real units: 1 unit = 1 m, real-world sizes for doors, rails, steps and people.
-- Physical lighting: HDRP physical light units, a physically based sky, exposure from
-  the scene and not from a hand-tuned multiplier.
-- PBR materials only (base colour, normal, mask map), scanned or photo-sourced where
-  possible, with a licence that allows redistribution (CC0 first). Record each source in
-  `Assets/Art/SOURCES.md` in the PR that adds it.
+- Physical lighting: HDRP physical light units — the sun in lux, a lamp in lumens at its
+  filament's colour, a globe in nits —, a physically based sky, exposure automatic from the
+  scene within limits and never a hand multiplier.
+- **Surfaces are scanned, photo-sourced PBR materials under CC0** from Poly Haven
+  (polyhaven.com) and ambientCG (ambientcg.com; its photogrammetry sets, not its
+  procedural ones): the highest-fidelity sources that may be redistributed. Nothing else:
+  no store asset, no AI-generated texture or model, nothing whose licence is not CC0.
+  Every set is a line in `tools/fetch_textures.py` — which fetches it and packs it to
+  HDRP's base, normal and mask maps (`make textures`) — and a row in
+  `Assets/Art/SOURCES.md` (name, URL, author, licence, date fetched, what it is used on),
+  in the PR that adds it. Two maps are derived from those scans (the slow blotches laid
+  over large surfaces against tiling, the rust of the waterline decal) and one is
+  arithmetic (the ripples of the water in her rooms); `SOURCES.md` says which.
+- Texture budget: 2K maps, 4K only for the two or three largest surfaces if it shows; the
+  whole of `Assets/Art/Textures` under about 250 MB of LFS (it is 35 MB). Texel density is
+  real: a set is laid as wide as its scan was.
+- **Models are made in Blender**, the `.blend` the source and its export (`.fbx` or
+  `.glb`) beside it, dressing forms the ship data declares. None is in yet.
+- **Rendering is HDRP's high-fidelity tier without hardware ray tracing** (the owner's
+  main machine is Apple silicon, where HDRP has none): screen-space global illumination
+  and reflections, contact shadows, high-quality shadow filtering, volumetric clouds and
+  fog, the physically based sky, the Water System with foam at its finest simulation,
+  temporal anti-aliasing, ACES tonemapping, a mild bloom. `SceneAuthoring.cs` is where
+  each is turned on and how far.
 - The sea is the HDRP Water System; the water inside the ship is drawn per cell from
   `SinkSchedule` and nothing else decides where water is.
 - Period reference is the 1912 liner documented in `../sinking_ship/docs/titanic-1912.md`.
-- Models are made in Blender; the `.blend` is the source and the export (`.fbx` or
-  `.glb`) sits beside it. No AI-generated or store asset goes in without the owner's say.
 - A look change is judged on captures from the running game, never on the editor's scene
-  view.
+  view; keep the same stations' captures from before the change beside the new ones.
 
 ## Conventions
 

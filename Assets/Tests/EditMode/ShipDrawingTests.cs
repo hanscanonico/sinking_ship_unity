@@ -83,5 +83,89 @@ namespace SinkingShip.Tests
             Assert.That(Vector3.Distance(Axes.Point(Axes.Ahead(System.Math.PI * 0.5)), starboard), Is.LessThan(1e-6f));
             Assert.That(Axes.ToSim(Axes.Point(new Vec3(1.0, 2.0, 3.0))), Is.EqualTo(new Vec3(1.0, 2.0, 3.0)));
         }
+
+        [Test]
+        public void EveryCornerHasItsPlaceOnItsPaintInMetres()
+        {
+            ShipLayout layout = Steamer();
+            MeshBuilder open = new MeshBuilder(ShipDrawing.Paints);
+            MeshBuilder indoor = new MeshBuilder(ShipDrawing.Paints);
+            ShipDrawing.Body(layout, open, indoor, new MeshBuilder(1));
+            foreach (MeshBuilder builder in new[] { open, indoor })
+            {
+                Mesh mesh = builder.ToMesh("drawn");
+                Assert.That(mesh.uv.Length, Is.EqualTo(mesh.vertexCount), "a place for every corner");
+                Assert.That(mesh.tangents.Length, Is.EqualTo(mesh.vertexCount), "a tangent for every corner");
+                foreach (Vector4 tangent in mesh.tangents)
+                {
+                    Assert.That(((Vector3)tangent).magnitude, Is.EqualTo(1f).Within(1e-3f));
+                    Assert.That(Mathf.Abs(tangent.w), Is.EqualTo(1f));
+                }
+            }
+
+            // A deck's planks run fore and aft: on a face that looks up, a metre along her is a
+            // metre along its paint, and a metre across her a metre across it.
+            Mesh drawn = open.ToMesh("drawn");
+            Vector3[] points = drawn.vertices;
+            Vector3[] normals = drawn.normals;
+            Vector2[] places = drawn.uv;
+            int planked = 0;
+            foreach (int corner in drawn.GetTriangles((int)ShipPaint.Deck))
+            {
+                if (normals[corner].y > 0.99f)
+                {
+                    Assert.That(places[corner].x, Is.EqualTo(points[corner].z).Within(1e-4f));
+                    Assert.That(places[corner].y, Is.EqualTo(points[corner].x).Within(1e-4f));
+                    planked++;
+                }
+            }
+
+            Assert.That(planked, Is.GreaterThan(0), "a deck in the open air");
+        }
+
+        [Test]
+        public void AFaceInsideHerTakesTheCoatOfItsRoom()
+        {
+            ShipLayout layout = Steamer();
+            MeshBuilder open = new MeshBuilder(ShipDrawing.Paints);
+            MeshBuilder indoor = new MeshBuilder(ShipDrawing.Paints);
+            ShipDrawing.Body(layout, open, indoor, new MeshBuilder(1));
+            Mesh inside = indoor.ToMesh("drawn");
+            foreach (ShipPaint paint in new[]
+                {
+                    ShipPaint.CabinWall, ShipPaint.CabinFloor, ShipPaint.HoldWall, ShipPaint.HoldFloor, ShipPaint.EngineFloor,
+                })
+            {
+                Assert.That(inside.GetTriangles((int)paint), Is.Not.Empty, paint + " inside her");
+                Assert.That(open.ToMesh("drawn").GetTriangles((int)paint), Is.Empty, paint + " in the open air");
+            }
+
+            // No weather deck's planks and no deckhouse's paint indoors: each became its room's.
+            Assert.That(inside.GetTriangles((int)ShipPaint.Deck), Is.Empty);
+            Assert.That(inside.GetTriangles((int)ShipPaint.House), Is.Empty);
+        }
+
+        [Test]
+        public void HerEndsCloseOnHerCentrelineUpToHerSheer()
+        {
+            ShipStructure structure = Steamer().Structure!;
+            HullShape shape = new HullShape(structure);
+            int last = shape.Stations.Count - 1;
+            foreach (int station in new[] { 0, last })
+            {
+                foreach (Vec2 point in shape.Lines[0][station])
+                {
+                    Assert.That(point.X, Is.EqualTo(0.0).Within(1e-9), "her end is a line on her centreline");
+                }
+            }
+
+            // Her counter and her bow stand as high as the whole section inboard of them: a
+            // poop and a forecastle over them, not a pod past a cut-off hull.
+            Vec2[] counter = shape.Lines[0][1];
+            Vec2[] bow = shape.Lines[0][last - 1];
+            Assert.That(counter[counter.Length - 1].Y, Is.EqualTo(1.2).Within(1e-6));
+            Assert.That(bow[bow.Length - 1].Y, Is.EqualTo(1.8).Within(1e-6));
+            Assert.That(counter[counter.Length - 1].X, Is.GreaterThan(1.0), "her counter has breadth at her sheer");
+        }
     }
 }
