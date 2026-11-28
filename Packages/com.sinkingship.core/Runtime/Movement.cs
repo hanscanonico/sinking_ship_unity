@@ -1130,7 +1130,10 @@ namespace SinkingShip.Core
                         continue;
                     }
 
-                    player.Pos = player.Pos.WithY(_surfaces.HeightAt(surface, player.Pos));
+                    // Held as a Godot Vector3 holds it: a body standing on a deck 2.6 m down
+                    // stands at the 32-bit float nearest it, as where it was put, and never
+                    // moves by standing (test_surfaces: three bodies one over another).
+                    player.Pos = player.Pos.WithY(_surfaces.HeightAt(surface, player.Pos)).Held();
                     continue;
                 }
 

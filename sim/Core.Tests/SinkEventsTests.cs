@@ -5,22 +5,10 @@ using NUnit.Framework;
 namespace SinkingShip.Core.Tests
 {
     /// <summary>
-    /// Ported from the Godot tests/unit/core/test_sink_events.gd. The scheduled events of an
-    /// authored sinking — SH6's script, kept as a fixture for the mechanics it exercises
-    /// (§5b.4): lurches, collapses, failing railings and the plunge, all pure in (scenario,
-    /// tick) (D7) and none of them snapshot state (D5).
-    /// Left out until MatchSim is ported, each stepping a match:
-    /// test_lurch_slides_bodies_downhill, test_collapse_drops_the_bodies_on_it,
-    /// test_a_collapsed_roof_no_longer_caps_a_jump,
-    /// test_a_jumper_in_the_air_as_the_bridge_goes_lands_in_the_wheelhouse,
-    /// test_a_jump_in_a_lurch_keeps_the_downhill_pull,
-    /// test_body_frozen_on_a_collapse_falls_when_its_stop_ends,
-    /// test_failed_railing_stops_holding,
-    /// test_the_cold_settles_swimmers_once_every_surface_is_under,
-    /// test_a_climb_whose_deck_collapses_drops_the_climber_back_in and
-    /// test_continues_across_a_lurch_and_a_collapse; and the end of
-    /// test_mirrored_scenario_also_goes_under, a match played on the mirrored scenario until
-    /// everyone is out (what it asks of the schedule alone is here).
+    /// Ported from the Godot tests/unit/core/test_sink_events.gd, test for test. The scheduled
+    /// events of an authored sinking — SH6's script, kept as a fixture for the mechanics it
+    /// exercises (§5b.4): lurches, collapses, failing railings and the plunge, all pure in
+    /// (scenario, tick) (D7) and none of them snapshot state (D5).
     /// </summary>
     public class SinkEventsTests
     {
@@ -196,6 +184,24 @@ namespace SinkingShip.Core.Tests
             ShipPose late = schedule.PoseAt(Ticks.FromSeconds(200.0));
             Assert.That(late.WorldHeight(bow), Is.GreaterThan(late.WorldHeight(stern)), "stern down");
             Assert.That(Top(layout, schedule.PoseAt(schedule.EndTick())), Is.LessThanOrEqualTo(-0.5), "all under");
+            MatchSim sim = MatchSim.Create(TestData.Config(3, mirror, 7, layout));
+            Sims.Place(sim, 0, new Vec3(16.0, 1.8, 0.0));
+            Sims.Place(sim, 1, new Vec3(-2.0, 2.5, 0.0));
+            Sims.Place(sim, 2, new Vec3(-2.5, 4.7, 0.0));
+            bool collapsed = false;
+            while (!sim.IsOver())
+            {
+                foreach (SimEvent simEvent in Sims.Step(sim))
+                {
+                    collapsed = collapsed || simEvent.Kind == SimEvent.EventKind.PlatformCollapsed;
+                }
+            }
+
+            Assert.That(collapsed, Is.True, "the bridge went");
+
+            // Under at its end, every seat swims and the cold settles it within its meter.
+            int settled = schedule.EndTick() + Ticks.FromSeconds(TestData.Rules().ColdMeter) + 1;
+            Assert.That(sim.State.Tick, Is.LessThanOrEqualTo(settled), "over once she is under");
         }
 
         [Test]
@@ -229,6 +235,399 @@ namespace SinkingShip.Core.Tests
 
             Assert.That(swung, Is.True, "asked mid-lurch");
             Assert.That(schedule.PoseAt(ticks[ticks.Count - 1]).Collapsed, Is.Not.Empty, "and once collapsed");
+        }
+
+        [Test]
+        public void LurchSlidesBodiesDownhill()
+        {
+            // The pose swings, nothing pushes: an idle body slides toward the side the lurch
+            // puts down, whichever that is, and a braced one holds.
+            foreach (double heel in new[] { 20.0, -20.0 })
+            {
+                SinkScenario lifted = Sims.Tilted(2.0, 0.0);
+                MatchSim sim = Sims.Sim(
+                    2, TestData.WithEvents(lifted, new List<SinkEvent> { TestData.Lurch(2.0, heel) }));
+                Sims.Place(sim, 0, new Vec3(-8.0, 0.0, 0.0));
+                Sims.Place(sim, 1, new Vec3(8.0, 0.0, 0.0));
+                InputFrame brace = Sims.Frame(1, Vec2.Zero, InputFrame.Brace);
+                Sims.Step(sim, brace, Ticks.FromSeconds(2.0));
+                Assert.That(sim.State.Seats[0].Pos.Z, Is.EqualTo(0.0), "nothing moves during the telegraph");
+                Sims.Step(sim, brace, Ticks.FromSeconds(3.0));
+                double low = ShipPose.LowSide(heel).Y;
+                Assert.That(
+                    sim.State.Seats[0].Pos.Z * low, Is.GreaterThan(0.3), "heel " + heel + ": slid to the low side");
+                Assert.That(
+                    sim.State.Seats[1].Pos.Z, Is.EqualTo(0.0).Within(0.0001), "heel " + heel + ": the brace held");
+            }
+        }
+
+        [Test]
+        public void CollapseDropsTheBodiesOnIt()
+        {
+            ShipLayout layout = TestData.Layout("steamer");
+            BrawlRules rules = TestData.Rules();
+            SinkScenario scenario = TestData.WithEvents(
+                TestData.Calm(), new List<SinkEvent> { TestData.Collapse(2.0, "bridge", 1.0) });
+            MatchSim sim = Sims.Sim(3, scenario, layout);
+            int bridge = TestData.PlatformNamed(layout, "bridge");
+            int boatDeck = TestData.PlatformNamed(layout, "boat deck");
+            Sims.Place(sim, 0, new Vec3(-2.5, 4.7, 0.0));
+            Sims.Place(sim, 1, new Vec3(-2.5, 2.5, 0.6));
+            Sims.Place(sim, 2, new Vec3(-17.0, 1.2, 0.0));
+            Assert.That(sim.State.Seats[0].Surface, Is.EqualTo(bridge));
+            int falls = Ticks.FromSeconds(2.0);
+            List<SimEvent> before = Sims.Step(sim, falls);
+            Assert.That(
+                Kinds(before), Has.No.Member(SimEvent.EventKind.Fell), "the bridge stands through its warning");
+            Assert.That(Kinds(before), Has.Member(SimEvent.EventKind.PlatformCollapsing));
+            List<SimEvent> events = Sims.Step(sim);
+            Assert.That(
+                Kinds(events).GetRange(0, 2),
+                Is.EqualTo(new List<SimEvent.EventKind> { SimEvent.EventKind.PlatformCollapsed, SimEvent.EventKind.Fell }));
+            Assert.That(events[1].Seat, Is.EqualTo(0), "the body on the bridge falls");
+            Assert.That(sim.State.Seats[0].Body, Is.EqualTo(PlayerState.PlayerBody.Airborne));
+            Assert.That(
+                sim.Surfaces.Under(new Vec3(-2.5, 4.7, 0.0).Held(), rules.StepHeight), Is.EqualTo(Surfaces.None));
+
+            // The wheelhouse walls stood flush under the roof; their tops went with it.
+            Assert.That(
+                sim.Surfaces.Under(new Vec3(-3.9, 4.7, 0.0).Held(), rules.StepHeight), Is.EqualTo(Surfaces.None));
+            SimEvent? landed = null;
+            for (int tick = 0; tick < Ticks.Rate; tick++)
+            {
+                foreach (SimEvent simEvent in Sims.Step(sim))
+                {
+                    if (simEvent.Kind == SimEvent.EventKind.Landed)
+                    {
+                        landed = simEvent;
+                    }
+                }
+            }
+
+            Assert.That(landed, Is.Not.Null, "it lands");
+            Assert.That(landed!.Surface, Is.EqualTo(boatDeck), "on the wheelhouse floor beneath");
+            Assert.That(landed.StaggerTicks, Is.EqualTo(Ticks.FromSeconds(2.2 * rules.FallStaggerPerM)));
+            Assert.That(layout.RoomAt(sim.State.Seats[0].Pos, rules.StepHeight), Is.EqualTo(Wheelhouse(layout)));
+            Assert.That(sim.State.Seats[0].IsOut(), Is.False);
+            Assert.That(sim.State.Seats[1].Pos.Y, Is.EqualTo(2.5), "the one inside stays on its floor");
+            Assert.That(sim.State.Seats[1].IsOut(), Is.False);
+        }
+
+        private static int Wheelhouse(ShipLayout layout)
+        {
+            for (int index = 0; index < layout.Rooms.Count; index++)
+            {
+                if (layout.Rooms[index].Name == "wheelhouse")
+                {
+                    return index;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>
+        /// Steps a sim with an empty frame until a seat is grounded again; returns the highest
+        /// its feet went.
+        /// </summary>
+        private static double Land(MatchSim sim, int seat)
+        {
+            PlayerState player = sim.State.Seats[seat];
+            double apex = player.Pos.Y;
+            int ticks = 0;
+            while (player.Body == PlayerState.PlayerBody.Airborne && ticks < 2 * Ticks.Rate)
+            {
+                Sims.Step(sim);
+                apex = SimMath.Max(apex, player.Pos.Y);
+                ticks += 1;
+            }
+
+            return apex;
+        }
+
+        [Test]
+        public void ACollapsedRoofNoLongerCapsAJump()
+        {
+            ShipLayout layout = TestData.Layout("steamer");
+            BrawlRules rules = TestData.Rules();
+            SinkScenario scenario = TestData.WithEvents(
+                TestData.Calm(), new List<SinkEvent> { TestData.Collapse(1.0, "bridge", 0.5) });
+            MatchSim sim = Sims.Sim(1, scenario, layout);
+            Sims.Place(sim, 0, new Vec3(-2.5, 2.5, 0.0));
+            Sims.Step(sim, 2 * Ticks.Rate);
+            Sims.Step(sim, Sims.Frame(0, Vec2.Zero, InputFrame.Jump));
+            double apex = Land(sim, 0);
+            Assert.That(apex, Is.EqualTo(2.5 + rules.JumpHeight).Within(0.02), "a full jump: no roof overhead");
+            Assert.That(sim.State.Seats[0].Pos.Y, Is.EqualTo(2.5), "back on the wheelhouse floor");
+        }
+
+        [Test]
+        public void AJumperInTheAirAsTheBridgeGoesLandsInTheWheelhouse()
+        {
+            ShipLayout layout = TestData.Layout("steamer");
+            SinkScenario scenario = TestData.WithEvents(
+                TestData.Calm(), new List<SinkEvent> { TestData.Collapse(2.0, "bridge", 1.0) });
+            MatchSim sim = Sims.Sim(1, scenario, layout);
+            Sims.Place(sim, 0, new Vec3(-2.5, 4.7, 0.0));
+            PlayerState jumper = sim.State.Seats[0];
+            Sims.Step(sim, Ticks.FromSeconds(2.0) - 3);
+            Sims.Step(sim, Sims.Frame(0, Vec2.Zero, InputFrame.Jump));
+            Sims.Step(sim, Sims.Frame(0), 2);
+            Assert.That(jumper.Body, Is.EqualTo(PlayerState.PlayerBody.Airborne), "in the air as the bridge goes");
+            Assert.That(jumper.Vel.Y, Is.GreaterThan(0.0), "still rising");
+            SimEvent? landed = null;
+            for (int tick = 0; tick < 2 * Ticks.Rate; tick++)
+            {
+                foreach (SimEvent simEvent in Sims.Step(sim))
+                {
+                    if (simEvent.Kind == SimEvent.EventKind.Landed)
+                    {
+                        landed = simEvent;
+                    }
+                }
+            }
+
+            Assert.That(landed, Is.Not.Null, "it lands");
+            Assert.That(landed!.Surface, Is.EqualTo(TestData.PlatformNamed(layout, "boat deck")));
+            Assert.That(jumper.Pos.Y, Is.EqualTo(2.5), "on the wheelhouse floor");
+            Assert.That(layout.RoomAt(jumper.Pos, TestData.Rules().StepHeight), Is.EqualTo(Wheelhouse(layout)));
+            Assert.That(jumper.IsOut(), Is.False);
+        }
+
+        [Test]
+        public void AJumpInALurchKeepsTheDownhillPull()
+        {
+            // Mid-swing, past the grip angle: a body that jumps is pulled toward the low side
+            // all the way through the air, as on any steep deck.
+            foreach (double heel in new[] { 20.0, -20.0 })
+            {
+                SinkScenario lifted = Sims.Tilted(2.0, 0.0);
+                MatchSim sim = Sims.Sim(
+                    1, TestData.WithEvents(lifted, new List<SinkEvent> { TestData.Lurch(2.0, heel) }));
+                Sims.Place(sim, 0, new Vec3(0.0, 0.0, 0.0));
+                InputFrame brace = Sims.Frame(0, Vec2.Zero, InputFrame.Brace);
+                Sims.Step(sim, brace, Ticks.FromSeconds(3.2));
+                PlayerState jumper = sim.State.Seats[0];
+                double low = ShipPose.LowSide(heel).Y;
+                double tookOff = jumper.Pos.Z;
+                Sims.Step(sim, Sims.Frame(0, Vec2.Zero, InputFrame.Jump));
+                Assert.That(
+                    jumper.Body, Is.EqualTo(PlayerState.PlayerBody.Airborne), "heel " + heel + ": off the deck");
+                Land(sim, 0);
+                Assert.That(
+                    (jumper.Pos.Z - tookOff) * low, Is.GreaterThan(0.05), "heel " + heel + ": came down downhill");
+                Assert.That(jumper.Vel.Z * low, Is.GreaterThan(0.0), "heel " + heel + ": still sliding that way");
+            }
+        }
+
+        [Test]
+        public void BodyFrozenOnACollapseFallsWhenItsStopEnds()
+        {
+            ShipLayout layout = TestData.Layout("steamer");
+            SinkScenario scenario = TestData.WithEvents(
+                TestData.Calm(), new List<SinkEvent> { TestData.Collapse(1.0, "bridge", 0.5) });
+            MatchSim sim = Sims.Sim(2, scenario, layout);
+            Sims.Place(sim, 0, new Vec3(-2.5, 4.7, 0.0));
+            Sims.Place(sim, 1, new Vec3(-17.0, 1.2, 0.0));
+            Sims.Step(sim, Ticks.Rate);
+            PlayerState frozen = sim.State.Seats[0];
+            frozen.Hitstop = 3;
+            frozen.HeldVel = new Vec3(0.5, 0.0, 0.0);
+            Sims.Step(sim);
+            Assert.That(frozen.Body, Is.EqualTo(PlayerState.PlayerBody.Airborne), "off the deck as it goes");
+            Sims.Step(sim);
+            Assert.That(frozen.Pos.Y, Is.EqualTo(4.7).Within(0.0001), "held where it stood while the stop runs");
+            Sims.Step(sim, 2);
+            Assert.That(frozen.IsFrozen(), Is.False);
+            Sims.Step(sim);
+            Assert.That(frozen.Pos.Y, Is.LessThan(4.69), "falling once it ends");
+            Assert.That(frozen.Vel.X, Is.GreaterThan(0.0), "with the velocity it held");
+        }
+
+        [Test]
+        public void FailedRailingStopsHolding()
+        {
+            ShipLayout deck = TestData.Layout("flat_deck");
+            SinkEvent fail = new SinkEvent();
+            fail.Kind = SinkEvent.EventKind.RailingFail;
+            fail.At = 1.0;
+            fail.Railing = 0;
+            MatchSim sim = Sims.Sim(2, TestData.WithEvents(TestData.Calm(), new List<SinkEvent> { fail }), deck);
+            ShipRailing railing = deck.Railings[0];
+            Vec2 onIt = ((railing.From + railing.To).Held() * 0.5).Held();
+            Vec3 near = new Vec3(onIt.X, 0.0, onIt.Y + 0.3).Held();
+            BrawlRules rules = TestData.Rules();
+            Assert.That(
+                sim.Surfaces.RailContacts(near, rules.BodyRadius, 0, rules.StepHeight, rules.RailingHeight),
+                Is.Not.Empty);
+            List<SimEvent> events = Sims.Step(sim, Ticks.Rate + 1);
+            Assert.That(Kinds(events), Has.Member(SimEvent.EventKind.RailingBroke));
+            Assert.That(
+                sim.Surfaces.RailContacts(near, rules.BodyRadius, 0, rules.StepHeight, rules.RailingHeight),
+                Is.Empty,
+                "gone");
+            ShipRailing other = deck.Railings[1];
+            Vec2 byOther = ((other.From + other.To).Held() * 0.5).Held();
+            Assert.That(
+                sim.Surfaces.RailContacts(
+                    new Vec3(byOther.X, 0.0, byOther.Y + 0.3).Held(), 0.4, 0, rules.StepHeight, rules.RailingHeight),
+                Is.Not.Empty,
+                "the others hold");
+        }
+
+        [Test]
+        public void TheColdSettlesSwimmersOnceEverySurfaceIsUnder()
+        {
+            BrawlRules rules = TestData.Rules();
+
+            // Three swimmers over a deck sunk far under: the lone warmest wins, and the others
+            // place by the cold they have left, all on the one tick the cold settles it.
+            double[][] under = { new[] { 0.0, 20.0, 0.0, 0.0 } };
+            MatchSim sim = Sims.Sim(3, TestData.ScenarioOf(under));
+            for (int seat = 0; seat < 3; seat++)
+            {
+                Sims.Swim(sim, seat, new Vec3(-6.0 + (6.0 * seat), 0.0, 0.0));
+            }
+
+            sim.State.Seats[1].Cold = rules.ColdMeter - 0.5;
+            sim.State.Seats[2].Cold = rules.ColdMeter - 1.0;
+            List<SimEvent> events = Sims.Step(sim);
+            Assert.That(sim.IsOver(), Is.True);
+            Assert.That(events[events.Count - 1].Kind, Is.EqualTo(SimEvent.EventKind.MatchEnded));
+            Assert.That(events[events.Count - 1].Seat, Is.EqualTo(0), "the lone warmest wins");
+            foreach (int seat in new[] { 1, 2 })
+            {
+                PlayerState player = sim.State.Seats[seat];
+                Assert.That(player.OutTick, Is.EqualTo(0));
+                Assert.That(player.OutCause, Is.EqualTo(PlayerState.Cause.Cold));
+            }
+
+            Assert.That(
+                new[] { sim.State.Seats[1].Place, sim.State.Seats[2].Place },
+                Is.EqualTo(new[] { 2, 3 }),
+                "warmer places higher");
+
+            // Two swimmers as warm as each other and warmer than the third: a draw.
+            MatchSim tied = Sims.Sim(3, TestData.ScenarioOf(under));
+            for (int seat = 0; seat < 3; seat++)
+            {
+                Sims.Swim(tied, seat, new Vec3(-6.0 + (6.0 * seat), 0.0, 0.0));
+            }
+
+            tied.State.Seats[2].Cold = rules.ColdMeter - 1.0;
+            List<SimEvent> ended = Sims.Step(tied);
+            Assert.That(tied.IsOver(), Is.True);
+            Assert.That(ended[ended.Count - 1].Seat, Is.EqualTo(-1), "a tie for the warmest is the sea's");
+            List<int> places = tied.State.Seats.ConvertAll(player => player.Place);
+            Assert.That(places, Is.EqualTo(new List<int> { 1, 1, 3 }));
+
+            // One still on a deck that stands: nothing settles it.
+            MatchSim standing = Sims.Sim(3, TestData.Calm());
+            Sims.Swim(standing, 1, new Vec3(0.0, 0.0, 8.0));
+            Sims.Swim(standing, 2, new Vec3(0.0, 0.0, -8.0));
+            Sims.Step(standing);
+            Assert.That(standing.IsOver(), Is.False, "no cap: the deck's seat is still in");
+        }
+
+        [Test]
+        public void AClimbWhoseDeckCollapsesDropsTheClimberBackIn()
+        {
+            // The sea 0.4 m under the steamer's bridge, which goes while a swimmer beside it is
+            // climbing onto it: it lets go, back into the sea.
+            ShipLayout layout = TestData.Layout("steamer");
+            BrawlRules rules = TestData.Rules();
+            double sea = 4.7 - 0.4;
+            SinkScenario sinking = TestData.WithEvents(
+                TestData.ScenarioOf(new[] { new[] { 0.0, layout.Freeboard + sea, 0.0, 0.0 } }),
+                new List<SinkEvent> { TestData.Collapse(0.3, "bridge", 0.2) });
+            MatchSim sim = Sims.Sim(1, sinking, layout);
+            Sims.Swim(sim, 0, new Vec3(-2.5, 0.0, 1.5 + rules.BodyRadius + 0.2));
+            PlayerState climber = sim.State.Seats[0];
+            InputFrame press = Sims.Frame(0, new Vec2(0.0, -1.0));
+            Sims.Step(sim, press, 2);
+            Assert.That(climber.IsClimbing(), Is.True, "it started up onto the bridge");
+            List<SimEvent> events = Sims.Step(sim, press, Ticks.Rate);
+            List<SimEvent.EventKind> kinds = Kinds(events);
+            Assert.That(kinds, Has.Member(SimEvent.EventKind.PlatformCollapsed), "the bridge went");
+            Assert.That(kinds, Has.No.Member(SimEvent.EventKind.ClimbedOut), "it never stood on it");
+            Assert.That(climber.IsClimbing(), Is.False);
+            Assert.That(climber.Body, Is.EqualTo(PlayerState.PlayerBody.Swimming), "back in the sea");
+            Assert.That(climber.Pos.Y, Is.LessThan(sea), "under the surface's height, afloat");
+            Assert.That(climber.IsOut(), Is.False);
+        }
+
+        /// <summary>
+        /// Resumed from a snapshot taken in a lurch's telegraph, mid-lurch, on the collapse tick
+        /// and as the bodies fall, a match steps on exactly as the one it came from (D5):
+        /// nothing of the sinking is in a snapshot, and none of it has to be.
+        /// </summary>
+        [Test]
+        public void ContinuesAcrossALurchAndACollapse()
+        {
+            ShipLayout layout = TestData.Layout("steamer");
+            SinkScenario scenario = TestData.WithEvents(
+                Sims.Tilted(3.0, 0.0),
+                new List<SinkEvent> { TestData.Lurch(1.0, 18.0), TestData.Collapse(3.0, "bridge", 1.0) });
+            MatchConfig config = TestData.Config(4, scenario, 3, layout);
+            MatchSim sim = MatchSim.Create(config);
+            Sims.Place(sim, 0, new Vec3(-2.5, 4.7, 0.0));
+            Sims.Place(sim, 1, new Vec3(-3.0, 4.7, 1.0));
+            Sims.Place(sim, 2, new Vec3(-4.0, 2.5, 2.5));
+            Sims.Place(sim, 3, new Vec3(-2.5, 2.5, 0.5));
+            InputFrame?[] walk =
+            {
+                Sims.Frame(0, Vec2.Zero, 0, 0.0),
+                Sims.Frame(1, Vec2.Left, 0, 180.0),
+                Sims.Frame(2, Vec2.Up, 0, 270.0),
+                Sims.Frame(3, Vec2.Zero, InputFrame.Brace, 0.0),
+            };
+            List<Dictionary<string, object>> snapshots = new List<Dictionary<string, object>> { sim.Snapshot() };
+            for (int tick = 0; tick < 5 * Ticks.Rate; tick++)
+            {
+                sim.Step(walk);
+                snapshots.Add(sim.Snapshot());
+            }
+
+            SinkSchedule schedule = sim.Schedule;
+            SinkSchedule.Scheduled lurch = All(schedule)[0];
+            SinkSchedule.Scheduled going = All(schedule)[1];
+            string[] labels = { "telegraph", "mid-lurch", "collapse tick", "falling" };
+            int[] starts = { lurch.WarnedAt + 5, (lurch.At + lurch.EndsAt) / 2, going.At, going.At + 2 };
+            for (int index = 0; index < labels.Length; index++)
+            {
+                string label = labels[index];
+                int start = starts[index];
+                Assert.That((int)snapshots[start]["tick"], Is.EqualTo(start));
+                MatchSim resumed = MatchSim.FromSnapshot(snapshots[start], config);
+                if (start >= going.At)
+                {
+                    // Asked before its first step — a client drawing what it resumed — the ship
+                    // already stands as the pose says.
+                    Assert.That(
+                        resumed.Surfaces.Under(new Vec3(-2.5, 4.7, 0.0).Held(), TestData.Rules().StepHeight),
+                        Is.EqualTo(Surfaces.None),
+                        label + ": resumed without the bridge");
+                }
+
+                for (int tick = start; tick < SimMath.Min(start + Ticks.Rate, snapshots.Count - 1); tick++)
+                {
+                    resumed.Step(walk);
+                    bool same = Snapshots.Same(resumed.Snapshot(), snapshots[tick + 1]);
+                    Assert.That(same, Is.True, label + ", tick " + (tick + 1));
+                    if (!same)
+                    {
+                        return;
+                    }
+                }
+            }
+
+            bool fell = false;
+            foreach (Dictionary<string, object> snapshot in snapshots)
+            {
+                fell = fell || (int)Snapshots.Seats(snapshot)[0]["state"] == (int)PlayerState.PlayerBody.Airborne;
+            }
+
+            Assert.That(fell, Is.True, "the bridge's body fell within the window");
         }
     }
 }
