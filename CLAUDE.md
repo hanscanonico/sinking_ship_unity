@@ -182,8 +182,8 @@ or package file is added, moved or removed under `Packages/` or `Assets/`: Unity
 `UNITY` is the editor named in `ProjectSettings/ProjectVersion.txt`; on the Windows
 machine `C:\Program Files\Unity\Hub\Editor\6000.6.11f1\Editor\Unity.exe`, which is what
 `UNITY` is when it is not given and that file is there. That machine
-has the Windows and WebGL build modules only: add the macOS and Linux modules in Unity
-Hub before the first build for them. The .NET SDK there is 10.0 (`C:\Program Files\dotnet`).
+has the Windows and WebGL build modules only: add the Linux module in Unity Hub before
+the first build for it. The .NET SDK there is 10.0 (`C:\Program Files\dotnet`).
 
 To play: press Play on `Match.unity` in the editor, or `make play` from a terminal, which
 runs `Build/Windows/SinkingShip.exe` (`--seed=N --ship=NAME --seats=N --fast
@@ -234,8 +234,8 @@ The D-numbers are the plan's; they hold here unchanged.
 - Every seat — human, bot, remote — enters as one quantized `InputFrame` per tick (D3).
 - Same seed + same input log ⇒ same digest on the same build (D4) — and here on every
   platform that build runs on: .NET on Windows and on Linux and the editor's Mono are held
-  to one golden. An IL2CPP player and Apple silicon are not yet (`docs/porting.md`, One
-  answer on every machine).
+  to one golden. An IL2CPP player is not yet (`docs/porting.md`, One answer on every
+  machine).
 - `FromSnapshot(Snapshot())` continues exactly, and presentation reads snapshots only (D5).
 - The ship is data in ship space, never mesh collision; `Surfaces` is the only door to
   spatial questions (D6).
@@ -256,7 +256,7 @@ transcripts (who goes out, when, where), not on hashes.
   `ProjectSettings/ProjectVersion.txt`; every machine and CI use exactly it. HDRP is chosen
   for the look: its Water System (ocean, foam, underwater, water excluders for a dry
   hull), physically based sky, volumetric fog and physical light units. Targets are
-  desktop (Windows, macOS on Apple silicon, Linux); no web or mobile build.
+  desktop: Windows and Linux on x86-64; no macOS, web or mobile build.
 - **The sim is a plain .NET library.** It lives in `Packages/com.sinkingship.core/` under
   an asmdef with `noEngineReferences: true`, and the same sources build as
   `sim/Core/Core.csproj`, so `dotnet test` runs the whole sim suite with no Unity process.
@@ -423,8 +423,9 @@ transcripts (who goes out, when, where), not on hashes.
   `Assets/Art/Figures/moves/`. A figure, unlike a model, carries its own textures: skin
   and clothes are unwrapped, not tiled. Its size is the sim's: the crown of a bare head at
   `body_height`, eyes at the camera's 1.6 m.
-- **Rendering is HDRP's high-fidelity tier without hardware ray tracing** (the owner's
-  main machine is Apple silicon, where HDRP has none): screen-space global illumination
+- **Rendering is HDRP's high-fidelity tier without hardware ray tracing** (chosen when
+  the owner's main machine was thought to be a Mac; it is a Windows gaming PC, and ray
+  tracing as an option there is open): screen-space global illumination
   and reflections, contact shadows, high-quality shadow filtering, volumetric clouds and
   fog, the physically based sky, the Water System with foam at its finest simulation,
   temporal anti-aliasing, ACES tonemapping, a mild bloom. `SceneAuthoring.cs` is where
