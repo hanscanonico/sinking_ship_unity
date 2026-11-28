@@ -105,6 +105,8 @@ namespace SinkingShip.Core
 
         public double DistanceTo(Vec3 to) => (to - this).Length();
 
+        public double DistanceSquaredTo(Vec3 to) => (to - this).LengthSquared();
+
         /// <summary>Godot's normalized: this vector at length one, none where it has none.</summary>
         public Vec3 Normalized()
         {

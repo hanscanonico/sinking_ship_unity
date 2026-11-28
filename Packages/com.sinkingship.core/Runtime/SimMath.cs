@@ -119,6 +119,18 @@ namespace SinkingShip.Core
 
         public static double Abs(double value) => Math.Abs(value);
 
+        public static double Floor(double value) => Math.Floor(value);
+
+        /// <summary>Godot's fmod: the remainder with the sign of the dividend.</summary>
+        public static double Fmod(double value, double divisor) => value % divisor;
+
+        /// <summary>Godot's angle_difference: the shortest turn from one angle to another.</summary>
+        public static double AngleDifference(double from, double to)
+        {
+            double difference = Fmod(to - from, Tau);
+            return Fmod(2.0 * difference, Tau) - difference;
+        }
+
         /// <summary>Godot's minf: the second where the first is not under it, a NaN among them.</summary>
         public static double Min(double a, double b) => a < b ? a : b;
 
