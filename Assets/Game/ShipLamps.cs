@@ -19,14 +19,14 @@ namespace SinkingShip.Game
     /// </summary>
     public sealed class ShipLamps
     {
-        /// <summary>A filament lamp of some fifty candlepower in an opal globe, and what colour it burns.</summary>
-        public const float Lumens = 600f;
-        public const float EmergencyLumens = 60f;
-        public const float Kelvin = 2700f;
+        /// <summary>A filament lamp of some seventy candlepower in an opal globe, and what colour it burns.</summary>
+        public const float Lumens = 900f;
+        public const float EmergencyLumens = 80f;
+        public const float Kelvin = 2900f;
         public const float Range = 9f;
 
         /// <summary>How wide a lamp's globe is: the light's own width, and the sphere drawn for it.</summary>
-        public const float Globe = 0.16f;
+        public const float Globe = 0.12f;
 
         /// <summary>How far from the eye a lamp still casts shadows, and how far it is still lit.</summary>
         public const float ShadowReach = 14f;

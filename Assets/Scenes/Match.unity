@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &948437249
+--- !u!1 &4187829
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,8 +127,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 948437251}
-  - component: {fileID: 948437250}
+  - component: {fileID: 4187831}
+  - component: {fileID: 4187830}
   m_Layer: 0
   m_Name: Indoors
   m_TagString: Untagged
@@ -136,13 +136,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &948437250
+--- !u!114 &4187830
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 948437249}
+  m_GameObject: {fileID: 4187829}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
@@ -153,13 +153,13 @@ MonoBehaviour:
   blendDistance: 0
   weight: 0
   sharedProfile: {fileID: 11400000, guid: 8b5b5bd9dac7d6444b51f829dd7128a9, type: 2}
---- !u!4 &948437251
+--- !u!4 &4187831
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 948437249}
+  m_GameObject: {fileID: 4187829}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -168,7 +168,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1105250994
+--- !u!1 &172862875
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -176,10 +176,59 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1105250998}
-  - component: {fileID: 1105250995}
-  - component: {fileID: 1105250997}
-  - component: {fileID: 1105250996}
+  - component: {fileID: 172862877}
+  - component: {fileID: 172862876}
+  m_Layer: 0
+  m_Name: Sky and Fog
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &172862876
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 172862875}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.Volume
+  m_IsGlobal: 1
+  priority: 0
+  blendDistance: 0
+  weight: 1
+  sharedProfile: {fileID: 11400000, guid: a2f3fd31d1d2629498188ede560b9345, type: 2}
+--- !u!4 &172862877
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 172862875}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &224453402
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 224453406}
+  - component: {fileID: 224453403}
+  - component: {fileID: 224453405}
+  - component: {fileID: 224453404}
   m_Layer: 0
   m_Name: Eyes
   m_TagString: MainCamera
@@ -187,13 +236,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!20 &1105250995
+--- !u!20 &224453403
 Camera:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1105250994}
+  m_GameObject: {fileID: 224453402}
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 1
@@ -238,13 +287,13 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!114 &1105250996
+--- !u!114 &224453404
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1105250994}
+  m_GameObject: {fileID: 224453402}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 23c1ce4fb46143f46bc5cb5224c934f6, type: 3}
@@ -377,21 +426,21 @@ MonoBehaviour:
       data1: 1907372032
       data2: 454865223680
   defaultFrameSettings: 0
---- !u!81 &1105250997
+--- !u!81 &224453405
 AudioListener:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1105250994}
+  m_GameObject: {fileID: 224453402}
   m_Enabled: 1
---- !u!4 &1105250998
+--- !u!4 &224453406
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1105250994}
+  m_GameObject: {fileID: 224453402}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 6, z: -30}
@@ -400,7 +449,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1528537679
+--- !u!1 &1511506706
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -408,8 +457,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1528537681}
-  - component: {fileID: 1528537680}
+  - component: {fileID: 1511506708}
+  - component: {fileID: 1511506707}
   m_Layer: 0
   m_Name: Sea
   m_TagString: Untagged
@@ -417,13 +466,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1528537680
+--- !u!114 &1511506707
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1528537679}
+  m_GameObject: {fileID: 1511506706}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d8f6fd535518f5540b4bcc3099582f77, type: 3}
@@ -458,7 +507,7 @@ MonoBehaviour:
   foamColor: {r: 1, g: 1, b: 1, a: 1}
   foamTextureTiling: 0.12
   foamSmoothness: 0.3
-  simulationFoamAmount: 0.45
+  simulationFoamAmount: 0.6
   supportSimulationFoamMask: 0
   simulationFoamMask: {fileID: 0}
   simulationFoamMaskExtent: {x: 100, y: 100}
@@ -476,7 +525,7 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 0.2
+      time: 0.07
       value: 0
       inSlope: 0
       outSlope: 0
@@ -485,7 +534,7 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 0.3
+      time: 0.2
       value: 1
       inSlope: 0
       outSlope: 0
@@ -549,7 +598,7 @@ MonoBehaviour:
   refractionColor: {r: 0.08, g: 0.32, b: 0.38, a: 1}
   maxRefractionDistance: 1
   absorptionDistance: 7
-  scatteringColor: {r: 0, g: 0.1, b: 0.14, a: 1}
+  scatteringColor: {r: 0, g: 0.17, b: 0.21, a: 1}
   ambientScattering: 0.1
   heightScattering: 0.1
   displacementScattering: 0.3
@@ -583,13 +632,13 @@ MonoBehaviour:
   underWaterRefraction: 0
   decalRegionSize: {x: 200, y: 200}
   decalRegionAnchor: {fileID: 0}
---- !u!4 &1528537681
+--- !u!4 &1511506708
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1528537679}
+  m_GameObject: {fileID: 1511506706}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -598,7 +647,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1949729834
+--- !u!1 &1725404345
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -606,9 +655,167 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1949729837}
-  - component: {fileID: 1949729836}
-  - component: {fileID: 1949729835}
+  - component: {fileID: 1725404349}
+  - component: {fileID: 1725404348}
+  - component: {fileID: 1725404347}
+  - component: {fileID: 1725404346}
+  m_Layer: 0
+  m_Name: Match
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1725404346
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1725404345}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79bba64ae71e0774f95155437ad260a2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SinkingShip.Game::SinkingShip.Game.CaptureRun
+  loop: {fileID: 1725404348}
+  view: {fileID: 1725404347}
+--- !u!114 &1725404347
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1725404345}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0087a94c3dad1d647b0fb84771f4105e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SinkingShip.Game::SinkingShip.Game.MatchView
+  loop: {fileID: 1725404348}
+  eyes: {fileID: 224453403}
+  sea: {fileID: 1511506707}
+  paints:
+  - {fileID: 2100000, guid: 8b1fe4dfcd236f24c88dee0b9e9cce33, type: 2}
+  - {fileID: 2100000, guid: 34def45ac0073fe4cb54f55648c58db8, type: 2}
+  - {fileID: 2100000, guid: b9752567f980067499a30dd084b0d703, type: 2}
+  - {fileID: 2100000, guid: 53bfbf5c6bb5c604b9fdaea8b421324c, type: 2}
+  - {fileID: 2100000, guid: 6896e12f7636f6c4c911ed9b92a2eacf, type: 2}
+  - {fileID: 2100000, guid: c640dedf955f59748bf06a908a550261, type: 2}
+  - {fileID: 2100000, guid: e059baadcb4f5a246afe98f1f238d284, type: 2}
+  - {fileID: 2100000, guid: f9cfe68cf4e09a943b00ef5ad2f65f01, type: 2}
+  - {fileID: 2100000, guid: 82b127f8767291144a05c47494801981, type: 2}
+  - {fileID: 2100000, guid: 0bf71fb1a8864d949a24558ca32f91ac, type: 2}
+  - {fileID: 2100000, guid: 3a8dcb695e0ca3940a7da00fbf6ba7c8, type: 2}
+  - {fileID: 2100000, guid: 3f9a1ca1ea4001e4f848b77417702304, type: 2}
+  - {fileID: 2100000, guid: f8b76e4234258f3478d19d771ce0904b, type: 2}
+  - {fileID: 2100000, guid: d207d8fb74098f741a92193a7b9bd256, type: 2}
+  - {fileID: 2100000, guid: d8d9276aaf9d2f34fb06ea60898c16ab, type: 2}
+  innerWater:
+  - {fileID: 2100000, guid: 8956c6090dd8cfd45bc9540704c3da30, type: 2}
+  - {fileID: 2100000, guid: 721ff0c5f3d1f854a8aaead1fff04eb3, type: 2}
+  wash: {fileID: 2000707479}
+  waterline: {fileID: 2100000, guid: 31bdb0e47ddc06d45b6fb2350d455ae0, type: 2}
+  globe: {fileID: 2100000, guid: 56f475d9c547ea342b8da0b269b6d8e0, type: 2}
+  indoors: {fileID: 4187830}
+  excluder: {fileID: 2100000, guid: 1e520c84f7fd17c46af5586f6632155c, type: 2}
+  body: {fileID: 2100000, guid: 757ccefa47a06d942b059db890f4679b, type: 2}
+--- !u!114 &1725404348
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1725404345}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dcba6d903bf05394eb8f0c3b3cfdebd0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SinkingShip.Game::SinkingShip.Game.MatchLoop
+  ship: 
+  seed: 
+  seats: 0
+  fast: 0
+  goal: 
+  watch: 0
+--- !u!4 &1725404349
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1725404345}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2000707478
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2000707480}
+  - component: {fileID: 2000707479}
+  m_Layer: 0
+  m_Name: Wash
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &2000707479
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000707478}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e5ede582eab822e4ab05a6a5defb4d9f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.HighDefinition.Runtime::UnityEngine.Rendering.HighDefinition.WaterDecal
+  scaleMode: 1
+  regionSize: {x: 12, y: 46}
+  amplitude: 0
+  surfaceFoamDimmer: 0.7
+  deepFoamDimmer: 0.6
+  resolution: {x: 256, y: 256}
+  updateMode: 0
+  material: {fileID: -876546973899608171, guid: 7e2c0d424490bfc4698c37245b8c63ed, type: 3}
+--- !u!4 &2000707480
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000707478}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2139422635
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2139422638}
+  - component: {fileID: 2139422637}
+  - component: {fileID: 2139422636}
   m_Layer: 0
   m_Name: Sun
   m_TagString: Untagged
@@ -616,13 +823,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1949729835
+--- !u!114 &2139422636
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1949729834}
+  m_GameObject: {fileID: 2139422635}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7a68c43fe1f2a47cfa234b5eeaa98012, type: 3}
@@ -757,13 +964,13 @@ MonoBehaviour:
   m_AreaLightEmissiveMeshShadowCastingMode: 0
   m_AreaLightEmissiveMeshMotionVectorGenerationMode: 0
   m_AreaLightEmissiveMeshLayer: -1
---- !u!108 &1949729836
+--- !u!108 &2139422637
 Light:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1949729834}
+  m_GameObject: {fileID: 2139422635}
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 1
@@ -822,222 +1029,15 @@ Light:
   m_LightUnit: 2
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
---- !u!4 &1949729837
+--- !u!4 &2139422638
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1949729834}
+  m_GameObject: {fileID: 2139422635}
   serializedVersion: 2
   m_LocalRotation: {x: 0.31049988, y: 0.28432295, z: -0.097900234, w: 0.9017571}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1961882904
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1961882906}
-  - component: {fileID: 1961882905}
-  m_Layer: 0
-  m_Name: Wash
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1961882905
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1961882904}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e5ede582eab822e4ab05a6a5defb4d9f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.RenderPipelines.HighDefinition.Runtime::UnityEngine.Rendering.HighDefinition.WaterDecal
-  scaleMode: 1
-  regionSize: {x: 12, y: 46}
-  amplitude: 0
-  surfaceFoamDimmer: 0.55
-  deepFoamDimmer: 0.35
-  resolution: {x: 256, y: 256}
-  updateMode: 0
-  material: {fileID: -876546973899608171, guid: 7e2c0d424490bfc4698c37245b8c63ed, type: 3}
---- !u!4 &1961882906
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1961882904}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &2087972981
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 2087972985}
-  - component: {fileID: 2087972984}
-  - component: {fileID: 2087972983}
-  - component: {fileID: 2087972982}
-  m_Layer: 0
-  m_Name: Match
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &2087972982
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2087972981}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 79bba64ae71e0774f95155437ad260a2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: SinkingShip.Game::SinkingShip.Game.CaptureRun
-  loop: {fileID: 2087972984}
-  view: {fileID: 2087972983}
---- !u!114 &2087972983
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2087972981}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0087a94c3dad1d647b0fb84771f4105e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: SinkingShip.Game::SinkingShip.Game.MatchView
-  loop: {fileID: 2087972984}
-  eyes: {fileID: 1105250995}
-  sea: {fileID: 1528537680}
-  paints:
-  - {fileID: 2100000, guid: 8b1fe4dfcd236f24c88dee0b9e9cce33, type: 2}
-  - {fileID: 2100000, guid: 34def45ac0073fe4cb54f55648c58db8, type: 2}
-  - {fileID: 2100000, guid: b9752567f980067499a30dd084b0d703, type: 2}
-  - {fileID: 2100000, guid: 53bfbf5c6bb5c604b9fdaea8b421324c, type: 2}
-  - {fileID: 2100000, guid: 6896e12f7636f6c4c911ed9b92a2eacf, type: 2}
-  - {fileID: 2100000, guid: c640dedf955f59748bf06a908a550261, type: 2}
-  - {fileID: 2100000, guid: e059baadcb4f5a246afe98f1f238d284, type: 2}
-  - {fileID: 2100000, guid: f9cfe68cf4e09a943b00ef5ad2f65f01, type: 2}
-  - {fileID: 2100000, guid: 82b127f8767291144a05c47494801981, type: 2}
-  - {fileID: 2100000, guid: 0bf71fb1a8864d949a24558ca32f91ac, type: 2}
-  - {fileID: 2100000, guid: 3a8dcb695e0ca3940a7da00fbf6ba7c8, type: 2}
-  - {fileID: 2100000, guid: 3f9a1ca1ea4001e4f848b77417702304, type: 2}
-  - {fileID: 2100000, guid: f8b76e4234258f3478d19d771ce0904b, type: 2}
-  - {fileID: 2100000, guid: d207d8fb74098f741a92193a7b9bd256, type: 2}
-  - {fileID: 2100000, guid: d8d9276aaf9d2f34fb06ea60898c16ab, type: 2}
-  innerWater:
-  - {fileID: 2100000, guid: 8956c6090dd8cfd45bc9540704c3da30, type: 2}
-  - {fileID: 2100000, guid: 721ff0c5f3d1f854a8aaead1fff04eb3, type: 2}
-  wash: {fileID: 1961882905}
-  waterline: {fileID: 2100000, guid: 31bdb0e47ddc06d45b6fb2350d455ae0, type: 2}
-  globe: {fileID: 2100000, guid: 56f475d9c547ea342b8da0b269b6d8e0, type: 2}
-  indoors: {fileID: 948437250}
-  excluder: {fileID: 2100000, guid: 1e520c84f7fd17c46af5586f6632155c, type: 2}
-  body: {fileID: 2100000, guid: 757ccefa47a06d942b059db890f4679b, type: 2}
---- !u!114 &2087972984
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2087972981}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dcba6d903bf05394eb8f0c3b3cfdebd0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: SinkingShip.Game::SinkingShip.Game.MatchLoop
-  ship: 
-  seed: 
-  seats: 0
-  fast: 0
-  goal: 
-  watch: 0
---- !u!4 &2087972985
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2087972981}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &2147150328
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 2147150330}
-  - component: {fileID: 2147150329}
-  m_Layer: 0
-  m_Name: Sky and Fog
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &2147150329
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2147150328}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.Volume
-  m_IsGlobal: 1
-  priority: 0
-  blendDistance: 0
-  weight: 1
-  sharedProfile: {fileID: 11400000, guid: a2f3fd31d1d2629498188ede560b9345, type: 2}
---- !u!4 &2147150330
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2147150328}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -1048,10 +1048,10 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 1949729837}
-  - {fileID: 2147150330}
-  - {fileID: 948437251}
-  - {fileID: 1528537681}
-  - {fileID: 1961882906}
-  - {fileID: 1105250998}
-  - {fileID: 2087972985}
+  - {fileID: 2139422638}
+  - {fileID: 172862877}
+  - {fileID: 4187831}
+  - {fileID: 1511506708}
+  - {fileID: 2000707480}
+  - {fileID: 224453406}
+  - {fileID: 1725404349}

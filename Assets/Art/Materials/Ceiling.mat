@@ -168,9 +168,9 @@ Material:
     - _CullModeForward: 2
     - _Cutoff: 0.5
     - _DepthOffsetEnable: 0
-    - _DetailAlbedoScale: 0.2
+    - _DetailAlbedoScale: 0.1
     - _DetailNormalScale: 0
-    - _DetailSmoothnessScale: 0.120000005
+    - _DetailSmoothnessScale: 0.060000002
     - _DiffusionProfile: 0
     - _DiffusionProfileHash: 0
     - _DisplacementLockObjectScale: 1

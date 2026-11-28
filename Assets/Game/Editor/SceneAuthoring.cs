@@ -59,7 +59,7 @@ namespace SinkingShip.Game.Editor
 
         private static readonly Color White = new Color(1f, 0.99f, 0.95f);
         private static readonly Color Buff = new Color(0.86f, 0.66f, 0.36f);
-        private static readonly Color Black = new Color(0.035f, 0.035f, 0.04f);
+        private static readonly Color Black = new Color(0.075f, 0.075f, 0.08f);
         private static readonly Color RedOxide = new Color(0.36f, 0.09f, 0.06f);
         private static readonly Color DarkIron = new Color(0.10f, 0.10f, 0.11f);
 
@@ -73,8 +73,8 @@ namespace SinkingShip.Game.Editor
             Material[] paints =
             {
                 Surface("Deck", "deck_planks", 1.4f, Color.white, 1f, 0.9f),
-                Surface("Ceiling", "painted_plate", 2.5f, White, 0.7f, 0.2f),
-                Surface("House", "painted_plate", 2.5f, White, 0.8f, 0.25f),
+                Surface("Ceiling", "painted_plate", 2.5f, White, 0.7f, 0.1f),
+                Surface("House", "painted_plate", 2.5f, White, 0.8f, 0.12f),
                 Surface("Hull", "painted_plate", 2.5f, Black, 1f, 0.7f),
                 Surface("HullBottom", "painted_plate", 2.5f, RedOxide, 1f, 0.9f),
                 Surface("Funnel", "painted_plate", 2.5f, Buff, 0.8f, 0.3f),
@@ -91,8 +91,8 @@ namespace SinkingShip.Game.Editor
             Material body = Paint("Body", new Color(0.5f, 0.5f, 0.5f), 0.3f);
             Material[] water =
             {
-                Water("InnerWaterShallow", new Color(0.70f, 0.84f, 0.80f), 0.02f, 0.7f),
-                Water("InnerWater", new Color(0.22f, 0.42f, 0.42f), 0.04f, 1f),
+                Water("InnerWaterShallow", new Color(0.05f, 0.11f, 0.10f, 0.42f), 0.45f),
+                Water("InnerWater", new Color(0.02f, 0.06f, 0.06f, 0.86f), 0.65f),
             };
             Material globe = Paint("Globe", new Color(0.9f, 0.88f, 0.8f), 0.8f);
             Material rust = Rust();
@@ -139,13 +139,17 @@ namespace SinkingShip.Game.Editor
             surface.ripples = true;
             surface.ripplesWindSpeed = 12f;
             surface.foam = true;
-            surface.simulationFoamAmount = 0.45f;
+            surface.simulationFoamAmount = 0.6f;
+
+            // HDRP has no foam under a fifth of its strongest wind; a fresh breeze has white horses.
+            surface.simulationFoamWindCurve = new AnimationCurve(
+                new Keyframe(0f, 0f), new Keyframe(0.07f, 0f), new Keyframe(0.2f, 1f), new Keyframe(1f, 1f));
             surface.foamTextureTiling = 0.12f;
             surface.foamPersistenceMultiplier = 0.6f;
 
             // The cold, clear water of the open North Atlantic: deep blue, little scattered back.
             surface.refractionColor = new Color(0.08f, 0.32f, 0.38f);
-            surface.scatteringColor = new Color(0.0f, 0.10f, 0.14f);
+            surface.scatteringColor = new Color(0.0f, 0.17f, 0.21f);
             surface.absorptionDistance = 7f;
             surface.tessellation = true;
             surface.caustics = false;
@@ -156,8 +160,8 @@ namespace SinkingShip.Game.Editor
             GameObject wash = new GameObject("Wash");
             WaterDecal foam = wash.AddComponent<WaterDecal>();
             foam.amplitude = 0f;
-            foam.surfaceFoamDimmer = 0.55f;
-            foam.deepFoamDimmer = 0.35f;
+            foam.surfaceFoamDimmer = 0.7f;
+            foam.deepFoamDimmer = 0.6f;
             foam.regionSize = new Vector2(12f, 46f);
 
             GameObject eyes = new GameObject("Eyes");
@@ -313,15 +317,16 @@ namespace SinkingShip.Game.Editor
         }
 
         /// <summary>
-        /// The water standing in her rooms: clear as glass and as smooth, its ripples two
-        /// layers of slopes that drift across each other (MatchView), what is under it seen
-        /// through it and bent a little — a thin sheet's bending, which stays on the screen
-        /// where a deep one's would run off it —, and tinted the more for the deep paint.
+        /// The water standing in her rooms: as smooth as glass, its ripples two layers of
+        /// slopes that drift across each other (MatchView), the room mirrored in it off the
+        /// screen, and what is under it seen through it the less the deeper its paint. Not
+        /// bent: HDRP's refraction of what is past the edge of the screen falls back on the
+        /// sky, which no room of hers has.
         /// </summary>
-        private static Material Water(string named, Color through, float thickness, float ripples)
+        private static Material Water(string named, Color colour, float ripples)
         {
             Material material = Lit(named);
-            material.SetColor("_BaseColor", new Color(1f, 1f, 1f, 0.08f));
+            material.SetColor("_BaseColor", colour);
             material.SetTexture("_NormalMap", Map("ripples", "normal"));
             material.SetTextureScale("_BaseColorMap", Vector2.one / RippleMetres);
             material.SetFloat("_NormalScale", ripples);
@@ -333,11 +338,7 @@ namespace SinkingShip.Game.Editor
             material.SetFloat("_DetailSmoothnessScale", 0f);
             material.SetFloat("_Metallic", 0f);
             material.SetFloat("_Smoothness", 0.96f);
-            material.SetFloat("_RefractionModel", 3f);
-            material.SetFloat("_Ior", 1.333f);
-            material.SetFloat("_Thickness", thickness);
-            material.SetColor("_TransmittanceColor", through);
-            material.SetFloat("_ATDistance", thickness);
+            material.SetFloat("_RefractionModel", 0f);
             material.SetFloat("_ReceivesSSRTransparent", 1f);
             HDMaterial.SetSurfaceType(material, true);
             HDMaterial.ValidateMaterial(material);
@@ -405,8 +406,8 @@ namespace SinkingShip.Game.Editor
             Set(exposure.mode, ExposureMode.AutomaticHistogram);
             Set(exposure.meteringMode, MeteringMode.CenterWeighted);
             Set(exposure.histogramPercentages, new Vector2(35f, 92f));
-            Set(exposure.limitMin, 12.4f);
-            Set(exposure.limitMax, 14.2f);
+            Set(exposure.limitMin, 11.8f);
+            Set(exposure.limitMax, 13.4f);
             Set(exposure.adaptationSpeedDarkToLight, 3.5f);
             Set(exposure.adaptationSpeedLightToDark, 2f);
 
@@ -469,18 +470,17 @@ namespace SinkingShip.Game.Editor
             Set(exposure.mode, ExposureMode.AutomaticHistogram);
             Set(exposure.meteringMode, MeteringMode.Average);
             Set(exposure.histogramPercentages, new Vector2(45f, 97f));
-            Set(exposure.limitMin, 3.5f);
+            Set(exposure.limitMin, 4.4f);
             Set(exposure.limitMax, 11.5f);
             Set(exposure.compensation, -0.3f);
 
             // An eye used to lamplight sees it less yellow than a film does, and a bare
             // filament's glare is a point, not a haze over the room.
             WhiteBalance balance = Add<WhiteBalance>(profile);
-            Set(balance.temperature, -28f);
+            Set(balance.temperature, -22f);
             Bloom bloom = Add<Bloom>(profile);
             Set(bloom.threshold, 1f);
-            Set(bloom.intensity, 0.03f);
-            Set(bloom.scatter, 0.35f);
+            Set(bloom.intensity, 0f);
             EditorUtility.SetDirty(profile);
             return profile;
         }

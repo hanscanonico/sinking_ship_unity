@@ -47,8 +47,8 @@ SOURCE = "https://dl.polyhaven.org/file/ph-assets/Textures/{kind}/{res}/{name}/{
 # name in Assets/Art/Textures: (Poly Haven asset, size, options)
 SETS = {
     "deck_planks": ("wooden_planks", 2048, {}),
-    "painted_plate": ("blue_metal_plate", 2048, {"turn": True, "plain": 0.86, "matte": True}),
-    "painted_iron": ("green_metal_rust", 1024, {"plain": 0.86, "matte": True}),
+    "painted_plate": ("blue_metal_plate", 2048, {"turn": True, "plain": 0.92, "matte": True}),
+    "painted_iron": ("green_metal_rust", 1024, {"plain": 0.92, "matte": True}),
     "matchboard": ("white_planks_clean", 2048, {"matte": True}),
     "cabin_floor": ("plank_flooring_04", 2048, {"turn": True, "matte": True}),
     "worn_steel": ("metal_plate_02", 2048, {}),
@@ -89,7 +89,7 @@ def plain(base, level):
     """
     grey = base.convert("L")
     centre = max(1.0, mean(grey))
-    grey = grey.point(lambda value: max(0, min(255, int(255.0 * level * (1.0 + 0.4 * (value - centre) / centre) + 0.5))))
+    grey = grey.point(lambda value: max(0, min(255, int(255.0 * level * (1.0 + 0.2 * (value - centre) / centre) + 0.5))))
     return Image.merge("RGB", (grey, grey, grey))
 
 
@@ -157,27 +157,27 @@ def rust(cache, out):
     """
     The waterline's rust: the scan's colour, and an alpha that is its rust — where the scan is
     brown and not paint — kept to the patches the slow blotches of another scan leave it, and
-    thinned up the band from her waterline, six tenths of the way up it, to nothing at its
-    top and to a wash at its foot.
+    thinned up the band from her waterline, LINE of the way up it (MatchView.RustBelow over
+    the band's height), to nothing at its top and to a wash at its foot.
     """
     size = 1024
     base = sized(fetch(cache, RUST_FROM, "diff", "1k").convert("RGB"), size)
     red, green, blue = base.split()
     rusty = ImageChops.subtract(red, blue).point(lambda value: min(255, value * 4))
     rusty = rusty.filter(ImageFilter.GaussianBlur(1.2))
-    patches = blotches(cache, size, 22).point(lambda value: max(0, min(255, (value - 120) * 4)))
+    patches = blotches(cache, size, 22).point(lambda value: max(0, min(255, (value - 95) * 4)))
     rusty = ImageChops.multiply(rusty, patches)
     ramp = Image.new("L", (1, size))
-    line = 0.62
+    line = 1.0 / 2.8
     for row in range(size):
         height = 1.0 - row / (size - 1.0)
         if height > line:
-            weight = max(0.0, 1.0 - (height - line) / (1.0 - line)) ** 2.5
+            weight = max(0.0, 1.0 - (height - line) / (1.0 - line)) ** 1.4
         else:
             weight = 0.5 + 0.5 * (height / line) ** 0.6
         ramp.putpixel((0, row), int(255 * weight))
     ramp = ramp.resize((size, size))
-    alpha = ImageChops.multiply(rusty, ramp).point(lambda value: min(255, int(value * 1.2)))
+    alpha = ImageChops.multiply(rusty, ramp).point(lambda value: min(255, int(value * 1.6)))
     folder = os.path.join(out, "waterline_rust")
     os.makedirs(folder, exist_ok=True)
     Image.merge("RGBA", (red, green, blue, alpha)).save(os.path.join(folder, "waterline_rust_base.png"), optimize=True)

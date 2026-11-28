@@ -50,8 +50,8 @@ namespace SinkingShip.Game
         public const uint Weathered = 4;
 
         /// <summary>How far under and over her waterline the band of rust along it reaches, and how long a tile of it is.</summary>
-        public const float RustBelow = 1.3f;
-        public const float RustAbove = 0.8f;
+        public const float RustBelow = 1.0f;
+        public const float RustAbove = 1.8f;
 
         /// <summary>How far past her beam and her length the patch of foam under her reaches.</summary>
         public const float WashBeyond = 5f;
@@ -244,7 +244,19 @@ namespace SinkingShip.Game
             eyes.nearClipPlane = Near;
         }
 
+        /// <summary>Milliseconds the last frame's drawing of the match took: its meshes, not the renderer.</summary>
+        public float DrawnMs { get; private set; }
+
+        private readonly System.Diagnostics.Stopwatch _drawn = new System.Diagnostics.Stopwatch();
+
         private void LateUpdate()
+        {
+            _drawn.Restart();
+            Drawn();
+            DrawnMs = (float)_drawn.Elapsed.TotalMilliseconds;
+        }
+
+        private void Drawn()
         {
             MatchRunner? runner = loop.Runner;
             if (runner == null || _ship == null)
