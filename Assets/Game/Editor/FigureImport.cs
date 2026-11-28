@@ -20,7 +20,7 @@ namespace SinkingShip.Game.Editor
 
         public override uint GetVersion()
         {
-            return 2;
+            return 3;
         }
 
         private void OnPreprocessModel()
@@ -70,6 +70,7 @@ namespace SinkingShip.Game.Editor
             }
 
             ModelImporter importer = (ModelImporter)assetImporter;
+            bool library = assetPath.StartsWith(Moves);
             ModelImporterClipAnimation[] clips = importer.defaultClipAnimations;
             foreach (ModelImporterClipAnimation clip in clips)
             {
@@ -84,6 +85,10 @@ namespace SinkingShip.Game.Editor
                 clip.loopPose = false;
                 clip.lockRootRotation = true;
                 clip.keepOriginalOrientation = true;
+
+                // The person's own takes come out of the file facing away from the library's:
+                // turned round, a shove lunges the way its seat faces, as a walk goes.
+                clip.rotationOffset = library ? 0f : 180f;
                 clip.lockRootHeightY = true;
                 clip.keepOriginalPositionY = true;
                 clip.lockRootPositionXZ = true;

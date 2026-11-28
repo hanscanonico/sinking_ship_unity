@@ -92,6 +92,26 @@ def crawl(share):
     )
 
 
+def idle(share):
+    """Standing easy on a moving deck: feet a little apart, arms hanging loose, a slow breath
+    and a look about. Nothing below the hips moves, so the feet stay where they stand."""
+    breath = math.sin(2.0 * math.pi * share)
+    look = math.sin(2.0 * math.pi * share + 1.1)
+    hang = 0.03 * math.sin(2.0 * math.pi * share + 0.6)
+    return (
+        ("aim", "thigh_l", (0.07, 0.0, -1.0)), ("aim", "calf_l", (0.05, -0.02, -1.0)), ("aim", "foot_l", (0.18, 1.0, -0.42)),
+        ("aim", "thigh_r", (-0.07, 0.0, -1.0)), ("aim", "calf_r", (-0.05, -0.02, -1.0)), ("aim", "foot_r", (-0.18, 1.0, -0.42)),
+        ("lean", "spine_01", 1.0 - 0.8 * breath), ("lean", "spine_02", 0.5 - 0.6 * breath), ("lean", "spine_03", -0.5 * breath),
+        ("turn", "spine_03", 1.5 * look),
+        ("lean", "neck_01", 2.0), ("lean", "head", 1.0 + 0.8 * breath),
+        ("turn", "neck_01", 4.0 * look), ("turn", "head", 5.0 * look),
+        ("aim", "upperarm_l", (0.12, 0.03 + hang, -1.0)), ("aim", "lowerarm_l", (0.06, 0.20 + hang, -1.0)),
+        ("aim", "hand_l", (0.02, 0.10, -1.0)),
+        ("aim", "upperarm_r", (-0.12, 0.03 - hang, -1.0)), ("aim", "lowerarm_r", (-0.06, 0.20 - hang, -1.0)),
+        ("aim", "hand_r", (-0.02, 0.10, -1.0)),
+    )
+
+
 def climb(share):
     """Up a ladder or over a coaming: hand over hand, a knee coming up under the hand that reaches."""
     swing = math.sin(2.0 * math.pi * share)
@@ -113,7 +133,7 @@ def climb(share):
 
 
 # name: (the pose at a share of the way round, how many poses are keyed, seconds a round takes)
-ROUNDS = {"Crawl": (crawl, 8, 1.0), "Climb": (climb, 8, 1.2)}
+ROUNDS = {"Idle": (idle, 16, 4.8), "Crawl": (crawl, 8, 1.0), "Climb": (climb, 8, 1.2)}
 
 
 def world(direction):

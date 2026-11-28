@@ -52,13 +52,14 @@ def jacket_rule(low, high, colour):
 
 # A set of clothes: its parts in the order of its material slots, the rule that names an
 # island's part, the parts the game tints (and the power that eases their contrast), the
-# parts kept in their own colours (and how much of their colour is kept), how smooth the
+# parts kept in their own colours (and how much of their colour is kept), the tinted parts
+# whose printed pattern is taken out (a striped shirt of today made a plain one), how smooth the
 # cloth is, and how strong the relief worked out of its shading where the pack has no
 # normal map.
 CLOTHES = {
     "Suit": dict(parts=("Coat", "Trousers", "Shirt"), rule=suit_rule, tinted={"Coat": 0.75, "Trousers": 0.75}, kept={"Shirt": 1.0}, smooth=0.22, relief=6.0),
     "Hand": dict(parts=("Shirt", "Trousers"), rule=hand_rule, tinted={"Shirt": 0.8, "Trousers": 0.45}, kept={}, smooth=0.15, relief=0.0),
-    "Jacket": dict(parts=("Coat", "Trousers", "Shirt"), rule=jacket_rule, tinted={"Coat": 0.8, "Trousers": 0.45}, kept={"Shirt": 0.7}, smooth=0.15, relief=0.0),
+    "Jacket": dict(parts=("Coat", "Trousers", "Shirt"), rule=jacket_rule, tinted={"Coat": 0.8, "Trousers": 0.45, "Shirt": 0.6}, kept={}, plain=("Shirt",), smooth=0.15, relief=0.0),
     "Boots": dict(parts=("Leather",), rule=lambda low, high, colour: "Leather", tinted={"Leather": 0.8}, kept={}, smooth=0.45, relief=5.0),
     "Shoes": dict(parts=("Leather",), rule=lambda low, high, colour: "Leather", tinted={"Leather": 0.8}, kept={}, smooth=0.5, relief=0.0),
 }
@@ -67,7 +68,7 @@ CLOTHES = {
 SHOWN = {
     "Suit.Coat": (0.07, 0.07, 0.08), "Suit.Trousers": (0.07, 0.07, 0.08), "Suit.Shirt": (1.6, 1.6, 1.6),
     "Hand.Shirt": (0.45, 0.14, 0.10), "Hand.Trousers": (0.10, 0.09, 0.08),
-    "Jacket.Coat": (0.10, 0.16, 0.30), "Jacket.Trousers": (0.16, 0.13, 0.10), "Jacket.Shirt": (1.6, 1.6, 1.6),
+    "Jacket.Coat": (0.10, 0.16, 0.30), "Jacket.Trousers": (0.16, 0.13, 0.10), "Jacket.Shirt": (1.45, 1.38, 1.2),
     "Boots.Leather": (0.03, 0.025, 0.02), "Shoes.Leather": (0.10, 0.05, 0.025),
 }
 
@@ -89,7 +90,7 @@ def clothes(tex, folder, name):
     size = colours.shape[0]
     ids = tex.raster(obj, part_of, parts, size)
     lower = name.lower()
-    base = tex.write(folder, tex.woven(colours, ids, parts, table["tinted"], table["kept"]), lower + "_base", jpeg=True)
+    base = tex.write(folder, tex.woven(colours, ids, parts, table["tinted"], table["kept"], table.get("plain", ())), lower + "_base", jpeg=True)
     bumps = tex.source_image(obj, "normal")
     if bumps is not None:
         normal = tex.write(folder, tex.shrink(tex.read(bumps), size)[:, :, :3], lower + "_normal")
