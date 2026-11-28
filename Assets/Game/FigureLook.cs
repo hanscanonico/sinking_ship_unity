@@ -44,6 +44,13 @@ namespace SinkingShip.Game
             new Color(0.30f, 0.27f, 0.22f),
         };
 
+        /// <summary>A shirt under a jacket: bleached cotton, unbleached, a blue-grey flannel, a striped twill's grey.</summary>
+        private static readonly Color[] Shirts =
+        {
+            new Color(0.80f, 0.79f, 0.75f), new Color(0.74f, 0.69f, 0.58f), new Color(0.52f, 0.56f, 0.60f),
+            new Color(0.62f, 0.61f, 0.58f),
+        };
+
         private static readonly int[] Skins = { 1, 2, 0, 0, 1, 2, 1, 0 };
         private static readonly bool[] Caps = { true, true, false, false, false, true, true, true };
         private static readonly float[] Heights = { 1.0f, 0.975f, 0.99f, 0.965f, 1.0f, 0.98f, 0.97f, 0.99f };
@@ -61,6 +68,7 @@ namespace SinkingShip.Game
         /// <summary>The seat's colour as its coat or shirt has it, its trousers', its boots' and its cap's.</summary>
         public readonly Color Upper;
         public readonly Color Lower;
+        public readonly Color Shirt;
         public readonly Color Leather;
         public readonly Color Cloth;
 
@@ -83,6 +91,7 @@ namespace SinkingShip.Game
             Color dye = Color.Lerp(Colours[at], Color.white * Colours[at].grayscale, 0.3f) * 0.8f;
             Upper = suit ? dye * 0.55f : dye;
             Lower = suit ? Upper : Trousers[at % Trousers.Length];
+            Shirt = Shirts[at % Shirts.Length];
             Leather = suit ? new Color(0.20f, 0.11f, 0.06f) : new Color(0.07f, 0.06f, 0.055f);
             Cloth = Trousers[(at + 1) % Trousers.Length];
             Height = Heights[at];
@@ -108,7 +117,16 @@ namespace SinkingShip.Game
                 case "Coat":
                     return Over(Upper);
                 case "Shirt":
-                    return SetOf(slot) == "Hand" ? Over(Upper) : Color.white;
+                    switch (SetOf(slot))
+                    {
+                        case "Hand":
+                            return Over(Upper);
+                        case "Jacket":
+                            return Over(Shirt);
+                        default:
+                            return Color.white;
+                    }
+
                 case "Trousers":
                     return Over(Lower);
                 case "Leather":

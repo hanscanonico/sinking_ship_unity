@@ -74,6 +74,19 @@ def blurred(field, times):
     return field
 
 
+def smoothed(field, where, step=4, times=40):
+    """A field's mean about each corner over the corners where says, softened far enough
+    that what is left is the slow shading of a cloth with its pattern — a stripe, a
+    check — gone: worked at a step'th of the size, and only where says counted."""
+    rows, cols = field.shape
+    shape = (rows // step, step, cols // step, step)
+    weight = where.astype(np.float32)
+    total = blurred((field * weight).reshape(shape).sum(axis=(1, 3)), times)
+    count = blurred(weight.reshape(shape).sum(axis=(1, 3)), times)
+    mean = total / np.maximum(count, 1e-6)
+    return blurred(np.kron(mean, np.ones((step, step), dtype=np.float32)), step)
+
+
 def relief(height, strength):
     """A normal map of a height field: a cloth's folds from its shading, where the pack has no map."""
     slope_x = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * strength
@@ -176,10 +189,11 @@ def raster(obj, part_of, parts, size):
     return ids
 
 
-def woven(pixels, ids, parts, tinted, kept):
+def woven(pixels, ids, parts, tinted, kept, plain=()):
     """The base colour of a set of clothes: a tinted part as its own shading about GREY —
-    its contrast eased by the power the table gives —, a kept part as it was, eased toward
-    grey by the share the table gives."""
+    its contrast eased by the power the table gives, and for a plain part only its slow
+    shading, its printed pattern gone —, a kept part as it was, eased toward grey by the
+    share the table gives."""
     light = luminance(pixels)
     out = np.empty(pixels.shape[:2] + (3,), dtype=np.float32)
     out[:, :, :] = float(encoded(np.array(GREY)))
@@ -188,8 +202,9 @@ def woven(pixels, ids, parts, tinted, kept):
         if not where.any():
             continue
         if part in tinted:
-            mean = max(float(light[where].mean()), 1e-4)
-            out[where] = encoded(GREY * (light[where] / mean) ** tinted[part])[:, None]
+            shade = smoothed(light, where) if part in plain else light
+            mean = max(float(shade[where].mean()), 1e-4)
+            out[where] = encoded(GREY * (shade[where] / mean) ** tinted[part])[:, None]
         else:
             colour = pixels[:, :, :3][where]
             grey = encoded(light[where])[:, None]

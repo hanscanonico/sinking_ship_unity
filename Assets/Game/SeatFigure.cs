@@ -29,6 +29,15 @@ namespace SinkingShip.Game
         /// <summary>How far under the sea's face the origin of a swimmer's clips rides: the sea at its collar.</summary>
         public const float SwimLine = 0.10f;
 
+        /// <summary>
+        /// Degrees a second a figure turns at, at most, toward the way the sim has it facing:
+        /// standing, a person turns on the spot in about half a second; going, at once. The sim
+        /// turns a body with its look in a tick, and a whole person swung round in a tick reads
+        /// as a statue spun on its feet.
+        /// </summary>
+        public const float TurnStanding = 360f;
+        public const float TurnGoing = 900f;
+
         /// <summary>What a thinned mesh's name ends on, and the share of the window's height a figure stands under when it is drawn in them: about seven metres off.</summary>
         public const string Far = "_LOD1";
         public const float FarAt = 0.22f;
@@ -53,6 +62,8 @@ namespace SinkingShip.Game
         private float _stride;
         private uint _layers;
         private bool _shown = true;
+        private Quaternion _turn;
+        private bool _turned;
 
         public Transform Root => _root.transform;
 
@@ -170,6 +181,7 @@ namespace SinkingShip.Game
             if (shown != _shown)
             {
                 _shown = shown;
+                _turned = false;
                 _root.SetActive(shown);
             }
         }
@@ -183,7 +195,10 @@ namespace SinkingShip.Game
         public void Show(Vector3 feet, Quaternion stands, uint layers, FigureMove move, float speed, float sea, float seconds)
         {
             Shown(true);
-            Place(feet, stands, layers, move, sea);
+            float rate = move == FigureMove.Idle && speed < (float)FigureMoves.WalkFrom ? TurnStanding : TurnGoing;
+            _turn = _turned ? Quaternion.RotateTowards(_turn, stands, rate * seconds) : stands;
+            _turned = true;
+            Place(feet, _turn, layers, move, sea);
             if (move != _move)
             {
                 _move = move;
@@ -245,6 +260,8 @@ namespace SinkingShip.Game
         public void Pose(Vector3 feet, Quaternion stands, uint layers, FigureMove move, float share, float sea)
         {
             Shown(true);
+            _turn = stands;
+            _turned = true;
             Place(feet, stands, layers, move, sea);
             _move = move;
             float sum = 0f;

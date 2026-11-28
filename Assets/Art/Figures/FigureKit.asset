@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: SinkingShip.Game::SinkingShip.Game.FigureKit
   person: {fileID: 919132149155446097, guid: 23f5634d61e02de4eb4232ccb3d51ee9, type: 3}
   moves:
-  - {fileID: 7994627924475153551, guid: 9a231ee0fda086240b6fad70252de0b8, type: 3}
+  - {fileID: -429512112410174799, guid: 23f5634d61e02de4eb4232ccb3d51ee9, type: 3}
   - {fileID: -7003542030617561338, guid: 9a231ee0fda086240b6fad70252de0b8, type: 3}
   - {fileID: -8815886378510225334, guid: 9a231ee0fda086240b6fad70252de0b8, type: 3}
   - {fileID: -1862932125039169580, guid: 9a231ee0fda086240b6fad70252de0b8, type: 3}
