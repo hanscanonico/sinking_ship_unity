@@ -299,8 +299,33 @@ Each ported unit is checked three ways, strongest first:
    sides, seed 1701 on the steamer gives the same 121 lines in the same order — the same
    hit and must-sink lines, the same seats out by the same cause in the same places, the
    same winner at the same tenth of a second — ten of them up to 0.3 s apart and one
-   seat out 5.6 s sooner here. Once the bots are ported the comparison is of bots-only
-   matches, and a match is then only of the same kind.
+   seat out 5.6 s sooner here. With the bots at every seat a match is of the same kind
+   and no more: `tools/godot_goldens/match_transcript.gd` plays the Godot game's match with
+   its extension off and, with `--trace=FILE`, writes every tick's digest and every
+   seat's frame as `make match TRACE=FILE` does here, so the first line two traces part
+   on is the first tick the matches do. Every seat's frame is Godot's for the first three
+   to six seconds (ticks 103 to 188 over thirteen matches), until one seat's look or walk
+   comes out a single step of its quantum off — a 32-bit angle against a 64-bit one at a
+   rounding's edge — and from there the brawl is another brawl. What holds, over
+   twenty-one seeds on the steamer (1701, 1 to 20), two on the trawler and two on the
+   Titanic, a fast match and a survival one:
+   - the hit and the must-sink line are the same in every match, and the sinking's own
+     lines the same in the same order to the tenth of a second on the steamer and on the
+     trawler's seed 1701; the trawler's seed 7 and the survival match tell the same
+     things up to 1.6 s apart and the Titanic's up to a minute apart over her fifteen
+     minutes (her bake as a match here bakes it, above);
+   - on the steamer the winner is found at 6:33 on average in Godot and 6:19 here
+     (medians 7:04 and 6:49, from 2:28 to 11:26 and from 2:17 to 11:30), the first seat is
+     out at 1:08 and 1:09, a match's middle exit falls at 2:46 in both, 146 of 147 exits
+     are by the cold in both, and a match sees 3.3 and 3.2 bonuses taken, 2.9 and 2.2
+     railings broken, 4.9 and 5.0 crates lost or afloat;
+   - a match that lasts till she goes ends at the same moment in both (seed 17 at 11:26
+     and 11:30, seed 18 at 7:03 and 7:04, seed 19 at 7:21 and 7:20), and a match the
+     brawl ends sooner in one ends sooner by minutes: the winner is the same seat in six
+     of the twenty-one.
+   What turned up on the way was not chance and is the use of the trace: a bot four
+   seconds into three matches turned by another square of its way round, which was the
+   floor way's search summing its costs in doubles (`BotFloorWay.Find`, above).
 
 ### The Godot tests still to port
 
@@ -315,8 +340,8 @@ its port (`TestData.Bots`, `BotsOnly`). Ported with the bots: every file of
 comparison with the extension), the helper `tests/unit/ship_walks.gd` (`ShipWalks`), and
 the bots' tests of files ported before them (`test_breaking`, `test_shape_stock`,
 `test_titanic_docking_bridge`, `test_titanic_ladders`, `test_match_config`, the walk
-graph's lints of `test_ship_layout_lint`). They are `[Category("Bots")]`, and those that
-walk bots over the Titanic or her sisters `[Category("Walks")]`.
+graph's lints of `test_ship_layout_lint`). They are `[Category("Bots")]`, or the
+category of the CI job that has room for them (`CLAUDE.md`, Commands).
 
 - **Whole files, playing a `MatchSim`:** `test_awash_deck_edge`, `test_blockers`,
   `test_bonus_plan`, `test_bonus_sea`, `test_bonus_taking`, `test_breath`,
