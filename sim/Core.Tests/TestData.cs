@@ -741,6 +741,7 @@ namespace SinkingShip.Core.Tests
                 {
                     string relative = "bonuses/" + name + ".json";
                     kind = RulesLoaders.ReadBonusKind(File(relative), relative);
+                    kind.ResourcePath = relative;
                     BonusKinds.Add(name, kind);
                 }
 
