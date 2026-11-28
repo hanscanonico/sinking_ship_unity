@@ -128,14 +128,22 @@ namespace SinkingShip.Core.Tests
             return SinkingLoaders.ReadSinkScenario(Fixture(file), file, new DataFiles(FixtureRoot));
         }
 
-        /// <summary>
-        /// The structure of a test-only ship (tests/fixtures/ships/NAME.tres), loaded anew:
-        /// the fixtures hold her structure alone until ShipLayout is ported.
-        /// </summary>
+        /// <summary>The fleet of the Data folder, its test-only ships the fixtures' (tests/fixtures/ships).</summary>
+        public static Fleet Fleet() => new Fleet(Root, Path.Combine(FixtureRoot, "ships"));
+
+        /// <summary>A test-only ship's layout (tests/fixtures/ships/NAME.tres), whole and loaded anew.</summary>
+        public static ShipLayout FixtureLayout(string name)
+        {
+            string file = "ships/" + name + ".json";
+            ShipLayout layout = ShipLoaders.ReadShipLayout(Fixture(file), file, new PropKinds(Root));
+            layout.ResourceName = name;
+            return layout;
+        }
+
+        /// <summary>The structure of a test-only ship (tests/fixtures/ships/NAME.tres), loaded anew.</summary>
         public static ShipStructure FixtureStructure(string name)
         {
-            string file = "ships/" + name + ".structure.json";
-            return SinkingLoaders.ReadShipStructure(Fixture(file), file);
+            return FixtureLayout(name).Structure!;
         }
 
         /// <summary>A pinned seed by its name (tests/fixtures/pinned_seeds.tres, PinnedSeeds.seed_named).</summary>

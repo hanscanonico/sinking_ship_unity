@@ -335,10 +335,7 @@ namespace SinkingShip.Core.Tests
                 Assert.That(bulkheads, Is.EqualTo(sister == "titanic_britannic" ? 16 : 15), sister + "'s bulkheads");
                 Assert.That(raised, Is.EqualTo(5), sister + ": five carried over C deck");
                 Assert.That(skin, Is.GreaterThan(0), sister + ": an inner skin");
-                Assert.That(
-                    File.Exists(Path.Combine(TestData.Root, "ships", sister + ".json")),
-                    Is.False,
-                    "the fleet never lists " + sister);
+                Assert.That(TestData.Fleet().Names(), Has.No.Member(sister), "the fleet never lists " + sister);
             }
         }
 
