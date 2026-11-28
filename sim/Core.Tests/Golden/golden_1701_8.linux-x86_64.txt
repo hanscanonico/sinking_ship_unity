@@ -1,0 +1,26 @@
+hit 00:16.2 · starboard · x 4.7…15.9 m · 1.936 m²
+must 2 thrown · 1 bakes · drawn
+00:16.3 hold_wing_s flooding
+00:17.1 forepeak flooding
+00:17.3 seat 6 out · cold · place 8
+00:20.0 High jump aboard · spot 19
+00:20.9 hold_bilge flooding
+00:40.5 railing 18 broke
+00:47.6 seat 1 out · cold · place 7
+00:49.3 seat 0 out · cold · place 6
+00:55.5 seat 2 out · cold · place 5
+00:55.9 seat 7 out · cold · place 4
+01:02.4 seat 3 out · cold · place 3
+01:16.5 Steady aboard · spot 10
+01:31.2 hold flooding
+01:46.3 hold_bilge lamps drowned
+01:55.5 railing 6 broke
+01:56.2 prop 3 lost
+01:57.3 prop 2 lost
+02:10.4 hold_bilge full
+02:11.2 hold_wing_p flooding
+02:17.2 seat 4 out · cold · place 2
+winner seat 5 at 02:17.2 · digest f14fde677975b0b0
+sinking at the end of the match: physics 0:04:13 (on the paced clock, Q20) · seen 29% · sea 0.78 m up her · trim +4.6° · list +5.1° · hold_bilge 4.24 m · hold 0.81 m · hold_wing_p 0.10 m · hold_wing_s 4.36 m · forepeak 1.99 m
+not played: gone at 0:14:38 · trim +87.6° · list -17.7° · founders by the head · fast · port boats useless · starboard boats useless · lights out · funnel fell
+bending peak 0.05 of strength, x -5.5 m, hogging
