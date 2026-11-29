@@ -34,6 +34,7 @@ namespace SinkingShip.Game.Editor
         public const string ModelFolder = "Assets/Art/Models";
         public const string KitPath = "Assets/Art/Models/ModelKit.asset";
         public const string HudLayoutPath = "Assets/UI/MatchHud.uxml";
+        public const string ResultsLayoutPath = "Assets/UI/MatchResults.uxml";
         public const string PanelPath = "Assets/UI/MatchHud.asset";
 
         /// <summary>The HDRP asset the game runs on (the first quality level): the one given SSR, clouds and decal layers.</summary>
@@ -250,6 +251,19 @@ namespace SinkingShip.Game.Editor
             hudFields.FindProperty("loop").objectReferenceValue = loop;
             hudFields.FindProperty("view").objectReferenceValue = view;
             hudFields.ApplyModifiedPropertiesWithoutUndo();
+
+            // The results once the match has ended, over the HUD: Assets/UI/MatchResults.uxml.
+            GameObject resultsObject = new GameObject("Results");
+            UnityEngine.UIElements.UIDocument resultsDocument = resultsObject.AddComponent<UnityEngine.UIElements.UIDocument>();
+            resultsDocument.panelSettings = document.panelSettings;
+            resultsDocument.sortingOrder = 1f;
+            resultsDocument.visualTreeAsset =
+                AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.VisualTreeAsset>(ResultsLayoutPath);
+            MatchResults results = resultsObject.AddComponent<MatchResults>();
+            SerializedObject resultsFields = new SerializedObject(results);
+            resultsFields.FindProperty("loop").objectReferenceValue = loop;
+            resultsFields.FindProperty("view").objectReferenceValue = view;
+            resultsFields.ApplyModifiedPropertiesWithoutUndo();
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath)!);
             EditorSceneManager.SaveScene(scene, ScenePath);

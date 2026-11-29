@@ -1,0 +1,96 @@
+.scrim {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(4, 8, 12, 0.55);
+    color: rgb(255, 255, 255);
+}
+
+.plate {
+    padding: 28px 36px;
+    border-radius: 6px;
+    background-color: rgba(15, 23, 33, 0.92);
+    align-items: center;
+}
+
+.title {
+    font-size: 34px;
+    -unity-font-style: bold;
+    margin-bottom: 18px;
+}
+
+.table {
+    margin-bottom: 14px;
+}
+
+.row {
+    flex-direction: row;
+    padding: 3px 0;
+}
+
+.cell {
+    width: 150px;
+    font-size: 19px;
+    -unity-text-align: middle-center;
+}
+
+.cell-name {
+    width: 200px;
+}
+
+.heading {
+    color: rgb(150, 162, 176);
+    font-size: 16px;
+}
+
+.local {
+    color: rgb(255, 217, 77);
+}
+
+.fate {
+    font-size: 17px;
+    margin-bottom: 4px;
+}
+
+.seed {
+    font-size: 15px;
+    color: rgb(150, 162, 176);
+    margin-bottom: 18px;
+}
+
+.buttons {
+    flex-direction: row;
+}
+
+.button {
+    font-size: 20px;
+    padding: 8px 22px;
+    margin: 0 8px;
+    border-radius: 4px;
+    border-width: 0;
+    color: rgb(255, 255, 255);
+    background-color: rgb(46, 74, 104);
+}
+
+.button:hover {
+    background-color: rgb(66, 104, 142);
+}
+
+.button:disabled {
+    color: rgb(140, 150, 160);
+    background-color: rgb(40, 50, 60);
+}
+
+.hint {
+    font-size: 15px;
+    color: rgb(150, 162, 176);
+    margin-top: 12px;
+}
+
+.hidden {
+    display: none;
+}
