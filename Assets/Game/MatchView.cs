@@ -176,6 +176,9 @@ namespace SinkingShip.Game
         /// <summary>The seat looked out of while it is in, whoever plays; -1 for the player's: the capture sweep's.</summary>
         public int Watched { get; set; } = -1;
 
+        /// <summary>The seat whose eyes the view was last drawn from; -1 for none, as from a station (MatchHud).</summary>
+        public int EyeSeatShown { get; private set; } = -1;
+
         /// <summary>
         /// A piece of her as drawn: its layout, the node that follows its pose, and what is
         /// made again on a tick — its railings as they go, its crates — with its water and lamps.
@@ -620,6 +623,7 @@ namespace SinkingShip.Game
             List<Dictionary<string, object>> seatsThen = (List<Dictionary<string, object>>)previous["seats"];
             List<Dictionary<string, object>> seatsNow = (List<Dictionary<string, object>>)current["seats"];
             int eyeSeat = Station == null ? EyeSeat(seatsNow) : -1;
+            EyeSeatShown = eyeSeat;
             Vector3 eye = eyes.transform.position;
             if (Station is { } station)
             {

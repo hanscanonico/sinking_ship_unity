@@ -92,7 +92,10 @@ CC0 materials at real size (`Assets/Art/Textures`, `Assets/Art/SOURCES.md`) and 
 HDRP's high-fidelity tier without ray tracing (Realistic look, below), and dressed with
 the first models (`Assets/Art/Models`, Architecture below): a lamp fitting to each room,
 her doors and their frames, her stairs, her portholes and deckhouse windows. Everything
-else is still a box, a cylinder or her lofted shell, and there is no HUD and no sound; the
+else is still a box, a cylinder or her lofted shell. The HUD is the Godot game's `Hud` so
+far (`MatchHud` over `HudText`, `Assets/UI`: seats left, the clock, the countdown, the
+goal and the keys, the line once you are out), not yet its first-person dials or the
+results; there is no sound; the
 seat looked out of has no body of its own, no arms before its eyes. Her lifebuoys and the
 bonuses aboard are drawn (`LooseView`), her door leaves, falling funnels and collapsing
 decks (`StructureView`), and a hull that parts piece by piece, each from its own cut layout
