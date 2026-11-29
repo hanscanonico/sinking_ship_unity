@@ -338,6 +338,11 @@ namespace SinkingShip.Game
             if (spray != null && drops != null)
             {
                 _fx = new SinkingFx(loop.Runner.Sim.Schedule, layout, transform, spray, drops, wash, eyes.transform, config.MatchSeed, SeaAt, Atmosphere(config));
+                _fx.Wetness = new DeckWetness(layout, loop.Runner.Sim.Schedule);
+                if (_ship != null)
+                {
+                    _fx.Wet = new WetDecks(_fx.Wetness, _ship, waterline);
+                }
                 LooseView? loose = GetComponent<LooseView>();
                 _fx.Wreckage = Flotsam.Make(transform, paints.Length > (int)ShipPaint.Tread ? paints[(int)ShipPaint.Tread] : null, loose != null ? loose.Belt : Array.Empty<Material>(), SeaAt);
                 loop.Stepped += Show;

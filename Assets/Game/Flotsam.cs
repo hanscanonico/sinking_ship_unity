@@ -154,6 +154,28 @@ namespace SinkingShip.Game
             }
         }
 
+        /// <summary>
+        /// Every piece afloat kept on the drawn sea's face as it moves, every frame: the sea
+        /// runs on while the match stands still — paused, or held for a picture.
+        /// </summary>
+        private void LateUpdate()
+        {
+            if (_seaAt == null)
+            {
+                return;
+            }
+
+            for (int index = 0; index < Cap; index++)
+            {
+                if (_state[index] == State.Afloat)
+                {
+                    Vector3 on = _pieces[index].position;
+                    on.y = Sea(on);
+                    _pieces[index].position = on;
+                }
+            }
+        }
+
         private void Fly(int index, float seconds)
         {
             _age[index] += seconds;

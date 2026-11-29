@@ -41,6 +41,11 @@ namespace SinkingShip.Game
         /// <summary>The wreckage she sheds onto the sea, where it is drawn; null for none.</summary>
         public Flotsam? Wreckage { get; set; }
 
+        /// <summary>Her open decks soaked where the sea has been, and how they are drawn; null for none.</summary>
+        public DeckWetness? Wetness { get; set; }
+
+        public WetDecks? Wet { get; set; }
+
         /// <summary>Plans a step's cues from its events and plays them on her as drawn at a transform.</summary>
         public void Step(Dictionary<string, object> previous, Dictionary<string, object> current, IReadOnlyList<SimEvent> events, Transform? ship, int eyeSeat = -1)
         {
@@ -63,6 +68,8 @@ namespace SinkingShip.Game
             _gash.Breach((int)previous["tick"], tick, _schedule.PoseAt(tick), _cues);
             _sea.Plan(previous, current, events, _cues);
             _machinery.Plan((int)previous["tick"], tick, events, _cues);
+            Wetness?.Step(tick);
+            Wet?.Show(_schedule.PoseAt(tick).Pieces.Count <= 1);
             if (ship == null)
             {
                 return;
@@ -143,6 +150,7 @@ namespace SinkingShip.Game
             _gash.Reset();
             _fx.Clear();
             Wreckage?.Clear();
+            Wetness?.Clear();
         }
     }
 }

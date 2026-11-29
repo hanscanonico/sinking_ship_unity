@@ -78,6 +78,9 @@ namespace SinkingShip.Game
         /// <summary>Grains of the sea jetting in through a metre of the gash, a beat, at full.</summary>
         public const int JetGrains = 110;
 
+        /// <summary>How near the eyes no puff of the wash is thrown, in metres.</summary>
+        public const float WashClear = 4f;
+
         /// <summary>How long a drop of a jet is drawn, in seconds of its flight.</summary>
         public const float StreakSeconds = 0.06f;
 
@@ -461,6 +464,13 @@ namespace SinkingShip.Game
             for (; _washOwed >= 1f; _washOwed -= 1f)
             {
                 Vector3 on = Vector3.Lerp(at, to, Next());
+
+                // A puff of white water is a thing seen off: none in the eyes' face.
+                if (_eye != null && Vector3.Distance(on, _eye.Value) < WashClear)
+                {
+                    continue;
+                }
+
                 ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams
                 {
                     position = new Vector3(on.x, Sea(on) + (WashLift * Mathf.Lerp(0.5f, 1.2f, Next())), on.z),
