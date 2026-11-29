@@ -118,6 +118,13 @@ namespace SinkingShip.Game
         /// <summary>Whether the next load opens on the menu, whatever the command line named.</summary>
         private static bool _toMenu;
 
+        /// <summary>The session's tally (SessionTally), kept across the matches of a session; and whether the match loading is a rematch of the last.</summary>
+        private static SessionTally? _session;
+        private static bool _rematching;
+
+        /// <summary>The session this match is counted in; null in the menu, in a replay, or where the data has no points table.</summary>
+        public SessionTally? Session { get; private set; }
+
         /// <summary>Whether the scene stands under the menu: no match played, her sinking held.</summary>
         public bool InMenu { get; private set; }
 
@@ -231,6 +238,25 @@ namespace SinkingShip.Game
                 return;
             }
 
+            // A rematch carries the session on; a Play, the menu or a replay starts it afresh.
+            bool rematch = _rematching;
+            _rematching = false;
+            if (_session == null && File.Exists(Path.Combine(config.DataRoot, SessionPoints.File)))
+            {
+                _session = new SessionTally(SessionPoints.Load(config.DataRoot));
+            }
+
+            Session = null;
+            if (replay != null || InMenu)
+            {
+                _session?.Reset();
+            }
+            else if (_session != null)
+            {
+                _session.Begin(config.Seats, rematch);
+                Session = _session;
+            }
+
             if (replay != null)
             {
                 Watch(replay, config);
@@ -342,6 +368,7 @@ namespace SinkingShip.Game
         /// </summary>
         public void Rematch()
         {
+            _rematching = true;
             _pending = Choices.WithSeed(FreshSeed());
             Reload();
         }

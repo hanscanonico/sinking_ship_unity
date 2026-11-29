@@ -115,6 +115,8 @@ namespace SinkingShip.Game
                 table.Add(Row(ResultsText.Row(line, watched), line.Seat == local ? "local" : null));
             }
 
+            ShowSession(root, stats, config.Seats, local, watched);
+
             string fate = MatchTranscript.FateLine(ResultsText.Titled(Fleet.NameOf(config.Ship)), runner.Sim.Schedule, stats.EndedTick);
             Label fateLabel = root.Q<Label>("fate");
             fateLabel.text = fate;
@@ -125,6 +127,40 @@ namespace SinkingShip.Game
             _shown = true;
             _shownAt = Time.unscaledTime;
             _again!.Focus();
+        }
+
+        /// <summary>
+        /// Counts the match into its session, and from the session's second match on shows its
+        /// standings beside the table — which match it is, then every name's rank and points, the
+        /// eyes' own picked out (the Godot game's EndOverlay.show_session).
+        /// </summary>
+        private void ShowSession(VisualElement root, MatchStats stats, int seats, int local, bool watched)
+        {
+            SessionTally? session = loop.Session;
+            VisualElement shown = root.Q<VisualElement>("session");
+            string[] names = new string[seats];
+            for (int seat = 0; seat < seats; seat++)
+            {
+                names[seat] = ResultsText.SeatName(seat, watched);
+            }
+
+            session?.Count(stats, names);
+            bool standing = session != null && session.Matches >= 2;
+            shown.EnableInClassList("hidden", !standing);
+            if (!standing)
+            {
+                return;
+            }
+
+            root.Q<Label>("sessionTitle").text = SessionTally.Title(session!.Matches);
+            VisualElement table = root.Q<VisualElement>("sessionTable");
+            table.Clear();
+            table.Add(Row(SessionTally.Headings, "heading"));
+            string mine = local >= 0 ? names[local] : string.Empty;
+            foreach (SessionTally.Line line in session.Standings())
+            {
+                table.Add(Row(new[] { line.Rank.ToString(), line.Name, line.Points.ToString() }, line.Name == mine ? "local" : null));
+            }
         }
 
         /// <summary>A row of the table: its cells, the second a seat's name, all in a class where one is given.</summary>
