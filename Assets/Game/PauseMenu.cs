@@ -27,6 +27,8 @@ namespace SinkingShip.Game
             _pause = root.Q<VisualElement>("pause");
             root.Q<Button>("resume").clicked += Resume;
             root.Q<Button>("menu").clicked += () => loop.ToMenu();
+            Button settings = root.Q<Button>("settings");
+            settings.clicked += () => FindAnyObjectByType<SettingsMenu>()?.Open(() => settings.Focus());
             root.Q<Button>("quit").clicked += Quit;
             root.Q<Label>("controls").text = HudText.Controls + "\n" + HudText.Switch + " once you are out";
             _shown = false;

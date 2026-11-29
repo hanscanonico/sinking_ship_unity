@@ -83,7 +83,7 @@ namespace SinkingShip.Game
                     continue;
                 }
 
-                player.volume = Mathf.MoveTowards(player.volume, _targets[index], Time.unscaledDeltaTime / FadeSeconds);
+                player.volume = Mathf.MoveTowards(player.volume, _targets[index] * GameSettings.Current.music, Time.unscaledDeltaTime / FadeSeconds);
                 if (player.volume <= 0f && _targets[index] <= 0f)
                 {
                     player.Stop();

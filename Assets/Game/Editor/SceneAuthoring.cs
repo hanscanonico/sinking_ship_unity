@@ -37,6 +37,7 @@ namespace SinkingShip.Game.Editor
         public const string ResultsLayoutPath = "Assets/UI/MatchResults.uxml";
         public const string PauseLayoutPath = "Assets/UI/PauseMenu.uxml";
         public const string MenuLayoutPath = "Assets/UI/MainMenu.uxml";
+        public const string SettingsLayoutPath = "Assets/UI/SettingsMenu.uxml";
         public const string AudioFolder = "Assets/Audio";
         public const string SoundKitPath = "Assets/Audio/SoundKit.asset";
         public const string PanelPath = "Assets/UI/MatchHud.asset";
@@ -278,6 +279,7 @@ namespace SinkingShip.Game.Editor
             // The pause over an offline match, and the menu the game opens on: Assets/UI/PauseMenu.uxml, MainMenu.uxml.
             Screen<PauseMenu>("Pause", PauseLayoutPath, document.panelSettings, 2f, loop, view);
             Screen<MainMenu>("Menu", MenuLayoutPath, document.panelSettings, 3f, loop, view);
+            Screen<SettingsMenu>("Settings", SettingsLayoutPath, document.panelSettings, 4f, loop, view);
 
             // The match as heard, the music and the UI's ticks, from every sound of Assets/Audio.
             SoundKit sounds = Sounds();

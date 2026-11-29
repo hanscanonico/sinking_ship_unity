@@ -59,6 +59,13 @@ namespace SinkingShip.Game
                 || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame);
         }
 
+        /// <summary>Escape, or a pad's East button, pressed this frame: back out of a screen.</summary>
+        public static bool BackPressed()
+        {
+            return (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+                || (Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame);
+        }
+
         /// <summary>Q pressed this frame: the results' quit.</summary>
         public static bool QuitPressed()
         {
@@ -93,8 +100,9 @@ namespace SinkingShip.Game
             if (Mouse.current != null)
             {
                 UnityEngine.Vector2 moved = Mouse.current.delta.ReadValue();
-                right += moved.x * MouseRadiansPerPixel;
-                up += moved.y * MouseRadiansPerPixel;
+                double turn = GameSettings.Current.MouseRadians();
+                right += moved.x * turn;
+                up += moved.y * turn;
             }
 
             if (Gamepad.current != null)
@@ -102,6 +110,11 @@ namespace SinkingShip.Game
                 UnityEngine.Vector2 stick = Gamepad.current.rightStick.ReadValue();
                 right += stick.x * StickRadiansPerSecond * delta;
                 up += stick.y * StickRadiansPerSecond * delta;
+            }
+
+            if (GameSettings.Current.invertY)
+            {
+                up = -up;
             }
 
             Yaw = Math.IEEERemainder(Yaw + right, 2.0 * Math.PI);

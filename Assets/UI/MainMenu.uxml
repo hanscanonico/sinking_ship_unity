@@ -46,6 +46,7 @@
                 <ui:Button name="watch" text="Watch" class="button" tooltip="Bots play every seat; watch from any seat's eyes" />
             </ui:VisualElement>
             <ui:VisualElement class="buttons">
+                <ui:Button name="settings" text="Settings" class="button button-quiet" />
                 <ui:Button name="quit" text="Quit" class="button button-quiet" />
             </ui:VisualElement>
         </ui:VisualElement>
