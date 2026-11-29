@@ -250,7 +250,8 @@ def puff(out):
             billow = 0.0
             for across, up, depth, phase in PUFF:
                 billow += math.sin(math.pi * (across * u + up * v) + phase) * depth
-            reach = math.sqrt(u * u + v * v) * (1.0 + billow * 0.35)
+            # Kept inside its square however far a billow thins it, so no puff ends in a straight line.
+            reach = math.sqrt(u * u + v * v) * 1.45 * (1.0 + billow * 0.35)
             body = max(0.0, 1.0 - reach)
             alpha = body * body * (3.0 - 2.0 * body) * (0.75 + billow * 0.5)
             base.putpixel((column, row), (255, 255, 255, int(round(max(0.0, min(1.0, alpha)) * 255))))
