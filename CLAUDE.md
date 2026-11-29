@@ -61,8 +61,7 @@ held to the Godot game's with scripted seats (`MatchSimGoldenTests`): twenty-fou
 and the default match's first 750 ticks, event for event; and in the water on the trawler
 (`WetMatchGoldenTests`): twelve brawls as her deck goes under, a lifebuoy grabbed, a bonus
 taken and swimmers lost to the cold. Every Godot test of the sim's is ported with it, the
-tests that play a match among them; what is left waits for the net layer or belongs to the
-Godot game's scenes (`docs/porting.md`).
+tests that play a match among them; what is left belongs to the Godot game's scenes (`docs/porting.md`).
 And the bots, in `Runtime/Ai/` (namespace `SinkingShip.Core.Ai`), every file of the Godot
 game's `ai/`: the walk graph (`WalkGraph` with `WalkSearch`, `WalkDoors`, `WalkDoorLeaves`,
 `WalkPieces`, `WayThrough`), what a bot sees and stands on (`BotView`, `BotFloors`,
@@ -80,8 +79,11 @@ but its WebSocket: a `Transport` (`LoopbackTransport` with its `NetClock` and
 `NetConditions`, `SharedTransport`), the `WireCodec` with its `SnapshotPacket`, the host
 (`MatchHost` over `SeatBuffer`s) and the client (`MatchClient` with its `SnapshotHistory`
 and `ContactWatch`), `LoopbackMatch` (a `PlayedMatch`), the `NetRules` and `ServerRules`
-of `Data/net` and the `TimelineStream` a server sends the sinking by; the Godot tests of
-the wire and the match over it are ported. Nothing in the game plays over it yet.
+of `Data/net` and the `TimelineStream` a server sends the sinking by; and the rooms over
+it (`RoomServer` with its `Room`s, `RoomCodec` and `RoomRoster`, `RoomClient` with the
+`RemoteMatch` it hands a scene and its `ClientSeat`, and the `Draws` codes and seeds come
+from, `SeededDraws`). Every Godot test of `net/` is ported. Nothing in the game plays over
+it yet.
 Not ported: the WebSocket transport, which is the engine's; and the bulk of the bodies'
 Godot tests that play a `MatchSim` (`docs/porting.md` lists what is ported and what waits).
 `Data/` holds every `data/**/*.tres` of the Godot game as JSON, and
