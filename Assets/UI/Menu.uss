@@ -204,6 +204,12 @@
     padding: 6px 16px;
 }
 
+/* The menu's row of quiet buttons shares the plate's width, so a longer word (Paramètres) keeps it inside. */
+.menu-plate .buttons .button-quiet {
+    flex-grow: 1;
+    padding: 6px 8px;
+}
+
 .version {
     position: absolute;
     right: 22px;
