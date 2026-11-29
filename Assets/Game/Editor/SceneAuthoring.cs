@@ -154,6 +154,9 @@ namespace SinkingShip.Game.Editor
             surface.largeBand1Multiplier = 1f;
             surface.ripples = true;
             surface.ripplesWindSpeed = 12f;
+
+            // Its height asked of it where white water lies on it (MatchView.SeaAt): only what is drawn asks.
+            surface.scriptInteractions = true;
             surface.foam = true;
             surface.simulationFoamAmount = 0.6f;
 

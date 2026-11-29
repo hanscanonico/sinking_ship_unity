@@ -315,7 +315,7 @@ namespace SinkingShip.Game
             loop.Stepped += Kick;
             if (spray != null && drops != null)
             {
-                _fx = new SinkingFx(loop.Runner.Sim.Schedule, layout, transform, spray, drops, wash, eyes.transform, config.MatchSeed);
+                _fx = new SinkingFx(loop.Runner.Sim.Schedule, layout, transform, spray, drops, wash, eyes.transform, config.MatchSeed, SeaAt);
                 loop.Stepped += Show;
             }
         }
@@ -326,10 +326,42 @@ namespace SinkingShip.Game
             loop.Stepped -= Show;
         }
 
+        private WaterSearchParameters _search;
+
+        /// <summary>The highest and lowest the drawn sea's face is taken to stand, in metres: past it, an answer is no answer.</summary>
+        public const float SeaReach = 6f;
+
+        /// <summary>
+        /// The height of the drawn sea's face under a point of the world: where white water lies
+        /// on it, so the waves never bury it. Asked of HDRP's sea, which is only drawn; nothing
+        /// of the match is ever read from it. The sea's mean plane where it cannot answer.
+        /// </summary>
+        public float SeaAt(Vector3 world)
+        {
+            if (sea == null || !sea.scriptInteractions)
+            {
+                return 0f;
+            }
+
+            _search.startPositionWS = new Unity.Mathematics.float3(world.x, 0f, world.z);
+            _search.targetPositionWS = _search.startPositionWS;
+            _search.error = 0.02f;
+            _search.maxIterations = 6;
+            // Where it has no answer — over her, where her excluder keeps the sea out, it can
+            // answer nothing a number — the mean plane, never a NaN that would lose every grain.
+            if (!sea.ProjectPointOnWaterSurface(_search, out WaterSearchResult found))
+            {
+                return 0f;
+            }
+
+            float height = found.projectedPositionWS.y;
+            return float.IsNaN(height) || float.IsInfinity(height) || Mathf.Abs(height) > SeaReach ? 0f : height;
+        }
+
         /// <summary>A stepped tick's sinking into what it shows (SinkingFx), on her as drawn.</summary>
         private void Show(Dictionary<string, object> previous, Dictionary<string, object> current, List<SimEvent> events)
         {
-            _fx?.Step(current, events, _ship);
+            _fx?.Step(previous, current, events, _ship, EyeSeatShown);
         }
 
         /// <summary>A stepped tick's shoves and sinking into the eyes' kick, for the seat looked out of.</summary>

@@ -7,21 +7,25 @@ namespace SinkingShip.Game
 {
     /// <summary>
     /// What the sinking shows, step by step: each tick the loop steps (MatchLoop.Stepped) turned
-    /// into cues by its planners and played on the ship as MatchView draws her. So far the
-    /// iceberg's strike seen from outside her (GashPlanner, GashFx). The Godot game's
+    /// into cues by its planners and played on the ship as MatchView draws her: the iceberg's
+    /// strike seen from outside her (GashPlanner), and the sea round her as she sinks — splashes,
+    /// a deck going under, the white water where the sea crosses her decks (SeaPlanner) —, all
+    /// drawn by GashFx. The Godot game's
     /// SinkingFx; nothing here reaches the sim.
     /// </summary>
     public sealed class SinkingFx
     {
         private readonly GashPlanner _gash;
+        private readonly SeaPlanner _sea;
         private readonly GashFx _fx;
         private readonly List<FxCue> _cues = new List<FxCue>();
         private readonly Transform? _eye;
 
-        public SinkingFx(SinkSchedule schedule, ShipLayout layout, Transform parent, Material spray, Material drops, WaterDecal? wash, Transform? eye, long seed)
+        public SinkingFx(SinkSchedule schedule, ShipLayout layout, Transform parent, Material spray, Material drops, WaterDecal? wash, Transform? eye, long seed, System.Func<Vector3, float>? seaAt = null)
         {
             _gash = new GashPlanner(schedule, layout.Structure);
-            _fx = GashFx.Make(parent, spray, drops, wash, unchecked((int)seed));
+            _sea = new SeaPlanner(layout, schedule);
+            _fx = GashFx.Make(parent, spray, drops, wash, unchecked((int)seed), seaAt);
             _eye = eye;
         }
 
@@ -31,7 +35,7 @@ namespace SinkingShip.Game
         public GashFx Fx => _fx;
 
         /// <summary>Plans a step's cues from its events and plays them on her as drawn at a transform.</summary>
-        public void Step(Dictionary<string, object> current, IReadOnlyList<SimEvent> events, Transform? ship)
+        public void Step(Dictionary<string, object> previous, Dictionary<string, object> current, IReadOnlyList<SimEvent> events, Transform? ship, int eyeSeat = -1)
         {
             _cues.Clear();
             int tick = (int)current["tick"];
@@ -49,6 +53,7 @@ namespace SinkingShip.Game
             }
 
             _gash.Bursts(tick, _cues);
+            _sea.Plan(previous, current, events, _cues);
             if (ship == null)
             {
                 return;
@@ -56,8 +61,16 @@ namespace SinkingShip.Game
 
             foreach (FxCue cue in _cues)
             {
+                // Nobody sees their own splash: the eyes are in it.
+                if (cue.Seat >= 0 && cue.Seat == eyeSeat)
+                {
+                    continue;
+                }
+
                 _fx.Play(cue, ship, _eye != null ? _eye.position : (Vector3?)null);
             }
+
+            _fx.Hold();
         }
 
         /// <summary>The match's time its grains have flown to, in seconds, or below nothing before the first.</summary>
@@ -77,7 +90,9 @@ namespace SinkingShip.Game
         private void To(double seconds)
         {
             double by = seconds - _at;
-            if (_at < 0.0 || by < 0.0)
+
+            // Back by more than half a tick is a seek; less is the rounding of a drawn time.
+            if (_at < 0.0 || by < -0.5 * Ticks.SecondsPerTick)
             {
                 if (_at >= 0.0)
                 {
@@ -93,6 +108,8 @@ namespace SinkingShip.Game
                 _fx.Advance((float)by);
                 _at = seconds;
             }
+
+            _fx.Hold();
         }
 
         /// <summary>Forgets what is going: a replay sought.</summary>

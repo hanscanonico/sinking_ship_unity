@@ -72,8 +72,23 @@ namespace SinkingShip.Game
         public const float ChurnLife = 1.8f;
         public const float ChurnOpacity = 0.6f;
 
-        /// <summary>The most patches of foam at once: the stretches and the boils of one strike.</summary>
-        public const int Patches = Froths + GashPlanner.BoilsAlong;
+        /// <summary>The most patches of foam at once: the stretches and the boils of one strike, and decks going under.</summary>
+        public const int Patches = Froths + GashPlanner.BoilsAlong + 8;
+
+        /// <summary>Grains of spray where a waterline meets a deck's edge, and of a splash, at full.</summary>
+        public const int SprayGrains = 70;
+        public const int SplashGrains = 50;
+
+        /// <summary>
+        /// The wash along a waterline: puffs WashPuff across, WashLift over the sea, WashRate a
+        /// second for each metre of it at full, living WashLife seconds and drifting up the deck
+        /// WashDrift a second.
+        /// </summary>
+        public const float WashPuff = 1.3f;
+        public const float WashLift = 0.25f;
+        public const float WashRate = 12f;
+        public const float WashLife = 1.8f;
+        public const float WashDrift = 0.4f;
 
         /// <summary>How strong each kind shows: its material's alpha.</summary>
         public const float WaterOpacity = 0.95f;
@@ -102,6 +117,12 @@ namespace SinkingShip.Game
 
         private System.Random _random = new System.Random(1);
 
+        /// <summary>The height of the drawn sea's face under a point of the world, or null for its mean plane.</summary>
+        private System.Func<Vector3, float>? _seaAt;
+
+        /// <summary>The wash's puffs owed and not yet thrown, a share of one.</summary>
+        private float _washOwed;
+
         /// <summary>Where the eye is as a cue is played, or null for none.</summary>
         private Vector3? _eye;
 
@@ -119,12 +140,13 @@ namespace SinkingShip.Game
         /// Its particle systems, made under a parent, each in its own copy of the spray's
         /// material, and its patches of foam, each a copy of her wash; none without it.
         /// </summary>
-        public static GashFx Make(Transform parent, Material spray, Material drops, WaterDecal? wash, int seed)
+        public static GashFx Make(Transform parent, Material spray, Material drops, WaterDecal? wash, int seed, System.Func<Vector3, float>? seaAt = null)
         {
             GameObject made = new GameObject("Gash");
             made.transform.SetParent(parent, false);
             GashFx fx = made.AddComponent<GashFx>();
             fx._random = new System.Random(seed);
+            fx._seaAt = seaAt;
             fx._water = System(made.transform, "Water", drops, WaterOpacity, Strikes * SheetGrains + (4 * SpurtGrains), ParticleSystemRenderMode.Billboard);
             AnimationCurve dwindling = new AnimationCurve(new Keyframe(0f, 0.6f), new Keyframe(0.05f, 1f), new Keyframe(StruckTop, StruckSlowed), new Keyframe(1f, StruckFallen));
             Sized(fx._water, dwindling);
@@ -146,7 +168,7 @@ namespace SinkingShip.Game
             stops.dampen = 0.25f;
             stops.limit = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 30f), new Keyframe(MistStops, 0.6f), new Keyframe(1f, 0.8f)));
 
-            fx._churn = System(made.transform, "Churn", spray, ChurnOpacity, 900, ParticleSystemRenderMode.Billboard);
+            fx._churn = System(made.transform, "Churn", spray, ChurnOpacity, 3000, ParticleSystemRenderMode.Billboard);
             AnimationCurve churning = new AnimationCurve(new Keyframe(0f, 0.3f), new Keyframe(0.25f, 1f), new Keyframe(0.7f, 0.9f), new Keyframe(1f, 0f));
             Sized(fx._churn, churning);
 
@@ -168,12 +190,28 @@ namespace SinkingShip.Game
             _eye = eye;
             Vector3 at = World(cue.Position, cue.OnSea, ship);
             Vector3 to = World(cue.End, cue.OnSea, ship);
+
+            // What happens on the sea happens on its face as drawn, on the wave there.
+            if (cue.OnSea)
+            {
+                at.y = Sea(at);
+                to.y = Sea(to);
+            }
             Vector3 toward = ship.TransformDirection(Axes.Point(cue.Toward)).normalized;
             switch (cue.What)
             {
                 case FxCue.Kind.Strike:
                 case FxCue.Kind.Spurt:
-                    Burst(at, to, toward, (float)cue.Strength, (float)cue.Rise, cue.What == FxCue.Kind.Strike ? SheetGrains : SpurtGrains);
+                    Burst(at, to, toward, (float)cue.Strength, (float)cue.Rise, cue.What == FxCue.Kind.Strike ? SheetGrains : SpurtGrains, 22f);
+                    break;
+                case FxCue.Kind.Spray:
+                    Burst(at, at, toward, (float)cue.Strength, (float)cue.Rise, Mathf.RoundToInt(SprayGrains * Mathf.Lerp(0.5f, 1f, (float)cue.Strength)), 22f);
+                    break;
+                case FxCue.Kind.Splash:
+                    Burst(at, at, Vector3.up, (float)cue.Strength, (float)cue.Rise, Mathf.RoundToInt(SplashGrains * Mathf.Lerp(0.5f, 1f, (float)cue.Strength)), 30f);
+                    break;
+                case FxCue.Kind.Wash:
+                    Wash(at, to, Level(toward), (float)cue.Strength);
                     break;
                 case FxCue.Kind.Mist:
                     Billow(at, to, toward, (float)cue.Strength, (float)cue.Rise);
@@ -187,6 +225,18 @@ namespace SinkingShip.Game
                     Lay(at, Vector3.forward, new Vector2(round, round), Vector3.zero, cue);
                     break;
             }
+        }
+
+        /// <summary>
+        /// Every system stood still again: emitting sets a paused system playing, and one left
+        /// playing would run on the wall's clock — through a pause, or a capture's hold — as
+        /// well as Advance's.
+        /// </summary>
+        public void Hold()
+        {
+            _water.Pause();
+            _mist.Pause();
+            _churn.Pause();
         }
 
         /// <summary>Nothing going and nothing asked for: a replay sought.</summary>
@@ -278,7 +328,7 @@ namespace SinkingShip.Game
             Vector3 at = patch.position + (patch.right * (((Next() * 2f) - 1f) * size.x * 0.5f)) + (patch.forward * (((Next() * 2f) - 1f) * size.y * 0.5f));
             ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams
             {
-                position = new Vector3(at.x, ChurnLift * Mathf.Lerp(0.6f, 1.2f, Next()), at.z),
+                position = new Vector3(at.x, Sea(at) + (ChurnLift * Mathf.Lerp(0.6f, 1.2f, Next())), at.z),
                 velocity = (lay.Off * FrothDrift) + (Vector3.up * (ChurnRise * Next())),
                 startSize = ChurnPuff * Mathf.Lerp(0.6f, 1f, Next()),
                 startLifetime = ChurnLife * Mathf.Lerp(0.7f, 1f, Next()),
@@ -294,7 +344,30 @@ namespace SinkingShip.Game
             _spare.Push(lay.Patch);
         }
 
-        private void Burst(Vector3 at, Vector3 to, Vector3 toward, float strength, float rise, int grains)
+        /// <summary>
+        /// The white water along a line where the sea crosses a deck, for a step: puffs of churned
+        /// white on the sea along it, WashRate a second for each metre at full, drifting up the
+        /// deck as the sea climbs it.
+        /// </summary>
+        private void Wash(Vector3 at, Vector3 to, Vector3 uphill, float strength)
+        {
+            _washOwed += Vector3.Distance(at, to) * WashRate * strength / Ticks.Rate;
+            for (; _washOwed >= 1f; _washOwed -= 1f)
+            {
+                Vector3 on = Vector3.Lerp(at, to, Next());
+                ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams
+                {
+                    position = new Vector3(on.x, Sea(on) + (WashLift * Mathf.Lerp(0.5f, 1.2f, Next())), on.z),
+                    velocity = (uphill * (WashDrift * Next())) + (Vector3.up * (ChurnRise * 0.5f * Next())),
+                    startSize = WashPuff * Mathf.Lerp(0.6f, 1f, Next()),
+                    startLifetime = WashLife * Mathf.Lerp(0.7f, 1f, Next()),
+                    rotation = Next() * 360f,
+                };
+                _churn.Emit(grain, 1);
+            }
+        }
+
+        private void Burst(Vector3 at, Vector3 to, Vector3 toward, float strength, float rise, int grains, float spread)
         {
             float top = Mathf.Max(rise, 0.3f);
             float drop = Mathf.Lerp(LeastDrop, MostDrop, strength);
@@ -305,7 +378,7 @@ namespace SinkingShip.Game
             for (int index = 0; index < grains; index++)
             {
                 Vector3 from = at + (along * Next()) + (Random3() * SheetDepth);
-                Vector3 way = Spread(toward, 22f);
+                Vector3 way = Spread(toward, spread);
                 grain.position = from;
                 grain.velocity = way * (speed * Mathf.Lerp(0.45f, 1f, Next()));
                 grain.startSize = drop * Mathf.Lerp(0.6f, 1f, Next()) * Shown(from);
@@ -345,6 +418,12 @@ namespace SinkingShip.Game
             }
 
             return Mathf.Lerp(Speck, 1f, Mathf.Clamp01((Vector3.Distance(at, _eye.Value) - Hushed) / HushEase));
+        }
+
+        /// <summary>The drawn sea's face under a point of the world.</summary>
+        private float Sea(Vector3 at)
+        {
+            return _seaAt != null ? _seaAt(at) : 0f;
         }
 
         /// <summary>A ship-local point in the world; one on the sea, on the sea's plane under it.</summary>

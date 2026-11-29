@@ -12,11 +12,14 @@ namespace SinkingShip.Game
     public sealed class FxCue
     {
         /// <summary>
-        /// Strike: the sheet of white water the iceberg throws up out of a stretch of its gash
-        /// as it strikes. Mist: spray mist billowing up off a stretch of the gash and drifting
+        /// Spray: white water thrown up where the sea meets a deck's edge. Wash: the white water
+        /// along the line where the sea crosses a deck, for this step. Splash: someone going
+        /// into the sea. Strike: the sheet of white water the iceberg throws up out of a stretch
+        /// of its gash as it strikes. Mist: spray mist billowing up off a stretch of the gash and drifting
         /// off. Froth: foam lying on the sea along a stretch of the gash for a while, thinning
         /// out. Spurt: white water spurting up out of the gash after it struck. Bubbles: air
-        /// boiling up through the sea for a while. The rest are the Godot game's, not yet played.
+        /// boiling up through the sea for a while, over a flooding deck or a deep gash. The rest are
+        /// the Godot game's, not yet played.
         /// </summary>
         public enum Kind
         {
@@ -70,6 +73,9 @@ namespace SinkingShip.Game
 
         /// <summary>Bubbles: seconds it keeps going at full. Froth: seconds it lies, thinning.</summary>
         public double Seconds;
+
+        /// <summary>Splash: the seat that went in, or -1.</summary>
+        public int Seat = -1;
 
         /// <summary>Whether it happens on the sea: drawn on the world's sea plane under its position.</summary>
         public bool OnSea;
