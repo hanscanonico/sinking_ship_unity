@@ -157,6 +157,9 @@ namespace SinkingShip.Game.Editor
             surface.largeBand1Multiplier = 1f;
             surface.ripples = true;
             surface.ripplesWindSpeed = 12f;
+
+            // Its height asked of it where white water lies on it (MatchView.SeaAt): only what is drawn asks.
+            surface.scriptInteractions = true;
             surface.foam = true;
             surface.simulationFoamAmount = 0.6f;
 
@@ -207,6 +210,8 @@ namespace SinkingShip.Game.Editor
             viewFields.FindProperty("loop").objectReferenceValue = loop;
             viewFields.FindProperty("eyes").objectReferenceValue = camera;
             viewFields.FindProperty("sea").objectReferenceValue = surface;
+            viewFields.FindProperty("spray").objectReferenceValue = Spray("Spray", "smoke");
+            viewFields.FindProperty("drops").objectReferenceValue = Spray("Drops", "drop");
             viewFields.FindProperty("wash").objectReferenceValue = foam;
             viewFields.FindProperty("body").objectReferenceValue = body;
             viewFields.FindProperty("waterline").objectReferenceValue = rust;
@@ -672,6 +677,40 @@ namespace SinkingShip.Game.Editor
             EditorUtility.SetDirty(material);
             return material;
         }
+
+        /// <summary>
+        /// White water, mist and foam (GashFx): a worked-out puff or drop as a see-through,
+        /// matte, sea-white lit by the sky and the sun, fogged with the air, and glowing a
+        /// little whatever the exposure, as spray lit through stays white; how strong each kind
+        /// shows its own copy's alpha.
+        /// </summary>
+        private static Material Spray(string name, string map)
+        {
+            Material material = Lit(name);
+            material.SetTexture("_BaseColorMap", Map(map, "base"));
+            material.SetTextureScale("_BaseColorMap", Vector2.one);
+            material.SetColor("_BaseColor", new Color(0.93f, 0.96f, 0.98f, 1f));
+            material.SetTexture("_NormalMap", null);
+            material.SetTexture("_MaskMap", null);
+            material.SetTexture("_DetailMap", null);
+            material.SetFloat("_Metallic", 0f);
+            material.SetFloat("_Smoothness", 0.1f);
+            material.SetFloat("_EnableFogOnTransparent", 1f);
+            material.SetFloat("_ReceivesSSRTransparent", 0f);
+            material.SetFloat("_TransparentWritingMotionVec", 0f);
+            material.SetFloat("_EnableBlendModePreserveSpecularLighting", 0f);
+            material.SetFloat("_UseEmissiveIntensity", 0f);
+            material.SetColor("_EmissiveColor", new Color(SprayGlow, SprayGlow, SprayGlow, 1f));
+            material.SetColor("_EmissiveColorLDR", new Color(SprayGlow, SprayGlow, SprayGlow, 1f));
+            material.SetFloat("_EmissiveExposureWeight", 0f);
+            HDMaterial.SetSurfaceType(material, true);
+            HDMaterial.ValidateMaterial(material);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>How white spray glows on the screen whatever the exposure, as a share of white.</summary>
+        private const float SprayGlow = 0.22f;
 
         /// <summary>The decal of rust along her waterline: the scan's rust where its alpha has it, rough and matte.</summary>
         private static Material Rust()
