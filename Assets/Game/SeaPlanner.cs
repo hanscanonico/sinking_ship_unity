@@ -75,6 +75,9 @@ namespace SinkingShip.Game
         /// the water takes it.
         /// </summary>
         public const double Overboard = 1.2;
+
+        /// <summary>How hard a breaking railing's splinters fly, as the ticks of stagger a landing that hard costs.</summary>
+        public const double LandingSplinters = 20.0;
         public const int Wreckage = 6;
         public static readonly HashSet<string> Furniture = new HashSet<string> { "dining_table", "dining_chair" };
 
@@ -152,8 +155,18 @@ namespace SinkingShip.Game
                 {
                     Lurch(told.HeelDeg, told.Tick, cues);
                 }
+                else if (told.Kind == SimEvent.EventKind.Landed && told.Seat >= 0)
+                {
+                    // A puff of dust where a falling body comes down, the harder the more it cost (LandingDust).
+                    List<Dictionary<string, object>> seats = (List<Dictionary<string, object>>)current["seats"];
+                    if (told.Seat < seats.Count)
+                    {
+                        cues.Add(new FxCue(FxCue.Kind.Dust, told.Tick, (Vec3)seats[told.Seat]["pos"]) { Seat = told.Seat, Strength = told.StaggerTicks });
+                    }
+                }
                 else if (told.Kind == SimEvent.EventKind.RailingBroke && told.Railing >= 0 && told.Railing < _layout.Railings.Count)
                 {
+                    cues.Add(new FxCue(FxCue.Kind.Splinters, told.Tick, _layout.RailingMiddle(told.Railing, 0.5)) { Strength = LandingSplinters });
                     ShipRailing span = _layout.Railings[told.Railing];
                     Vec3 middle = _layout.RailingMiddle(told.Railing, 0.5);
                     Vec3 outward = EdgeOutward(_layout.Platforms[span.Platform].Area, middle);

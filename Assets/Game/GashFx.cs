@@ -154,6 +154,25 @@ namespace SinkingShip.Game
         private ParticleSystem _steam = null!;
         private ParticleSystem _soot = null!;
 
+        /// <summary>Dust kicked up off the deck where a body lands, and splinters off a railing as it breaks.</summary>
+        private ParticleSystem _dust = null!;
+        private ParticleSystem _splinters = null!;
+
+        /// <summary>
+        /// A landing's dust (the Godot game's LandingDust): DustGrains puffs, DustPuff across,
+        /// flung out over the deck at up to DustSpread metres a second and DustPerStagger more
+        /// for every tick of stagger the drop cost, lasting DustLife; DustColour their colour.
+        /// A railing's splinters fly the same, brown.
+        /// </summary>
+        public const int DustGrains = 14;
+        public const float DustPuff = 0.16f;
+        public const float DustSpread = 1.2f;
+        public const float DustPerStagger = 0.12f;
+        public const float DustLife = 0.45f;
+        public static readonly Color DustColour = new Color(0.78f, 0.74f, 0.66f, 0.55f);
+        public static readonly Color SplinterColour = new Color(0.42f, 0.28f, 0.17f, 0.95f);
+        public const float SplinterSize = 0.05f;
+
         /// <summary>
         /// Steam: SteamRate puffs a second at full, SteamPuff across, rising SteamRise metres a
         /// second, swelling to SteamGrown times their size over SteamLife seconds. A belch:
@@ -240,6 +259,11 @@ namespace SinkingShip.Game
             sooty.SetColor("_BaseColor", new Color(SootGrey, SootGrey, SootGrey, SootOpacity));
             sooty.SetColor("_EmissiveColor", Color.black);
 
+            fx._dust = Tinted(made.transform, "Dust", spray, DustColour, 600);
+            fx._splinters = Tinted(made.transform, "Splinters", drops, SplinterColour, 300);
+            ParticleSystem.MainModule falling = fx._splinters.main;
+            falling.gravityModifier = water.gravityModifier;
+
             for (int index = 0; wash != null && index < Patches; index++)
             {
                 WaterDecal patch = Instantiate(wash, made.transform);
@@ -299,6 +323,12 @@ namespace SinkingShip.Game
                 case FxCue.Kind.Steam:
                     _plumes.Add(new Plume { At = at, Strength = (float)cue.Strength, Seconds = (float)cue.Seconds, Left = (float)cue.Seconds });
                     break;
+                case FxCue.Kind.Dust:
+                    Kicked(_dust, at, (float)cue.Strength, DustPuff);
+                    break;
+                case FxCue.Kind.Splinters:
+                    Kicked(_splinters, at, (float)cue.Strength, SplinterSize);
+                    break;
                 case FxCue.Kind.Belch:
                     Belch(at, (float)cue.Strength);
                     break;
@@ -321,6 +351,8 @@ namespace SinkingShip.Game
             _mist.Pause();
             _churn.Pause();
             _steam.Pause();
+            _dust.Pause();
+            _splinters.Pause();
             _soot.Pause();
         }
 
@@ -338,12 +370,14 @@ namespace SinkingShip.Game
             _mist.Clear();
             _churn.Clear();
             _steam.Clear();
+            _dust.Clear();
+            _splinters.Clear();
             _soot.Clear();
             _plumes.Clear();
         }
 
         /// <summary>How many grains are up, of every kind: for its tests.</summary>
-        public int Grains => _water.particleCount + _stream.particleCount + _mist.particleCount + _churn.particleCount + _steam.particleCount + _soot.particleCount;
+        public int Grains => _water.particleCount + _stream.particleCount + _mist.particleCount + _churn.particleCount + _steam.particleCount + _soot.particleCount + _dust.particleCount + _splinters.particleCount;
 
         /// <summary>How many patches of foam lie on the sea: for its tests.</summary>
         public int Lying => _laying.Count;
@@ -365,6 +399,8 @@ namespace SinkingShip.Game
             _mist.Simulate(seconds, true, false, false);
             _churn.Simulate(seconds, true, false, false);
             _steam.Simulate(seconds, true, false, false);
+            _dust.Simulate(seconds, true, false, false);
+            _splinters.Simulate(seconds, true, false, false);
             _soot.Simulate(seconds, true, false, false);
             for (int index = _plumes.Count - 1; index >= 0; index--)
             {
@@ -696,6 +732,39 @@ namespace SinkingShip.Game
             system.Play();
             system.Pause();
             return system;
+        }
+
+        /// <summary>A system of small things in one flat colour, not glowing, thinning away and slowing as they spread.</summary>
+        private static ParticleSystem Tinted(Transform parent, string name, Material map, Color colour, int most)
+        {
+            ParticleSystem system = System(parent, name, map, colour.a, most, ParticleSystemRenderMode.Billboard);
+            Material own = system.GetComponent<ParticleSystemRenderer>().sharedMaterial;
+            own.SetColor("_BaseColor", colour);
+            own.SetColor("_EmissiveColor", Color.black);
+            Faded(system);
+            ParticleSystem.LimitVelocityOverLifetimeModule slows = system.limitVelocityOverLifetime;
+            slows.enabled = true;
+            slows.dampen = 0.15f;
+            slows.limit = 0.2f;
+            return system;
+        }
+
+        /// <summary>A burst of dust, or of splinters, flung out low over the deck from a point: as hard as a drop costing so many ticks of stagger.</summary>
+        private void Kicked(ParticleSystem into, Vector3 at, float stagger, float size)
+        {
+            float fastest = DustSpread + (DustPerStagger * stagger);
+            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
+            for (int index = 0; index < DustGrains; index++)
+            {
+                Vector3 way = Spread(Vector3.up, 80f);
+                way = new Vector3(way.x, way.y * 0.4f, way.z).normalized;
+                grain.position = at + (Vector3.up * 0.05f);
+                grain.velocity = way * Mathf.Lerp(DustSpread * 0.5f, fastest, Next());
+                grain.startSize = size * Mathf.Lerp(0.6f, 1.2f, Next()) * Shown(at);
+                grain.startLifetime = DustLife * Mathf.Lerp(0.8f, 1.4f, Next());
+                grain.rotation = Next() * 360f;
+                into.Emit(grain, 1);
+            }
         }
 
         /// <summary>Thinning away over its life, as smoke and steam do.</summary>

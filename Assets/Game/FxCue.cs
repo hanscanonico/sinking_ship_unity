@@ -77,7 +77,7 @@ namespace SinkingShip.Game
         /// <summary>Ship-local and unit: the way it is thrown; Froth: the way it drifts off.</summary>
         public Vec3 Toward = Vec3.Up;
 
-        /// <summary>0…1.</summary>
+        /// <summary>0…1; Dust, Splinters: as hard as a landing that cost so many ticks of stagger.</summary>
         public double Strength = 1.0;
 
         /// <summary>Metres it spreads over round its position.</summary>

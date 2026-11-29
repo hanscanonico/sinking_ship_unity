@@ -82,6 +82,28 @@ namespace SinkingShip.Tests
         }
 
         [Test]
+        public void ALandingKicksUpDustAndABreakingRailingSplinters()
+        {
+            MatchSim sim = Sim();
+            SeaPlanner planner = new SeaPlanner(sim.Config.Ship, sim.Schedule);
+            Dictionary<string, object> before = sim.Snapshot();
+            Dictionary<string, object> after = sim.Snapshot();
+            SimEvent landed = new SimEvent(SimEvent.EventKind.Landed, (int)after["tick"], 3) { StaggerTicks = 6 };
+            SimEvent broke = new SimEvent(SimEvent.EventKind.RailingBroke, (int)after["tick"], -1) { Railing = 0 };
+            List<FxCue> cues = new List<FxCue>();
+            planner.Plan(before, after, new[] { landed, broke }, cues);
+            FxCue? dust = cues.Find(cue => cue.What == FxCue.Kind.Dust);
+            Assert.That(dust, Is.Not.Null);
+            Assert.That(dust!.Seat, Is.EqualTo(3), "never under the eyes' own feet: SinkingFx passes over the eyes' seat");
+            Assert.That(dust.Strength, Is.EqualTo(6.0), "as hard as the drop cost");
+            Assert.That(dust.OnSea, Is.False);
+            FxCue? splinters = cues.Find(cue => cue.What == FxCue.Kind.Splinters);
+            Assert.That(splinters, Is.Not.Null);
+            Assert.That(splinters!.Position, Is.EqualTo(sim.Config.Ship.RailingMiddle(0, 0.5)), "from the middle of the span");
+            Assert.That(cues.FindAll(cue => cue.What == FxCue.Kind.Flotsam), Has.Count.EqualTo(2), "and two of its planks thrown onto the sea");
+        }
+
+        [Test]
         public void HerSinkingWashesHerDecksAndThrowsSpray()
         {
             MatchSim sim = Sim();
