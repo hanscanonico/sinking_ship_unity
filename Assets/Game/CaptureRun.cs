@@ -417,6 +417,12 @@ namespace SinkingShip.Game
                     loop.Hold = true;
                 }
 
+                // The eyes stand where the shot is taken while the match is played up to it: what
+                // the sinking shows is shown to the eyes it is seen from (SinkingFx).
+                view.Station = shot.Spawn < 0 ? shot.Feet : layout.Spawns[Mathf.Min(shot.Spawn, layout.Spawns.Count - 1)];
+                view.StationYaw = SimMath.DegToRad(shot.YawDeg);
+                view.StationPitch = SimMath.DegToRad(shot.PitchDeg);
+                view.StationInWorld = !shot.Aboard;
                 int tick = Ticks.FromSeconds(shot.Seconds > 0.0 ? shot.Seconds : (shot.Late ? late : EarlySeconds));
                 while (runner.Tick() < tick && !runner.IsOver())
                 {
@@ -424,10 +430,6 @@ namespace SinkingShip.Game
                     yield return null;
                 }
 
-                view.Station = shot.Spawn < 0 ? shot.Feet : layout.Spawns[Mathf.Min(shot.Spawn, layout.Spawns.Count - 1)];
-                view.StationYaw = SimMath.DegToRad(shot.YawDeg);
-                view.StationPitch = SimMath.DegToRad(shot.PitchDeg);
-                view.StationInWorld = !shot.Aboard;
                 view.Staged = shot.People != null ? Stood(shot.People, runner) : null;
                 yield return new WaitForSecondsRealtime(SettleSeconds);
 

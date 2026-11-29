@@ -147,7 +147,7 @@ namespace SinkingShip.Game
             GashFx fx = made.AddComponent<GashFx>();
             fx._random = new System.Random(seed);
             fx._seaAt = seaAt;
-            fx._water = System(made.transform, "Water", drops, WaterOpacity, Strikes * SheetGrains + (4 * SpurtGrains), ParticleSystemRenderMode.Billboard);
+            fx._water = System(made.transform, "Water", drops, WaterOpacity, 6000, ParticleSystemRenderMode.Billboard);
             AnimationCurve dwindling = new AnimationCurve(new Keyframe(0f, 0.6f), new Keyframe(0.05f, 1f), new Keyframe(StruckTop, StruckSlowed), new Keyframe(1f, StruckFallen));
             Sized(fx._water, dwindling);
             ParticleSystem.MainModule water = fx._water.main;
@@ -205,7 +205,9 @@ namespace SinkingShip.Game
                     Burst(at, to, toward, (float)cue.Strength, (float)cue.Rise, cue.What == FxCue.Kind.Strike ? SheetGrains : SpurtGrains, 22f);
                     break;
                 case FxCue.Kind.Spray:
-                    Burst(at, at, toward, (float)cue.Strength, (float)cue.Rise, Mathf.RoundToInt(SprayGrains * Mathf.Lerp(0.5f, 1f, (float)cue.Strength)), 22f);
+                    // A burst at a point, or a sheet along a line: as many more grains as it is long.
+                    int sprayed = Mathf.RoundToInt(SprayGrains * Mathf.Lerp(0.5f, 1f, (float)cue.Strength) * (1f + (Vector3.Distance(at, to) / 3f)));
+                    Burst(at, to, toward, (float)cue.Strength, (float)cue.Rise, sprayed, 22f);
                     break;
                 case FxCue.Kind.Splash:
                     Burst(at, at, Vector3.up, (float)cue.Strength, (float)cue.Rise, Mathf.RoundToInt(SplashGrains * Mathf.Lerp(0.5f, 1f, (float)cue.Strength)), 30f);
