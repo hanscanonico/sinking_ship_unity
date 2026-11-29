@@ -135,7 +135,9 @@ in the `SoundKit` `make scene` writes): a cue a step for each footfall, shove, s
 flood and pour, beds of sea, wind and rushing water by the ears' height, her pace and the
 room they stand in, the menu's tune and the match's; the
 
-seat looked out of has no body of its own, no arms before its eyes. Her lifebuoys and the
+seat looked out of has no body of its own, no arms before its eyes. The iceberg she strikes
+looms off her struck side, grinds along her gash and falls astern (`Iceberg`,
+`IcebergPlanner`, the Godot game's bergs as models). Her lifebuoys and the
 bonuses aboard are drawn (`LooseView`), her door leaves, falling funnels and collapsing
 decks (`StructureView`), and a hull that parts piece by piece, each from its own cut layout
 and pose, open at its torn ends (`MatchView`, `HullShape`), and a cell's first water only as
