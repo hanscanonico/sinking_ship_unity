@@ -247,6 +247,10 @@ namespace SinkingShip.Tests
         public void TheWatchersLineNamesTheViewAndItsKeys()
         {
             Assert.That(
+                HudText.Watching(1, false, false, true),
+                Is.EqualTo("Watching   ·   watching Bot 2\nQ / E to switch"),
+                "no free camera from the observer's");
+            Assert.That(
                 HudText.Watching(0, false, false),
                 Is.EqualTo("Watching   ·   through Bot 1's eyes\nQ / E to switch   ·   C free camera"));
             Assert.That(

@@ -222,7 +222,7 @@ namespace SinkingShip.Game
             }
             else if (local < 0 && cameras != null && view.Viewed >= 0 && loop.Arguments.Capture.Length == 0)
             {
-                line = HudText.Watching(view.Viewed, free, following);
+                line = HudText.Watching(view.Viewed, free, following, cameras.Observer != null);
             }
 
             _spectating!.text = line;

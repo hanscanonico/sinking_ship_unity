@@ -182,11 +182,17 @@ namespace SinkingShip.Game
         /// The watcher's line while the match goes on (the Godot game's watching_text): whose
         /// eyes the view is in — the free camera's, or following a seat from it —, what
         /// switches the view and the key into the free camera or back, and from it what the
-        /// follow key does. The seat is named as the results name it for a watcher.
+        /// follow key does. The seat is named as the results name it for a watcher. From the
+        /// observer's (--observer) it names the seat the rig watches, and offers no free camera.
         /// </summary>
-        public static string Watching(int seat, bool free, bool following)
+        public static string Watching(int seat, bool free, bool following, bool observer = false)
         {
             string named = ResultsText.SeatName(seat, true);
+            if (observer)
+            {
+                return "Watching   ·   watching " + named + "\n" + Switch;
+            }
+
             string whose = free ? (following ? "following " + named : FreeView) : "through " + named + "'s eyes";
             string text = "Watching   ·   " + whose + "\n" + Switch + "   ·   " + FreeKey + " " + (free ? "eyes" : FreeView);
             return free ? text + "\n" + Follow(following) : text;
