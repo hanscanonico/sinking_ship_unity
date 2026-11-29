@@ -149,6 +149,11 @@ namespace SinkingShip.Game
             new Shot("07_over_her_port_quarter", false, new Vec3(-34.0, 15.0, -18.0), -28.0),
             new Shot("08_over_her_starboard_side", false, new Vec3(2.0, 19.0, 26.0), -35.0),
             new Shot("16_planks_and_a_rail", false, new Vec3(9.5, 0.0, 3.6), 35.0, -32.0),
+
+            // The iceberg (seed 1701 strikes her starboard bow at 16.2 s): closing in, at the strike, astern.
+            new Shot("70_the_iceberg_closing_in", false, new Vec3(9.5, 0.0, 3.6), 30.0, 2.0, 9.0),
+            new Shot("71_the_iceberg_striking", false, new Vec3(9.5, 0.0, 3.6), 80.0, -14.0, 17.0),
+            new Shot("72_the_iceberg_astern", false, new Vec3(-12.5, 0.0, 3.2), 125.0, 3.0, 90.0),
             new Shot("17_her_plating_at_the_waterline", false, new Vec3(3.0, 0.2, 13.0), 0.0),
             new Shot("18_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -6.0),
             new Shot("19_the_engine_room", false, 1, 60.0, -6.0),
