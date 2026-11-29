@@ -1,6 +1,8 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Style src="MatchHud.uss" />
     <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
+        <ui:VisualElement name="frost" class="veil hidden" picking-mode="Ignore" />
+        <ui:VisualElement name="dark" class="veil hidden" picking-mode="Ignore" />
         <ui:VisualElement class="hud-top" picking-mode="Ignore">
             <ui:VisualElement class="hud-top-side" picking-mode="Ignore">
                 <ui:Label name="seatsLeft" class="readout" picking-mode="Ignore" />
@@ -26,6 +28,12 @@
         <ui:VisualElement name="chips" class="chips" picking-mode="Ignore" />
         <ui:Label name="prompt" class="prompt hidden" picking-mode="Ignore" />
         <ui:VisualElement name="crosshair" class="crosshair" picking-mode="Ignore" />
+        <ui:VisualElement name="breath" class="breath hidden" picking-mode="Ignore">
+            <ui:Label text="Breath" class="breath-name" picking-mode="Ignore" />
+            <ui:VisualElement class="bar breath-bar" picking-mode="Ignore">
+                <ui:VisualElement name="breathFill" class="fill air" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
         <ui:VisualElement class="hud-middle" picking-mode="Ignore">
             <ui:Label name="countdown" class="countdown" picking-mode="Ignore" />
             <ui:Label name="goal" class="goal" picking-mode="Ignore" />
@@ -47,6 +55,8 @@
                         <ui:VisualElement name="warmth" class="fill warmth" picking-mode="Ignore" />
                     </ui:VisualElement>
                 </ui:VisualElement>
+                <ui:VisualElement name="spares" class="spares" picking-mode="Ignore" />
+                <ui:VisualElement name="badges" class="badges hidden" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:Label name="spectating" class="spectating" picking-mode="Ignore" />
         </ui:VisualElement>

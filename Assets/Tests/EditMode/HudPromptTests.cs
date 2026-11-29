@@ -38,5 +38,36 @@ namespace SinkingShip.Tests
             Assert.That(HudText.Grab(new GrabReach.Pressed(), snapshot, ship, rules.BonusRules), Is.Empty);
             Assert.That(HudText.Climb(), Is.EqualTo("Hold Space to climb"));
         }
+
+        [Test]
+        public void HeldBonusesCountARunOfOneKindAsOne()
+        {
+            BonusKind life = new BonusKind { Title = "Double life" };
+            BonusKind jump = new BonusKind { Title = "High jump" };
+            List<(BonusKind Kind, int Count)> held = HudText.Held(new List<BonusKind> { life, life, jump });
+            Assert.That(held.Count, Is.EqualTo(2));
+            Assert.That(held[0], Is.EqualTo((life, 2)));
+            Assert.That(held[1], Is.EqualTo((jump, 1)));
+        }
+
+        [Test]
+        public void TheVeilComesInOnlyInTheSea()
+        {
+            Assert.That(SwimVeil.ColdGone(false, false, 10.0, 100.0), Is.EqualTo(0f), "no frost on its feet");
+            Assert.That(SwimVeil.ColdGone(true, true, 10.0, 100.0), Is.EqualTo(0f), "nor out");
+            Assert.That(SwimVeil.ColdGone(true, false, 25.0, 100.0), Is.EqualTo(0.75f).Within(1e-6));
+            Assert.That(SwimVeil.BreathLeft(true, 0.0, 10.0), Is.EqualTo(1f));
+            Assert.That(SwimVeil.BreathLeft(false, 4.0, 10.0), Is.EqualTo(0.4f).Within(1e-6));
+            Assert.That(SwimVeil.Step(0f), Is.EqualTo(0));
+            Assert.That(SwimVeil.Step(0.001f), Is.EqualTo(1));
+            Assert.That(SwimVeil.Step(1f), Is.EqualTo(SwimVeil.Levels));
+        }
+
+        [Test]
+        public void AGlyphsPathReadsAsItsCommandsAndNumbers()
+        {
+            Assert.That(BonusIcons.Tokens("M32 15V56M19 24H45"), Is.EqualTo(new[] { "M", "32", "15", "V", "56", "M", "19", "24", "H", "45" }));
+            Assert.That(BonusIcons.Tokens("L-1.5 2-3Z"), Is.EqualTo(new[] { "L", "-1.5", "2", "-3", "Z" }));
+        }
     }
 }

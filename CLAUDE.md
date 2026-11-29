@@ -99,8 +99,8 @@ goal and the keys, the line once you are out) and its results (`MatchResults` ov
 first of its `FirstPersonHud` (`DialText`: her heel and trim, the phase, the chips of a
 lurch or a deck going, the crosshair lit as a shove would land, the height over the sea,
 stamina and warmth; and `SeatMarks`: a chevron, a ring and a name over each brawler in sight,
-the wedges of a shove winding up out of view, the grab and climb prompts, the place's name)
-— not yet the bonuses' badges or the sea's frost and dark; and its
+the wedges of a shove winding up out of view, the grab and climb prompts, the place's name), the bonuses held as badges and a strip for each spare cold meter; and the sea in the eyes,
+`SwimVeil`'s frost as the cold comes and dark as the breath goes, with the breath's bar); and its
 `MainMenu` and `PauseMenu` (`MenuText`, `Assets/UI/Menu.uss` in her livery, Playfair
 Display): the game opens on the menu over the data's ship held `MatchLoop.MenuSeconds` into
 her sinking, and Escape pauses an offline match; `SettingsMenu`, from either, keeps the
