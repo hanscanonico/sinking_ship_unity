@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using NUnit.Framework;
+using SinkingShip.Core.Net;
 
 namespace SinkingShip.Core.Tests
 {
@@ -15,8 +16,7 @@ namespace SinkingShip.Core.Tests
     /// A snapshot's whole numbers are C# ints here, but the match's seed and its rng's state,
     /// which are 64-bit: each is rolled over the whole of its own range.
     ///
-    /// Left out: test_the_wire_carries_every_field_within_its_quantum, which waits for
-    /// WireCodec (#12).
+    /// The wire is WireCodec's, its numbers varints where Godot compresses them (WireCodec).
     /// </summary>
     public class SnapshotFieldsTests
     {
@@ -408,6 +408,50 @@ namespace SinkingShip.Core.Tests
                     return whole;
                 default:
                     return value;
+            }
+        }
+
+        /// <summary>What a Vector3's single precision may add to a quantum's rounding, at 50 m.</summary>
+        private const double VectorRounding = 4e-6;
+
+        [Test]
+        public void TheWireCarriesEveryFieldWithinItsQuantum()
+        {
+            Dictionary<string, object> snapshot = Filled(MatchState.Fields);
+            WireCodec codec = new WireCodec(string.Concat(System.Linq.Enumerable.Repeat("71", 32)));
+            SnapshotPacket? packet = codec.DecodeSnapshot(codec.EncodeSnapshot(snapshot, 1, 2, 3));
+            Assert.That(packet, Is.Not.Null, "the snapshot decodes");
+            WireWithinQuantum(MatchState.Fields, snapshot, packet!.Snapshot, "snapshot");
+        }
+
+        private static void WireWithinQuantum(
+            IReadOnlyList<SnapshotField.Row> fields, Dictionary<string, object> sent, Dictionary<string, object> back, string path)
+        {
+            Assert.That(new List<string>(back.Keys), Is.EqualTo(new List<string>(sent.Keys)), path + " carries its table's keys");
+            foreach (SnapshotField.Row row in fields)
+            {
+                string key = SnapshotField.KeyOf(row);
+                string where = path + "." + key;
+                double quantum = SnapshotField.Quantum(row.Kind);
+                if (row.Kind == SnapshotField.Kind.Records)
+                {
+                    List<Dictionary<string, object>> sentRecords = (List<Dictionary<string, object>>)sent[key];
+                    List<Dictionary<string, object>> backRecords = (List<Dictionary<string, object>>)back[key];
+                    Assert.That(backRecords.Count, Is.EqualTo(sentRecords.Count), where);
+                    for (int index = 0; index < System.Math.Min(backRecords.Count, sentRecords.Count); index++)
+                    {
+                        WireWithinQuantum(row.Fields!, sentRecords[index], backRecords[index], where + "[" + index + "]");
+                    }
+                }
+                else if (quantum == 0.0)
+                {
+                    Assert.That(Told(back[key]), Is.EqualTo(Told(sent[key])), where);
+                }
+                else
+                {
+                    double off = WireCodecTests.Farthest(sent[key], back[key]);
+                    Assert.That(off <= (quantum * 0.5) + VectorRounding, Is.True, where + " off by " + off);
+                }
             }
         }
     }

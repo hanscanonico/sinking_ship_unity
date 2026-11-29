@@ -182,6 +182,9 @@ namespace SinkingShip.Core
             return Fmod(2.0 * difference, Tau) - difference;
         }
 
+        /// <summary>Godot's lerp_angle: a weight of the shortest turn from one angle to another.</summary>
+        public static double LerpAngle(double from, double to, double weight) => from + (AngleDifference(from, to) * weight);
+
         /// <summary>Godot's minf: the second where the first is not under it, a NaN among them.</summary>
         public static double Min(double a, double b) => a < b ? a : b;
 
