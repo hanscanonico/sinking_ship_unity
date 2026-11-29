@@ -56,9 +56,142 @@
     background-color: rgba(15, 23, 33, 0.55);
 }
 
-.hud-bottom {
+.hud-top-middle {
     align-items: center;
+}
+
+.phase {
+    font-size: 26px;
+    -unity-font-style: bold;
+    margin-top: 10px;
+}
+
+.dials {
+    align-items: flex-end;
+}
+
+.dial-row {
+    flex-direction: row;
+}
+
+.dial-box {
+    align-items: center;
+    margin-left: 18px;
+}
+
+.dial {
+    width: 68px;
+    height: 68px;
+}
+
+.dial-text {
+    font-size: 15px;
+    -unity-text-align: upper-center;
+    margin-top: 4px;
+}
+
+.steep {
+    color: rgb(255, 184, 51);
+}
+
+.chips {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 50%;
+    margin-bottom: 70px;
+    align-items: center;
+    flex-direction: column-reverse;
+}
+
+.chip {
+    font-size: 20px;
+    -unity-font-style: bold;
+    color: rgb(255, 64, 51);
+    padding: 4px 14px;
+    margin-top: 8px;
+    border-width: 2px;
+    border-color: rgb(255, 64, 51);
+    background-color: rgba(15, 23, 33, 0.9);
+}
+
+.blink {
+    opacity: 0;
+}
+
+.crosshair {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 48px;
+    height: 48px;
+    margin-left: -24px;
+    margin-top: -24px;
+}
+
+.hud-bottom {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: center;
     min-height: 40px;
+}
+
+.readouts {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    padding: 10px 14px;
+    border-radius: 4px;
+    background-color: rgba(15, 23, 33, 0.55);
+}
+
+.height {
+    -unity-font-style: bold;
+    margin-bottom: 6px;
+}
+
+.low {
+    color: rgb(255, 77, 64);
+}
+
+.meter {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 4px;
+}
+
+.meter-name {
+    width: 88px;
+    font-size: 17px;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.bar {
+    width: 140px;
+    height: 14px;
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.35);
+    background-color: rgba(15, 23, 33, 0.9);
+}
+
+.fill {
+    height: 100%;
+}
+
+.stamina {
+    background-color: rgb(140, 230, 115);
+}
+
+.exhausted {
+    background-color: rgb(242, 77, 64);
+}
+
+.warmth {
+    background-color: rgb(255, 196, 122);
+}
+
+.freezing {
+    background-color: rgb(158, 217, 255);
 }
 
 .spectating {

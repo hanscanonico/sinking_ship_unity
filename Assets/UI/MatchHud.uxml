@@ -5,15 +5,46 @@
             <ui:VisualElement class="hud-top-side" picking-mode="Ignore">
                 <ui:Label name="seatsLeft" class="readout" picking-mode="Ignore" />
             </ui:VisualElement>
-            <ui:Label name="clock" class="readout clock" picking-mode="Ignore" />
-            <ui:VisualElement class="hud-top-side" picking-mode="Ignore" />
+            <ui:VisualElement class="hud-top-middle" picking-mode="Ignore">
+                <ui:Label name="clock" class="readout clock" picking-mode="Ignore" />
+                <ui:Label name="phase" class="phase" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="hud-top-side dials" picking-mode="Ignore">
+                <ui:VisualElement name="dials" class="dial-row" picking-mode="Ignore">
+                    <ui:VisualElement class="dial-box" picking-mode="Ignore">
+                        <ui:VisualElement name="heelDial" class="dial" picking-mode="Ignore" />
+                        <ui:Label name="heelText" class="dial-text" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="dial-box" picking-mode="Ignore">
+                        <ui:VisualElement name="trimDial" class="dial" picking-mode="Ignore" />
+                        <ui:Label name="trimText" class="dial-text" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
         </ui:VisualElement>
+        <ui:VisualElement name="chips" class="chips" picking-mode="Ignore" />
+        <ui:VisualElement name="crosshair" class="crosshair" picking-mode="Ignore" />
         <ui:VisualElement class="hud-middle" picking-mode="Ignore">
             <ui:Label name="countdown" class="countdown" picking-mode="Ignore" />
             <ui:Label name="goal" class="goal" picking-mode="Ignore" />
             <ui:Label name="controls" class="controls" picking-mode="Ignore" />
         </ui:VisualElement>
         <ui:VisualElement class="hud-bottom" picking-mode="Ignore">
+            <ui:VisualElement name="readouts" class="readouts" picking-mode="Ignore">
+                <ui:Label name="height" class="height" picking-mode="Ignore" />
+                <ui:VisualElement class="meter" picking-mode="Ignore">
+                    <ui:Label text="Stamina" class="meter-name" picking-mode="Ignore" />
+                    <ui:VisualElement class="bar" picking-mode="Ignore">
+                        <ui:VisualElement name="stamina" class="fill stamina" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="meter" picking-mode="Ignore">
+                    <ui:Label text="Warmth" class="meter-name" picking-mode="Ignore" />
+                    <ui:VisualElement class="bar" picking-mode="Ignore">
+                        <ui:VisualElement name="warmth" class="fill warmth" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
             <ui:Label name="spectating" class="spectating" picking-mode="Ignore" />
         </ui:VisualElement>
     </ui:VisualElement>
