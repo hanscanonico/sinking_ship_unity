@@ -1,6 +1,7 @@
 using System;
 using SinkingShip.Core;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 
 namespace SinkingShip.Game
 {
@@ -65,6 +66,73 @@ namespace SinkingShip.Game
         {
             return (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
                 || (Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame);
+        }
+
+        /// <summary>What a key does while a replay is watched (MatchLoop.Watching).</summary>
+        public enum ReplayKey
+        {
+            None,
+            Pause,
+            StepBack,
+            StepOn,
+            Slower,
+            Faster,
+            ToStart,
+            ToEnd,
+            Leave,
+        }
+
+        /// <summary>The words for the replay's keys, in the order its hint line reads (MatchHud).</summary>
+        public const string ReplayHints =
+            "Space pause  ·  ← → a tick  ·  − + speed  ·  Home End start, end  ·  Q E seat  ·  Esc menu";
+
+        /// <summary>
+        /// The replay's key pressed this frame: Space or a pad's South pauses, the arrows or the
+        /// shoulders step a tick back or on, minus and plus or the d-pad down and up change the
+        /// speed, Home and End go to the start and the end, Escape or a pad's East leaves.
+        /// </summary>
+        public static ReplayKey ReplayPressed()
+        {
+            Keyboard keys = Keyboard.current;
+            Gamepad pad = Gamepad.current;
+            bool Typed(Key key) => keys != null && keys[key].wasPressedThisFrame;
+            bool Pad(Func<Gamepad, ButtonControl> button) => pad != null && button(pad).wasPressedThisFrame;
+            if (Typed(Key.Escape) || Pad(p => p.buttonEast) || Pad(p => p.startButton))
+            {
+                return ReplayKey.Leave;
+            }
+
+            if (Typed(Key.Space) || Pad(p => p.buttonSouth))
+            {
+                return ReplayKey.Pause;
+            }
+
+            if (Typed(Key.LeftArrow) || Typed(Key.Comma) || Pad(p => p.leftShoulder))
+            {
+                return ReplayKey.StepBack;
+            }
+
+            if (Typed(Key.RightArrow) || Typed(Key.Period) || Pad(p => p.rightShoulder))
+            {
+                return ReplayKey.StepOn;
+            }
+
+            if (Typed(Key.Minus) || Typed(Key.NumpadMinus) || Pad(p => p.dpad.down))
+            {
+                return ReplayKey.Slower;
+            }
+
+            if (Typed(Key.Equals) || Typed(Key.NumpadPlus) || Pad(p => p.dpad.up))
+            {
+                return ReplayKey.Faster;
+            }
+
+            if (Typed(Key.Home))
+            {
+                return ReplayKey.ToStart;
+            }
+
+            return Typed(Key.End) ? ReplayKey.ToEnd : ReplayKey.None;
         }
 
         /// <summary>Q pressed this frame: the results' quit.</summary>

@@ -28,6 +28,7 @@ namespace SinkingShip.Game
         private Button? _again;
         private Button? _quit;
         private Button? _menu;
+        private Button? _watchReplay;
         private bool _shown;
         private float _shownAt;
 
@@ -38,6 +39,8 @@ namespace SinkingShip.Game
             _again = root.Q<Button>("again");
             _quit = root.Q<Button>("quit");
             _menu = root.Q<Button>("menu");
+            _watchReplay = root.Q<Button>("watchReplay");
+            _watchReplay.clicked += WatchReplay;
             _again.clicked += Again;
             _menu.clicked += Menu;
             _quit.clicked += Quit;
@@ -64,7 +67,7 @@ namespace SinkingShip.Game
             MatchStats? stats = loop.Stats;
             if (!_shown)
             {
-                if (runner == null || stats == null || !stats.Ended || !runner.IsOver()
+                if (runner == null || stats == null || !stats.Ended || !runner.IsOver() || loop.Replay != null
                     || loop.Arguments.Capture.Length != 0 || view.Station != null)
                 {
                     return;
@@ -77,6 +80,8 @@ namespace SinkingShip.Game
             _again!.SetEnabled(ready);
             _quit!.SetEnabled(ready);
             _menu!.SetEnabled(ready);
+            bool replayed = loop.LastReplay != null && loop.Rules != null && loop.LastReplay.Playable(loop.Rules);
+            _watchReplay!.SetEnabled(ready && replayed);
             if (!ready)
             {
                 return;
@@ -145,6 +150,15 @@ namespace SinkingShip.Game
             }
 
             return row;
+        }
+
+        /// <summary>Watches the match just played again, from its replay (R6).</summary>
+        private void WatchReplay()
+        {
+            if (_shown && Time.unscaledTime - _shownAt >= PressGuard && loop.LastReplay != null)
+            {
+                loop.WatchReplay(loop.LastReplay);
+            }
         }
 
         private void Again()

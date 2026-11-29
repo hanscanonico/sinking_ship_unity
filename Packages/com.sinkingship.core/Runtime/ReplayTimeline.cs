@@ -93,6 +93,15 @@ namespace SinkingShip.Core
             return _sim;
         }
 
+        /// <summary>
+        /// The one loop stepping the replay now: a seek back makes another (MatchRunner, D13),
+        /// so whoever holds it asks again after one. Its sim is Sim(), the same object throughout.
+        /// </summary>
+        public MatchRunner Runner()
+        {
+            return _runner;
+        }
+
         /// <summary>One tick on, from the log's frames; nothing, at the end.</summary>
         public List<SimEvent> Step()
         {

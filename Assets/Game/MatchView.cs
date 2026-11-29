@@ -794,6 +794,12 @@ namespace SinkingShip.Game
                 return Watched;
             }
 
+            // A replay's eyes are its own (ReplayEyes): the seat chosen while it is in.
+            if (loop.Eyes != null)
+            {
+                return loop.Eyes.Target(loop.Current);
+            }
+
             // The single picker (SpectateOrder): the player's own eyes while it is in, then the
             // best-placed seat's, until Q / E moves to another.
             if (loop.Stats != null && Watched < 0)
