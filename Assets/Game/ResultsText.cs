@@ -112,5 +112,20 @@ namespace SinkingShip.Game
                 line.Knockouts.ToString(),
             };
         }
+
+        /// <summary>A ship's name as a heading: each word's first letter up (the Godot game's Language.titled).</summary>
+        public static string Titled(string name)
+        {
+            string[] words = name.Replace('_', ' ').Split(' ');
+            for (int at = 0; at < words.Length; at++)
+            {
+                if (words[at].Length != 0)
+                {
+                    words[at] = char.ToUpperInvariant(words[at][0]) + words[at].Substring(1);
+                }
+            }
+
+            return string.Join(" ", words);
+        }
     }
 }

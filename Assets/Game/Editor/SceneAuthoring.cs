@@ -252,6 +252,12 @@ namespace SinkingShip.Game.Editor
             hudFields.FindProperty("view").objectReferenceValue = view;
             hudFields.ApplyModifiedPropertiesWithoutUndo();
 
+            // What carries the pointer and the keys to the panels: the Input System's, as the
+            // project reads its input through nothing else.
+            GameObject events = new GameObject("Events");
+            events.AddComponent<UnityEngine.EventSystems.EventSystem>();
+            events.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+
             // The results once the match has ended, over the HUD: Assets/UI/MatchResults.uxml.
             GameObject resultsObject = new GameObject("Results");
             UnityEngine.UIElements.UIDocument resultsDocument = resultsObject.AddComponent<UnityEngine.UIElements.UIDocument>();

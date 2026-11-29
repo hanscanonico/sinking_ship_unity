@@ -108,7 +108,7 @@ namespace SinkingShip.Game
                 table.Add(Row(ResultsText.Row(line, watched), line.Seat == local ? "local" : null));
             }
 
-            string fate = MatchTranscript.FateLine(Fleet.NameOf(config.Ship), runner.Sim.Schedule, stats.EndedTick);
+            string fate = MatchTranscript.FateLine(ResultsText.Titled(Fleet.NameOf(config.Ship)), runner.Sim.Schedule, stats.EndedTick);
             Label fateLabel = root.Q<Label>("fate");
             fateLabel.text = fate;
             fateLabel.EnableInClassList("hidden", fate.Length == 0);

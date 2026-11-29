@@ -72,5 +72,12 @@ namespace SinkingShip.Tests
             Assert.That(ResultsText.Row(stats.Seats[0], false)[1], Is.EqualTo("You"));
             Assert.That(ResultsText.Row(stats.Seats[0], true)[1], Is.EqualTo("Bot 1"));
         }
+
+        [Test]
+        public void AShipIsNamedAsAHeading()
+        {
+            Assert.That(ResultsText.Titled("trawler"), Is.EqualTo("Trawler"));
+            Assert.That(ResultsText.Titled("small_titanic"), Is.EqualTo("Small Titanic"));
+        }
     }
 }
