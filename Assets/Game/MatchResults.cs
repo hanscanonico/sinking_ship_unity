@@ -1,6 +1,5 @@
 using SinkingShip.Core;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 namespace SinkingShip.Game
@@ -79,12 +78,11 @@ namespace SinkingShip.Game
                 return;
             }
 
-            if ((Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
-                || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame))
+            if (LocalInputSource.AgainPressed())
             {
                 Again();
             }
-            else if (Keyboard.current != null && Keyboard.current.qKey.wasPressedThisFrame)
+            else if (LocalInputSource.QuitPressed())
             {
                 Quit();
             }
