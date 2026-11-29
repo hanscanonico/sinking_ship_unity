@@ -58,6 +58,7 @@ namespace SinkingShip.Game
             Bind("effects", value => GameSettings.Current.effects = value, Percent);
             Bind("mouse", value => GameSettings.Current.mouseDegPerPixel = value, value => value.ToString("0.00", CultureInfo.InvariantCulture) + "°");
             Bind("fov", value => GameSettings.Current.fovDeg = Mathf.Round(value), value => Mathf.Round(value) + "°");
+            Bind("viewKick", value => GameSettings.Current.viewKick = value, Percent);
             _root.Q<Toggle>("invertY").RegisterValueChangedCallback(change => Change(() => GameSettings.Current.invertY = change.newValue));
             _root.Q<Toggle>("vsync").RegisterValueChangedCallback(change => Change(() => GameSettings.Current.vsync = change.newValue));
             DropdownField window = _root.Q<DropdownField>("window");
@@ -127,6 +128,7 @@ namespace SinkingShip.Game
             Set("effects", settings.effects, Percent);
             Set("mouse", settings.mouseDegPerPixel, value => value.ToString("0.00", CultureInfo.InvariantCulture) + "°");
             Set("fov", settings.fovDeg, value => Mathf.Round(value) + "°");
+            Set("viewKick", settings.viewKick, Percent);
             _root!.Q<Toggle>("invertY").SetValueWithoutNotify(settings.invertY);
             _root.Q<Toggle>("vsync").SetValueWithoutNotify(settings.vsync);
             DropdownField window = _root.Q<DropdownField>("window");

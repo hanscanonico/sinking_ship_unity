@@ -40,6 +40,9 @@ namespace SinkingShip.Game
 
         /// <summary>Horizontal field of view, in degrees.</summary>
         public float fovDeg = 90f;
+
+        /// <summary>How hard a hit and the sinking kick and shake the view (ViewKick), 0…1: 0 for none, against motion sickness.</summary>
+        public float viewKick = 1f;
         public Window window = Window.Borderless;
         public bool vsync = true;
 
@@ -91,6 +94,7 @@ namespace SinkingShip.Game
             effects = Mathf.Clamp01(effects);
             mouseDegPerPixel = Mathf.Clamp(mouseDegPerPixel, MouseMin, MouseMax);
             fovDeg = Mathf.Clamp(fovDeg, FovMin, FovMax);
+            viewKick = Mathf.Clamp01(viewKick);
             if (!Enum.IsDefined(typeof(Window), window))
             {
                 window = Window.Borderless;

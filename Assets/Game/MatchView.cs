@@ -160,6 +160,9 @@ namespace SinkingShip.Game
 
         private SeatFigures? _figures;
 
+        /// <summary>The eyes' kick for a shove landed or taken and their shake for the sinking (ViewKick).</summary>
+        private readonly ViewKick _kick = new ViewKick();
+
         /// <summary>Whose eyes the view is in once the player is out, or for a watcher: made with the match's stats.</summary>
         private SpectateOrder? _spectate;
 
@@ -298,6 +301,22 @@ namespace SinkingShip.Game
             }
 
             eyes.nearClipPlane = Near;
+            loop.Stepped += Kick;
+        }
+
+        private void OnDestroy()
+        {
+            loop.Stepped -= Kick;
+        }
+
+        /// <summary>A stepped tick's shoves and sinking into the eyes' kick, for the seat looked out of.</summary>
+        private void Kick(Dictionary<string, object> previous, Dictionary<string, object> current, List<SimEvent> events)
+        {
+            int seat = EyeSeatShown;
+            List<Dictionary<string, object>> seats = (List<Dictionary<string, object>>)current["seats"];
+            bool local = seat == loop.LocalSeat && loop.Local != null;
+            double yaw = local ? loop.Local!.Yaw : (seat >= 0 && seat < seats.Count ? (double)seats[seat]["facing"] : 0.0);
+            _kick.Follow(current, events, seat, yaw);
         }
 
         /// <summary>
@@ -456,6 +475,8 @@ namespace SinkingShip.Game
                 piece.Lamps?.Shade(Axes.ToSim(piece.Holder.InverseTransformPoint(eyes.transform.position)));
             }
 
+            _kick.Strength = Station == null ? GameSettings.Current.viewKick : 0f;
+            _kick.Advance(Time.deltaTime);
             ShowSeats(runner.Sim.Config.Rules, previous, current, then, now, alpha);
 
             // Indoors' look comes in as the eye goes into a cell of hers, and goes as it leaves.
@@ -663,6 +684,7 @@ namespace SinkingShip.Game
                     bool local = index == loop.LocalSeat && loop.Local != null;
                     eye = Look(
                         pieceAt, pieceTurn, up, feet, local ? loop.Local!.Yaw : facing, local ? loop.Local!.Pitch : 0.0);
+                    eyes.transform.rotation *= _kick.Turn();
                 }
 
                 // A body is as tall as the sim has it where it is: on all fours in a crawl space,
