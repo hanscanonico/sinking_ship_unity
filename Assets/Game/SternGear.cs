@@ -88,7 +88,6 @@ namespace SinkingShip.Game
 
             HangRudder(fore, chord, head);
             ShaftTo = ClearTo(HubAt.Y + (Hub * Screw * 0.5));
-            Debug.Log("gear probe: stations " + shape.Stations[0] + ".." + shape.Stations[shape.Stations.Count - 1] + " tornAft " + shape.TornAft + " tornFore " + shape.TornFore + " hub " + HubAt.X + "," + HubAt.Y + " screw " + Screw + " head " + RudderHead[0].Y + " foot " + RudderFoot);
         }
 
         /// <summary>Her gear where her shell is drawn whole at her stern; null for a piece torn there, or a ship with no sections to loft.</summary>
