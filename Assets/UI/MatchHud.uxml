@@ -22,6 +22,7 @@
                         <ui:Label name="trimText" class="dial-text" picking-mode="Ignore" />
                     </ui:VisualElement>
                 </ui:VisualElement>
+                <ui:VisualElement name="feed" class="feed" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="marks" class="marks" picking-mode="Ignore" />

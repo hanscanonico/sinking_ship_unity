@@ -345,3 +345,19 @@
     font-size: 15px;
     color: rgba(255, 255, 255, 0.7);
 }
+
+.feed {
+    align-items: flex-end;
+    margin-top: 18px;
+    width: 420px;
+}
+
+.feed-line {
+    font-size: 18px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-right;
+    padding: 2px 10px;
+    margin-top: 4px;
+    border-radius: 4px;
+    background-color: rgba(15, 23, 33, 0.55);
+}
