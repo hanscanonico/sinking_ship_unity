@@ -105,6 +105,7 @@ namespace SinkingShip.Game
         private string _chipsShown = string.Empty;
         private string _placeShown = string.Empty;
         private int _placeSeat = -1;
+        private UiWords? _words;
 
         private void OnEnable()
         {
@@ -136,7 +137,8 @@ namespace SinkingShip.Game
             _badges = _root.Q<VisualElement>("badges");
             _badges.generateVisualContent += DrawBadges;
             _marks = new SeatMarks(_root.Q<VisualElement>("marks"), _root.Q<Label>("prompt"));
-            _controls.text = HudText.Controls;
+            _words = new UiWords(_root);
+            _controls.text = HudText.Controls();
             _heelDial.generateVisualContent += context => Dial(context, Section, _heelDeg);
             _trimDial.generateVisualContent += context => Dial(context, Profile, _trimDeg);
             _crosshair.generateVisualContent += Crosshair;
@@ -144,12 +146,31 @@ namespace SinkingShip.Game
             _feed = new KnockoutFeed(_root.Q<VisualElement>("feed"));
             _fed = null;
             loop.Stepped += Feed;
+            Language.Changed += Reword;
             _shownTick = -1;
         }
 
         private void OnDisable()
         {
             loop.Stepped -= Feed;
+            Language.Changed -= Reword;
+        }
+
+        /// <summary>Everything said again in the language now in use, the next tick's words among it.</summary>
+        private void Reword()
+        {
+            _words?.Reword();
+            _replay?.Reword();
+            if (_controls != null)
+            {
+                _controls.text = HudText.Controls();
+            }
+
+            _fed = null;
+            _shownTick = -1;
+            _chipsShown = string.Empty;
+            _placeShown = string.Empty;
+            _placeSeat = -1;
         }
 
         /// <summary>A stepped tick's events into the knockout feed: set up again for each new match.</summary>
@@ -279,12 +300,12 @@ namespace SinkingShip.Game
             List<string> chips = new List<string>();
             if (pose.LurchWarning != 0.0)
             {
-                chips.Add(DialText.Lurch(pose.LurchWarning, prompted ? BraceKey : string.Empty));
+                chips.Add(DialText.Lurch(pose.LurchWarning, prompted ? Language.Key(BraceKey) : string.Empty));
             }
 
             foreach (string going in pose.Collapsing)
             {
-                chips.Add("THE " + going.Replace('_', ' ').ToUpperInvariant() + " IS GOING");
+                chips.Add(Language.F("THE %s IS GOING", Language.Named(going.Replace('_', ' ')).ToUpperInvariant()));
             }
 
             string said = string.Join("\n", chips);
@@ -545,10 +566,10 @@ namespace SinkingShip.Game
             return new Vector2((point.x * cos) - (point.y * sin), (point.x * sin) + (point.y * cos));
         }
 
-        /// <summary>A phase's name as a banner says it: its first letter up.</summary>
+        /// <summary>A phase's name as a banner says it: its first letter up, in the language in use.</summary>
         private static string Heading(string phase)
         {
-            return char.ToUpperInvariant(phase[0]) + phase.Substring(1);
+            return Language.T(char.ToUpperInvariant(phase[0]) + phase.Substring(1));
         }
 
         /// <summary>

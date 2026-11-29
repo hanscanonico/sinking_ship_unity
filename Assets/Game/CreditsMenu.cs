@@ -22,6 +22,7 @@ namespace SinkingShip.Game
         private VisualElement? _root;
         private Action? _closed;
         private bool _filled;
+        private UiWords? _words;
 
         public bool Shown { get; private set; }
 
@@ -44,6 +45,24 @@ namespace SinkingShip.Game
         {
             _root = GetComponent<UIDocument>().rootVisualElement.Q<VisualElement>("credits");
             _root.Q<Button>("back").clicked += Close;
+            _words = new UiWords(_root);
+            Language.Changed += Reword;
+        }
+
+        private void OnDisable()
+        {
+            Language.Changed -= Reword;
+        }
+
+        /// <summary>The credits said again in the language now in use: the register itself is English, as its sources write it.</summary>
+        private void Reword()
+        {
+            _words?.Reword();
+            if (_filled)
+            {
+                _root!.Q<ScrollView>("register").Clear();
+                Fill();
+            }
         }
 
         private void Update()
@@ -58,7 +77,9 @@ namespace SinkingShip.Game
         {
             ScrollView lines = _root!.Q<ScrollView>("register");
             lines.Add(Line(CreditsText.Kind.Heading, Name));
-            lines.Add(Line(CreditsText.Kind.Paragraph, "A brawl aboard a sinking steamer, made with Unity. Every texture, model, figure, sound and typeface in it, and where it came from:"));
+            lines.Add(Line(
+                CreditsText.Kind.Paragraph,
+                Language.T("A brawl aboard a sinking steamer, made with Unity. Every texture, model, figure, sound and typeface in it, and where it came from:")));
             foreach (KeyValuePair<CreditsText.Kind, string> line in CreditsText.From(register != null ? register.text : string.Empty))
             {
                 lines.Add(Line(line.Key, line.Value));

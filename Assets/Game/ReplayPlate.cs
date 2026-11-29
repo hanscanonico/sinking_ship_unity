@@ -21,6 +21,7 @@ namespace SinkingShip.Game
         private readonly Label _clock;
         private readonly Label _seat;
         private readonly Label _result;
+        private readonly Label _hints;
         private int _set = -1;
 
         public ReplayPlate(VisualElement root, MatchLoop loop)
@@ -33,7 +34,8 @@ namespace SinkingShip.Game
             _clock = root.Q<Label>("replayClock");
             _seat = root.Q<Label>("replaySeat");
             _result = root.Q<Label>("replayResult");
-            root.Q<Label>("replayHints").text = LocalInputSource.ReplayHints;
+            _hints = root.Q<Label>("replayHints");
+            _hints.text = LocalInputSource.ReplayHints();
             _play.clicked += loop.TogglePause;
             _play.focusable = false;
             _bar.focusable = false;
@@ -45,6 +47,12 @@ namespace SinkingShip.Game
                     _loop.Seek(change.newValue);
                 }
             });
+        }
+
+        /// <summary>The keys' line said again, in the language now in use; the rest is said again each frame.</summary>
+        public void Reword()
+        {
+            _hints.text = LocalInputSource.ReplayHints();
         }
 
         /// <summary>Shows the plate while a replay is watched, and where it stands, seen through a seat's eyes; hides it otherwise.</summary>
@@ -68,14 +76,14 @@ namespace SinkingShip.Game
             }
 
             _bar.SetValueWithoutNotify(replay.Tick());
-            _play.text = clock.Paused || replay.AtEnd() ? "Play" : "Pause";
+            _play.text = clock.Paused || replay.AtEnd() ? Language.T("Play", "replay") : Language.T("Pause");
             _speed.text = SpeedText(clock.Speed());
             _clock.text = ClockText(replay.Tick(), replay.LastTick());
             ReplayFile watched = replay.File;
             _seat.text = SeatText(eyes, watched.Choices != null && watched.Choices.Watch);
             ReplayFile file = replay.File;
             string result = replay.AtEnd() && file.Ended
-                ? ReplayListing.WinnerText(file.Winner, file.Ended, file.Choices != null && file.Choices.Watch)
+                ? ReplaysMenu.Winner(file.Winner, file.Ended, file.Choices != null && file.Choices.Watch)
                 : string.Empty;
             _result.text = result;
             _result.EnableInClassList("hidden", result.Length == 0);
@@ -84,7 +92,7 @@ namespace SinkingShip.Game
         /// <summary>The speed as the plate reads it: "0.25×", "1×", "8×".</summary>
         public static string SpeedText(double speed)
         {
-            return speed.ToString("0.##", CultureInfo.InvariantCulture) + "×";
+            return Language.Marked(speed.ToString("0.##", CultureInfo.InvariantCulture)) + "×";
         }
 
         /// <summary>Where the replay stands of its length, as the match clock reads both.</summary>
@@ -103,11 +111,10 @@ namespace SinkingShip.Game
 
             if (watched)
             {
-                return "Through " + ResultsText.SeatName(seat, true) + "'s eyes";
+                return Language.Capital(Language.F("through %s's eyes", ResultsText.SeatName(seat, true)));
             }
 
-            string whose = HudText.WhoseView(seat);
-            return char.ToUpperInvariant(whose[0]) + whose.Substring(1);
+            return Language.Capital(HudText.WhoseView(seat));
         }
     }
 }

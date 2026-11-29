@@ -7,7 +7,7 @@ namespace SinkingShip.Game
     /// What the knockout feed says (KnockoutFeed): a line for a seat going out — who shoved it
     /// into the sea, or that it went in, drowned, was got by the cold aboard or went down with
     /// her —, one for a bonus coming aboard and one for a bonus taken; "You" for the local seat.
-    /// The Godot game's KnockoutFeed.feed_line and its bonus lines.
+    /// The Godot game's KnockoutFeed.feed_line and its bonus lines, in the language in use.
     /// </summary>
     public static class FeedText
     {
@@ -22,44 +22,45 @@ namespace SinkingShip.Game
             bool ownOut = outSeat == ownSeat;
             if (cause == PlayerState.Cause.WithHer)
             {
-                return ownOut ? "You went down with her" : names[outSeat] + " went down with her";
+                return ownOut ? Language.T("You went down with her") : Language.F("%s went down with her", names[outSeat]);
             }
 
             if (cause == PlayerState.Cause.Drowned && credit < 0)
             {
-                return ownOut ? "You drowned" : names[outSeat] + " drowned";
+                return ownOut ? Language.T("You drowned") : Language.F("%s drowned", names[outSeat]);
             }
 
             if (credit < 0 && aboard)
             {
-                return ownOut ? "The cold got you" : "The cold got " + names[outSeat];
+                return ownOut ? Language.T("The cold got you") : Language.F("The cold got %s", names[outSeat]);
             }
 
             if (credit < 0)
             {
-                return ownOut ? "You went into the sea" : names[outSeat] + " went into the sea";
+                return ownOut ? Language.T("You went into the sea") : Language.F("%s went into the sea", names[outSeat]);
             }
 
             if (ownOut)
             {
-                return names[credit] + " shoved you into the sea";
+                return Language.F("%s shoved you into the sea", names[credit]);
             }
 
             return credit == ownSeat
-                ? "You shoved " + names[outSeat] + " into the sea"
-                : names[credit] + " shoved " + names[outSeat] + " into the sea";
+                ? Language.F("You shoved %s into the sea", names[outSeat])
+                : Language.F("%s shoved %s into the sea", names[credit], names[outSeat]);
         }
 
         /// <summary>A bonus come aboard: its kind's title, and the room its spot lies in, as her layout names it.</summary>
         public static string Came(BonusKind kind, string room)
         {
-            return kind.Title + ": " + ResultsText.Titled(room);
+            return Language.F("%s: %s", Language.T(kind.Title), Language.Titled(room));
         }
 
         /// <summary>A bonus taken by a seat; "You" for the own seat.</summary>
         public static string Taken(IReadOnlyList<string> names, int seat, int ownSeat, BonusKind kind)
         {
-            return seat == ownSeat ? "You took " + kind.Title : names[seat] + " took " + kind.Title;
+            string title = Language.T(kind.Title);
+            return seat == ownSeat ? Language.F("You took %s", title) : Language.F("%s took %s", names[seat], title);
         }
     }
 }

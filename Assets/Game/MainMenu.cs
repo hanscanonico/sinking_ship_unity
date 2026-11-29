@@ -54,6 +54,7 @@ namespace SinkingShip.Game
         private VisualElement? _customChoices;
         private Label? _problem;
         private ReplaysMenu? _replays;
+        private UiWords? _words;
         private Fleet? _fleet;
         private readonly List<string> _shipNames = new List<string>();
         private readonly List<string> _tierNames = new List<string>();
@@ -70,6 +71,8 @@ namespace SinkingShip.Game
                 return;
             }
 
+            _words = new UiWords(_root);
+            Language.Changed += Reword;
             _ship = _root.Q<DropdownField>("ship");
             _seats = _root.Q<DropdownField>("seats");
             _tier = _root.Q<DropdownField>("tier");
@@ -131,6 +134,30 @@ namespace SinkingShip.Game
             Frame(loop.Runner.Sim.Config.Ship);
             _root.RemoveFromClassList("hidden");
             _root.Q<Button>("play").Focus();
+        }
+
+        private void OnDisable()
+        {
+            Language.Changed -= Reword;
+        }
+
+        /// <summary>Everything the menu says, said again in the language now in use, each choice kept.</summary>
+        private void Reword()
+        {
+            if (_words == null || _ship == null || _tier == null || _customChoices == null)
+            {
+                return;
+            }
+
+            _words.Reword();
+            ShowCustom(!_customChoices.ClassListContains("hidden"));
+            int ship = _ship.index;
+            _ship.choices = _shipNames.ConvertAll(MenuText.Shown);
+            _ship.SetValueWithoutNotify(ship >= 0 && ship < _ship.choices.Count ? _ship.choices[ship] : string.Empty);
+            int tier = _tier.index;
+            _tier.choices = _tierNames.ConvertAll(MenuText.Shown);
+            _tier.SetValueWithoutNotify(tier >= 0 && tier < _tier.choices.Count ? _tier.choices[tier] : string.Empty);
+            _replays?.Reword();
         }
 
         /// <summary>Offers the fleet's ships, the tiers and the rest, each chosen as the loop's choices have it.</summary>

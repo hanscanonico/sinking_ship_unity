@@ -27,12 +27,17 @@ namespace SinkingShip.Game
             }
         }
 
-        /// <summary>The session's table's headings, and its title: which match of the session this is.</summary>
+        /// <summary>The session's table's headings, and its title: which match of the session this is; in the language in use.</summary>
         public static readonly string[] Headings = { "Rank", "Seat", "Points" };
+
+        public static string[] Headed()
+        {
+            return new[] { Language.T(Headings[0]), Language.T(Headings[1]), Language.T(Headings[2]) };
+        }
 
         public static string Title(int matches)
         {
-            return "Session · match " + matches;
+            return Language.F("Session · match %d", matches);
         }
 
         public readonly SessionPoints Points;

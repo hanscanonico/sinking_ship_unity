@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using SinkingShip.Core;
 using UnityEngine.UIElements;
 
@@ -36,6 +35,35 @@ namespace SinkingShip.Game
 
         public bool Up => !_plate.ClassListContains("hidden");
 
+        /// <summary>The list said again in the language now in use, while it is up.</summary>
+        public void Reword()
+        {
+            if (Up)
+            {
+                Refresh();
+            }
+        }
+
+        /// <summary>
+        /// Who won, as the list and the replay's plate say it (ReplayListing.WinnerText) in the
+        /// language in use: "You won", "Bot 3 won", "The sea won", or "Left unfinished".
+        /// </summary>
+        public static string Winner(int winner, bool ended, bool watched)
+        {
+            if (!ended)
+            {
+                return Language.T("Left unfinished");
+            }
+
+            if (winner < 0)
+            {
+                return Language.T("The sea won");
+            }
+
+            int bot = ReplayListing.BotNumber(winner, watched);
+            return bot == 0 ? Language.T("You won") : Language.F("Bot %d won", bot);
+        }
+
         /// <summary>Lists what the store holds and shows the plate; closed calls back once it is left.</summary>
         public void Open(Action closed)
         {
@@ -57,7 +85,7 @@ namespace SinkingShip.Game
             _rows.Clear();
             List<string> paths = _store.List();
             _empty.EnableInClassList("hidden", paths.Count != 0);
-            _empty.text = "No replays yet: every match you play is kept here, the newest " + ReplayRules.LoadDefault(_rules.DataRoot).KeepNewest + ".";
+            _empty.text = Language.F("No replays yet: every match played here is kept, the newest %d.", ReplayRules.LoadDefault(_rules.DataRoot).KeepNewest);
             foreach (string path in paths)
             {
                 _rows.Add(Row(path));
@@ -76,13 +104,16 @@ namespace SinkingShip.Game
             if (file == null)
             {
                 words.Add(Line(System.IO.Path.GetFileNameWithoutExtension(path), "replay-head"));
-                words.Add(Line(reason, "replay-reason"));
+                words.Add(Line(Language.T(reason), "replay-reason"));
             }
             else
             {
-                Dictionary<string, string> said = ReplayListing.Row(file, reason);
-                words.Add(Line(said["ship"] + "  ·  " + said["seats"] + "  ·  " + said["length"] + "  ·  " + said["winner"], "replay-head"));
-                words.Add(Line(When(file.RecordedAt) + "  ·  " + said["seed"] + (reason.Length != 0 ? "  ·  " + reason : string.Empty), "replay-sub"));
+                string ship = Language.Titled(file.Ship);
+                string seats = Language.F(ReplayListing.SeatsText(file.Seats), file.Seats);
+                string winner = Winner(file.Winner, file.Ended, file.Choices != null && file.Choices.Watch);
+                words.Add(Line(ship + "  ·  " + seats + "  ·  " + MatchTranscript.Clock(file.Ticks) + "  ·  " + winner, "replay-head"));
+                string seed = Language.F("Seed %d", file.MatchSeed);
+                words.Add(Line(When(file.RecordedAt) + "  ·  " + seed + (reason.Length != 0 ? "  ·  " + Language.T(reason) : string.Empty), "replay-sub"));
             }
 
             Button watch = new Button(() =>
@@ -91,7 +122,7 @@ namespace SinkingShip.Game
                 {
                     _loop.WatchReplay(file);
                 }
-            }) { text = "Watch" };
+            }) { text = Language.T("Watch") };
             watch.AddToClassList("button");
             watch.SetEnabled(file != null && reason.Length == 0);
             row.Add(watch);
@@ -99,18 +130,18 @@ namespace SinkingShip.Game
             {
                 _store.Delete(path);
                 Refresh();
-            }) { text = "Delete" };
+            }) { text = Language.T("Delete") };
             delete.AddToClassList("button");
             delete.AddToClassList("button-quiet");
             row.Add(delete);
             return row;
         }
 
-        /// <summary>When a replay was recorded, in the player's own time: "29 Nov 2026, 22:41".</summary>
+        /// <summary>When a replay was recorded, in the player's own time and the months of the language in use: "29 Nov 2026, 22:41".</summary>
         public static string When(long unixSeconds)
         {
             DateTime local = DateTimeOffset.FromUnixTimeSeconds(unixSeconds).LocalDateTime;
-            return local.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture);
+            return local.ToString("d MMM yyyy, HH:mm", Language.Culture());
         }
 
         private static Label Line(string text, string kind)

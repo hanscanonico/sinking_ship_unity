@@ -175,6 +175,7 @@ namespace SinkingShip.Game
         {
             Arguments = MatchArguments.Parse(Environment.GetCommandLineArgs());
             GameSettings.Current.Apply(false);
+            Language.Start(Language.Chosen(Arguments.Language, GameSettings.Current.language, GameSettings.SystemCode()), DataRoot());
             ReplayFile? replay = _toMenu ? null : _pendingReplay;
             if (replay == null && !_toMenu && _pending == null && !_played && Arguments.Replay.Length != 0)
             {

@@ -13,10 +13,10 @@ namespace SinkingShip.Game
         /// <summary>The most digits the seed field takes: every such number is a seed (MatchChoices).</summary>
         public const int SeedDigits = 18;
 
-        /// <summary>A name out of the data as a list shows it: in words, each first letter up ("Small Titanic").</summary>
+        /// <summary>A name out of the data as a list shows it: in words, each first letter up ("Small Titanic"), or translated ("Petit Titanic").</summary>
         public static string Shown(string named)
         {
-            return ResultsText.Titled(named);
+            return Language.Titled(named);
         }
 
         /// <summary>The seat counts a ship takes, fewest first.</summary>
@@ -57,7 +57,7 @@ namespace SinkingShip.Game
         /// <summary>The fold's line: a plus while folded, a minus while open.</summary>
         public static string Fold(bool open)
         {
-            return (open ? "− " : "+ ") + "Custom match";
+            return (open ? "− " : "+ ") + Language.T("Custom match");
         }
     }
 }
