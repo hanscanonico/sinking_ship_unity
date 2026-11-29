@@ -29,6 +29,9 @@ All fetched 2026-11-28, as the 2K (or 1K) JPG maps `diff`, `nor_gl` and `arm`.
 
 ## Not a scan
 
+`smoke/smoke_base.png` is no picture of anything either: a puff of her funnel's smoke, a soft
+disc broken by eight sine waves, worked out by `tools/fetch_textures.py` (`PUFF`).
+
 `ripples/ripples_normal.png` and `ripples_detail.png` are no picture of anything: they are
 the slopes of twelve sine waves that tile, worked out by `tools/fetch_textures.py`
 (`RIPPLES`), for the water standing in her rooms — arithmetic, as her meshes are.

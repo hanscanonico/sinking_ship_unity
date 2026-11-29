@@ -231,6 +231,7 @@ namespace SinkingShip.Game.Editor
                 structurePaints.GetArrayElementAtIndex(paint).objectReferenceValue = paints[paint];
             }
 
+            structureFields.FindProperty("smoke").objectReferenceValue = Smoke();
             structureFields.ApplyModifiedPropertiesWithoutUndo();
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath)!);
@@ -469,6 +470,33 @@ namespace SinkingShip.Game.Editor
             material.SetFloat("_Smoothness", 0.96f);
             material.SetFloat("_RefractionModel", 0f);
             material.SetFloat("_ReceivesSSRTransparent", 1f);
+            HDMaterial.SetSurfaceType(material, true);
+            HDMaterial.ValidateMaterial(material);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>
+        /// A puff of her funnel's coal smoke: the worked-out puff (tools/fetch_textures.py,
+        /// PUFF) as a see-through, matte, sooty grey lit by the sky and the sun, fogged with
+        /// the air; how strong it is its colour's alpha (StructureView.ShowSmoke).
+        /// </summary>
+        private static Material Smoke()
+        {
+            Material material = Lit("Smoke");
+            material.SetTexture("_BaseColorMap", Map("smoke", "base"));
+            material.SetTextureScale("_BaseColorMap", Vector2.one);
+            material.SetColor("_BaseColor", new Color(0.32f, 0.31f, 0.30f, 0f));
+            material.SetTexture("_NormalMap", null);
+            material.SetTexture("_MaskMap", null);
+            material.SetTexture("_DetailMap", null);
+            material.SetFloat("_Metallic", 0f);
+            material.SetFloat("_Smoothness", 0f);
+            material.SetFloat("_EnableFogOnTransparent", 1f);
+            material.SetFloat("_ReceivesSSRTransparent", 0f);
+            material.SetFloat("_TransparentWritingMotionVec", 0f);
+            // Its sheen fades with it: kept specular would draw each clear corner of a puff.
+            material.SetFloat("_EnableBlendModePreserveSpecularLighting", 0f);
             HDMaterial.SetSurfaceType(material, true);
             HDMaterial.ValidateMaterial(material);
             EditorUtility.SetDirty(material);

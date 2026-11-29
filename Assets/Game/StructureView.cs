@@ -68,6 +68,29 @@ namespace SinkingShip.Game
         /// <summary>HDRP's water exclusion material, which LooseView's things inside her are copied in too.</summary>
         public Material Excluder => excluder;
 
+        [SerializeField]
+        [Tooltip("A puff of her funnel's smoke: lit, see-through, its strength its colour's alpha.")]
+        private Material? smoke = null;
+
+        /// <summary>
+        /// Her funnel's smoke, the Godot game's (FxPlanner._smoke_level, SinkingFx._show_smoke,
+        /// FxGrains.funnel_smoke): from her last funnel, none before the sinking starts, thicker
+        /// in SmokeSteps steps of its progress, and none once the funnel is half down. Puffs
+        /// rise off its top, slow, spread and drift downwind for SmokeLife seconds, growing
+        /// from SmokeBorn to SmokeGrown times their size; each fades in and out by its size,
+        /// since HDRP's lit material takes no colour from a particle.
+        /// </summary>
+        public const double SmokeSteps = 12.0;
+        public const float SmokeLife = 5.5f;
+        public const int SmokeGrains = 28;
+        public const float SmokeOpacity = 0.9f;
+        public const float SmokeBorn = 0.9f;
+        public const float SmokeGrown = 3.0f;
+        public const float SmokePuff = 1.8f;
+
+        /// <summary>The wind the smoke drifts in, in the sim's axes, as an acceleration.</summary>
+        public static readonly Vec3 SmokeWind = new Vec3(-0.45, 0.1, 0.12);
+
         private sealed class Leaf
         {
             public ShipOpening Door = null!;
@@ -81,6 +104,8 @@ namespace SinkingShip.Game
         private sealed class Funnel
         {
             public ShipFitting Fitting = null!;
+            public ParticleSystem? Smoke;
+            public double Level = -1.0;
             public Transform Standing = null!;
             public double Foot;
             public Vec2 RestAlong;
@@ -129,6 +154,7 @@ namespace SinkingShip.Game
             ShipPose now = schedule.PoseAt(tickNow);
             ShowLeaves(then, now, alpha);
             ShowFunnels(layout, now, tick);
+            ShowSmoke(runner, now, tick);
             ShowDecks(now, tickNow, tick);
 
             // Each under the piece of her it stands on, once she is in pieces.
@@ -221,6 +247,22 @@ namespace SinkingShip.Game
                 _funnels.Add(new Funnel { Fitting = standing.Value, Standing = upper, Foot = foot });
             }
 
+            // The smoke off her last funnel, as her blockers list them.
+            for (int index = layout.Blockers.Count - 1; index >= 0; index--)
+            {
+                ShipBlocker blocker = layout.Blockers[index];
+                if (smoke != null && apart.Funnels.TryGetValue(blocker, out ShipFitting? smoking))
+                {
+                    Funnel? funnel = _funnels.Find(each => each.Fitting == smoking);
+                    if (funnel != null)
+                    {
+                        funnel.Smoke = Smoke(funnel.Standing, Axes.Point(blocker.Centre.X, blocker.Top, blocker.Centre.Y), (float)blocker.Radius);
+                    }
+
+                    break;
+                }
+            }
+
             foreach (KeyValuePair<ShipPlatform, SinkSchedule.Scheduled> collapse in apart.Collapses)
             {
                 Transform node = Node("Deck " + collapse.Key.Name, view.Ship!);
@@ -310,6 +352,99 @@ namespace SinkingShip.Game
 
                 Transform3D turned = Turned(fall, tick, funnel.Rest, funnel.Foot);
                 funnel.Standing.SetLocalPositionAndRotation(Axes.Point(turned.Origin), Axes.Rotation(turned.Basis));
+            }
+        }
+
+        /// <summary>A stream of smoke off a funnel's top, idle: puffs in the world, drifting downwind.</summary>
+        private ParticleSystem Smoke(Transform standing, Vector3 top, float radius)
+        {
+            GameObject made = new GameObject("Smoke", typeof(ParticleSystem));
+            made.transform.SetParent(standing, false);
+            made.transform.localPosition = top;
+            made.transform.localRotation = Quaternion.FromToRotation(Vector3.forward, Vector3.up);
+            ParticleSystem system = made.GetComponent<ParticleSystem>();
+            system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            ParticleSystem.MainModule main = system.main;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = SmokeLife;
+            main.maxParticles = SmokeGrains * 2;
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.playOnAwake = false;
+            ParticleSystem.EmissionModule emission = system.emission;
+            emission.rateOverTime = 0f;
+            ParticleSystem.ShapeModule shape = system.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 12f;
+            shape.radius = Mathf.Min(radius * 0.6f, 0.45f);
+            ParticleSystem.ForceOverLifetimeModule force = system.forceOverLifetime;
+            force.enabled = true;
+            force.space = ParticleSystemSimulationSpace.World;
+            Vector3 wind = Axes.Point(SmokeWind);
+            force.x = wind.x;
+            force.y = wind.y;
+            force.z = wind.z;
+            ParticleSystem.LimitVelocityOverLifetimeModule drag = system.limitVelocityOverLifetime;
+            drag.enabled = true;
+            drag.drag = 0.25f;
+            drag.limit = 100f;
+
+            // Grows from SmokeBorn to SmokeGrown of its size, and comes in and goes out by it.
+            AnimationCurve grows = new AnimationCurve(
+                new Keyframe(0f, 0f), new Keyframe(0.04f, SmokeBorn / SmokeGrown), new Keyframe(0.75f, 0.92f), new Keyframe(1f, 0f));
+            ParticleSystem.SizeOverLifetimeModule size = system.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(SmokeGrown, grows);
+            ParticleSystem.RotationOverLifetimeModule turn = system.rotationOverLifetime;
+            turn.enabled = true;
+            turn.z = new ParticleSystem.MinMaxCurve(-0.3f, 0.3f);
+            ParticleSystemRenderer drawn = made.GetComponent<ParticleSystemRenderer>();
+            drawn.sharedMaterial = new Material(smoke);
+            drawn.renderMode = ParticleSystemRenderMode.Billboard;
+            drawn.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            drawn.renderingLayerMask = MatchView.OpenAir;
+            system.Play();
+            return system;
+        }
+
+        /// <summary>
+        /// Each funnel's smoke as thick as the sinking's progress has it, in SmokeSteps steps,
+        /// and none once the funnel is half down (FunnelArt.down) or before she is hit.
+        /// </summary>
+        private void ShowSmoke(MatchRunner runner, ShipPose now, double tick)
+        {
+            double start = Ticks.FromSeconds(runner.Sim.Config.Scenario.StartsAt);
+            double end = runner.Sim.Schedule.EndTick();
+            double progress = end > start ? SimMath.Clamp((tick - start) / (end - start), 0.0, 1.0) : 0.0;
+            foreach (Funnel funnel in _funnels)
+            {
+                if (funnel.Smoke == null)
+                {
+                    continue;
+                }
+
+                double level = Math.Round(progress * SmokeSteps) / SmokeSteps;
+                FunnelFall? fall = now.Falls.Find(each => each.Fitting.Name == funnel.Fitting.Name);
+                if (fall != null && fall.Fallen(tick) >= 0.5)
+                {
+                    level = 0.0;
+                }
+
+                if (level == funnel.Level)
+                {
+                    continue;
+                }
+
+                funnel.Level = level;
+                float strength = (float)level;
+                ParticleSystem.MainModule main = funnel.Smoke.main;
+                main.startSpeed = new ParticleSystem.MinMaxCurve(1.3f + (strength * 1.2f), 2.0f + (strength * 2.0f));
+                main.startSize = new ParticleSystem.MinMaxCurve(SmokePuff * (0.3f + (strength * 1.1f)), SmokePuff * (0.5f + (strength * 1.9f)));
+                ParticleSystem.EmissionModule emission = funnel.Smoke.emission;
+                emission.rateOverTime = strength > 0f ? SmokeGrains / SmokeLife : 0f;
+                Material material = funnel.Smoke.GetComponent<ParticleSystemRenderer>().sharedMaterial;
+                Color colour = material.GetColor("_BaseColor");
+                colour.a = Mathf.Clamp01(strength * 1.4f) * SmokeOpacity;
+                material.SetColor("_BaseColor", colour);
             }
         }
 
