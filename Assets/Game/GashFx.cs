@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using SinkingShip.Core;
 using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace SinkingShip.Game
 {
@@ -8,9 +9,10 @@ namespace SinkingShip.Game
     /// The iceberg's strike as seen (GashPlanner's cues played): sheets of white water burst up
     /// out of the gash and spurting up after it, falling back; spray mist billowing up her side
     /// over it and drifting off downwind; foam lying on the sea along it, thinning out; and the
-    /// sea boiling over it where it runs deep. Each kind one particle system in the world, its
-    /// grains emitted one by one from where the cue has them, so a cue never cuts another
-    /// short. HDRP's lit material takes no colour from a particle: how strong each kind shows
+    /// sea boiling over it where it runs deep. The white water and the mist each one particle
+    /// system in the world, its grains emitted one by one from where the cue has them, so a cue
+    /// never cuts another short; the foam the sea's own, a patch of it (a WaterDecal) laid where
+    /// a cue has it, which rides its waves. HDRP's lit material takes no colour from a particle: how strong each kind shows
     /// is its material's alpha, and a grain fades by its size. The Godot game's GashFx.
     /// </summary>
     public sealed class GashFx : MonoBehaviour
@@ -21,13 +23,13 @@ namespace SinkingShip.Game
         public const int Froths = 3;
 
         /// <summary>Grains of white water a sheet throws, and a spurt; billows of mist a stretch throws.</summary>
-        public const int SheetGrains = 90;
-        public const int SpurtGrains = 30;
-        public const int MistGrains = 10;
+        public const int SheetGrains = 160;
+        public const int SpurtGrains = 50;
+        public const int MistGrains = 16;
 
         /// <summary>A drop of white water across, at least and at most, in metres, and how deep under the sea and across a sheet it starts.</summary>
-        public const float LeastDrop = 0.3f;
-        public const float MostDrop = 0.75f;
+        public const float LeastDrop = 0.16f;
+        public const float MostDrop = 0.42f;
         public const float SheetDepth = 0.3f;
 
         /// <summary>A drop at its top is StruckSlowed of its size, at its end StruckFallen: the Godot game's struck curve, StruckTop of its life up.</summary>
@@ -40,7 +42,7 @@ namespace SinkingShip.Game
         /// sea and across the gash it starts; how much of its life it climbs before it stops and
         /// drifts; and how hard the wind and its own weight take it then, in m/s².
         /// </summary>
-        public const float MistPuff = 2.2f;
+        public const float MistPuff = 2.8f;
         public const float MistLife = 3.6f;
         public const float MistFrom = 0.3f;
         public const float MistAcross = 0.4f;
@@ -48,57 +50,82 @@ namespace SinkingShip.Game
         public const float MistDrift = 1.2f;
         public const float MistSink = 0.2f;
 
-        /// <summary>A patch of foam across, in metres, how long one lies, in seconds, how many a second a stretch lays at full, how far off her it spreads at most, and how fast it drifts off.</summary>
-        public const float FrothPatch = 1.3f;
-        public const float FrothLife = 2.8f;
-        public const float FrothRate = 26f;
-        public const float FrothBreadth = 1.2f;
-        public const float FrothDrift = 0.5f;
+        /// <summary>
+        /// Foam lies on the sea in a patch of the sea's own foam (a WaterDecal, as her wash is):
+        /// along a stretch of the gash, FrothBreadth across at full and FrothReach more at its
+        /// ends, pushed FrothDrift a second off her side as it lies; over a boil, its radius
+        /// round. How white it is is how thick, thinning as its time runs down.
+        /// </summary>
+        public const float FrothBreadth = 3.0f;
+        public const float FrothReach = 1.0f;
+        public const float FrothDrift = 0.25f;
 
-        /// <summary>The foam a boil throws up a second at full, each patch across, in metres.</summary>
-        public const float BoilRate = 14f;
-        public const float BoilPatch = 1.0f;
+        /// <summary>
+        /// Over the foam the sea churns white: soft puffs ChurnLift over the sea, so the waves
+        /// never bury them, ChurnRate a second over a patch at its thickest, each ChurnPuff
+        /// across, rising ChurnRise a second for ChurnLife seconds.
+        /// </summary>
+        public const float ChurnLift = 0.35f;
+        public const float ChurnRate = 22f;
+        public const float ChurnPuff = 1.4f;
+        public const float ChurnRise = 0.25f;
+        public const float ChurnLife = 1.8f;
+        public const float ChurnOpacity = 0.6f;
+
+        /// <summary>The most patches of foam at once: the stretches and the boils of one strike.</summary>
+        public const int Patches = Froths + GashPlanner.BoilsAlong;
 
         /// <summary>How strong each kind shows: its material's alpha.</summary>
         public const float WaterOpacity = 0.95f;
         public const float MistOpacity = 0.55f;
-        public const float FoamOpacity = 0.6f;
 
-        /// <summary>Foam lies this far over the sea, in metres.</summary>
-        public const float FoamLift = 0.04f;
+        /// <summary>
+        /// Near the eye, white water is thrown as specks, never a blob in its face: a grain within
+        /// Hushed metres is Speck of its size, coming up to all of it over HushEase more (the Godot
+        /// game's SinkingFx.shown).
+        /// </summary>
+        public const float Hushed = 8f;
+        public const float HushEase = 2f;
+        public const float Speck = 0.3f;
 
         private const float Gravity = 9.8f;
 
         private ParticleSystem _water = null!;
         private ParticleSystem _mist = null!;
-        private ParticleSystem _foam = null!;
+        private ParticleSystem _churn = null!;
 
-        /// <summary>The foam being laid: a stretch's ends on the sea and the way it drifts off, in the world, how thick, and its seconds in all and left.</summary>
+        /// <summary>The foam lying: each patch, where and how big, how thick, and its seconds in all and left.</summary>
         private readonly List<Laying> _laying = new List<Laying>();
+
+        /// <summary>The patches of foam not lying, to be laid.</summary>
+        private readonly Stack<WaterDecal> _spare = new Stack<WaterDecal>();
 
         private System.Random _random = new System.Random(1);
 
+        /// <summary>Where the eye is as a cue is played, or null for none.</summary>
+        private Vector3? _eye;
+
         private sealed class Laying
         {
-            public Vector3 From;
-            public Vector3 To;
+            public WaterDecal Patch = null!;
             public Vector3 Off;
-            public float Radius;
             public float Strength;
             public float Seconds;
             public float Left;
             public float Owed;
-            public bool Boil;
         }
 
-        /// <summary>Its particle systems, made under a parent, each in its own copy of the spray's material.</summary>
-        public static GashFx Make(Transform parent, Material spray, int seed)
+        /// <summary>
+        /// Its particle systems, made under a parent, each in its own copy of the spray's
+        /// material, and its patches of foam, each a copy of her wash; none without it.
+        /// </summary>
+        public static GashFx Make(Transform parent, Material spray, Material drops, WaterDecal? wash, int seed)
         {
             GameObject made = new GameObject("Gash");
             made.transform.SetParent(parent, false);
             GashFx fx = made.AddComponent<GashFx>();
             fx._random = new System.Random(seed);
-            fx._water = System(made.transform, "Water", spray, WaterOpacity, Strikes * SheetGrains + (4 * SpurtGrains), ParticleSystemRenderMode.Billboard);
+            fx._water = System(made.transform, "Water", drops, WaterOpacity, Strikes * SheetGrains + (4 * SpurtGrains), ParticleSystemRenderMode.Billboard);
             AnimationCurve dwindling = new AnimationCurve(new Keyframe(0f, 0.6f), new Keyframe(0.05f, 1f), new Keyframe(StruckTop, StruckSlowed), new Keyframe(1f, StruckFallen));
             Sized(fx._water, dwindling);
             ParticleSystem.MainModule water = fx._water.main;
@@ -119,19 +146,26 @@ namespace SinkingShip.Game
             stops.dampen = 0.25f;
             stops.limit = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 30f), new Keyframe(MistStops, 0.6f), new Keyframe(1f, 0.8f)));
 
-            fx._foam = System(made.transform, "Foam", spray, FoamOpacity, 600, ParticleSystemRenderMode.HorizontalBillboard);
-            AnimationCurve spreading = new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.1f, 0.7f), new Keyframe(0.6f, 1f), new Keyframe(1f, 0f));
-            Sized(fx._foam, spreading);
-            ParticleSystem.LimitVelocityOverLifetimeModule slows = fx._foam.limitVelocityOverLifetime;
-            slows.enabled = true;
-            slows.dampen = 0.1f;
-            slows.limit = 0.2f;
+            fx._churn = System(made.transform, "Churn", spray, ChurnOpacity, 900, ParticleSystemRenderMode.Billboard);
+            AnimationCurve churning = new AnimationCurve(new Keyframe(0f, 0.3f), new Keyframe(0.25f, 1f), new Keyframe(0.7f, 0.9f), new Keyframe(1f, 0f));
+            Sized(fx._churn, churning);
+
+            for (int index = 0; wash != null && index < Patches; index++)
+            {
+                WaterDecal patch = Instantiate(wash, made.transform);
+                patch.name = "Foam " + index;
+                patch.amplitude = 0f;
+                patch.gameObject.SetActive(false);
+                fx._spare.Push(patch);
+            }
+
             return fx;
         }
 
-        /// <summary>Plays a cue on a ship drawn at a transform (ship-local in the sim's axes to the world).</summary>
-        public void Play(FxCue cue, Transform ship)
+        /// <summary>Plays a cue on a ship drawn at a transform (ship-local in the sim's axes to the world), seen from an eye where there is one.</summary>
+        public void Play(FxCue cue, Transform ship, Vector3? eye = null)
         {
+            _eye = eye;
             Vector3 at = World(cue.Position, cue.OnSea, ship);
             Vector3 to = World(cue.End, cue.OnSea, ship);
             Vector3 toward = ship.TransformDirection(Axes.Point(cue.Toward)).normalized;
@@ -145,10 +179,12 @@ namespace SinkingShip.Game
                     Billow(at, to, toward, (float)cue.Strength, (float)cue.Rise);
                     break;
                 case FxCue.Kind.Froth:
-                    _laying.Add(new Laying { From = at, To = to, Off = Level(toward), Strength = (float)cue.Strength, Seconds = Mathf.Max((float)cue.Seconds, 0.1f), Left = (float)cue.Seconds });
+                    float breadth = FrothBreadth * (float)cue.Strength;
+                    Lay((at + to) * 0.5f + (Level(toward) * (breadth * 0.5f)), Level(to - at), new Vector2(breadth, Vector3.Distance(at, to) + FrothReach), Level(toward), cue);
                     break;
                 case FxCue.Kind.Bubbles:
-                    _laying.Add(new Laying { From = at, To = at, Radius = (float)cue.Radius, Strength = (float)cue.Strength, Seconds = Mathf.Max((float)cue.Seconds, 0.1f), Left = (float)cue.Seconds, Boil = true });
+                    float round = 2f * (float)cue.Radius;
+                    Lay(at, Vector3.forward, new Vector2(round, round), Vector3.zero, cue);
                     break;
             }
         }
@@ -156,43 +192,106 @@ namespace SinkingShip.Game
         /// <summary>Nothing going and nothing asked for: a replay sought.</summary>
         public void Clear()
         {
+            foreach (Laying lay in _laying)
+            {
+                Lift(lay);
+            }
+
             _laying.Clear();
             _water.Clear();
             _mist.Clear();
-            _foam.Clear();
+            _churn.Clear();
         }
 
         /// <summary>How many grains are up, of every kind: for its tests.</summary>
-        public int Grains => _water.particleCount + _mist.particleCount + _foam.particleCount;
+        public int Grains => _water.particleCount + _mist.particleCount + _churn.particleCount;
 
-        /// <summary>Lays the foam owed for so many seconds; a paused match lays none.</summary>
+        /// <summary>How many patches of foam lie on the sea: for its tests.</summary>
+        public int Lying => _laying.Count;
+
+        /// <summary>
+        /// Lets so many seconds of the match go by: its grains fly that long and the foam owed
+        /// for it is laid. They go by the match's clock, not the wall's: still while it stands
+        /// still — paused, or held for a picture —, faster as a replay runs faster.
+        /// </summary>
         public void Advance(float seconds)
         {
+            if (seconds <= 0f)
+            {
+                return;
+            }
+
+            _water.Simulate(seconds, true, false, false);
+            _mist.Simulate(seconds, true, false, false);
+            _churn.Simulate(seconds, true, false, false);
             for (int index = _laying.Count - 1; index >= 0; index--)
             {
                 Laying lay = _laying[index];
                 lay.Left -= seconds;
                 if (lay.Left <= 0f)
                 {
+                    Lift(lay);
                     _laying.RemoveAt(index);
                     continue;
                 }
 
-                float thick = lay.Strength * Mathf.Sqrt(Mathf.Clamp01(lay.Left / lay.Seconds));
-                lay.Owed += seconds * thick * (lay.Boil ? BoilRate : FrothRate);
-                while (lay.Owed >= 1f)
+                Thin(lay);
+                lay.Patch.transform.position += lay.Off * (FrothDrift * seconds);
+                lay.Owed += seconds * ChurnRate * lay.Patch.surfaceFoamDimmer;
+                for (; lay.Owed >= 1f; lay.Owed -= 1f)
                 {
-                    lay.Owed -= 1f;
-                    if (lay.Boil)
-                    {
-                        Boil(lay);
-                    }
-                    else
-                    {
-                        Fleck(lay);
-                    }
+                    Churn(lay);
                 }
             }
+        }
+
+        /// <summary>A patch of foam laid on the sea for a cue: its middle, the way along it, how big across and along, and the way it drifts off; none when every patch lies.</summary>
+        private void Lay(Vector3 middle, Vector3 along, Vector2 size, Vector3 off, FxCue cue)
+        {
+            if (_spare.Count == 0 || cue.Seconds <= 0.0)
+            {
+                return;
+            }
+
+            WaterDecal patch = _spare.Pop();
+            patch.transform.SetPositionAndRotation(new Vector3(middle.x, 0f, middle.z), Quaternion.LookRotation(along, Vector3.up));
+            patch.regionSize = size;
+            patch.gameObject.SetActive(true);
+            Laying lay = new Laying { Patch = patch, Off = off, Strength = (float)cue.Strength, Seconds = (float)cue.Seconds, Left = (float)cue.Seconds };
+            Thin(lay);
+            _laying.Add(lay);
+        }
+
+        /// <summary>A patch as white as it is thick: its strength, thinning as the root of its time left.</summary>
+        private static void Thin(Laying lay)
+        {
+            float thick = lay.Strength * Mathf.Sqrt(Mathf.Clamp01(lay.Left / lay.Seconds));
+            lay.Patch.surfaceFoamDimmer = thick;
+            lay.Patch.deepFoamDimmer = thick * 0.8f;
+        }
+
+        /// <summary>A puff of churned white somewhere over a patch, rising a little and drifting off with it.</summary>
+        private void Churn(Laying lay)
+        {
+            Transform patch = lay.Patch.transform;
+            Vector2 size = lay.Patch.regionSize;
+            Vector3 at = patch.position + (patch.right * (((Next() * 2f) - 1f) * size.x * 0.5f)) + (patch.forward * (((Next() * 2f) - 1f) * size.y * 0.5f));
+            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams
+            {
+                position = new Vector3(at.x, ChurnLift * Mathf.Lerp(0.6f, 1.2f, Next()), at.z),
+                velocity = (lay.Off * FrothDrift) + (Vector3.up * (ChurnRise * Next())),
+                startSize = ChurnPuff * Mathf.Lerp(0.6f, 1f, Next()),
+                startLifetime = ChurnLife * Mathf.Lerp(0.7f, 1f, Next()),
+                rotation = Next() * 360f,
+            };
+            _churn.Emit(grain, 1);
+        }
+
+        /// <summary>A patch off the sea, to be laid again.</summary>
+        private void Lift(Laying lay)
+        {
+            lay.Patch.gameObject.SetActive(false);
+            _spare.Push(lay.Patch);
         }
 
         private void Burst(Vector3 at, Vector3 to, Vector3 toward, float strength, float rise, int grains)
@@ -209,7 +308,7 @@ namespace SinkingShip.Game
                 Vector3 way = Spread(toward, 22f);
                 grain.position = from;
                 grain.velocity = way * (speed * Mathf.Lerp(0.45f, 1f, Next()));
-                grain.startSize = drop * Mathf.Lerp(0.6f, 1f, Next());
+                grain.startSize = drop * Mathf.Lerp(0.6f, 1f, Next()) * Shown(from);
                 grain.startLifetime = life * Mathf.Lerp(0.8f, 1f, Next());
                 grain.rotation = Next() * 360f;
                 _water.Emit(grain, 1);
@@ -237,38 +336,15 @@ namespace SinkingShip.Game
             }
         }
 
-        /// <summary>A patch of foam on a stretch of the gash's line, spreading off her as far as the stretch is thick.</summary>
-        private void Fleck(Laying lay)
+        /// <summary>How much of its size a grain at a point is drawn at: Speck of it near the eye, all of it past Hushed and HushEase.</summary>
+        private float Shown(Vector3 at)
         {
-            Vector3 along = lay.To - lay.From;
-            float breadth = FrothBreadth * lay.Strength;
-            Vector3 at = lay.From + (along * Next()) + (lay.Off * (breadth * Next())) + (Vector3.up * FoamLift);
-            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams
+            if (_eye == null)
             {
-                position = at,
-                velocity = (lay.Off * Mathf.Lerp(0.1f, FrothDrift, Next())) + (Level(along.normalized) * ((Next() - 0.5f) * 0.3f)),
-                startSize = FrothPatch * Mathf.Lerp(0.6f, 1f, Next()),
-                startLifetime = FrothLife * Mathf.Lerp(0.8f, 1f, Next()),
-                rotation = Next() * 360f,
-            };
-            _foam.Emit(grain, 1);
-        }
+                return 1f;
+            }
 
-        /// <summary>A patch of the boil's foam somewhere over it, spreading out from its middle.</summary>
-        private void Boil(Laying lay)
-        {
-            float angle = Next() * Mathf.PI * 2f;
-            float reach = lay.Radius * Mathf.Sqrt(Next());
-            Vector3 out_ = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams
-            {
-                position = lay.From + (out_ * reach) + (Vector3.up * FoamLift),
-                velocity = out_ * Mathf.Lerp(0.1f, 0.4f, Next()),
-                startSize = BoilPatch * Mathf.Lerp(0.5f, 1.2f, Next()),
-                startLifetime = FrothLife * Mathf.Lerp(0.6f, 1f, Next()),
-                rotation = Next() * 360f,
-            };
-            _foam.Emit(grain, 1);
+            return Mathf.Lerp(Speck, 1f, Mathf.Clamp01((Vector3.Distance(at, _eye.Value) - Hushed) / HushEase));
         }
 
         /// <summary>A ship-local point in the world; one on the sea, on the sea's plane under it.</summary>
@@ -333,7 +409,10 @@ namespace SinkingShip.Game
             drawn.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             drawn.receiveShadows = true;
             drawn.renderingLayerMask = MatchView.OpenAir;
+
+            // Played and paused at once: Advance runs it, by the match's clock.
             system.Play();
+            system.Pause();
             return system;
         }
 

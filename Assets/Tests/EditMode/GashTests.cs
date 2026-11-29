@@ -4,6 +4,7 @@ using NUnit.Framework;
 using SinkingShip.Core;
 using SinkingShip.Game;
 using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace SinkingShip.Tests
 {
@@ -114,7 +115,9 @@ namespace SinkingShip.Tests
             planner.Strike(schedule.HitTick(), cues);
             GameObject ship = new GameObject("ship");
             Material spray = new Material(Shader.Find("HDRP/Lit"));
-            GashFx fx = GashFx.Make(ship.transform, spray, 7);
+            WaterDecal wash = new GameObject("wash").AddComponent<WaterDecal>();
+            wash.transform.SetParent(ship.transform);
+            GashFx fx = GashFx.Make(ship.transform, spray, spray, wash, 7);
             try
             {
                 foreach (FxCue cue in cues)
@@ -122,10 +125,13 @@ namespace SinkingShip.Tests
                     fx.Play(cue, ship.transform);
                 }
 
-                int thrown = fx.Grains;
-                Assert.That(thrown, Is.GreaterThan(GashFx.SheetGrains), "the sheets and the mist");
-                fx.Advance(0.5f);
-                Assert.That(fx.Grains, Is.GreaterThan(thrown), "and the foam laid after");
+                Assert.That(fx.Grains, Is.GreaterThan(GashFx.SheetGrains), "the sheets and the mist");
+                int lying = cues.FindAll(cue => cue.What == FxCue.Kind.Froth || cue.What == FxCue.Kind.Bubbles).Count;
+                Assert.That(fx.Lying, Is.EqualTo(lying), "a patch of foam for each stretch and boil");
+                fx.Advance(1f);
+                Assert.That(fx.Lying, Is.EqualTo(lying), "lying a while");
+                fx.Advance((float)GashPlanner.GashSeconds);
+                Assert.That(fx.Lying, Is.EqualTo(0), "and gone");
                 fx.Clear();
                 Assert.That(fx.Grains, Is.EqualTo(0));
             }

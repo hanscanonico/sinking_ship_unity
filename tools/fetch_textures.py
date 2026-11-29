@@ -23,8 +23,8 @@ blotches (the smoothness of rusty_metal_sheet, blurred) laid over large surfaces
 to a tile so a deck does not repeat every two; and waterline_rust_base.png, the rust of
 rusty_metal_04 with an alpha that keeps it to a band, for the decal along her waterline.
 
-And three that are no scan and no picture: smoke_base.png, a puff of a funnel's smoke worked out
-of sines (PUFF); ripples_normal.png and ripples_detail.png, the slopes
+And some that are no scan and no picture: smoke_base.png, a puff of a funnel's smoke worked out
+of sines (PUFF); drop_base.png, a drop of white water, a soft round disc (drop()); ripples_normal.png and ripples_detail.png, the slopes
 of a sum of sine waves that tile (RIPPLES below), for the water standing in her rooms; and
 froth_base.png, the frayed white of the lip at a front of her first water running across a
 floor (FROTH). They are arithmetic, as her meshes are, and the only maps here with no source.
@@ -300,6 +300,24 @@ def froth(out):
     print("worked out froth")
 
 
+def drop(out):
+    """A drop of white water: white, its alpha a soft round disc with no lobes, so however many fly it never reads as a flower."""
+    size = 64
+    base = Image.new("RGBA", (size, size))
+    for row in range(size):
+        v = (row + 0.5) / size * 2.0 - 1.0
+        for column in range(size):
+            u = (column + 0.5) / size * 2.0 - 1.0
+            reach = min(1.0, math.sqrt(u * u + v * v))
+            body = 1.0 - reach
+            alpha = body * body * (3.0 - 2.0 * body)
+            base.putpixel((column, row), (255, 255, 255, int(round(alpha * 255))))
+    folder = os.path.join(out, "drop")
+    os.makedirs(folder, exist_ok=True)
+    base.save(os.path.join(folder, "drop_base.png"), optimize=True)
+    print("worked out drop")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", default=os.path.join("Assets", "Art", "Textures"))
@@ -312,6 +330,8 @@ def main():
             pack(args.cache, args.out, name, source, size, options)
     if not args.only or "smoke" in args.only:
         puff(args.out)
+    if not args.only or "drop" in args.only:
+        drop(args.out)
     if not args.only or "macro" in args.only:
         macro(args.cache, args.out)
     if not args.only or "waterline_rust" in args.only:

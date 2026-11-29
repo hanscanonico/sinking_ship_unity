@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using SinkingShip.Core;
 using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace SinkingShip.Game
 {
@@ -15,11 +16,13 @@ namespace SinkingShip.Game
         private readonly GashPlanner _gash;
         private readonly GashFx _fx;
         private readonly List<FxCue> _cues = new List<FxCue>();
+        private readonly Transform? _eye;
 
-        public SinkingFx(SinkSchedule schedule, ShipLayout layout, Transform parent, Material spray, long seed)
+        public SinkingFx(SinkSchedule schedule, ShipLayout layout, Transform parent, Material spray, Material drops, WaterDecal? wash, Transform? eye, long seed)
         {
             _gash = new GashPlanner(schedule, layout.Structure);
-            _fx = GashFx.Make(parent, spray, unchecked((int)seed));
+            _fx = GashFx.Make(parent, spray, drops, wash, unchecked((int)seed));
+            _eye = eye;
         }
 
         /// <summary>The cues of the last step, as they were played: for its tests.</summary>
@@ -32,6 +35,11 @@ namespace SinkingShip.Game
         {
             _cues.Clear();
             int tick = (int)current["tick"];
+
+            // A step's grains start where it is first drawn from: the tick before it, which the
+            // drawn match is at as it is stepped. Every tick a frame steps flies them on by one,
+            // so a frame that steps many lets each go its own time.
+            To((double)(tick - 1) / Ticks.Rate);
             foreach (SimEvent told in events)
             {
                 if (told.Kind == SimEvent.EventKind.Holed)
@@ -48,14 +56,43 @@ namespace SinkingShip.Game
 
             foreach (FxCue cue in _cues)
             {
-                _fx.Play(cue, ship);
+                _fx.Play(cue, ship, _eye != null ? _eye.position : (Vector3?)null);
             }
         }
 
-        /// <summary>Lets so many seconds of the drawn match go by.</summary>
-        public void Advance(float seconds)
+        /// <summary>The match's time its grains have flown to, in seconds, or below nothing before the first.</summary>
+        private double _at = -1.0;
+
+        /// <summary>
+        /// The match drawn at a time, in seconds of it (a tick and the share of the next): its
+        /// grains fly on to it. They go by the match's clock, not the wall's: still while it
+        /// stands still — paused, or held for a picture —, faster as a replay runs faster.
+        /// </summary>
+        public void Advance(double seconds)
         {
-            _fx.Advance(seconds);
+            To(seconds);
+        }
+
+        /// <summary>The grains flown on to a time of the match; a time back from theirs is a seek, and what was going is gone.</summary>
+        private void To(double seconds)
+        {
+            double by = seconds - _at;
+            if (_at < 0.0 || by < 0.0)
+            {
+                if (_at >= 0.0)
+                {
+                    Clear();
+                }
+
+                _at = seconds;
+                return;
+            }
+
+            if (by > 0.0)
+            {
+                _fx.Advance((float)by);
+                _at = seconds;
+            }
         }
 
         /// <summary>Forgets what is going: a replay sought.</summary>
