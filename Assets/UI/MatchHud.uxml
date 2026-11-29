@@ -1,0 +1,20 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="MatchHud.uss" />
+    <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
+        <ui:VisualElement class="hud-top" picking-mode="Ignore">
+            <ui:VisualElement class="hud-top-side" picking-mode="Ignore">
+                <ui:Label name="seatsLeft" class="readout" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:Label name="clock" class="readout clock" picking-mode="Ignore" />
+            <ui:VisualElement class="hud-top-side" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement class="hud-middle" picking-mode="Ignore">
+            <ui:Label name="countdown" class="countdown" picking-mode="Ignore" />
+            <ui:Label name="goal" class="goal" picking-mode="Ignore" />
+            <ui:Label name="controls" class="controls" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement class="hud-bottom" picking-mode="Ignore">
+            <ui:Label name="spectating" class="spectating" picking-mode="Ignore" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

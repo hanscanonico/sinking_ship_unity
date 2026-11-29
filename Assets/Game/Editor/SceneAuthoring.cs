@@ -33,6 +33,8 @@ namespace SinkingShip.Game.Editor
         public const string IndoorsPath = "Assets/Settings/MatchIndoors.asset";
         public const string ModelFolder = "Assets/Art/Models";
         public const string KitPath = "Assets/Art/Models/ModelKit.asset";
+        public const string HudLayoutPath = "Assets/UI/MatchHud.uxml";
+        public const string PanelPath = "Assets/UI/MatchHud.asset";
 
         /// <summary>The HDRP asset the game runs on (the first quality level): the one given SSR, clouds and decal layers.</summary>
         public const string FidelityPath = "Assets/Settings/HDRP High Fidelity.asset";
@@ -238,11 +240,46 @@ namespace SinkingShip.Game.Editor
             structureFields.FindProperty("smoke").objectReferenceValue = Smoke();
             structureFields.ApplyModifiedPropertiesWithoutUndo();
 
+            // The HUD: Assets/UI/MatchHud.uxml on a panel scaled from 1080p, read by MatchHud.
+            GameObject hudObject = new GameObject("HUD");
+            UnityEngine.UIElements.UIDocument document = hudObject.AddComponent<UnityEngine.UIElements.UIDocument>();
+            document.panelSettings = Panel();
+            document.visualTreeAsset = AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.VisualTreeAsset>(HudLayoutPath);
+            MatchHud hud = hudObject.AddComponent<MatchHud>();
+            SerializedObject hudFields = new SerializedObject(hud);
+            hudFields.FindProperty("loop").objectReferenceValue = loop;
+            hudFields.FindProperty("view").objectReferenceValue = view;
+            hudFields.ApplyModifiedPropertiesWithoutUndo();
+
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath)!);
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
             Debug.Log("scene: wrote " + ScenePath);
+        }
+
+        /// <summary>
+        /// The HUD's panel: drawn over the camera's picture, scaled with the screen from
+        /// 1920 by 1080, so its type stands as large on any window, in the runtime theme the
+        /// editor writes for a new panel (Assets/UI Toolkit), which gives its labels a face.
+        /// </summary>
+        private static UnityEngine.UIElements.PanelSettings Panel()
+        {
+            UnityEngine.UIElements.PanelSettings? panel =
+                AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.PanelSettings>(PanelPath);
+            if (panel == null)
+            {
+                panel = ScriptableObject.CreateInstance<UnityEngine.UIElements.PanelSettings>();
+                AssetDatabase.CreateAsset(panel, PanelPath);
+            }
+
+            panel.scaleMode = UnityEngine.UIElements.PanelScaleMode.ScaleWithScreenSize;
+            panel.referenceResolution = new Vector2Int(1920, 1080);
+            panel.screenMatchMode = UnityEngine.UIElements.PanelScreenMatchMode.MatchWidthOrHeight;
+            panel.match = 1f;
+            panel.clearColor = false;
+            EditorUtility.SetDirty(panel);
+            return panel;
         }
 
         /// <summary>

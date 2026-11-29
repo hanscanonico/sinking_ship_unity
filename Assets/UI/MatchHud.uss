@@ -1,0 +1,73 @@
+.hud {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    padding: 24px 32px;
+    justify-content: space-between;
+    color: rgb(255, 255, 255);
+    font-size: 20px;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+.hud-top {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+
+.hud-top-side {
+    flex-basis: 0;
+    flex-grow: 1;
+    align-items: flex-start;
+}
+
+.readout {
+    padding: 4px 10px;
+    border-radius: 4px;
+    background-color: rgba(15, 23, 33, 0.55);
+    -unity-font-style: bold;
+}
+
+.clock {
+    font-size: 24px;
+}
+
+.hud-middle {
+    align-items: center;
+}
+
+.countdown {
+    font-size: 96px;
+    -unity-font-style: bold;
+}
+
+.goal {
+    font-size: 24px;
+    margin-top: 8px;
+}
+
+.controls {
+    font-size: 17px;
+    margin-top: 18px;
+    padding: 6px 14px;
+    border-radius: 4px;
+    background-color: rgba(15, 23, 33, 0.55);
+}
+
+.hud-bottom {
+    align-items: center;
+    min-height: 40px;
+}
+
+.spectating {
+    padding: 6px 14px;
+    border-radius: 4px;
+    background-color: rgba(15, 23, 33, 0.65);
+    -unity-text-align: middle-center;
+}
+
+.hidden {
+    display: none;
+}
