@@ -98,7 +98,10 @@ goal and the keys, the line once you are out) and its results (`MatchResults` ov
 `ResultsText`: the verdict, a row a seat, her fate, a rematch on a fresh seed) and the
 first of its `FirstPersonHud` (`DialText`: her heel and trim, the phase, the chips of a
 lurch or a deck going, the crosshair lit as a shove would land, the height over the sea,
-stamina and warmth) — not yet the chevrons over others, the prompts or the bonuses; there is
+stamina and warmth) — not yet the chevrons over others, the prompts or the bonuses; and its
+`MainMenu` and `PauseMenu` (`MenuText`, `Assets/UI/Menu.uss` in her livery, Playfair
+Display): the game opens on the menu over the data's ship held `MatchLoop.MenuSeconds` into
+her sinking, and Escape pauses an offline match. There is no settings screen, no credits and
 no sound; the
 seat looked out of has no body of its own, no arms before its eyes. Her lifebuoys and the
 bonuses aboard are drawn (`LooseView`), her door leaves, falling funnels and collapsing
@@ -196,8 +199,10 @@ the first build for it. The .NET SDK there is 10.0 (`C:\Program Files\dotnet`).
 To play: press Play on `Match.unity` in the editor, or `make play` from a terminal, which
 runs `Build/Windows/SinkingShip.exe` (`--seed=N --ship=NAME --seats=N --fast
 --goal=survival --watch`; the scene's `Match` object has the same choices as fields),
-building it first when there is none and saying when it was built from other sources. A click takes the pointer and Escape gives it
-back; WASD or the arrows walk, Space jumps, F or the left button shoves, Shift or the right
+building it first when there is none and saying when it was built from other sources. With
+none of those choices given it opens on the menu (`MatchLoop.Naming`); with any, or with
+`--capture`, straight on that match. A click takes the pointer and Escape or Start pauses
+and gives it back; WASD or the arrows walk, Space jumps, F or the left button shoves, Shift or the right
 button braces, G grabs; once you are out Q / E (the d-pad) switch whose eyes you watch
 through, and on the results R (Start) plays again and Q quits; a pad works too.
 

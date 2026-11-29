@@ -8,7 +8,7 @@ namespace SinkingShip.Game
     /// The results once the match has ended (the Godot game's EndOverlay): the local seat's
     /// verdict, a row a seat from MatchStats, her fate in a line (MatchTranscript.FateLine)
     /// and the seed, on a plate over the world dimmed under a scrim, with a rematch — the
-    /// same choices on a fresh seed (MatchLoop.Rematch) — and a way out. The buttons take no
+    /// same choices on a fresh seed (MatchLoop.Rematch) —, the menu, and a way out. The buttons take no
     /// press for PressGuard seconds after the results show, so a jump mashed as the match
     /// ends does not rematch unseen. None of it over a capture.
     /// </summary>
@@ -27,6 +27,7 @@ namespace SinkingShip.Game
         private VisualElement? _results;
         private Button? _again;
         private Button? _quit;
+        private Button? _menu;
         private bool _shown;
         private float _shownAt;
 
@@ -36,7 +37,9 @@ namespace SinkingShip.Game
             _results = root.Q<VisualElement>("results");
             _again = root.Q<Button>("again");
             _quit = root.Q<Button>("quit");
+            _menu = root.Q<Button>("menu");
             _again.clicked += Again;
+            _menu.clicked += Menu;
             _quit.clicked += Quit;
             _shown = false;
         }
@@ -73,6 +76,7 @@ namespace SinkingShip.Game
             bool ready = Time.unscaledTime - _shownAt >= PressGuard;
             _again!.SetEnabled(ready);
             _quit!.SetEnabled(ready);
+            _menu!.SetEnabled(ready);
             if (!ready)
             {
                 return;
@@ -148,6 +152,14 @@ namespace SinkingShip.Game
             if (_shown && Time.unscaledTime - _shownAt >= PressGuard)
             {
                 loop.Rematch();
+            }
+        }
+
+        private void Menu()
+        {
+            if (_shown && Time.unscaledTime - _shownAt >= PressGuard)
+            {
+                loop.ToMenu();
             }
         }
 

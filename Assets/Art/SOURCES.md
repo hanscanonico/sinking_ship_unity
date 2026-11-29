@@ -48,6 +48,15 @@ tile and the lace where they cross, worked out by `tools/fetch_textures.py` (`FR
 - A new set is a line in `tools/fetch_textures.py` and a row here, in the PR that adds it.
 - Models are made in Blender, the `.blend` beside its export, and are recorded here too.
 
+## Fonts
+
+The one typeface of the UI, the Godot game's: not a scan nor CC0, but under the SIL Open
+Font License 1.1, which lets it be bundled with the game; its licence is beside it.
+
+| File | Source | Author | Licence | Used on |
+| --- | --- | --- | --- | --- |
+| `Assets/UI/Fonts/playfair_display.ttf` | [Playfair Display](https://github.com/clauseggers/Playfair-Display), copied from the Godot game's `assets/fonts` | The Playfair Display Project Authors | OFL 1.1 (`Assets/UI/Fonts/OFL.txt`) | The menu and the pause: the wordmark, the plate, the buttons |
+
 ## Models
 
 Made for this game in Blender 4.5 by the scripts of `tools/models/`, with no asset library,

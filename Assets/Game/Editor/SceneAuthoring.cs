@@ -35,6 +35,8 @@ namespace SinkingShip.Game.Editor
         public const string KitPath = "Assets/Art/Models/ModelKit.asset";
         public const string HudLayoutPath = "Assets/UI/MatchHud.uxml";
         public const string ResultsLayoutPath = "Assets/UI/MatchResults.uxml";
+        public const string PauseLayoutPath = "Assets/UI/PauseMenu.uxml";
+        public const string MenuLayoutPath = "Assets/UI/MainMenu.uxml";
         public const string PanelPath = "Assets/UI/MatchHud.asset";
 
         /// <summary>The HDRP asset the game runs on (the first quality level): the one given SSR, clouds and decal layers.</summary>
@@ -271,11 +273,31 @@ namespace SinkingShip.Game.Editor
             resultsFields.FindProperty("view").objectReferenceValue = view;
             resultsFields.ApplyModifiedPropertiesWithoutUndo();
 
+            // The pause over an offline match, and the menu the game opens on: Assets/UI/PauseMenu.uxml, MainMenu.uxml.
+            Screen<PauseMenu>("Pause", PauseLayoutPath, document.panelSettings, 2f, loop, view);
+            Screen<MainMenu>("Menu", MenuLayoutPath, document.panelSettings, 3f, loop, view);
+
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath)!);
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
             Debug.Log("scene: wrote " + ScenePath);
+        }
+
+        /// <summary>A screen of the UI on the HUD's panel: a layout, read by a component given the loop and the view.</summary>
+        private static void Screen<T>(
+            string name, string layoutPath, UnityEngine.UIElements.PanelSettings panel, float order, MatchLoop loop, MatchView view)
+            where T : MonoBehaviour
+        {
+            GameObject made = new GameObject(name);
+            UnityEngine.UIElements.UIDocument document = made.AddComponent<UnityEngine.UIElements.UIDocument>();
+            document.panelSettings = panel;
+            document.sortingOrder = order;
+            document.visualTreeAsset = AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.VisualTreeAsset>(layoutPath);
+            SerializedObject fields = new SerializedObject(made.AddComponent<T>());
+            fields.FindProperty("loop").objectReferenceValue = loop;
+            fields.FindProperty("view").objectReferenceValue = view;
+            fields.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>

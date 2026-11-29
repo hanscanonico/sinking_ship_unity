@@ -24,7 +24,7 @@ namespace SinkingShip.Game
 
         /// <summary>The keys for play, as the game reads them (LocalInputSource): keyboard and mouse, then a pad.</summary>
         public const string Controls =
-            "WASD move  ·  Space jump  ·  F / left click shove  ·  Shift / right click brace  ·  G grab  ·  Esc frees the pointer";
+            "WASD move  ·  Space jump  ·  F / left click shove  ·  Shift / right click brace  ·  G grab  ·  Esc pause";
 
         /// <summary>What moves the view to another seat's eyes (LocalInputSource.CyclePressed).</summary>
         public const string Switch = "Q / E to switch";

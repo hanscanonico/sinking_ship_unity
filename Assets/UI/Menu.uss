@@ -1,0 +1,255 @@
+.screen {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    color: rgb(233, 228, 214);
+    -unity-font: url("project://database/Assets/UI/Fonts/playfair_display.ttf");
+    font-size: 19px;
+}
+
+.hidden {
+    display: none;
+}
+
+.wordmark {
+    position: absolute;
+    left: 64px;
+    top: 56px;
+    align-items: flex-start;
+}
+
+.wordmark-title {
+    font-size: 84px;
+    color: rgb(233, 228, 214);
+    -unity-font-style: bold;
+    margin: 0;
+    padding: 0;
+    text-shadow: 2px 3px 6px rgba(10, 12, 16, 0.75);
+}
+
+.trim {
+    height: 2px;
+    width: 100%;
+    background-color: rgb(184, 145, 58);
+}
+
+.boot-top {
+    height: 8px;
+    width: 100%;
+    margin: 3px 0;
+    background-color: rgb(142, 43, 34);
+}
+
+.tagline {
+    font-size: 20px;
+    -unity-font-style: italic;
+    color: rgb(222, 203, 160);
+    margin-top: 10px;
+    text-shadow: 1px 2px 4px rgba(10, 12, 16, 0.85);
+}
+
+.plate {
+    padding: 22px 28px;
+    border-width: 2px;
+    border-color: rgb(184, 145, 58);
+    border-radius: 4px;
+    background-color: rgb(34, 37, 43);
+}
+
+.menu-plate {
+    position: absolute;
+    left: 64px;
+    bottom: 64px;
+    width: 460px;
+}
+
+.plate-title {
+    font-size: 30px;
+    -unity-font-style: bold;
+    margin-bottom: 12px;
+}
+
+.choice {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 40px;
+}
+
+.choice-name {
+    color: rgba(233, 228, 214, 0.65);
+}
+
+.field {
+    width: 230px;
+    margin: 2px 0;
+}
+
+.field > .unity-base-popup-field__input,
+.field > .unity-base-text-field__input {
+    min-height: 32px;
+    padding: 2px 10px;
+    font-size: 18px;
+    color: rgb(233, 228, 214);
+    border-width: 1px;
+    border-radius: 3px;
+    border-color: rgb(120, 94, 38);
+    background-color: rgb(52, 36, 24);
+}
+
+.field > .unity-base-popup-field__input:hover,
+.field > .unity-base-text-field__input:hover {
+    border-color: rgb(184, 145, 58);
+}
+
+.unity-base-popup-field__arrow {
+    -unity-background-image-tint-color: rgb(184, 145, 58);
+}
+
+.unity-text-element--placeholder {
+    color: rgba(233, 228, 214, 0.4);
+}
+
+.toggle {
+    margin: 2px 0;
+}
+
+.toggle .unity-toggle__checkmark {
+    width: 22px;
+    height: 22px;
+    border-width: 1px;
+    border-radius: 3px;
+    border-color: rgb(184, 145, 58);
+    background-color: rgb(52, 36, 24);
+    -unity-background-image-tint-color: rgb(233, 228, 214);
+}
+
+.toggle .unity-label {
+    min-width: 0;
+    color: rgb(233, 228, 214);
+    margin-left: 8px;
+}
+
+.fold {
+    align-self: flex-start;
+    margin: 10px 0 4px 0;
+    padding: 4px 0;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+    color: rgb(222, 203, 160);
+    font-size: 18px;
+}
+
+.fold:hover {
+    color: rgb(255, 230, 170);
+}
+
+.custom {
+    padding-left: 14px;
+    border-left-width: 2px;
+    border-color: rgba(184, 145, 58, 0.4);
+}
+
+.problem {
+    color: rgb(255, 184, 51);
+    white-space: normal;
+    margin-top: 8px;
+}
+
+.buttons {
+    flex-direction: row;
+    margin-top: 16px;
+}
+
+.button {
+    flex-grow: 1;
+    font-size: 21px;
+    padding: 9px 18px;
+    margin: 0 6px 0 0;
+    border-width: 1px;
+    border-radius: 3px;
+    border-color: rgb(120, 94, 38);
+    color: rgb(233, 228, 214);
+    background-color: rgb(62, 41, 24);
+}
+
+.button:hover {
+    border-color: rgb(184, 145, 58);
+    background-color: rgb(97, 63, 37);
+    color: rgb(255, 230, 170);
+}
+
+.button:active {
+    background-color: rgb(41, 27, 16);
+}
+
+.button:focus {
+    border-color: rgb(222, 196, 130);
+}
+
+.button-main {
+    background-color: rgb(142, 43, 34);
+    border-color: rgb(184, 145, 58);
+}
+
+.button-main:hover {
+    background-color: rgb(170, 58, 46);
+}
+
+.button-quiet {
+    flex-grow: 0;
+    font-size: 18px;
+    padding: 6px 16px;
+}
+
+.version {
+    position: absolute;
+    right: 22px;
+    bottom: 16px;
+    font-size: 15px;
+    color: rgba(233, 228, 214, 0.55);
+}
+
+.scrim {
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(34, 37, 43, 0.55);
+}
+
+.pause-plate {
+    width: 380px;
+    align-items: stretch;
+}
+
+.pause-plate > .plate-title {
+    -unity-text-align: middle-center;
+}
+
+.pause-plate > .button {
+    margin: 6px 0;
+}
+
+.controls {
+    font-size: 15px;
+    color: rgba(233, 228, 214, 0.65);
+    white-space: normal;
+    -unity-text-align: middle-center;
+    margin-top: 12px;
+}
+
+.unity-base-dropdown__container-outer {
+    border-color: rgb(184, 145, 58);
+    background-color: rgb(34, 37, 43);
+}
+
+.unity-base-dropdown__item {
+    color: rgb(233, 228, 214);
+    font-size: 17px;
+    min-height: 28px;
+}
+
+.unity-base-dropdown__item:hover {
+    background-color: rgb(97, 63, 37);
+}

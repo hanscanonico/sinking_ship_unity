@@ -52,6 +52,13 @@ namespace SinkingShip.Game
                 || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame);
         }
 
+        /// <summary>Escape, or a pad's Start, pressed this frame: the match's pause, or out of it.</summary>
+        public static bool PausePressed()
+        {
+            return (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+                || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame);
+        }
+
         /// <summary>Q pressed this frame: the results' quit.</summary>
         public static bool QuitPressed()
         {

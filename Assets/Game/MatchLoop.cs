@@ -15,11 +15,24 @@ namespace SinkingShip.Game
     /// match's tier at every other, and runs the one loop (MatchRunner) at 30 Hz on an
     /// accumulator however fast frames come, keeping the last two snapshots for the view to
     /// draw between (D5). The Godot game's SimDriver. It decides nothing of the match.
+    /// Started with no match named on the command line it opens on the menu instead
+    /// (MainMenu): the match data's ship jumped to MenuSeconds into her sinking (MatchJump),
+    /// held there, every seat a bot's, for the menu to stand over; Play loads the scene
+    /// again on the menu's choices. An offline match stands still while paused (PauseMenu).
     /// </summary>
     [DefaultExecutionOrder(-50)]
     public sealed class MatchLoop : MonoBehaviour
     {
         public const string DefaultSeed = "1701";
+
+        /// <summary>The moment of her sinking the menu shows her at, in match seconds (the Godot game's MenuBackdrop).</summary>
+        public const double MenuSeconds = 100.0;
+
+        /// <summary>The arguments that name a match: given any of them, the game opens on that match and not on the menu.</summary>
+        public static readonly string[] Naming =
+        {
+            "--seed", "--ship", "--seats", "--fast", "--goal", "--bonuses", "--scenario", "--watch", "--capture",
+        };
 
         /// <summary>A long hitch is dropped rather than caught up, so a stall never fast-forwards.</summary>
         public const int MaxStepsPerFrame = 5;
@@ -48,6 +61,10 @@ namespace SinkingShip.Game
         [Tooltip("Nobody plays: a bot takes the player's seat too.")]
         private bool watch;
 
+        [SerializeField]
+        [Tooltip("Open on the menu, unless the command line names a match.")]
+        private bool menuFirst = true;
+
         /// <summary>The one loop; null when the match could not be made (the reasons are logged).</summary>
         public MatchRunner? Runner { get; private set; }
 
@@ -68,8 +85,26 @@ namespace SinkingShip.Game
         /// <summary>What the match's events have counted so far: places, time dry, shoves, knock-outs (the results').</summary>
         public MatchStats? Stats { get; private set; }
 
-        /// <summary>The seed the next match is played on, a rematch's: the choices but the seed, as the Godot game's.</summary>
-        private static string? _rematchSeed;
+        /// <summary>The choices the next load plays, the menu's or a rematch's; null for the scene's and the command line's.</summary>
+        private static MatchChoices? _pending;
+
+        /// <summary>The choices last played from the menu, which it offers again on the way back; null before any.</summary>
+        private static MatchChoices? _lastPlayed;
+
+        /// <summary>Whether the next load opens on the menu, whatever the command line named.</summary>
+        private static bool _toMenu;
+
+        /// <summary>Whether the scene stands under the menu: no match played, her sinking held.</summary>
+        public bool InMenu { get; private set; }
+
+        /// <summary>The match data the menu offers its choices from; null when there is none.</summary>
+        public MatchRules? Rules { get; private set; }
+
+        /// <summary>The choices this load was made from, as the menu starts from them and a rematch plays them again.</summary>
+        public MatchChoices Choices { get; private set; } = new MatchChoices();
+
+        /// <summary>While set the match stands still and the seat is held: the pause's.</summary>
+        public bool Paused { get; set; }
 
         /// <summary>While set the match stands still between Advance calls: the capture sweep's.</summary>
         public bool Hold { get; set; }
@@ -79,6 +114,7 @@ namespace SinkingShip.Game
 
         private readonly System.Diagnostics.Stopwatch _watch = new System.Diagnostics.Stopwatch();
         private double _accumulator;
+        private bool _leaving;
         private int _localUp;
 
         /// <summary>The Data folder: the checkout's in the editor, the copy beside a built player (StreamingAssets).</summary>
@@ -104,7 +140,17 @@ namespace SinkingShip.Game
         private void Awake()
         {
             Arguments = MatchArguments.Parse(Environment.GetCommandLineArgs());
+            InMenu = _toMenu || (_pending == null && menuFirst && !NamesAMatch(Arguments));
+            _toMenu = false;
             MatchChoices chosen = Chosen();
+            Choices = InMenu ? _lastPlayed ?? chosen.WithSeed(string.Empty) : chosen;
+            if (InMenu)
+            {
+                // The menu stands over the data's match, every seat a bot: nothing here is played.
+                chosen = new MatchChoices().WithSeed(DefaultSeed);
+                chosen.Watch = true;
+            }
+
             string dataRoot = Arguments.Data.Length != 0 ? Arguments.Data : DataRoot();
             List<string> problems = new List<string>();
             MatchConfig? config = null;
@@ -115,6 +161,7 @@ namespace SinkingShip.Game
             else
             {
                 MatchRules rules = MatchRules.Load(dataRoot);
+                Rules = rules;
                 problems.AddRange(chosen.Problems(rules));
                 if (problems.Count == 0)
                 {
@@ -130,7 +177,9 @@ namespace SinkingShip.Game
                 return;
             }
 
-            MatchSim sim = MatchSim.Create(config);
+            MatchSim sim = InMenu
+                ? MatchSim.FromSnapshot(MatchJump.Snapshot(config, Ticks.FromSeconds(MenuSeconds)), config)
+                : MatchSim.Create(config);
             bool played = config.Humans > 0;
             List<InputSource> sources = new List<InputSource>();
             if (played)
@@ -143,10 +192,18 @@ namespace SinkingShip.Game
             BotProfile profile = BotProfile.ForTier(config.DataRoot, config.BotTier)!;
             sources.AddRange(BotInputSource.Fill(config, profile, sources.Count));
             Runner = new MatchRunner(sim, sources);
-            Stats = new MatchStats(config.Seats, config.CountdownTicks);
+            Stats = InMenu ? null : new MatchStats(config.Seats, config.CountdownTicks);
             Current = Runner.Snapshot;
             Previous = Current;
             _localUp = LocalUp();
+            if (InMenu)
+            {
+                Hold = true;
+                Cursor.lockState = CursorLockMode.None;
+                Debug.Log("menu: " + Fleet.NameOf(config.Ship) + " at " + MenuSeconds + " s of her sinking");
+                return;
+            }
+
             Debug.Log(
                 "match: " + Fleet.NameOf(config.Ship) + " · seed " + config.MatchSeed + " · " + config.Seats
                 + " seats · hit on her " + (sim.Schedule.Hit() is { } hit ? (hit.Side > 0 ? "starboard" : "port") : "no")
@@ -161,7 +218,7 @@ namespace SinkingShip.Game
             }
 
             Look();
-            if (Hold || Runner.IsOver())
+            if (Hold || Paused || Runner.IsOver())
             {
                 Previous = Current;
                 Alpha = 0f;
@@ -190,6 +247,13 @@ namespace SinkingShip.Game
         /// <summary>The scene's choices, each the command line's where it made one.</summary>
         private MatchChoices Chosen()
         {
+            if (_pending != null)
+            {
+                MatchChoices picked = _pending;
+                _pending = null;
+                return picked.SeedText.Trim().Length != 0 ? picked : picked.WithSeed(FreshSeed());
+            }
+
             MatchChoices given = Arguments.Choices;
             HashSet<string> named = Arguments.Given;
             MatchChoices chosen = new MatchChoices
@@ -203,12 +267,6 @@ namespace SinkingShip.Game
                 Bonuses = given.Bonuses,
                 Scenario = given.Scenario,
             };
-            if (_rematchSeed != null)
-            {
-                chosen = chosen.WithSeed(_rematchSeed);
-                _rematchSeed = null;
-            }
-
             return chosen.SeedText.Trim().Length != 0 ? chosen : chosen.WithSeed(DefaultSeed);
         }
 
@@ -218,7 +276,55 @@ namespace SinkingShip.Game
         /// </summary>
         public void Rematch()
         {
-            _rematchSeed = UnityEngine.Random.Range(1, int.MaxValue).ToString();
+            _pending = Choices.WithSeed(FreshSeed());
+            Reload();
+        }
+
+        /// <summary>Plays the menu's choices: the scene is loaded anew on them, a blank seed drawn fresh.</summary>
+        public void Play(MatchChoices choices)
+        {
+            _pending = choices;
+            _lastPlayed = choices;
+            Reload();
+        }
+
+        /// <summary>Leaves the match for the menu.</summary>
+        public void ToMenu()
+        {
+            _toMenu = true;
+            Reload();
+        }
+
+        /// <summary>Whether the command line names a match to open on, rather than the menu.</summary>
+        public static bool NamesAMatch(MatchArguments arguments)
+        {
+            foreach (string named in Naming)
+            {
+                if (arguments.Given.Contains(named))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>A seed drawn here, where a clock may be read: never in the sim.</summary>
+        private static string FreshSeed()
+        {
+            return UnityEngine.Random.Range(1, int.MaxValue).ToString();
+        }
+
+        private void Reload()
+        {
+            // A second press before the scene is loaded again would load it twice, the second time on nothing.
+            if (_leaving)
+            {
+                return;
+            }
+
+            _leaving = true;
+            Paused = false;
             UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.buildIndex);
         }
 
@@ -249,12 +355,13 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
-        /// The pointer is the look's while it is locked: a click takes it, Escape gives it
-        /// back, and the seat stands still without it; once the match is over it is free.
+        /// The pointer is the look's while it is locked: a click takes it, Escape or Start
+        /// pauses the match and gives it back (PauseMenu), and the seat stands still without
+        /// it; once the match is over it is free.
         /// </summary>
         private void Look()
         {
-            if (Local == null || Arguments.Capture.Length != 0)
+            if (InMenu || Arguments.Capture.Length != 0)
             {
                 return;
             }
@@ -262,21 +369,27 @@ namespace SinkingShip.Game
             // Once the match is over the pointer is the results': free, and no click takes it.
             if (Runner != null && Runner.IsOver())
             {
+                Paused = false;
                 Cursor.lockState = CursorLockMode.None;
                 return;
             }
 
-            if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+            if (LocalInputSource.PausePressed())
+            {
+                Paused = !Paused;
+                Cursor.lockState = Paused ? CursorLockMode.None : CursorLockMode.Locked;
+            }
+            else if (!Paused && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
             {
                 Cursor.lockState = CursorLockMode.Locked;
             }
 
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            if (Local == null)
             {
-                Cursor.lockState = CursorLockMode.None;
+                return;
             }
 
-            Local.Held = Cursor.lockState != CursorLockMode.Locked;
+            Local.Held = Paused || Cursor.lockState != CursorLockMode.Locked;
             if (!Local.Held)
             {
                 Local.Look(Time.unscaledDeltaTime);

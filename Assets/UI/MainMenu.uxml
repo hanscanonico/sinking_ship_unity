@@ -1,0 +1,54 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="Menu.uss" />
+    <ui:VisualElement name="menu" class="screen hidden">
+        <ui:VisualElement class="wordmark" picking-mode="Ignore">
+            <ui:Label text="Last One Dry" class="wordmark-title" picking-mode="Ignore" />
+            <ui:VisualElement class="trim" picking-mode="Ignore" />
+            <ui:VisualElement class="boot-top" picking-mode="Ignore" />
+            <ui:VisualElement class="trim" picking-mode="Ignore" />
+            <ui:Label name="tagline" text="A brawl aboard a sinking steamer" class="tagline" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement class="plate menu-plate">
+            <ui:Label text="Play vs bots" class="plate-title" />
+            <ui:VisualElement class="choice">
+                <ui:Label text="Ship" class="choice-name" />
+                <ui:DropdownField name="ship" class="field" />
+            </ui:VisualElement>
+            <ui:VisualElement class="choice" tooltip="How many play, you included: bots take the other seats">
+                <ui:Label text="Seats" class="choice-name" />
+                <ui:DropdownField name="seats" class="field" />
+            </ui:VisualElement>
+            <ui:VisualElement class="choice" tooltip="How hard the bots fight">
+                <ui:Label text="Bots" class="choice-name" />
+                <ui:DropdownField name="tier" class="field" />
+            </ui:VisualElement>
+            <ui:VisualElement class="choice" tooltip="Off: the last one dry wins. On: nobody wins, stay aboard as long as she floats">
+                <ui:Label text="Goal" class="choice-name" />
+                <ui:Toggle name="survival" text="Survival" class="toggle field" />
+            </ui:VisualElement>
+            <ui:Button name="custom" text="+ Custom match" class="fold" />
+            <ui:VisualElement name="customChoices" class="custom hidden">
+                <ui:VisualElement class="choice" tooltip="The same seed gives the same hit and the same sinking; empty, each match has its own">
+                    <ui:Label text="Seed" class="choice-name" />
+                    <ui:TextField name="seed" max-length="18" placeholder-text="random" class="field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="choice">
+                    <ui:Label text="Rules" class="choice-name" />
+                    <ui:VisualElement class="field">
+                        <ui:Toggle name="fast" text="Fast sinking" class="toggle" tooltip="She goes down several times faster" />
+                        <ui:Toggle name="bonuses" text="Bonuses" class="toggle" tooltip="Bonuses come aboard during the match: walk up to one and grab it" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:Label name="problem" class="problem hidden" />
+            <ui:VisualElement class="buttons">
+                <ui:Button name="play" text="Play" class="button button-main" />
+                <ui:Button name="watch" text="Watch" class="button" tooltip="Bots play every seat; watch from any seat's eyes" />
+            </ui:VisualElement>
+            <ui:VisualElement class="buttons">
+                <ui:Button name="quit" text="Quit" class="button button-quiet" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:Label name="version" class="version" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>
