@@ -75,7 +75,14 @@ held to the Godot game's on seeded walks (`WalkGraphGoldenTests`,
 console that plays one match headless (`make match`), every seat a bot: its transcript is
 the Godot game's in kind — the same hit, the same sinking, bots out by the same causes at
 like times — never tick for tick (`docs/porting.md`, Transcripts).
-Not ported: the wire (`net/`), which waits for online play; and the bulk of the bodies'
+And the wire, in `Runtime/Net/` (namespace `SinkingShip.Core.Net`), the Godot game's `net/`
+but its WebSocket: a `Transport` (`LoopbackTransport` with its `NetClock` and
+`NetConditions`, `SharedTransport`), the `WireCodec` with its `SnapshotPacket`, the host
+(`MatchHost` over `SeatBuffer`s) and the client (`MatchClient` with its `SnapshotHistory`
+and `ContactWatch`), `LoopbackMatch` (a `PlayedMatch`), the `NetRules` and `ServerRules`
+of `Data/net` and the `TimelineStream` a server sends the sinking by; the Godot tests of
+the wire and the match over it are ported. Nothing in the game plays over it yet.
+Not ported: the WebSocket transport, which is the engine's; and the bulk of the bodies'
 Godot tests that play a `MatchSim` (`docs/porting.md` lists what is ported and what waits).
 `Data/` holds every `data/**/*.tres` of the Godot game as JSON, and
 `Runtime/Data/` the JSON reader and the loaders of the classes ported so far (`DataFiles`
