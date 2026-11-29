@@ -226,8 +226,13 @@ the newest 20, under the player's data folder (`ReplayStore`): watched from the 
 Replays, the results' Watch replay or `--replay=PATH`, with a plate of controls
 (`ReplayPlate`; Space, the arrows, − +, Home End, Q E, Escape). A click takes the pointer and Escape or Start pauses
 and gives it back; WASD or the arrows walk, Space jumps, F or the left button shoves, Shift or the right
-button braces, G grabs; once you are out Q / E (the d-pad) switch whose eyes you watch
-through, and on the results R (Start) plays again and Q quits; a pad works too.
+button braces, G grabs; once you are out — or all match long under `--watch` — Q / E (the
+d-pad) switch whose eyes you watch through, C (North) flies the free camera instead (WASD
+along the look, Space up, Shift down, the mouse to turn; C again back to the eyes) and V
+(the right stick pressed) has it follow the seat watched or let go; and on the results R
+(Start) plays again and Q quits; a pad works too. `--observer` (`--observer-side=port`)
+watches the whole match from the observer camera, a QA tool high off her starboard (port)
+beam that follows the seat watched, the wheel bringing it in (`ViewCameras`).
 
 `make capture` is how a look is judged: it needs a `make build` of the head it shoots
 (seven minutes the first time, three after), takes four minutes, and writes twenty-six
@@ -333,7 +338,9 @@ transcripts (who goes out, when, where), not on hashes.
 - **`MatchView` reads snapshots and the schedule's pose, nothing live**: her meshes follow
   the pose between two ticks, a seat stands in the space of its piece of her and up the
   frame its piece stands in (`Faces.Up`), and the camera is a seat's eyes, 1.6 m over its
-  feet along the world's up with the horizon level. No collider, no `Rigidbody`, no
+  feet along the world's up with the horizon level — or, detached, where `ViewCameras` has
+  it: the free camera or the observer's, each kept in the world on the sim's axes
+  (`FreeCamera`, `ObserverCamera`). No collider, no `Rigidbody`, no
   raycast: a spatial question is `Surfaces`' or the pose's.
 - **`Axes` is the one place the sim's axes become Unity's.** The sim is right-handed (x to
   her bow, y up, z to starboard) and Unity left-handed, so the sim's x and z change places:

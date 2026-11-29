@@ -13,7 +13,8 @@ namespace SinkingShip.Game
     /// past here knows a key, a mouse or a stick exists. The Godot game's LocalInputSource,
     /// with its bindings: WASD or the arrows walk, Space jumps, F or the left button shoves,
     /// Shift or the right button braces, G grabs; and what is pressed rather than held — Q / E
-    /// or the d-pad to switch eyes once out, R or Start to play again and Q to quit on the
+    /// or the d-pad to switch eyes once out, C or North into the free camera and V or the right
+    /// stick to have it follow, the wheel to bring the observer in, R or Start to play again and Q to quit on the
     /// results — asked of it by the view and the results (CyclePressed, AgainPressed, QuitPressed).
     /// </summary>
     public sealed class LocalInputSource : InputSource
@@ -140,6 +141,66 @@ namespace SinkingShip.Game
             return Keyboard.current != null && Keyboard.current.qKey.wasPressedThisFrame;
         }
 
+        /// <summary>C, or a pad's North button, pressed this frame: into the free camera, or back to the eyes (ViewCameras).</summary>
+        public static bool FreePressed()
+        {
+            return (Keyboard.current != null && Keyboard.current.cKey.wasPressedThisFrame)
+                || (Gamepad.current != null && Gamepad.current.buttonNorth.wasPressedThisFrame);
+        }
+
+        /// <summary>V, or a pad's right stick pressed in, pressed this frame: the free camera follows the seat watched, or lets go.</summary>
+        public static bool FollowPressed()
+        {
+            return (Keyboard.current != null && Keyboard.current.vKey.wasPressedThisFrame)
+                || (Gamepad.current != null && Gamepad.current.rightStickButton.wasPressedThisFrame);
+        }
+
+        /// <summary>How many notches the wheel turned this frame: one in (up) or out (down), none for no turn (the observer's zoom).</summary>
+        public static int WheelNotches()
+        {
+            float turned = Mouse.current != null ? Mouse.current.scroll.ReadValue().y : 0f;
+            return turned > 0f ? 1 : turned < 0f ? -1 : 0;
+        }
+
+        /// <summary>The move held, as the free camera flies by it: x right, y back, no longer than one.</summary>
+        public static Vec2 FlyMove()
+        {
+            return Stick();
+        }
+
+        /// <summary>The rise held, as the free camera climbs by it: up by the jump, down by the brace, -1…1.</summary>
+        public static double FlyRise()
+        {
+            int buttons = Buttons();
+            return ((buttons & InputFrame.Jump) != 0 ? 1.0 : 0.0) - ((buttons & InputFrame.Brace) != 0 ? 1.0 : 0.0);
+        }
+
+        /// <summary>
+        /// How far the mouse moved this frame and the right stick held for delta seconds turn a
+        /// look, in radians: x right, y up, the settings' sensitivity and invert-Y taken in.
+        /// </summary>
+        public static Vec2 LookTurn(double delta)
+        {
+            double right = 0.0;
+            double up = 0.0;
+            if (Mouse.current != null)
+            {
+                UnityEngine.Vector2 moved = Mouse.current.delta.ReadValue();
+                double turn = GameSettings.Current.MouseRadians();
+                right += moved.x * turn;
+                up += moved.y * turn;
+            }
+
+            if (Gamepad.current != null)
+            {
+                UnityEngine.Vector2 stick = Gamepad.current.rightStick.ReadValue();
+                right += stick.x * StickRadiansPerSecond * delta;
+                up += stick.y * StickRadiansPerSecond * delta;
+            }
+
+            return new Vec2(right, GameSettings.Current.invertY ? -up : up);
+        }
+
         /// <summary>Radians from her bow toward starboard, in the plane of the face the seat stands on.</summary>
         public double Yaw;
 
@@ -163,30 +224,9 @@ namespace SinkingShip.Game
         /// </summary>
         public void Look(double delta)
         {
-            double right = 0.0;
-            double up = 0.0;
-            if (Mouse.current != null)
-            {
-                UnityEngine.Vector2 moved = Mouse.current.delta.ReadValue();
-                double turn = GameSettings.Current.MouseRadians();
-                right += moved.x * turn;
-                up += moved.y * turn;
-            }
-
-            if (Gamepad.current != null)
-            {
-                UnityEngine.Vector2 stick = Gamepad.current.rightStick.ReadValue();
-                right += stick.x * StickRadiansPerSecond * delta;
-                up += stick.y * StickRadiansPerSecond * delta;
-            }
-
-            if (GameSettings.Current.invertY)
-            {
-                up = -up;
-            }
-
-            Yaw = Math.IEEERemainder(Yaw + right, 2.0 * Math.PI);
-            Pitch = Math.Min(PitchLimit, Math.Max(-PitchLimit, Pitch + up));
+            Vec2 turned = LookTurn(delta);
+            Yaw = Math.IEEERemainder(Yaw + turned.X, 2.0 * Math.PI);
+            Pitch = Math.Min(PitchLimit, Math.Max(-PitchLimit, Pitch + turned.Y));
         }
 
         /// <summary>

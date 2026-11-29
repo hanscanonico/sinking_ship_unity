@@ -7,11 +7,14 @@ namespace SinkingShip.Game
     /// <summary>
     /// The arguments the game takes on its command line, after Unity's own:
     ///   --seed=N  --ship=NAME  --seats=N  --fast[=0]  --goal=last_standing|survival
-    ///   --bonuses[=0]  --scenario=NAME  --watch  --data=FOLDER  --capture=FOLDER  --late=SECONDS  --replay=PATH
+    ///   --bonuses[=0]  --scenario=NAME  --watch  --data=FOLDER  --capture=FOLDER  --late=SECONDS
+    ///   --observer  --observer-side=starboard|port  --replay=PATH
     /// The match choices are `make match`'s (sim/Match/MatchArgs), each one not given left to
     /// who asks; --watch seats a bot where the player would sit; --data is the Data folder the
     /// match plays from; --capture runs the capture sweep into a folder and quits (CaptureRun),
-    /// its later shots at --late seconds of match time. Anything else is Unity's, and passed over.
+    /// its later shots at --late seconds of match time; --observer opens the observer camera for
+    /// QA in place of the eyes (ObserverCamera, D14), watching from her starboard side, or from
+    /// her port side with --observer-side=port. Anything else is Unity's, and passed over.
     /// </summary>
     public sealed class MatchArguments
     {
@@ -32,6 +35,12 @@ namespace SinkingShip.Game
 
         /// <summary>Whether every seat is drawn as the capsule of its body and no person: to time what the people cost.</summary>
         public bool Capsules;
+
+        /// <summary>The elevated observer camera instead of a seat's eyes: a tool, never a menu's (D14).</summary>
+        public bool Observer;
+
+        /// <summary>Which side of her the observer camera watches from.</summary>
+        public ObserverCamera.Beam ObserverSide = ObserverCamera.Beam.Starboard;
 
         public static MatchArguments Parse(IReadOnlyList<string> args)
         {
@@ -81,6 +90,18 @@ namespace SinkingShip.Game
                         break;
                     case "--shots":
                         parsed.Shots = value;
+                        break;
+                    case "--observer":
+                        parsed.Observer = value != "0";
+                        break;
+                    case "--observer-side":
+                        ObserverCamera.Beam? side = ObserverCamera.SideNamed(value);
+                        if (side == null)
+                        {
+                            UnityEngine.Debug.LogWarning("--observer-side takes starboard or port, not " + value);
+                        }
+
+                        parsed.ObserverSide = side ?? ObserverCamera.Beam.Starboard;
                         break;
                     case "--late":
                         double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed.Late);
