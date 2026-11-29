@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using SinkingShip.Core;
+using SinkingShip.Core.Sinking;
 
 namespace SinkingShip.Game
 {
@@ -18,10 +19,23 @@ namespace SinkingShip.Game
         /// <summary>The same under survival, where a seat's time in is the score.</summary>
         public static readonly string[] SurvivalHeadings = { "Place", "Seat", "Survived", "Shoves landed", "Knock-outs" };
 
+        /// <summary>The table's headings in the language in use: Headings, or SurvivalHeadings under survival.</summary>
+        public static string[] Headed(bool survival)
+        {
+            string[] english = survival ? SurvivalHeadings : Headings;
+            string[] said = new string[english.Length];
+            for (int at = 0; at < english.Length; at++)
+            {
+                said[at] = Language.T(english[at]);
+            }
+
+            return said;
+        }
+
         /// <summary>A seat's name: You on the local seat and Bot 1 on for the bots after it; with no local seat, Bot 1 on from the first.</summary>
         public static string SeatName(int seat, bool watched)
         {
-            return watched ? "Bot " + (seat + 1) : HudText.SeatName(seat);
+            return watched ? Language.F("Bot %d", seat + 1) : HudText.SeatName(seat);
         }
 
         /// <summary>
@@ -44,25 +58,25 @@ namespace SinkingShip.Game
 
             if (stats.Winner == localSeat)
             {
-                return "Last one dry!";
+                return Language.T("Last one dry!");
             }
 
             if (stats.Seats.Count == 1)
             {
-                return gone + " — you stayed dry " + MatchTranscript.Clock(mine.DryTicks);
+                return Language.F("%s — you stayed dry %s", gone, MatchTranscript.Clock(mine.DryTicks));
             }
 
             if (stats.Winner == -1 && mine.Place == 1)
             {
-                return "The sea wins — nobody stays dry";
+                return Language.T("The sea wins — nobody stays dry");
             }
 
-            string title = gone + " — " + HudText.Ordinal(mine.Place) + " of " + stats.Seats.Count;
+            string title = Language.F("%s — %s of %d", gone, HudText.Ordinal(mine.Place), stats.Seats.Count);
 
             // A shove long before she went is no shove over the side.
             if (mine.OutBy >= 0 && mine.OutCause != PlayerState.Cause.WithHer)
             {
-                title += " — shoved by " + SeatName(mine.OutBy, false);
+                title += Language.F(" — shoved by %s", SeatName(mine.OutBy, false));
             }
 
             return title;
@@ -76,7 +90,9 @@ namespace SinkingShip.Game
         {
             if (!survival)
             {
-                return stats.Winner == -1 ? "The sea wins — nobody stays dry" : "Last one dry: " + SeatName(stats.Winner, true);
+                return stats.Winner == -1
+                    ? Language.T("The sea wins — nobody stays dry")
+                    : Language.F("Last one dry: %s", SeatName(stats.Winner, true));
             }
 
             List<string> first = new List<string>();
@@ -90,14 +106,14 @@ namespace SinkingShip.Game
                 }
             }
 
-            return "Lasted longest: " + string.Join(", ", first) + " · " + MatchTranscript.Clock(lasted);
+            return Language.F("Lasted longest: %s · %s", string.Join(", ", first), MatchTranscript.Clock(lasted));
         }
 
         /// <summary>A seat's survival as its title says it, and " — sunk with her" after it where it went down inside her.</summary>
         public static string Survived(int ticks, int place, PlayerState.Cause cause)
         {
-            string title = "Survived " + MatchTranscript.Clock(ticks) + " · " + HudText.Ordinal(place);
-            return cause == PlayerState.Cause.WithHer ? title + " — sunk with her" : title;
+            string title = Language.F("Survived %s · %s", MatchTranscript.Clock(ticks), HudText.Ordinal(place));
+            return cause == PlayerState.Cause.WithHer ? title + Language.T(" — sunk with her") : title;
         }
 
         /// <summary>A seat's row: its place, its name, its time dry, shoves landed and knock-outs.</summary>
@@ -113,7 +129,28 @@ namespace SinkingShip.Game
             };
         }
 
-        /// <summary>A ship's name as a heading: each word's first letter up (the Godot game's Language.titled).</summary>
+        /// <summary>
+        /// The fate line under the table (the Godot game's EndOverlay.fate_of): her name, how her
+        /// sinking ends (MatchTranscript.Founders) and how much of it was played, in the language
+        /// in use; "" while her sinking has no timeline.
+        /// </summary>
+        public static string Fate(string shipName, SinkSchedule schedule, int tick)
+        {
+            SinkTimeline? timeline = schedule.Timeline();
+            if (timeline == null)
+            {
+                return string.Empty;
+            }
+
+            string share = SimText.Fixed(SimMath.Clamp(MatchTranscript.SharePlayed(schedule, tick), 0.0, 1.0) * 100.0, 0);
+            return Language.F(
+                "%s · %s · %.0f%% of her sinking played",
+                Language.Titled(shipName.ToLowerInvariant()),
+                Language.T(MatchTranscript.Founders(OutcomeClassifier.Labels(timeline))),
+                share);
+        }
+
+        /// <summary>A ship's name as a heading in English: each word's first letter up (the Godot game's String.capitalize).</summary>
         public static string Titled(string name)
         {
             string[] words = name.Replace('_', ' ').Split(' ');

@@ -86,7 +86,8 @@ from, `SeededDraws`). Every Godot test of `net/` is ported. Nothing in the game 
 it yet.
 Not ported: the WebSocket transport, which is the engine's; and the bulk of the bodies'
 Godot tests that play a `MatchSim` (`docs/porting.md` lists what is ported and what waits).
-`Data/` holds every `data/**/*.tres` of the Godot game as JSON, and
+`Data/` holds every `data/**/*.tres` of the Godot game as JSON (and its `locale/fr.po` and
+`es.po` as they are, in `Data/locale`, beside this port's own words), and
 `Runtime/Data/` the JSON reader and the loaders of the classes ported so far (`DataFiles`
 reads a resource written as a file of its own); a number Godot keeps in a 32-bit float
 is loaded as that float.
@@ -117,6 +118,17 @@ player's `GameSettings` (volumes, mouse sensitivity, invert Y, field of view, wi
 VSync) in `settings.json` under the player's data folder — none of it the sim's, and a
 capture keeps its own field of view; and `CreditsMenu` reads `Assets/Art/SOURCES.md`, carried
 into the build, as the credits (`CreditsText`).
+Every word of it is said in English, French or Spanish, as the Godot game's `Language` says
+it: `Language` looks each text up by its English in `Data/locale` — the Godot game's
+`fr.po` and `es.po` copied unchanged (`PoCatalog` reads them), and over them `fr.unity.po`
+and `es.unity.po`, the words only this port has; a text no catalog has stays English. The
+code asks `Language.T` or `Language.F` (a Godot pattern, `%s`, `%d`, `%.0f`, filled in) for
+what it composes, and `UiWords` words a document's own labels, buttons, tooltips and
+placeholders; `Language.Changed` has every screen say itself again. The language is the
+command line's (`--language=fr`), else the one the settings saved (`GameSettings.language`,
+picked under every page of `SettingsMenu`), else the system's, English in batch mode; the
+edit-mode tests read English, and hold every text the code and the documents ask for to
+both catalogs (`LanguageTests`). The asset register the credits read stays English.
 The match is heard as the Godot game's (`MatchAudio` over `CuePlanner`, `SoundBank`,
 `AmbienceMix`, `BonusSeeker`, `MusicPlayer`, `UiSounds`; the sounds in `Assets/Audio`, named
 in the `SoundKit` `make scene` writes): a cue a step for each footfall, shove, splash, creak,
@@ -166,7 +178,7 @@ make figures BLENDER="/path/to/blender"  # write every Assets/Art/Figures/NAME/S
 make scene UNITY="/path/to/Unity"        # rewrite Assets/Scenes/Match.unity, its paints, its model kit, its figure kit and its volume profiles from Assets/Game/Editor/SceneAuthoring.cs; ends on "scene: PASS"
 make test-unity UNITY="/path/to/Unity"   # the edit-mode tests under the editor's Mono: the golden match, the maths table and the data's numbers against the goldens of every platform; ends on "test-unity: PASS"
 make build UNITY="/path/to/Unity"        # a Windows player in Build/Windows (Mono), Data copied into its StreamingAssets; ends on "build: PASS"
-make play SEED=7 SHIP=trawler            # the game from a terminal: that player on the match asked for, built first when there is none (SEATS=, SCENARIO=, GOAL=survival, FAST=1, BONUSES=0, WATCH=1, W= H= a window, REBUILD=1)
+make play SEED=7 SHIP=trawler            # the game from a terminal: that player on the match asked for, built first when there is none (SEATS=, SCENARIO=, GOAL=survival, FAST=1, BONUSES=0, WATCH=1, LANGUAGE=fr, W= H= a window, REBUILD=1)
 make capture                             # that player shoots itself into captures/ at a few moments of a match, with captures.txt (SEED=, SHIP=, LATE=seconds, FAST=1, W= H= the window, CAPTURES=folder, SHOTS=50,51 only the shots whose names begin so); ends on "capture: PASS"
 make export-data GODOT="/path/to/godot"  # rewrite Data/ from the Godot game's data/**/*.tres (GODOT_REPO=../sinking_ship); ends on "export: PASS"
 make export-fixtures GODOT="/path/to/godot"  # rewrite sim/Core.Tests/Fixtures/ from the Godot game's tests/fixtures the same way
@@ -220,7 +232,8 @@ the first build for it. The .NET SDK there is 10.0 (`C:\Program Files\dotnet`).
 
 To play: press Play on `Match.unity` in the editor, or `make play` from a terminal, which
 runs `Build/Windows/SinkingShip.exe` (`--seed=N --ship=NAME --seats=N --fast
---goal=survival --watch`; the scene's `Match` object has the same choices as fields),
+--goal=survival --watch`, and `--language=fr|es|en` for the run's language, `make play
+LANGUAGE=fr`; the scene's `Match` object has the same choices as fields),
 building it first when there is none and saying when it was built from other sources. With
 none of those choices given it opens on the menu (`MatchLoop.Naming`); with any, or with
 `--capture`, straight on that match. Every match played (not a capture's) is kept as a replay,
