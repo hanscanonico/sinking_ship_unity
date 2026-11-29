@@ -65,6 +65,9 @@ namespace SinkingShip.Game.Editor
         /// <summary>How many metres a tile of the slow blotches over a large surface is: no multiple of a scan's width.</summary>
         private const float MacroMetres = 13.7f;
 
+        /// <summary>How many metres a tile of the ice is: its scan of snow laid at the width it was taken (Iceberg lays the ice out in metres).</summary>
+        private const float IceMetres = 3.0f;
+
         /// <summary>How many metres a tile of the ripples on the water inside her is, and of the second layer over them.</summary>
         private const float RippleMetres = 2.3f;
         private const float RippleOverMetres = 0.9f;
@@ -428,6 +431,7 @@ namespace SinkingShip.Game.Editor
                 Paint("Pane", new Color(0.012f, 0.016f, 0.02f), 0.96f),
                 paints[(int)ShipPaint.EngineFloor],
                 Surface("Canvas", "canvas", 1.0f, new Color(0.86f, 0.82f, 0.70f), 1f, 0.3f),
+                Surface("Ice", "ice", IceMetres, new Color(0.86f, 0.93f, 1.0f), 0.8f, 0f),
             };
             SerializedObject fields = new SerializedObject(kit);
             SerializedProperty list = fields.FindProperty("meshes");

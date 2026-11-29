@@ -163,6 +163,9 @@ namespace SinkingShip.Game
         /// <summary>The eyes' kick for a shove landed or taken and their shake for the sinking (ViewKick).</summary>
         private readonly ViewKick _kick = new ViewKick();
 
+        /// <summary>The iceberg she strikes, or null for a match without one.</summary>
+        private Iceberg? _iceberg;
+
         /// <summary>Whose eyes the view is in once the player is out, or for a watcher: made with the match's stats.</summary>
         private SpectateOrder? _spectate;
 
@@ -313,6 +316,7 @@ namespace SinkingShip.Game
             }
 
             eyes.nearClipPlane = Near;
+            _iceberg = Iceberg.Make(loop.Runner.Sim.Schedule, layout, config.MatchSeed, kit, transform);
             _feetDrawn = new Vec3[config.Seats];
             if (!loop.InMenu)
             {
@@ -496,6 +500,7 @@ namespace SinkingShip.Game
             _kick.Strength = Station == null ? GameSettings.Current.viewKick : 0f;
             _kick.Advance(Time.deltaTime);
             ShowSeats(runner.Sim.Config.Rules, previous, current, then, now, alpha);
+            _iceberg?.Show((int)previous["tick"] + (((int)current["tick"] - (int)previous["tick"]) * (double)alpha));
 
             // Indoors' look comes in as the eye goes into a cell of hers, and goes as it leaves.
             bool inside = InCell(EyeInShip);

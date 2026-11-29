@@ -26,6 +26,7 @@ All fetched 2026-11-28, as the 2K (or 1K) JPG maps `diff`, `nor_gl` and `arm`.
 | `macro` | [rusty_metal_sheet](https://polyhaven.com/a/rusty_metal_sheet) (roughness only) | Amal Kumar | CC0 | 512, blurred to slow blotches, as a detail map | Laid 13.7 m to a tile over the large surfaces, so a deck does not repeat every tile |
 | `waterline_rust` | [rusty_metal_04](https://polyhaven.com/a/rusty_metal_04) (diffuse only) | Amal Kumar | CC0 | 1024, with an alpha that keeps its rust to patches in a band | The decal along her waterline |
 | `canvas` | [rough_linen](https://polyhaven.com/a/rough_linen) | colormass, Rico Cilliers | CC0 | 1024, base colour as luminance | Her boats' covers and the falls of their davits, under a weathered canvas tint, 1 m to a tile |
+| `ice` | [snow_02](https://polyhaven.com/a/snow_02) | Rob Tuytel | CC0 | 2048, its dirt taken out: darks under 0.85 of the mean by the colour about them, its grooves laid flat, its occlusion and roughness floored (fetched 2026-11-29) | The iceberg she strikes and its growlers, under a pale blue tint, 3 m to a tile |
 
 ## Not a scan
 
@@ -110,6 +111,7 @@ drawn in a material of the game's (`Finish`), the scanned sets above among them.
 | `propeller` | `propeller` (a four-bladed bronze screw on its boss) | 2026-11-29 | `SternGear`: under her stern, fitted to her run and scaled to her draft |
 | `vents` | `cowl_vent` (a trunk bent over into a flared cowl, white without and dark within), `mushroom_vent` | 2026-11-28 | `VentFittings`: every short, narrow cylinder of her blockers, scaled to its trunk and height |
 | `anchors` | `stowed_anchor` (a stockless bower anchor housed in its hawse) | 2026-11-29 | `HullGear`: either side of her bow, under her sheer, scaled to her draft |
+| `icebergs` | `berg_tabular`, `berg_drydock`, `berg_wedge` (a berg 10 m over the sea and 21 m under, its spur toward her), `growler_a`, `growler_b`, `growler_c` — the Godot game's own models of them, made in Blender for it, read from its `.blend` files | 2026-11-29 | `Iceberg`: the berg of her hit, picked and scaled by the seed (`IcebergPlanner`), off her struck side, along her gash and astern |
 
 ## People
 

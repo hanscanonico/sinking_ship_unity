@@ -17,6 +17,8 @@ map is painted or generated. What the table can ask of a set:
   plain   the base colour as its luminance about a mean, so a paint's colour is the
           material's tint and the scan gives only its wear
   matte   no metal in the mask: a painted surface is its paint
+  floor   no texel darker than this share of the mean, and no occlusion or roughness under it: lifts the scan's
+          dirt out of clean snow
 
 It also writes two maps derived from those scans: macro_detail.png, a detail map of slow
 blotches (the smoothness of rusty_metal_sheet, blurred) laid over large surfaces many metres
@@ -59,6 +61,7 @@ SETS = {
     "joinery": ("rosewood_veneer1", 2048, {"matte": True}),
     "tweed": ("poly_wool_herringbone", 1024, {"plain": 0.735, "matte": True}),
     "canvas": ("rough_linen", 1024, {"plain": 0.9, "matte": True}),
+    "ice": ("snow_02", 2048, {"floor": 0.85, "matte": True}),
 }
 
 MACRO_FROM = "rusty_metal_sheet"
@@ -100,6 +103,16 @@ def plain(base, level):
     return Image.merge("RGB", (grey, grey, grey))
 
 
+def floored(base, share):
+    """A base colour with its darks, and the mask of them, — every texel under a share of the mean luminance, and a texel round
+    it — taken by the scan's own colour about them, blurred: the dirt goes out of clean snow, its grain stays."""
+    grey = base.convert("L")
+    least = share * mean(grey)
+    dark = grey.point(lambda value: 255 if value < least else 0).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2))
+    about = base.filter(ImageFilter.GaussianBlur(6))
+    return Image.composite(about, base, dark), dark
+
+
 def turned(image):
     return image.transpose(Image.ROTATE_90)
 
@@ -119,9 +132,22 @@ def pack(cache, out, name, source, size, options):
         base, normal, arm = turned(base), turned_normal(normal), turned(arm)
     if "plain" in options:
         base = plain(base, options["plain"])
+    if "floor" in options:
+        base, dirt = floored(base, options["floor"])
+        # Its dirt lies in grooves: they are laid flat in the normals with it, and so does every slope steeper
+        # than a snow's grain, a groove's walls.
+        steep = normal.split()[2].point(lambda value: 255 if value < 236 else 0)
+        grooves = ImageChops.lighter(dirt, steep.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(3)))
+        normal = Image.composite(Image.new("RGB", normal.size, (128, 128, 255)), normal, grooves)
     occlusion, roughness, metal = arm.split()
     if options.get("matte"):
         metal = Image.new("L", arm.size, 0)
+    if "floor" in options:
+        # Its crevices' dirt is in the occlusion too, and they are glossier, mirroring a dark sea:
+        # none darker than the floor, and none smoother than the floor of the scan's roughness.
+        occlusion = occlusion.point(lambda value: max(value, int(255 * options["floor"])))
+        rough = options["floor"] * mean(roughness)
+        roughness = roughness.point(lambda value: int(max(value, rough)))
 
     # Six bits of occlusion and of smoothness are all a scan's noise holds, and pack far smaller.
     step = lambda value: (value // 4) * 4 + 2
