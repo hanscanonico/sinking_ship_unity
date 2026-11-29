@@ -93,6 +93,7 @@ namespace SinkingShip.Game
         private int _frostStep = -1;
         private int _darkStep = -1;
         private SeatMarks? _marks;
+        private ReplayPlate? _replay;
         private RoomIndex? _rooms;
         private int _shownTick = -1;
         private double _heelDeg;
@@ -137,6 +138,7 @@ namespace SinkingShip.Game
             _heelDial.generateVisualContent += context => Dial(context, Section, _heelDeg);
             _trimDial.generateVisualContent += context => Dial(context, Profile, _trimDeg);
             _crosshair.generateVisualContent += Crosshair;
+            _replay = new ReplayPlate(_root, loop);
             _shownTick = -1;
         }
 
@@ -149,13 +151,16 @@ namespace SinkingShip.Game
 
             MatchRunner? runner = loop.Runner;
             Dictionary<string, object> snapshot = loop.Current;
+            // A replay keeps its plate up to its last tick, the match's end among them.
             bool shown = runner != null && snapshot.Count != 0 && view.Station == null
-                && (MatchState.MatchPhase)(int)snapshot["phase"] != MatchState.MatchPhase.Ended;
+                && (loop.Replay != null || (MatchState.MatchPhase)(int)snapshot["phase"] != MatchState.MatchPhase.Ended);
             Show(_root, shown);
             if (!shown || runner == null)
             {
                 return;
             }
+
+            _replay!.Show(view.EyeSeatShown);
 
             // The marks move with the eye, frame by frame; the rest is the tick's.
             _marks!.Show(loop, view, runner, Camera.main);

@@ -7,7 +7,7 @@ namespace SinkingShip.Game
     /// <summary>
     /// The arguments the game takes on its command line, after Unity's own:
     ///   --seed=N  --ship=NAME  --seats=N  --fast[=0]  --goal=last_standing|survival
-    ///   --bonuses[=0]  --scenario=NAME  --watch  --data=FOLDER  --capture=FOLDER  --late=SECONDS
+    ///   --bonuses[=0]  --scenario=NAME  --watch  --data=FOLDER  --capture=FOLDER  --late=SECONDS  --replay=PATH
     /// The match choices are `make match`'s (sim/Match/MatchArgs), each one not given left to
     /// who asks; --watch seats a bot where the player would sit; --data is the Data folder the
     /// match plays from; --capture runs the capture sweep into a folder and quits (CaptureRun),
@@ -22,6 +22,9 @@ namespace SinkingShip.Game
 
         public string Data = "";
         public string Capture = "";
+
+        /// <summary>A replay file to watch instead of playing a match (--replay=PATH); empty for none.</summary>
+        public string Replay = "";
         public double Late = -1.0;
 
         /// <summary>The beginnings of the names of the only shots a capture takes, by commas; empty for every one.</summary>
@@ -66,6 +69,9 @@ namespace SinkingShip.Game
                         break;
                     case "--data":
                         parsed.Data = value;
+                        break;
+                    case "--replay":
+                        parsed.Replay = value;
                         break;
                     case "--capture":
                         parsed.Capture = value;

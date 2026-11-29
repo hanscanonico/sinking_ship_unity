@@ -219,7 +219,10 @@ runs `Build/Windows/SinkingShip.exe` (`--seed=N --ship=NAME --seats=N --fast
 --goal=survival --watch`; the scene's `Match` object has the same choices as fields),
 building it first when there is none and saying when it was built from other sources. With
 none of those choices given it opens on the menu (`MatchLoop.Naming`); with any, or with
-`--capture`, straight on that match. A click takes the pointer and Escape or Start pauses
+`--capture`, straight on that match. Every match played (not a capture's) is kept as a replay,
+the newest 20, under the player's data folder (`ReplayStore`): watched from the menu's
+Replays, the results' Watch replay or `--replay=PATH`, with a plate of controls
+(`ReplayPlate`; Space, the arrows, − +, Home End, Q E, Escape). A click takes the pointer and Escape or Start pauses
 and gives it back; WASD or the arrows walk, Space jumps, F or the left button shoves, Shift or the right
 button braces, G grabs; once you are out Q / E (the d-pad) switch whose eyes you watch
 through, and on the results R (Start) plays again and Q quits; a pad works too.

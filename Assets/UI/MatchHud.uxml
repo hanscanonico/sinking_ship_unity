@@ -60,5 +60,19 @@
             </ui:VisualElement>
             <ui:Label name="spectating" class="spectating" picking-mode="Ignore" />
         </ui:VisualElement>
+        <ui:VisualElement name="replay" class="replay hidden" picking-mode="Position">
+            <ui:VisualElement class="replay-controls" picking-mode="Ignore">
+                <ui:Button name="replayPlay" text="Pause" class="replay-play" />
+                <ui:Label name="replaySpeed" class="replay-speed" picking-mode="Ignore" />
+                <ui:SliderInt name="replayBar" class="replay-bar" />
+                <ui:Label name="replayClock" class="replay-clock" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="replay-line" picking-mode="Ignore">
+                <ui:Label name="replaySeat" class="replay-seat" picking-mode="Ignore" />
+                <ui:Label name="replayResult" class="replay-result hidden" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:Label name="replayHints" class="replay-hints" picking-mode="Ignore" />
+        </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>
+

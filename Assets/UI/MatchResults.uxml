@@ -8,6 +8,7 @@
             <ui:Label name="seed" class="seed" />
             <ui:VisualElement class="buttons">
                 <ui:Button name="again" text="Play again" class="button" />
+                <ui:Button name="watchReplay" text="Watch replay" class="button" />
                 <ui:Button name="menu" text="Menu" class="button" />
                 <ui:Button name="quit" text="Quit" class="button" />
             </ui:VisualElement>

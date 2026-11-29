@@ -347,3 +347,39 @@
 .credits-plate > .buttons {
     flex-shrink: 0;
 }
+
+.replays-plate {
+    width: 820px;
+}
+
+.replay-scroll {
+    max-height: 420px;
+    margin: 8px 0;
+}
+
+.replay-row {
+    flex-direction: row;
+    align-items: center;
+    padding: 6px 0;
+    border-bottom-width: 1px;
+    border-bottom-color: rgba(255, 255, 255, 0.12);
+}
+
+.replay-words {
+    flex-grow: 1;
+}
+
+.replay-head {
+    font-size: 18px;
+    -unity-font-style: bold;
+}
+
+.replay-sub {
+    font-size: 15px;
+    color: rgba(255, 255, 255, 0.65);
+}
+
+.replay-reason {
+    font-size: 15px;
+    color: rgb(255, 140, 110);
+}

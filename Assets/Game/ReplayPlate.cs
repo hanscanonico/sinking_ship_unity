@@ -1,0 +1,113 @@
+using System.Globalization;
+using SinkingShip.Core;
+using UnityEngine.UIElements;
+
+namespace SinkingShip.Game
+{
+    /// <summary>
+    /// The replay's controls (R4), on a plate along the bottom of the view: play or pause, the
+    /// speed, a seek bar with the match clock over it, whose eyes the view is in, and — at the
+    /// end of a match that ended — who won it, with the keys for each. It asks the loop for
+    /// everything (MatchLoop.TogglePause, Seek) and keeps nothing of the replay. The Godot
+    /// game's ReplayHud.
+    /// </summary>
+    public sealed class ReplayPlate
+    {
+        private readonly MatchLoop _loop;
+        private readonly VisualElement _plate;
+        private readonly Button _play;
+        private readonly Label _speed;
+        private readonly SliderInt _bar;
+        private readonly Label _clock;
+        private readonly Label _seat;
+        private readonly Label _result;
+        private int _set = -1;
+
+        public ReplayPlate(VisualElement root, MatchLoop loop)
+        {
+            _loop = loop;
+            _plate = root.Q<VisualElement>("replay");
+            _play = root.Q<Button>("replayPlay");
+            _speed = root.Q<Label>("replaySpeed");
+            _bar = root.Q<SliderInt>("replayBar");
+            _clock = root.Q<Label>("replayClock");
+            _seat = root.Q<Label>("replaySeat");
+            _result = root.Q<Label>("replayResult");
+            root.Q<Label>("replayHints").text = LocalInputSource.ReplayHints;
+            _play.clicked += loop.TogglePause;
+            _play.focusable = false;
+            _bar.focusable = false;
+            _bar.RegisterValueChangedCallback(change =>
+            {
+                // A drag seeks as it goes; what Show sets is no seek.
+                if (_loop.Replay != null && change.newValue != _loop.Replay.Tick())
+                {
+                    _loop.Seek(change.newValue);
+                }
+            });
+        }
+
+        /// <summary>Shows the plate while a replay is watched, and where it stands, seen through a seat's eyes; hides it otherwise.</summary>
+        public void Show(int eyes)
+        {
+            ReplayTimeline? replay = _loop.Replay;
+            ReplayClock? clock = _loop.Clock;
+            _plate.EnableInClassList("hidden", replay == null || clock == null);
+            if (replay == null || clock == null)
+            {
+                return;
+            }
+
+            if (_set != replay.LastTick())
+            {
+                _set = replay.LastTick();
+                _bar.lowValue = replay.FirstTick();
+
+                // A span of nothing has no ratio to draw: a bar of one tick at the least.
+                _bar.highValue = System.Math.Max(replay.LastTick(), replay.FirstTick() + 1);
+            }
+
+            _bar.SetValueWithoutNotify(replay.Tick());
+            _play.text = clock.Paused || replay.AtEnd() ? "Play" : "Pause";
+            _speed.text = SpeedText(clock.Speed());
+            _clock.text = ClockText(replay.Tick(), replay.LastTick());
+            ReplayFile watched = replay.File;
+            _seat.text = SeatText(eyes, watched.Choices != null && watched.Choices.Watch);
+            ReplayFile file = replay.File;
+            string result = replay.AtEnd() && file.Ended
+                ? ReplayListing.WinnerText(file.Winner, file.Ended, file.Choices != null && file.Choices.Watch)
+                : string.Empty;
+            _result.text = result;
+            _result.EnableInClassList("hidden", result.Length == 0);
+        }
+
+        /// <summary>The speed as the plate reads it: "0.25×", "1×", "8×".</summary>
+        public static string SpeedText(double speed)
+        {
+            return speed.ToString("0.##", CultureInfo.InvariantCulture) + "×";
+        }
+
+        /// <summary>Where the replay stands of its length, as the match clock reads both.</summary>
+        public static string ClockText(int tick, int lastTick)
+        {
+            return MatchTranscript.Clock(tick) + " / " + MatchTranscript.Clock(lastTick);
+        }
+
+        /// <summary>Whose eyes the view is in, as a line of its own: "Through Bot 3's eyes"; "" for none. In a match nobody played, every seat is a bot's.</summary>
+        public static string SeatText(int seat, bool watched)
+        {
+            if (seat < 0)
+            {
+                return string.Empty;
+            }
+
+            if (watched)
+            {
+                return "Through " + ResultsText.SeatName(seat, true) + "'s eyes";
+            }
+
+            string whose = HudText.WhoseView(seat);
+            return char.ToUpperInvariant(whose[0]) + whose.Substring(1);
+        }
+    }
+}
