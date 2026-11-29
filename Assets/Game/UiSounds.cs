@@ -60,7 +60,7 @@ namespace SinkingShip.Game
         {
             if (_voice != null && clip != null)
             {
-                _voice.PlayOneShot(clip);
+                _voice.PlayOneShot(clip, GameSettings.Current.effects);
             }
         }
     }

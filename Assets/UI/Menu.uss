@@ -253,3 +253,62 @@
 .unity-base-dropdown__item:hover {
     background-color: rgb(97, 63, 37);
 }
+
+.settings-plate {
+    width: 640px;
+}
+
+.tabs {
+    flex-direction: row;
+    margin-bottom: 14px;
+    border-bottom-width: 1px;
+    border-color: rgba(184, 145, 58, 0.5);
+}
+
+.tab {
+    font-size: 19px;
+    padding: 6px 16px;
+    margin: 0 4px -1px 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    color: rgba(233, 228, 214, 0.65);
+}
+
+.tab:hover {
+    color: rgb(255, 230, 170);
+}
+
+.tab-on {
+    color: rgb(233, 228, 214);
+    border-bottom-width: 3px;
+    border-color: rgb(142, 43, 34);
+}
+
+.page {
+    min-height: 150px;
+}
+
+.setting-slider {
+    flex-grow: 1;
+    margin: 0 12px;
+}
+
+.setting-value {
+    width: 64px;
+    -unity-text-align: middle-right;
+}
+
+.setting-slider .unity-base-slider__tracker {
+    background-color: rgb(52, 36, 24);
+    border-color: rgb(120, 94, 38);
+}
+
+.setting-slider .unity-base-slider__dragger {
+    background-color: rgb(184, 145, 58);
+    border-color: rgb(222, 196, 130);
+}
+
+.settings-plate .choice-name {
+    width: 190px;
+}

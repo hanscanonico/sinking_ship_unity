@@ -1,0 +1,61 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="Menu.uss" />
+    <ui:VisualElement name="settings" class="screen scrim hidden">
+        <ui:VisualElement class="plate settings-plate">
+            <ui:Label text="Settings" class="plate-title" />
+            <ui:VisualElement class="tabs">
+                <ui:Button name="soundTab" text="Sound" class="tab" />
+                <ui:Button name="controlsTab" text="Controls" class="tab" />
+                <ui:Button name="graphicsTab" text="Graphics" class="tab" />
+            </ui:VisualElement>
+            <ui:VisualElement name="soundPage" class="page">
+                <ui:VisualElement class="choice">
+                    <ui:Label text="Master volume" class="choice-name" />
+                    <ui:Slider name="master" low-value="0" high-value="1" class="setting-slider" />
+                    <ui:Label name="masterValue" class="setting-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="choice">
+                    <ui:Label text="Music" class="choice-name" />
+                    <ui:Slider name="music" low-value="0" high-value="1" class="setting-slider" />
+                    <ui:Label name="musicValue" class="setting-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="choice">
+                    <ui:Label text="Effects" class="choice-name" />
+                    <ui:Slider name="effects" low-value="0" high-value="1" class="setting-slider" />
+                    <ui:Label name="effectsValue" class="setting-value" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="controlsPage" class="page hidden">
+                <ui:VisualElement class="choice">
+                    <ui:Label text="Mouse sensitivity" class="choice-name" />
+                    <ui:Slider name="mouse" low-value="0.01" high-value="0.5" class="setting-slider" />
+                    <ui:Label name="mouseValue" class="setting-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="choice">
+                    <ui:Label text="Invert Y" class="choice-name" />
+                    <ui:Toggle name="invertY" class="toggle setting-slider" />
+                    <ui:Label class="setting-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="choice">
+                    <ui:Label text="Field of view" class="choice-name" />
+                    <ui:Slider name="fov" low-value="75" high-value="110" class="setting-slider" />
+                    <ui:Label name="fovValue" class="setting-value" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="graphicsPage" class="page hidden">
+                <ui:VisualElement class="choice">
+                    <ui:Label text="Window mode" class="choice-name" />
+                    <ui:DropdownField name="window" class="field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="choice">
+                    <ui:Label text="VSync" class="choice-name" />
+                    <ui:Toggle name="vsync" class="toggle field" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="buttons">
+                <ui:Button name="defaults" text="Reset to defaults" class="button button-quiet" />
+                <ui:Button name="back" text="Back" class="button button-main" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

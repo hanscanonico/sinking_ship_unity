@@ -101,7 +101,10 @@ lurch or a deck going, the crosshair lit as a shove would land, the height over 
 stamina and warmth) — not yet the chevrons over others, the prompts or the bonuses; and its
 `MainMenu` and `PauseMenu` (`MenuText`, `Assets/UI/Menu.uss` in her livery, Playfair
 Display): the game opens on the menu over the data's ship held `MatchLoop.MenuSeconds` into
-her sinking, and Escape pauses an offline match. There is no settings screen and no credits.
+her sinking, and Escape pauses an offline match; `SettingsMenu`, from either, keeps the
+player's `GameSettings` (volumes, mouse sensitivity, invert Y, field of view, window mode,
+VSync) in `settings.json` under the player's data folder — none of it the sim's, and a
+capture keeps its own field of view. There are no credits.
 The match is heard as the Godot game's (`MatchAudio` over `CuePlanner`, `SoundBank`,
 `AmbienceMix`, `BonusSeeker`, `MusicPlayer`, `UiSounds`; the sounds in `Assets/Audio`, named
 in the `SoundKit` `make scene` writes): a cue a step for each footfall, shove, splash, creak,

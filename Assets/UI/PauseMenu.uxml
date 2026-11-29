@@ -4,6 +4,7 @@
         <ui:VisualElement class="plate pause-plate">
             <ui:Label text="Paused" class="plate-title" />
             <ui:Button name="resume" text="Resume" class="button button-main" />
+            <ui:Button name="settings" text="Settings" class="button" />
             <ui:Button name="menu" text="Menu" class="button" />
             <ui:Button name="quit" text="Quit" class="button" />
             <ui:Label name="controls" class="controls" />

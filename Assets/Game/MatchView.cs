@@ -774,7 +774,8 @@ namespace SinkingShip.Game
             float heading = Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg;
             Vector3 eye = pieceAt + (pieceTurn * Axes.Point(feet)) + (Vector3.up * EyeHeight);
             eyes.transform.SetPositionAndRotation(eye, Quaternion.Euler(-(float)pitch * Mathf.Rad2Deg, heading, 0f));
-            eyes.fieldOfView = Camera.HorizontalToVerticalFieldOfView(HorizontalFov, eyes.aspect);
+            eyes.fieldOfView = Camera.HorizontalToVerticalFieldOfView(
+                Station == null && loop.Arguments.Capture.Length == 0 ? GameSettings.Current.fovDeg : HorizontalFov, eyes.aspect);
             // Where the eye is in the space of the piece it looks from; from off her, in her first standing piece's.
             Transform from = _pieces[_eyePiece < _pieces.Count ? _eyePiece : 0].Holder;
             EyeInShip = Axes.ToSim(Quaternion.Inverse(from.rotation) * (eye - from.position));

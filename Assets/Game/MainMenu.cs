@@ -83,6 +83,8 @@ namespace SinkingShip.Game
             _root.Q<Button>("play").clicked += () => Play(false);
             _root.Q<Button>("watch").clicked += () => Play(true);
             _root.Q<Button>("quit").clicked += Quit;
+            Button settings = _root.Q<Button>("settings");
+            settings.clicked += () => FindAnyObjectByType<SettingsMenu>()?.Open(() => settings.Focus());
             _custom.clicked += () => ShowCustom(_customChoices.ClassListContains("hidden"));
             _ship.RegisterValueChangedCallback(_ => OfferSeats(PickedSeats()));
             _seed.RegisterValueChangedCallback(typed =>

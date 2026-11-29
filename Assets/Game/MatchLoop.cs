@@ -143,6 +143,7 @@ namespace SinkingShip.Game
         private void Awake()
         {
             Arguments = MatchArguments.Parse(Environment.GetCommandLineArgs());
+            GameSettings.Current.Apply(false);
             InMenu = _toMenu || (_pending == null && menuFirst && !NamesAMatch(Arguments));
             _toMenu = false;
             MatchChoices chosen = Chosen();
@@ -379,7 +380,11 @@ namespace SinkingShip.Game
                 return;
             }
 
-            if (LocalInputSource.PausePressed())
+            if (SettingsMenu.Up)
+            {
+                // The settings screen has the keys while it is up; the match stays paused under it.
+            }
+            else if (LocalInputSource.PausePressed())
             {
                 Paused = !Paused;
                 Cursor.lockState = Paused ? CursorLockMode.None : CursorLockMode.Locked;

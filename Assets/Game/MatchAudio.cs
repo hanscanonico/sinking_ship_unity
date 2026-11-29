@@ -391,7 +391,8 @@ namespace SinkingShip.Game
             return source;
         }
 
-        private static float Linear(double db) => db <= AmbienceMix.SilentDb ? 0f : (float)AmbienceMix.DbToLinear(db);
+        /// <summary>A level as a source's volume, under the effects' setting.</summary>
+        private static float Linear(double db) => db <= AmbienceMix.SilentDb ? 0f : (float)AmbienceMix.DbToLinear(db) * GameSettings.Current.effects;
 
         /// <summary>A voice that sounds from a place: its source, and the room's reverb and the water's muffling on it.</summary>
         private sealed class Voice
