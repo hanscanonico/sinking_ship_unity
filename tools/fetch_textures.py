@@ -23,10 +23,11 @@ blotches (the smoothness of rusty_metal_sheet, blurred) laid over large surfaces
 to a tile so a deck does not repeat every two; and waterline_rust_base.png, the rust of
 rusty_metal_04 with an alpha that keeps it to a band, for the decal along her waterline.
 
-And two that are no scan and no picture: smoke_base.png, a puff of a funnel's smoke worked out
-of sines (PUFF), and ripples_normal.png and ripples_detail.png, the slopes
-of a sum of sine waves that tile (RIPPLES below), for the water standing in her rooms. They are
-arithmetic, as her meshes are, and the only maps here with no source.
+And three that are no scan and no picture: smoke_base.png, a puff of a funnel's smoke worked out
+of sines (PUFF); ripples_normal.png and ripples_detail.png, the slopes
+of a sum of sine waves that tile (RIPPLES below), for the water standing in her rooms; and
+froth_base.png, the frayed white of the lip at a front of her first water running across a
+floor (FROTH). They are arithmetic, as her meshes are, and the only maps here with no source.
 
 Needs Pillow (`pip install pillow`). Downloads are kept in CACHE (default: a folder in the
 system's temp directory) and fetched once. The requests carry a generic User-Agent and
@@ -261,6 +262,44 @@ def puff(out):
     print("worked out smoke")
 
 
+# The froth at a front's lip, each (turns across the tile, turns up it, depth, phase): whole
+# turns, so the map tiles; two of them crossed make its lace.
+FROTH = [
+    (2, 1, 0.50, 0.7), (-1, 3, 0.40, 2.3), (4, -3, 0.28, 4.9), (-5, -2, 0.20, 1.4),
+    (3, 6, 0.16, 3.2), (7, -4, 0.11, 5.6), (-8, 7, 0.08, 0.2), (11, 5, 0.05, 2.8),
+]
+FROTH_OVER = [
+    (-3, 2, 0.50, 5.1), (1, -4, 0.40, 0.6), (5, 3, 0.28, 3.3), (-4, -6, 0.20, 2.0),
+    (7, 1, 0.16, 4.4), (-2, 8, 0.11, 1.7), (9, -7, 0.08, 6.0), (-10, -3, 0.05, 3.9),
+]
+
+
+def froth(out):
+    """The lip of white water at a front: white, its alpha frayed by FROTH and laced where it crosses FROTH_OVER."""
+    size = 256
+
+    def wave(table, u, v):
+        total = 0.0
+        for across, up, depth, phase in table:
+            total += math.sin(2.0 * math.pi * (across * u + up * v) + phase) * depth
+        return total
+
+    base = Image.new("RGBA", (size, size))
+    for row in range(size):
+        v = row / size
+        for column in range(size):
+            u = column / size
+            frayed = wave(FROTH, u, v)
+            over = wave(FROTH_OVER, u, v)
+            lace = max(0.0, 1.0 - abs(frayed - over) / 0.35)
+            alpha = 0.5 + frayed * 0.35 + lace * lace * 0.35
+            base.putpixel((column, row), (255, 255, 255, int(round(max(0.0, min(1.0, alpha)) * 255))))
+    folder = os.path.join(out, "froth")
+    os.makedirs(folder, exist_ok=True)
+    base.save(os.path.join(folder, "froth_base.png"), optimize=True)
+    print("worked out froth")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", default=os.path.join("Assets", "Art", "Textures"))
@@ -279,6 +318,8 @@ def main():
         rust(args.cache, args.out)
     if not args.only or "ripples" in args.only:
         ripples(args.out)
+    if not args.only or "froth" in args.only:
+        froth(args.out)
     return 0
 
 
