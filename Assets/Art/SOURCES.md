@@ -36,6 +36,10 @@ disc broken by eight sine waves, worked out by `tools/fetch_textures.py` (`PUFF`
 the slopes of twelve sine waves that tile, worked out by `tools/fetch_textures.py`
 (`RIPPLES`), for the water standing in her rooms — arithmetic, as her meshes are.
 
+`froth/froth_base.png` is no picture of anything either: the frayed white of the lip at a
+front of her first water running across a floor, its alpha two sums of eight sine waves that
+tile and the lace where they cross, worked out by `tools/fetch_textures.py` (`FROTH`).
+
 ## Rules
 
 - CC0 only, scanned or photo-sourced, from Poly Haven or ambientCG (of ambientCG's, the

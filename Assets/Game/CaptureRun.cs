@@ -237,6 +237,8 @@ namespace SinkingShip.Game
                     new SeatFigures.Staged(new Vec3(-8.8, 0.0, 1.8), 0.0, FigureMove.Crawl, 0.3f, 4),
                     new SeatFigures.Staged(new Vec3(-7.6, 0.0, 1.5), 180.0, FigureMove.Climb, 0.3f, 5),
                 }),
+            new Shot("62_first_water_in_her_lower_hold", true, new Vec3(7.0, -5.4, -1.5), 60.0, -25.0, 22.0),
+            new Shot("63_first_water_in_her_saloon", true, new Vec3(0.5, 0.0, -2.5), 68.0, -35.0, 362.0),
             new Shot("33_a_watertight_door_closing", true, new Vec3(-5.6, -2.6, 0.0), 0.0, 0.0, 26.0),
             new Shot("34_a_watertight_door_closing_from_forward", true, new Vec3(-1.2, -2.6, 0.1), 180.0, 0.0, 27.0),
             new Shot("35_a_watertight_door_shut", true, new Vec3(-5.6, -2.6, 0.0), 0.0, 0.0, 60.0),

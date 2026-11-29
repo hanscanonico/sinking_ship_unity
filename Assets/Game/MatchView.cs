@@ -118,7 +118,7 @@ namespace SinkingShip.Game
         private Material[] paints = Array.Empty<Material>();
 
         [SerializeField]
-        [Tooltip("The water inside her, one material per InnerWater paint: shallow, deep.")]
+        [Tooltip("The water inside her, one material per InnerWater paint: shallow, deep, a front's lip.")]
         private Material[] innerWater = Array.Empty<Material>();
 
         [SerializeField]
@@ -420,7 +420,7 @@ namespace SinkingShip.Game
                         levels[cell] = before + ((pieceNow.Levels[cell] - before) * alpha);
                     }
 
-                    piece.Water.Show(levels, pieceAt, pieceTurn);
+                    piece.Water.Show(levels, pieceAt, pieceTurn, pieceNow, pieceThen, alpha);
                 }
 
                 // Its crates: those over its stretch, while she is in pieces.

@@ -96,8 +96,9 @@ else is still a box, a cylinder or her lofted shell, and there is no HUD and no 
 seat looked out of has no body of its own, no arms before its eyes. Her lifebuoys and the
 bonuses aboard are drawn (`LooseView`), her door leaves, falling funnels and collapsing
 decks (`StructureView`), and a hull that parts piece by piece, each from its own cut layout
-and pose, open at its torn ends (`MatchView`, `HullShape`). Not drawn yet: the first water
-running over a floor.
+and pose, open at its torn ends (`MatchView`, `HullShape`), and a cell's first water only as
+far across its floor as its fronts have run, a lip of froth at each (`InnerWater`,
+`FrontMask`). Not drawn yet: water pouring through an opening.
 `Assets/Tests/EditMode` plays the golden match under the editor's Mono
 (`make test-unity`) and holds it to the golden .NET is held to on Windows and on Linux,
 and works the table of the sim's maths and reads every number of `Data/` again, to the

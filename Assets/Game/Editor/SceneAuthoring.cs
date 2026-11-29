@@ -59,6 +59,9 @@ namespace SinkingShip.Game.Editor
         private const float RippleMetres = 2.3f;
         private const float RippleOverMetres = 0.9f;
 
+        /// <summary>How many metres a tile of the froth at a spreading front's lip is.</summary>
+        private const float FrothMetres = 0.8f;
+
         private static readonly Color White = new Color(1f, 0.99f, 0.95f);
         private static readonly Color Buff = new Color(0.86f, 0.66f, 0.36f);
         private static readonly Color Black = new Color(0.075f, 0.075f, 0.08f);
@@ -95,6 +98,7 @@ namespace SinkingShip.Game.Editor
             {
                 Water("InnerWaterShallow", new Color(0.05f, 0.11f, 0.10f, 0.42f), 0.45f),
                 Water("InnerWater", new Color(0.02f, 0.06f, 0.06f, 0.86f), 0.65f),
+                Froth(),
             };
             Material globe = Paint("Globe", new Color(0.9f, 0.88f, 0.8f), 0.8f);
             Material rust = Rust();
@@ -470,6 +474,31 @@ namespace SinkingShip.Game.Editor
             material.SetFloat("_Smoothness", 0.96f);
             material.SetFloat("_RefractionModel", 0f);
             material.SetFloat("_ReceivesSSRTransparent", 1f);
+            HDMaterial.SetSurfaceType(material, true);
+            HDMaterial.ValidateMaterial(material);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>
+        /// The lip of white water at a front of her first water running across a floor
+        /// (InnerWater.LipPaint): the worked-out froth (tools/fetch_textures.py, FROTH), a tile
+        /// FrothMetres wide, as a see-through, matte off-white, its ripples' drift its own
+        /// (MatchView), so the froth churns.
+        /// </summary>
+        private static Material Froth()
+        {
+            Material material = Lit("InnerWaterLip");
+            material.SetTexture("_BaseColorMap", Map("froth", "base"));
+            material.SetTextureScale("_BaseColorMap", Vector2.one / FrothMetres);
+            material.SetColor("_BaseColor", new Color(0.82f, 0.85f, 0.84f, 0.85f));
+            material.SetTexture("_NormalMap", null);
+            material.SetTexture("_MaskMap", null);
+            material.SetTexture("_DetailMap", null);
+            material.SetFloat("_Metallic", 0f);
+            material.SetFloat("_Smoothness", 0.35f);
+            material.SetFloat("_ReceivesSSRTransparent", 0f);
+            material.SetFloat("_TransparentWritingMotionVec", 0f);
             HDMaterial.SetSurfaceType(material, true);
             HDMaterial.ValidateMaterial(material);
             EditorUtility.SetDirty(material);
