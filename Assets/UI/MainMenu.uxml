@@ -47,6 +47,7 @@
             </ui:VisualElement>
             <ui:VisualElement class="buttons">
                 <ui:Button name="settings" text="Settings" class="button button-quiet" />
+                <ui:Button name="credits" text="Credits" class="button button-quiet" />
                 <ui:Button name="quit" text="Quit" class="button button-quiet" />
             </ui:VisualElement>
         </ui:VisualElement>

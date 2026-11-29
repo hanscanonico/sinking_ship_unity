@@ -1,0 +1,12 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="Menu.uss" />
+    <ui:VisualElement name="credits" class="screen hidden">
+        <ui:VisualElement class="plate credits-plate">
+            <ui:Label text="Credits" class="plate-title" />
+            <ui:ScrollView name="register" class="register" />
+            <ui:VisualElement class="buttons">
+                <ui:Button name="back" text="Back" class="button button-main" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

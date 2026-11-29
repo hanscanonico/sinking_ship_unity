@@ -85,6 +85,23 @@ namespace SinkingShip.Game
             _root.Q<Button>("quit").clicked += Quit;
             Button settings = _root.Q<Button>("settings");
             settings.clicked += () => FindAnyObjectByType<SettingsMenu>()?.Open(() => settings.Focus());
+
+            // The credits stand where the menu's plate does, which steps aside for them.
+            Button credits = _root.Q<Button>("credits");
+            VisualElement plate = _root.Q<VisualElement>(className: "menu-plate");
+            credits.clicked += () =>
+            {
+                CreditsMenu? shown = FindAnyObjectByType<CreditsMenu>();
+                if (shown != null)
+                {
+                    plate.AddToClassList("hidden");
+                    shown.Open(() =>
+                    {
+                        plate.RemoveFromClassList("hidden");
+                        credits.Focus();
+                    });
+                }
+            };
             _custom.clicked += () => ShowCustom(_customChoices.ClassListContains("hidden"));
             _ship.RegisterValueChangedCallback(_ => OfferSeats(PickedSeats()));
             _seed.RegisterValueChangedCallback(typed =>

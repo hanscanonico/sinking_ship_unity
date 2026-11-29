@@ -38,6 +38,8 @@ namespace SinkingShip.Game.Editor
         public const string PauseLayoutPath = "Assets/UI/PauseMenu.uxml";
         public const string MenuLayoutPath = "Assets/UI/MainMenu.uxml";
         public const string SettingsLayoutPath = "Assets/UI/SettingsMenu.uxml";
+        public const string CreditsLayoutPath = "Assets/UI/CreditsMenu.uxml";
+        public const string RegisterPath = "Assets/Art/SOURCES.md";
         public const string AudioFolder = "Assets/Audio";
         public const string SoundKitPath = "Assets/Audio/SoundKit.asset";
         public const string PanelPath = "Assets/UI/MatchHud.asset";
@@ -280,6 +282,10 @@ namespace SinkingShip.Game.Editor
             Screen<PauseMenu>("Pause", PauseLayoutPath, document.panelSettings, 2f, loop, view);
             Screen<MainMenu>("Menu", MenuLayoutPath, document.panelSettings, 3f, loop, view);
             Screen<SettingsMenu>("Settings", SettingsLayoutPath, document.panelSettings, 4f, loop, view);
+            SerializedObject creditsFields = new SerializedObject(
+                Screen<CreditsMenu>("Credits", CreditsLayoutPath, document.panelSettings, 4f, loop, view));
+            creditsFields.FindProperty("register").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TextAsset>(RegisterPath);
+            creditsFields.ApplyModifiedPropertiesWithoutUndo();
 
             // The match as heard, the music and the UI's ticks, from every sound of Assets/Audio.
             SoundKit sounds = Sounds();
@@ -301,7 +307,7 @@ namespace SinkingShip.Game.Editor
         }
 
         /// <summary>A screen of the UI on the HUD's panel: a layout, read by a component given the loop and the view.</summary>
-        private static void Screen<T>(
+        private static T Screen<T>(
             string name, string layoutPath, UnityEngine.UIElements.PanelSettings panel, float order, MatchLoop loop, MatchView view)
             where T : MonoBehaviour
         {
@@ -310,10 +316,19 @@ namespace SinkingShip.Game.Editor
             document.panelSettings = panel;
             document.sortingOrder = order;
             document.visualTreeAsset = AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.VisualTreeAsset>(layoutPath);
-            SerializedObject fields = new SerializedObject(made.AddComponent<T>());
-            fields.FindProperty("loop").objectReferenceValue = loop;
-            fields.FindProperty("view").objectReferenceValue = view;
+            T screen = made.AddComponent<T>();
+            SerializedObject fields = new SerializedObject(screen);
+            foreach (string field in new[] { "loop", "view" })
+            {
+                SerializedProperty? given = fields.FindProperty(field);
+                if (given != null)
+                {
+                    given.objectReferenceValue = field == "loop" ? loop : view;
+                }
+            }
+
             fields.ApplyModifiedPropertiesWithoutUndo();
+            return screen;
         }
 
         /// <summary>
