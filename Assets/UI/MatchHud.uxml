@@ -22,7 +22,9 @@
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
+        <ui:VisualElement name="marks" class="marks" picking-mode="Ignore" />
         <ui:VisualElement name="chips" class="chips" picking-mode="Ignore" />
+        <ui:Label name="prompt" class="prompt hidden" picking-mode="Ignore" />
         <ui:VisualElement name="crosshair" class="crosshair" picking-mode="Ignore" />
         <ui:VisualElement class="hud-middle" picking-mode="Ignore">
             <ui:Label name="countdown" class="countdown" picking-mode="Ignore" />
@@ -31,6 +33,7 @@
         </ui:VisualElement>
         <ui:VisualElement class="hud-bottom" picking-mode="Ignore">
             <ui:VisualElement name="readouts" class="readouts" picking-mode="Ignore">
+                <ui:Label name="place" class="place" picking-mode="Ignore" />
                 <ui:Label name="height" class="height" picking-mode="Ignore" />
                 <ui:VisualElement class="meter" picking-mode="Ignore">
                     <ui:Label text="Stamina" class="meter-name" picking-mode="Ignore" />
