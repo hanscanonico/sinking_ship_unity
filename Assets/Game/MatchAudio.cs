@@ -142,13 +142,14 @@ namespace SinkingShip.Game
             Vector3 eye = camera.transform.position;
             double aboveSea = eye.y - MatchView.EyeHeight;
             int tick = runner.Tick();
-            ShipPose pose = runner.Sim.Schedule.PoseAt(tick);
+            int piece = EyePiece();
+            ShipPose pose = runner.Sim.Schedule.PoseAt(tick).OfPiece(piece);
             Vec3 inShip = pose.Transform.AffineInverse() * Axes.ToSim(eye);
             bool under = pose.WaterLevel(inShip) > Axes.ToSim(eye).Y;
             if (tick != _mixedTick)
             {
                 _mixedTick = tick;
-                ReadSinking(runner, tick, inShip);
+                ReadSinking(runner, tick, piece, inShip);
             }
 
             _enclosure = Mathf.MoveTowards(_enclosure, Enclosed(), Time.deltaTime / EncloseSeconds);
@@ -179,16 +180,22 @@ namespace SinkingShip.Game
             KeepSeeking(runner, pose);
         }
 
-        /// <summary>Her pace, and the listener's own cell — the water climbing it and how deep it stands —, read once a tick.</summary>
-        private void ReadSinking(MatchRunner runner, int tick, Vec3 inShip)
+        /// <summary>
+        /// Her pace, and the listener's own cell — the water climbing it and how deep it stands
+        /// —, read once a tick; once she has parted, the cell of the piece of her the listener
+        /// stands on, in that piece's own cells.
+        /// </summary>
+        private void ReadSinking(MatchRunner runner, int tick, int piece, Vec3 inShip)
         {
             SinkSchedule schedule = runner.Sim.Schedule;
-            ShipPose pose = schedule.PoseAt(tick);
-            ShipPose before = schedule.PoseAt(Math.Max(0, tick - Ticks.Rate));
-            _sinkRate = pose.Sink - before.Sink;
+            ShipPose whole = schedule.PoseAt(tick);
+            ShipPose wholeBefore = schedule.PoseAt(Math.Max(0, tick - Ticks.Rate));
+            _sinkRate = whole.Sink - wholeBefore.Sink;
             _cellRise = 0.0;
             _cellDepth = double.NegativeInfinity;
-            if (pose.Pieces.Count != 0 || pose.Cells == null)
+            ShipPose pose = whole.OfPiece(piece);
+            ShipPose before = wholeBefore.Pieces.Count == whole.Pieces.Count ? wholeBefore.OfPiece(piece) : pose;
+            if (pose.Cells == null)
             {
                 return;
             }
@@ -205,6 +212,26 @@ namespace SinkingShip.Game
             }
 
             _cellDepth = pose.Levels[cell] - pose.WorldHeight(new Vec3(inShip.X, pose.Cells.FloorOf(cell), inShip.Z));
+        }
+
+        /// <summary>The piece of her the eyes the view is in stand on: 0 while she is whole, out, or from no seat's eyes.</summary>
+        private int EyePiece()
+        {
+            int seat = view.EyeSeatShown;
+            if (loop.Current.Count == 0)
+            {
+                return 0;
+            }
+
+            List<Dictionary<string, object>> seats = (List<Dictionary<string, object>>)loop.Current["seats"];
+            if (seat < 0 || seat >= seats.Count || (bool)seats[seat]["out"])
+            {
+                return 0;
+            }
+
+            int piece = (int)seats[seat]["piece"];
+            ShipPose pose = loop.Runner!.Sim.Schedule.PoseAt(loop.Runner.Tick());
+            return piece >= 0 && piece < Math.Max(1, pose.Pieces.Count) ? piece : 0;
         }
 
         /// <summary>How enclosed the listener's feet are: 1 in one of her rooms, 0 on open deck, out, or from no seat's eyes.</summary>

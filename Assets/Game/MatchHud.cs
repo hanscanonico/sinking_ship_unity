@@ -270,7 +270,7 @@ namespace SinkingShip.Game
             Vec3 feet = (Vec3)seat["pos"];
 
             // Whether a shove would land is the whole ship's Surfaces' question: asked while she is whole and the seat on her decks.
-            bool whole = pose.Pieces.Count == 0 && MatchState.UpOf(snapshot, seat) == (int)Faces.Up.Deck;
+            bool whole = PoseParts.Whole(pose) && MatchState.UpOf(snapshot, seat) == (int)Faces.Up.Deck;
             bool lit = whole && ShoveResolver.WouldHit(snapshot, (int)seat["seat"], rules, runner.Sim.Surfaces);
             if (lit != _lit)
             {

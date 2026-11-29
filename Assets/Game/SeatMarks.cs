@@ -115,7 +115,7 @@ namespace SinkingShip.Game
             Dictionary<string, object> me = seats[eyes];
             Vec3 mine = (Vec3)me["pos"];
             Vec3 eye = new Vec3(0.0, MatchView.EyeHeight, 0.0);
-            bool whole = pose.Pieces.Count == 0;
+            bool whole = PoseParts.Whole(pose);
             foreach (Dictionary<string, object> entry in seats)
             {
                 int seat = (int)entry["seat"];
@@ -214,7 +214,7 @@ namespace SinkingShip.Game
         private string Prompt(MatchRunner runner, Dictionary<string, object> snapshot, Dictionary<string, object> me, ShipPose pose, double yaw)
         {
             MatchConfig config = runner.Sim.Config;
-            if (pose.Pieces.Count != 0 || (int)me["piece"] != 0 || (int)me["stagger"] > 0)
+            if (!PoseParts.Whole(pose) || (int)me["piece"] != 0 || (int)me["stagger"] > 0)
             {
                 return string.Empty;
             }
