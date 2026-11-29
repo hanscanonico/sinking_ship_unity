@@ -238,7 +238,6 @@ namespace SinkingShip.Game
                     new SeatFigures.Staged(new Vec3(-7.6, 0.0, 1.5), 180.0, FigureMove.Climb, 0.3f, 5),
                 }),
             new Shot("62_first_water_in_her_lower_hold", true, new Vec3(7.0, -5.4, -1.5), 60.0, -25.0, 22.0),
-            new Shot("63_first_water_in_her_saloon", true, new Vec3(0.5, 0.0, -2.5), 68.0, -35.0, 362.0),
             new Shot("33_a_watertight_door_closing", true, new Vec3(-5.6, -2.6, 0.0), 0.0, 0.0, 26.0),
             new Shot("34_a_watertight_door_closing_from_forward", true, new Vec3(-1.2, -2.6, 0.1), 180.0, 0.0, 27.0),
             new Shot("35_a_watertight_door_shut", true, new Vec3(-5.6, -2.6, 0.0), 0.0, 0.0, 60.0),
@@ -257,6 +256,9 @@ namespace SinkingShip.Game
                 }),
             new Shot("23_water_in_her_hold", true, new Vec3(5.0, -2.6, -2.8), 25.0, -12.0),
             new Shot("24_listing_off_her_starboard_quarter", true, new Vec3(-34.0, 3.0, 20.0), 0.0),
+
+            // Last, as it is the latest: the match only goes on.
+            new Shot("63_first_water_in_her_saloon", true, new Vec3(0.5, 0.0, -2.5), 68.0, -35.0, 362.0),
         };
 
         /// <summary>
@@ -374,8 +376,10 @@ namespace SinkingShip.Game
             bool played = false;
             string[] only = loop.Arguments.Shots.Length != 0 ? loop.Arguments.Shots.Split(',') : Array.Empty<string>();
             int taken = 0;
+            // The early shots, those placed by her data among them, then the late ones in the order
+            // they stand: the match only goes on, so a shot is never taken after a later one.
             List<Shot> sweep = new List<Shot>(Shots);
-            sweep.AddRange(Placed(layout));
+            sweep.InsertRange(sweep.FindIndex(shot => shot.Late), Placed(layout));
             foreach (Shot shot in sweep)
             {
                 // --shots=50,51 takes only the shots whose names begin so, and times no frames.
