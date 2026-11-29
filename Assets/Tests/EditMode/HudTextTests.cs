@@ -70,9 +70,9 @@ namespace SinkingShip.Tests
         {
             Assert.That(
                 HudText.Spectating(PlayerState.Cause.Cold, 5, 8, 3),
-                Is.EqualTo("Overboard — 5th of 8   ·   through Bot 3's eyes"));
+                Is.EqualTo("Overboard — 5th of 8   ·   through Bot 3's eyes\nQ / E to switch"));
             Assert.That(HudText.Spectating(PlayerState.Cause.WithHer, 8, 8, 2), Does.StartWith("Sunk — 8th of 8"));
-            Assert.That(HudText.Spectating(PlayerState.Cause.Drowned, 2, 8, 0), Does.EndWith("through your own eyes"));
+            Assert.That(HudText.Spectating(PlayerState.Cause.Drowned, 2, 8, 0), Does.Contain("through your own eyes"));
             Assert.That(HudText.OutWord(PlayerState.Cause.Cold, true), Is.EqualTo("Frozen"));
         }
     }

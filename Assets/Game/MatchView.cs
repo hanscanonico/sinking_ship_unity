@@ -160,6 +160,9 @@ namespace SinkingShip.Game
 
         private SeatFigures? _figures;
 
+        /// <summary>Whose eyes the view is in once the player is out, or for a watcher: made with the match's stats.</summary>
+        private SpectateOrder? _spectate;
+
         /// <summary>
         /// A place to look from instead of a seat's — feet in ship space, a look yaw from her
         /// bow toward starboard and a pitch, in radians —, or null: the capture sweep's.
@@ -727,6 +730,20 @@ namespace SinkingShip.Game
             if (Watched >= 0 && Watched < seats.Count && !(bool)seats[Watched]["out"])
             {
                 return Watched;
+            }
+
+            // The single picker (SpectateOrder): the player's own eyes while it is in, then the
+            // best-placed seat's, until Q / E moves to another.
+            if (loop.Stats != null && Watched < 0)
+            {
+                _spectate ??= new SpectateOrder(loop.LocalSeat, loop.Stats);
+                int step = LocalInputSource.CyclePressed();
+                if (step != 0)
+                {
+                    _spectate.Cycle(loop.Current, step);
+                }
+
+                return _spectate.Target(loop.Current);
             }
 
             if (loop.LocalSeat >= 0 && !(bool)seats[loop.LocalSeat]["out"])

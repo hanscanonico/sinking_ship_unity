@@ -198,7 +198,8 @@ runs `Build/Windows/SinkingShip.exe` (`--seed=N --ship=NAME --seats=N --fast
 --goal=survival --watch`; the scene's `Match` object has the same choices as fields),
 building it first when there is none and saying when it was built from other sources. A click takes the pointer and Escape gives it
 back; WASD or the arrows walk, Space jumps, F or the left button shoves, Shift or the right
-button braces, G grabs; a pad works too.
+button braces, G grabs; once you are out Q / E (the d-pad) switch whose eyes you watch
+through, and on the results R (Start) plays again and Q quits; a pad works too.
 
 `make capture` is how a look is judged: it needs a `make build` of the head it shoots
 (seven minutes the first time, three after), takes four minutes, and writes twenty-six

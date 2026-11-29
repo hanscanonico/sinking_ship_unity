@@ -11,7 +11,9 @@ namespace SinkingShip.Game
     /// whose move is relative to it (D3); the pitch never leaves this side (D14). Nothing
     /// past here knows a key, a mouse or a stick exists. The Godot game's LocalInputSource,
     /// with its bindings: WASD or the arrows walk, Space jumps, F or the left button shoves,
-    /// Shift or the right button braces, G grabs.
+    /// Shift or the right button braces, G grabs; and what is pressed rather than held — Q / E
+    /// or the d-pad to switch eyes once out, R or Start to play again and Q to quit on the
+    /// results — asked of it by the view and the results (CyclePressed, AgainPressed, QuitPressed).
     /// </summary>
     public sealed class LocalInputSource : InputSource
     {
@@ -21,6 +23,40 @@ namespace SinkingShip.Game
 
         /// <summary>A trigger pulled this far is held.</summary>
         public const float TriggerHeld = 0.5f;
+
+        /// <summary>
+        /// Q or E, or a pad's d-pad left or right, pressed this frame: the seat before or after
+        /// the one looked through (SpectateOrder.Cycle), -1 or 1; 0 for none.
+        /// </summary>
+        public static int CyclePressed()
+        {
+            Keyboard keys = Keyboard.current;
+            Gamepad pad = Gamepad.current;
+            if ((keys != null && keys.qKey.wasPressedThisFrame) || (pad != null && pad.dpad.left.wasPressedThisFrame))
+            {
+                return -1;
+            }
+
+            if ((keys != null && keys.eKey.wasPressedThisFrame) || (pad != null && pad.dpad.right.wasPressedThisFrame))
+            {
+                return 1;
+            }
+
+            return 0;
+        }
+
+        /// <summary>R, or a pad's Start, pressed this frame: the results' play again.</summary>
+        public static bool AgainPressed()
+        {
+            return (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
+                || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame);
+        }
+
+        /// <summary>Q pressed this frame: the results' quit.</summary>
+        public static bool QuitPressed()
+        {
+            return Keyboard.current != null && Keyboard.current.qKey.wasPressedThisFrame;
+        }
 
         /// <summary>Radians from her bow toward starboard, in the plane of the face the seat stands on.</summary>
         public double Yaw;

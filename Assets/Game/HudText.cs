@@ -26,6 +26,9 @@ namespace SinkingShip.Game
         public const string Controls =
             "WASD move  ·  Space jump  ·  F / left click shove  ·  Shift / right click brace  ·  G grab  ·  Esc frees the pointer";
 
+        /// <summary>What moves the view to another seat's eyes (LocalInputSource.CyclePressed).</summary>
+        public const string Switch = "Q / E to switch";
+
         /// <summary>The seats still in, of how many.</summary>
         public static string SeatsLeft(List<Dictionary<string, object>> seats)
         {
@@ -127,11 +130,13 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// The line along the bottom while the local seat is out and the match goes on: how
-        /// it went, its place of so many seats, and whose eyes the view is in.
+        /// it went, its place of so many seats, and whose eyes the view is in; under it what
+        /// moves to another's.
         /// </summary>
         public static string Spectating(PlayerState.Cause cause, int place, int seats, int eyes, bool aboard = false)
         {
-            return OutWord(cause, aboard) + " — " + Ordinal(place) + " of " + seats + "   ·   " + WhoseView(eyes);
+            return OutWord(cause, aboard) + " — " + Ordinal(place) + " of " + seats + "   ·   " + WhoseView(eyes)
+                + "\n" + Switch;
         }
     }
 }
