@@ -1,0 +1,170 @@
+using SinkingShip.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
+
+namespace SinkingShip.Game
+{
+    /// <summary>
+    /// The results once the match has ended (the Godot game's EndOverlay): the local seat's
+    /// verdict, a row a seat from MatchStats, her fate in a line (MatchTranscript.FateLine)
+    /// and the seed, on a plate over the world dimmed under a scrim, with a rematch — the
+    /// same choices on a fresh seed (MatchLoop.Rematch) — and a way out. The buttons take no
+    /// press for PressGuard seconds after the results show, so a jump mashed as the match
+    /// ends does not rematch unseen. None of it over a capture.
+    /// </summary>
+    [RequireComponent(typeof(UIDocument))]
+    public sealed class MatchResults : MonoBehaviour
+    {
+        /// <summary>How long the buttons ignore presses once the results show, in seconds.</summary>
+        public const float PressGuard = 0.7f;
+
+        [SerializeField]
+        private MatchLoop loop = null!;
+
+        [SerializeField]
+        private MatchView view = null!;
+
+        private VisualElement? _results;
+        private Button? _again;
+        private Button? _quit;
+        private bool _shown;
+        private float _shownAt;
+
+        private void OnEnable()
+        {
+            VisualElement root = GetComponent<UIDocument>().rootVisualElement;
+            _results = root.Q<VisualElement>("results");
+            _again = root.Q<Button>("again");
+            _quit = root.Q<Button>("quit");
+            _again.clicked += Again;
+            _quit.clicked += Quit;
+            _shown = false;
+        }
+
+        private void OnDisable()
+        {
+            if (_again != null && _quit != null)
+            {
+                _again.clicked -= Again;
+                _quit.clicked -= Quit;
+            }
+        }
+
+        private void Update()
+        {
+            if (_results == null)
+            {
+                return;
+            }
+
+            MatchRunner? runner = loop.Runner;
+            MatchStats? stats = loop.Stats;
+            if (!_shown)
+            {
+                if (runner == null || stats == null || !stats.Ended || !runner.IsOver()
+                    || loop.Arguments.Capture.Length != 0 || view.Station != null)
+                {
+                    return;
+                }
+
+                Show(runner, stats);
+            }
+
+            bool ready = Time.unscaledTime - _shownAt >= PressGuard;
+            _again!.SetEnabled(ready);
+            _quit!.SetEnabled(ready);
+            if (!ready)
+            {
+                return;
+            }
+
+            if ((Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
+                || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame))
+            {
+                Again();
+            }
+            else if (Keyboard.current != null && Keyboard.current.qKey.wasPressedThisFrame)
+            {
+                Quit();
+            }
+        }
+
+        /// <summary>Fills the plate from the match's stats and shows it.</summary>
+        private void Show(MatchRunner runner, MatchStats stats)
+        {
+            VisualElement root = _results!;
+            MatchConfig config = runner.Sim.Config;
+            int local = loop.LocalSeat;
+            bool watched = local < 0;
+            bool survival = config.Goal == MatchRules.MatchGoal.Survival;
+            root.Q<Label>("title").text = ResultsText.Title(stats, local, survival);
+
+            VisualElement table = root.Q<VisualElement>("table");
+            table.Clear();
+            table.Add(Row(survival ? ResultsText.SurvivalHeadings : ResultsText.Headings, "heading"));
+            foreach (MatchStats.SeatStats line in stats.Standings())
+            {
+                table.Add(Row(ResultsText.Row(line, watched), line.Seat == local ? "local" : null));
+            }
+
+            string fate = MatchTranscript.FateLine(ResultsText.Titled(Fleet.NameOf(config.Ship)), runner.Sim.Schedule, stats.EndedTick);
+            Label fateLabel = root.Q<Label>("fate");
+            fateLabel.text = fate;
+            fateLabel.EnableInClassList("hidden", fate.Length == 0);
+            root.Q<Label>("seed").text = "Seed " + config.MatchSeed;
+
+            root.RemoveFromClassList("hidden");
+            _shown = true;
+            _shownAt = Time.unscaledTime;
+            _again!.Focus();
+        }
+
+        /// <summary>A row of the table: its cells, the second a seat's name, all in a class where one is given.</summary>
+        private static VisualElement Row(string[] cells, string? kind)
+        {
+            VisualElement row = new VisualElement();
+            row.AddToClassList("row");
+            for (int at = 0; at < cells.Length; at++)
+            {
+                Label cell = new Label(cells[at]);
+                cell.AddToClassList("cell");
+                if (at == 1)
+                {
+                    cell.AddToClassList("cell-name");
+                }
+
+                if (kind != null)
+                {
+                    cell.AddToClassList(kind);
+                }
+
+                row.Add(cell);
+            }
+
+            return row;
+        }
+
+        private void Again()
+        {
+            if (_shown && Time.unscaledTime - _shownAt >= PressGuard)
+            {
+                loop.Rematch();
+            }
+        }
+
+        private void Quit()
+        {
+            if (!_shown || Time.unscaledTime - _shownAt < PressGuard)
+            {
+                return;
+            }
+
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+    }
+}

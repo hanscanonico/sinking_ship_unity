@@ -1,0 +1,16 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="MatchResults.uss" />
+    <ui:VisualElement name="results" class="scrim hidden">
+        <ui:VisualElement class="plate">
+            <ui:Label name="title" class="title" />
+            <ui:VisualElement name="table" class="table" />
+            <ui:Label name="fate" class="fate" />
+            <ui:Label name="seed" class="seed" />
+            <ui:VisualElement class="buttons">
+                <ui:Button name="again" text="Play again" class="button" />
+                <ui:Button name="quit" text="Quit" class="button" />
+            </ui:VisualElement>
+            <ui:Label name="hint" class="hint" text="R or Start — play again   ·   Q — quit" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

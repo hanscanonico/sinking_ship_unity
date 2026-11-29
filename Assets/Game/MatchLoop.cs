@@ -65,6 +65,12 @@ namespace SinkingShip.Game
 
         public LocalInputSource? Local { get; private set; }
 
+        /// <summary>What the match's events have counted so far: places, time dry, shoves, knock-outs (the results').</summary>
+        public MatchStats? Stats { get; private set; }
+
+        /// <summary>The seed the next match is played on, a rematch's: the choices but the seed, as the Godot game's.</summary>
+        private static string? _rematchSeed;
+
         /// <summary>While set the match stands still between Advance calls: the capture sweep's.</summary>
         public bool Hold { get; set; }
 
@@ -137,6 +143,7 @@ namespace SinkingShip.Game
             BotProfile profile = BotProfile.ForTier(config.DataRoot, config.BotTier)!;
             sources.AddRange(BotInputSource.Fill(config, profile, sources.Count));
             Runner = new MatchRunner(sim, sources);
+            Stats = new MatchStats(config.Seats, config.CountdownTicks);
             Current = Runner.Snapshot;
             Previous = Current;
             _localUp = LocalUp();
@@ -196,13 +203,29 @@ namespace SinkingShip.Game
                 Bonuses = given.Bonuses,
                 Scenario = given.Scenario,
             };
+            if (_rematchSeed != null)
+            {
+                chosen = chosen.WithSeed(_rematchSeed);
+                _rematchSeed = null;
+            }
+
             return chosen.SeedText.Trim().Length != 0 ? chosen : chosen.WithSeed(DefaultSeed);
+        }
+
+        /// <summary>
+        /// Plays the match again with the same choices on a fresh seed, as the Godot game's
+        /// rematch does: the scene is loaded anew, and the seed chosen here, where a clock may be read.
+        /// </summary>
+        public void Rematch()
+        {
+            _rematchSeed = UnityEngine.Random.Range(1, int.MaxValue).ToString();
+            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.buildIndex);
         }
 
         private void Step()
         {
             Previous = Current;
-            Runner!.Step();
+            Stats!.Add(Runner!.Step());
             Current = Runner.Snapshot;
             int up = LocalUp();
             if (Local != null && up != _localUp)
@@ -227,12 +250,19 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// The pointer is the look's while it is locked: a click takes it, Escape gives it
-        /// back, and the seat stands still without it.
+        /// back, and the seat stands still without it; once the match is over it is free.
         /// </summary>
         private void Look()
         {
             if (Local == null || Arguments.Capture.Length != 0)
             {
+                return;
+            }
+
+            // Once the match is over the pointer is the results': free, and no click takes it.
+            if (Runner != null && Runner.IsOver())
+            {
+                Cursor.lockState = CursorLockMode.None;
                 return;
             }
 
