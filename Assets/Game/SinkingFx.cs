@@ -17,6 +17,7 @@ namespace SinkingShip.Game
     {
         private readonly GashPlanner _gash;
         private readonly SeaPlanner _sea;
+        private readonly MachineryPlanner _machinery;
         private readonly SinkSchedule _schedule;
         private readonly GashFx _fx;
         private readonly List<FxCue> _cues = new List<FxCue>();
@@ -26,6 +27,7 @@ namespace SinkingShip.Game
         {
             _gash = new GashPlanner(schedule, layout.Structure, layout, atmosphere);
             _sea = new SeaPlanner(layout, schedule);
+            _machinery = new MachineryPlanner(layout, schedule);
             _schedule = schedule;
             _fx = GashFx.Make(parent, spray, drops, wash, unchecked((int)seed), seaAt);
             _eye = eye;
@@ -57,6 +59,7 @@ namespace SinkingShip.Game
             _gash.Bursts(tick, _cues);
             _gash.Breach((int)previous["tick"], tick, _schedule.PoseAt(tick), _cues);
             _sea.Plan(previous, current, events, _cues);
+            _machinery.Plan((int)previous["tick"], tick, events, _cues);
             if (ship == null)
             {
                 return;
