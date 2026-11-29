@@ -114,6 +114,13 @@ namespace SinkingShip.Game
         private WaterSurface sea = null!;
 
         [SerializeField]
+        [Tooltip("White water, mist and foam: lit, see-through, its strength its colour's alpha (GashFx).")]
+        private Material? spray = null;
+
+        /// <summary>What the sinking shows (SinkingFx); null without the spray's material.</summary>
+        private SinkingFx? _fx;
+
+        [SerializeField]
         [Tooltip("One material per ShipPaint, in its order.")]
         private Material[] paints = Array.Empty<Material>();
 
@@ -302,11 +309,23 @@ namespace SinkingShip.Game
 
             eyes.nearClipPlane = Near;
             loop.Stepped += Kick;
+            if (spray != null)
+            {
+                _fx = new SinkingFx(loop.Runner.Sim.Schedule, layout, transform, spray, config.MatchSeed);
+                loop.Stepped += Show;
+            }
         }
 
         private void OnDestroy()
         {
             loop.Stepped -= Kick;
+            loop.Stepped -= Show;
+        }
+
+        /// <summary>A stepped tick's sinking into what it shows (SinkingFx), on her as drawn.</summary>
+        private void Show(Dictionary<string, object> previous, Dictionary<string, object> current, List<SimEvent> events)
+        {
+            _fx?.Step(current, events, _ship);
         }
 
         /// <summary>A stepped tick's shoves and sinking into the eyes' kick, for the seat looked out of.</summary>
@@ -477,6 +496,7 @@ namespace SinkingShip.Game
 
             _kick.Strength = Station == null ? GameSettings.Current.viewKick : 0f;
             _kick.Advance(Time.deltaTime);
+            _fx?.Advance(loop.Paused ? 0f : Time.deltaTime);
             ShowSeats(runner.Sim.Config.Rules, previous, current, then, now, alpha);
 
             // Indoors' look comes in as the eye goes into a cell of hers, and goes as it leaves.

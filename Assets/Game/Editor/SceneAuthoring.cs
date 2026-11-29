@@ -204,6 +204,7 @@ namespace SinkingShip.Game.Editor
             viewFields.FindProperty("loop").objectReferenceValue = loop;
             viewFields.FindProperty("eyes").objectReferenceValue = camera;
             viewFields.FindProperty("sea").objectReferenceValue = surface;
+            viewFields.FindProperty("spray").objectReferenceValue = Spray();
             viewFields.FindProperty("wash").objectReferenceValue = foam;
             viewFields.FindProperty("body").objectReferenceValue = body;
             viewFields.FindProperty("waterline").objectReferenceValue = rust;
@@ -662,6 +663,32 @@ namespace SinkingShip.Game.Editor
             material.SetFloat("_ReceivesSSRTransparent", 0f);
             material.SetFloat("_TransparentWritingMotionVec", 0f);
             // Its sheen fades with it: kept specular would draw each clear corner of a puff.
+            material.SetFloat("_EnableBlendModePreserveSpecularLighting", 0f);
+            HDMaterial.SetSurfaceType(material, true);
+            HDMaterial.ValidateMaterial(material);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>
+        /// White water, mist and foam (GashFx): the worked-out puff as a see-through, matte,
+        /// sea-white lit by the sky and the sun, fogged with the air; how strong each kind
+        /// shows its own copy's alpha.
+        /// </summary>
+        private static Material Spray()
+        {
+            Material material = Lit("Spray");
+            material.SetTexture("_BaseColorMap", Map("smoke", "base"));
+            material.SetTextureScale("_BaseColorMap", Vector2.one);
+            material.SetColor("_BaseColor", new Color(0.93f, 0.96f, 0.98f, 1f));
+            material.SetTexture("_NormalMap", null);
+            material.SetTexture("_MaskMap", null);
+            material.SetTexture("_DetailMap", null);
+            material.SetFloat("_Metallic", 0f);
+            material.SetFloat("_Smoothness", 0.1f);
+            material.SetFloat("_EnableFogOnTransparent", 1f);
+            material.SetFloat("_ReceivesSSRTransparent", 0f);
+            material.SetFloat("_TransparentWritingMotionVec", 0f);
             material.SetFloat("_EnableBlendModePreserveSpecularLighting", 0f);
             HDMaterial.SetSurfaceType(material, true);
             HDMaterial.ValidateMaterial(material);

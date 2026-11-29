@@ -1,0 +1,138 @@
+using System.Collections.Generic;
+using System.IO;
+using NUnit.Framework;
+using SinkingShip.Core;
+using SinkingShip.Game;
+using UnityEngine;
+
+namespace SinkingShip.Tests
+{
+    /// <summary>
+    /// The iceberg's strike as seen (GashPlanner, GashFx): how big a gash looks, the cues its
+    /// strike makes along her waterline, the bursts after it dying down, and the grains they
+    /// throw up.
+    /// </summary>
+    public class GashTests
+    {
+        private static SinkSchedule Schedule(out ShipLayout layout)
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            MatchRules rules = MatchRules.Load(Path.Combine(root, "Data"));
+            MatchConfig config = new MatchChoices().WithSeed("1701").Config(rules)!;
+            layout = config.Ship;
+            return MatchSim.Create(config).Schedule;
+        }
+
+        [Test]
+        public void AGashLooksAsBigAsTheSeaItLetsIn()
+        {
+            Assert.That(GashPlanner.Size(0.001), Is.EqualTo(0.0), "a scrape");
+            Assert.That(GashPlanner.Size(GashPlanner.LeastArea), Is.EqualTo(0.0));
+            Assert.That(GashPlanner.Size(GashPlanner.MostArea), Is.EqualTo(1.0).Within(1e-12));
+            Assert.That(GashPlanner.Size(100.0), Is.EqualTo(1.0), "the most there is");
+            Assert.That(GashPlanner.Size(System.Math.Sqrt(GashPlanner.LeastArea * GashPlanner.MostArea)), Is.EqualTo(0.5).Within(1e-9), "evenly on a log scale");
+        }
+
+        [Test]
+        public void AlongALineIsByItsLength()
+        {
+            Vec3[] line = { new Vec3(0, 0, 0), new Vec3(1, 0, 0), new Vec3(1, 3, 0) };
+            Assert.That(GashPlanner.Length(line), Is.EqualTo(4.0));
+            Assert.That(GashPlanner.Along(line, 0.5), Is.EqualTo(new Vec3(1, 1, 0)));
+            Assert.That(GashPlanner.Along(line, 1.0), Is.EqualTo(new Vec3(1, 3, 0)));
+        }
+
+        [Test]
+        public void TheStrikeThrowsWhiteWaterAlongHerWaterline()
+        {
+            SinkSchedule schedule = Schedule(out ShipLayout layout);
+            Assert.That(schedule.Damage(), Is.Not.Null, "the default match is struck");
+            GashPlanner planner = new GashPlanner(schedule, layout.Structure);
+            List<FxCue> cues = new List<FxCue>();
+            planner.Strike(schedule.HitTick(), cues);
+
+            List<FxCue> sheets = cues.FindAll(cue => cue.What == FxCue.Kind.Strike);
+            Assert.That(sheets.Count, Is.InRange(1, GashFx.Strikes));
+            Assert.That(cues.FindAll(cue => cue.What == FxCue.Kind.Mist).Count, Is.InRange(1, GashFx.Mists));
+            Assert.That(cues.FindAll(cue => cue.What == FxCue.Kind.Froth).Count, Is.InRange(1, GashFx.Froths));
+            int side = schedule.Hit()!.Side;
+            foreach (FxCue sheet in sheets)
+            {
+                Assert.That(sheet.Rise, Is.InRange(GashPlanner.LeastRise * GashPlanner.DeepShare * 0.85, GashPlanner.MostRise), sheet.Describe());
+                Assert.That(sheet.Strength, Is.InRange(0.0, 1.0));
+                Assert.That(System.Math.Sign(sheet.Position.Z), Is.EqualTo(side), "on the side she is struck: " + sheet.Describe());
+                Assert.That(sheet.Toward.Y, Is.GreaterThan(0.8), "thrown up");
+            }
+
+            foreach (FxCue froth in cues.FindAll(cue => cue.What == FxCue.Kind.Froth))
+            {
+                Assert.That(froth.OnSea, Is.True);
+                Assert.That(froth.Position.Y, Is.EqualTo(layout.Structure!.WaterlineY), "on her waterline");
+            }
+        }
+
+        [Test]
+        public void BurstsComeUpEveryFewTicksDyingDown()
+        {
+            SinkSchedule schedule = Schedule(out ShipLayout layout);
+            GashPlanner planner = new GashPlanner(schedule, layout.Structure);
+            List<FxCue> cues = new List<FxCue>();
+            int struck = schedule.HitTick();
+            planner.Bursts(struck + GashPlanner.GashTicks, cues);
+            Assert.That(cues, Is.Empty, "none before the strike");
+
+            planner.Strike(struck, cues);
+            cues.Clear();
+            double last = double.MaxValue;
+            int end = Ticks.FromSeconds(GashPlanner.GashSeconds);
+            for (int since = 1; since <= end; since++)
+            {
+                planner.Bursts(struck + since, cues);
+            }
+
+            Assert.That(cues.Count, Is.EqualTo((end / GashPlanner.GashTicks) - 0).Within(1), "one every GashTicks");
+            foreach (FxCue burst in cues)
+            {
+                Assert.That(burst.What, Is.EqualTo(FxCue.Kind.Spurt));
+                Assert.That((burst.Tick - struck) % GashPlanner.GashTicks, Is.EqualTo(0));
+                Assert.That(burst.Strength, Is.LessThanOrEqualTo(last + 1e-9), "dying down");
+                last = burst.Strength;
+            }
+
+            cues.Clear();
+            planner.Bursts(struck + end + 1, cues);
+            planner.Bursts(struck + end + GashPlanner.GashTicks, cues);
+            Assert.That(cues, Is.Empty, "and done");
+        }
+
+        [Test]
+        public void TheCuesThrowGrains()
+        {
+            SinkSchedule schedule = Schedule(out ShipLayout layout);
+            GashPlanner planner = new GashPlanner(schedule, layout.Structure);
+            List<FxCue> cues = new List<FxCue>();
+            planner.Strike(schedule.HitTick(), cues);
+            GameObject ship = new GameObject("ship");
+            Material spray = new Material(Shader.Find("HDRP/Lit"));
+            GashFx fx = GashFx.Make(ship.transform, spray, 7);
+            try
+            {
+                foreach (FxCue cue in cues)
+                {
+                    fx.Play(cue, ship.transform);
+                }
+
+                int thrown = fx.Grains;
+                Assert.That(thrown, Is.GreaterThan(GashFx.SheetGrains), "the sheets and the mist");
+                fx.Advance(0.5f);
+                Assert.That(fx.Grains, Is.GreaterThan(thrown), "and the foam laid after");
+                fx.Clear();
+                Assert.That(fx.Grains, Is.EqualTo(0));
+            }
+            finally
+            {
+                Object.DestroyImmediate(ship);
+            }
+        }
+    }
+}
