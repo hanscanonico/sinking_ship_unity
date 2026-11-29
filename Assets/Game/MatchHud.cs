@@ -93,6 +93,8 @@ namespace SinkingShip.Game
         private int _frostStep = -1;
         private int _darkStep = -1;
         private SeatMarks? _marks;
+        private KnockoutFeed? _feed;
+        private MatchRunner? _fed;
         private RoomIndex? _rooms;
         private int _shownTick = -1;
         private double _heelDeg;
@@ -137,7 +139,33 @@ namespace SinkingShip.Game
             _heelDial.generateVisualContent += context => Dial(context, Section, _heelDeg);
             _trimDial.generateVisualContent += context => Dial(context, Profile, _trimDeg);
             _crosshair.generateVisualContent += Crosshair;
+            _feed = new KnockoutFeed(_root.Q<VisualElement>("feed"));
+            _fed = null;
+            loop.Stepped += Feed;
             _shownTick = -1;
+        }
+
+        private void OnDisable()
+        {
+            loop.Stepped -= Feed;
+        }
+
+        /// <summary>A stepped tick's events into the knockout feed: set up again for each new match.</summary>
+        private void Feed(Dictionary<string, object> previous, Dictionary<string, object> current, List<SimEvent> events)
+        {
+            MatchRunner? runner = loop.Runner;
+            if (_feed == null || runner == null)
+            {
+                return;
+            }
+
+            if (runner != _fed)
+            {
+                _fed = runner;
+                _feed.Setup(runner.Sim, loop.LocalSeat);
+            }
+
+            _feed.Add(current, events);
         }
 
         private void LateUpdate()
@@ -156,6 +184,8 @@ namespace SinkingShip.Game
             {
                 return;
             }
+
+            _feed?.Tick(Time.deltaTime);
 
             // The marks move with the eye, frame by frame; the rest is the tick's.
             _marks!.Show(loop, view, runner, Camera.main);

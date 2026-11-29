@@ -76,6 +76,27 @@ follows. `CLAUDE.md` holds the architecture; this file holds the mechanics.
   `SteerFor`. A snapshot's entry a bot has none of is `null` where Godot hands an empty
   dictionary. Nothing of the extension's twin paths is ported (those of `WalkGraph`, `WalkSearch`, `BotReckoning`, `BotRefuge`,
   `BotFloorWay` and `WalkPieces`, and what only feeds them).
+- **The net layer (`net/`).** `net/x.gd` → `Runtime/Net/X.cs`, namespace
+  `SinkingShip.Core.Net`. `web_socket_transport.gd` is the engine's and is not ported: a
+  `Transport` here is the interface and the in-process ends the tests and a local match
+  need (`LoopbackTransport`, `SharedTransport`); a socket is the game's to add over it.
+  A packet is a `byte[]`, a `PackedInt32Array` of peers a `List<int>`, and a dictionary the
+  Godot code walks for an order that reaches the wire (`MatchHost`'s clients, the order
+  snapshots go out in, which is the order a lying loopback draws its losses in) keeps a
+  list of its keys beside it. **The wire's bytes are the sim's own**: a snapshot's numbers
+  are Godot's, each a zigzag varint behind their count where Godot packs 64-bit words and
+  compresses them with the engine's Zstandard (the sim has no compressor), and a match's
+  hash is the sim's (`MatchConfig.DataHash`, each `NetRules` number by its bits), so no
+  packet crosses between the two games. A whole number the snapshot keeps as an `int`
+  that comes off the wire past an `int`'s range breaks the packet, as an ack does; a record
+  a snapshot lists, read as hostile, never throws (`SnapshotHistory` holds a seat it
+  cannot place, or a crate a shorter list leaves out). Godot compares two snapshot entries
+  with `==`, by what they hold; so does `SnapshotEntries.Same`. What the codec could not
+  put goes to `WireCodec.Pushed`, where Godot pushes an error. The server reads no clock
+  of its own: `RoomServer` and `Room` take one in microseconds, none by default, so its
+  log's tick times and round trips are 0 in the tests where Godot's are the engine's; a
+  Godot signal is a C# event, and an enum a field of the same name would hide is renamed
+  (`RoomClient.ClientState`, `Room.RoomPhase`).
 - **A snapshot is a `Dictionary<string, object>`** with the keys of its record's `Fields`
   in their order: a whole number an `int` (the match's seed and its rng's state a
   `long`), an enum its `int`, a point or a speed a `Vec3`, amounts a `double[]`, ints a
@@ -464,9 +485,10 @@ them (#22). Where a Godot test plays a bots-only match, so does its port
 `sim/Match`'s `MatchArgs`, which `sim/Core.Tests` references for it. A test class takes
 the category of the CI job that has room for it (`CLAUDE.md`, Commands). What is left:
 
-- **Waiting for the net layer:** `test_snapshot_fields`'
-  `test_the_wire_carries_every_field_within_its_quantum` (`WireCodec`), and every file of
-  `tests/unit/net` and `tests/unit/online`.
+- **The Godot game's online play, which is the engine's:** `tests/unit/online` (its
+  online scenes, its WebSocket server loop and its secure draws, which read the engine's
+  crypto). The rooms' own tests are ported; a socket and secure draws are the game's to
+  add over `Transport` and `Draws`.
 - **The Godot game's scenes and art, which the presentation layer here replaces rather
   than ports** (`tests/unit/match`, `art`, `audio`, `game`; of `tests/unit/core`,
   `test_ship_scene_*` and `test_bench_config`), and the four tests of the sim's files that
