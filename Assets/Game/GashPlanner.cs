@@ -12,9 +12,10 @@ namespace SinkingShip.Game
     /// once, spray mist billows up her side over it, foam spreads on the sea along it and the
     /// sea boils over it where it runs deep; then, for GashSeconds and dying down, white water
     /// bursts up somewhere new along it every GashTicks. The bigger the gash, the harder,
-    /// higher and thicker all of it. The Godot game's GashPlanner, its strike and its bursts;
-    /// the sea coming in through it inside her (its breach) is not yet ported. Presentation
-    /// state only: nothing it does reaches the sim.
+    /// higher and thicker all of it. Inside her, the sea jets in through it across the rooms it
+    /// opens, dying into a boil on their water (Breach). The Godot game's GashPlanner; the rent
+    /// it tears in her plating, and her linings, are not yet read. Presentation state only:
+    /// nothing it does reaches the sim.
     /// </summary>
     public sealed class GashPlanner
     {
@@ -64,8 +65,37 @@ namespace SinkingShip.Game
         public const double GashBoils = 0.3;
         public const int BoilsAlong = 3;
 
+        /// <summary>
+        /// Inside her, every BreachTicks from the strike, the sea comes in through each stretch
+        /// of the gash that opens a place people can be — never under a room's floor, never into
+        /// a void — so long as the sea outside stands LeastHead or more over the room's water
+        /// there. It jets in while that head stays over JetShare of the head it came in with,
+        /// as hard as the root of the head over FullHead, in a sheet from LeastJet to MostJet
+        /// thick by the stretch's size, thrown at least JetLeast across; under that it boils up
+        /// on the room's water BoilIn in from her shell. Where her lining stands is not read
+        /// here (the Godot game's walls): the sea comes in OffShell inboard of her shell.
+        /// </summary>
+        public const int BreachTicks = 6;
+        public const double LeastHead = 0.05;
+        public const double JetShare = 0.5;
+        public const double FullHead = 1.5;
+        public const double LeastJet = 0.06;
+        public const double MostJet = 0.7;
+        public const double JetLeast = 1.5;
+        public const double BoilIn = 0.3;
+        public const double OffShell = 0.4;
+
         private readonly SinkSchedule _schedule;
         private readonly ShipStructure? _structure;
+
+        /// <summary>Per stretch of the gash, the heights over which it opens a place people can be (ShipLayout.OpenedPlace), ship space: empty where it opens none.</summary>
+        private readonly Vec2[] _places = Array.Empty<Vec2>();
+
+        /// <summary>Per stretch of the gash, the head the sea came in with through it as she was struck, in metres.</summary>
+        private double[] _started = Array.Empty<double>();
+
+        /// <summary>The atmosphere's pressure as metres of sea: what a pocket's air squeezes past.</summary>
+        private readonly double _atmosphere;
 
         /// <summary>How big the gash is, 0…1 (Size).</summary>
         private readonly double _size;
@@ -73,14 +103,136 @@ namespace SinkingShip.Game
         /// <summary>The tick the iceberg struck, as its Holed event told it, or -1 before it.</summary>
         private int _struck = -1;
 
-        public GashPlanner(SinkSchedule schedule, ShipStructure? structure)
+        public GashPlanner(SinkSchedule schedule, ShipStructure? structure, ShipLayout? layout = null, double atmosphere = 10.0)
         {
             _schedule = schedule;
             _structure = structure;
+            _atmosphere = atmosphere;
             HitDamage? damage = schedule.Damage();
             if (damage != null && structure != null)
             {
                 _size = Size(damage.Area());
+                _places = new Vec2[damage.Openings.Count];
+                for (int index = 0; index < damage.Openings.Count; index++)
+                {
+                    _places[index] = layout != null ? layout.OpenedPlace(damage.Openings[index]) : new Vec2(double.PositiveInfinity, double.NegativeInfinity);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Inside her, over the step through the sim's ticks from one to another, with her
+        /// standing as a pose has her at the second: on every BreachTicks from the strike until
+        /// she has gone, the sea coming in through each stretch of the gash that opens a room
+        /// people walk in. While she is whole.
+        /// </summary>
+        public void Breach(int fromTick, int tick, ShipPose pose, List<FxCue> cues)
+        {
+            HitDamage? damage = _schedule.Damage();
+            int struck = _schedule.HitTick();
+            if (damage == null || _structure == null || struck < 0 || tick <= struck || pose.Pieces.Count > 1)
+            {
+                return;
+            }
+
+            if (_started.Length != damage.Openings.Count)
+            {
+                HeadsAt(_schedule.PoseAt(struck), damage);
+            }
+
+            int beat = struck + ((tick - 1 - struck) / BreachTicks * BreachTicks);
+            int gone = _schedule.GoneTick();
+            if (beat < fromTick || (gone >= 0 && tick >= gone) || pose.Levels.Length != _structure.Cells.Count)
+            {
+                return;
+            }
+
+            for (int index = 0; index < damage.Openings.Count; index++)
+            {
+                Inrush(index, damage.Openings[index], pose, tick, cues);
+            }
+        }
+
+        /// <summary>The world height the water in a cell pushes back from under a pose: its level, and over it the squeeze of the air trapped in it.</summary>
+        public double Pushing(ShipPose pose, int cell)
+        {
+            double level = pose.Levels[cell];
+            if (cell < pose.Pockets.Length && pose.Pockets[cell] > 0.0)
+            {
+                level += Math.Max(pose.Pockets[cell] - _atmosphere, 0.0);
+            }
+
+            return level;
+        }
+
+        private void Inrush(int index, ShipOpening opening, ShipPose pose, int tick, List<FxCue> cues)
+        {
+            Vec2 place = _places[index];
+            int cell = opening.Joins.Count != 0 ? _structure!.CellNamed(opening.Joins[0]) : -1;
+            if (place.X >= place.Y || cell < 0)
+            {
+                return;
+            }
+
+            double low = pose.WorldHeight(new Vec3(opening.Centre.X, place.X, opening.Centre.Z));
+            double high = pose.WorldHeight(new Vec3(opening.Centre.X, place.Y, opening.Centre.Z));
+            double inside = pose.Levels[cell];
+            double head = -Math.Max(Pushing(pose, cell), low);
+            if (head < LeastHead)
+            {
+                return;
+            }
+
+            double side = _schedule.Hit()!.Side;
+            FloodCell room = _structure!.Cells[cell];
+            double inner = side > 0.0 ? room.Low.Z : room.High.Z;
+            double z = opening.Centre.Z - (side * Math.Min(OffShell, Math.Abs(opening.Centre.Z - inner) * 0.5));
+            Vec3 a = new Vec3(opening.Centre.X - (opening.Size.X * 0.5), 0.0, z);
+            Vec3 b = a + new Vec3(opening.Size.X, 0.0, 0.0);
+            double strength = Clamp01(Math.Sqrt(head / FullHead));
+            double started = _started[index] >= LeastHead ? _started[index] : -low;
+            FxCue cue;
+            if (head > JetShare * started)
+            {
+                // Out of the part of it over the room's water, or off that water once it tops it.
+                double from = inside < high ? (Math.Max(inside, low) + Math.Min(0.0, high)) * 0.5 : inside;
+                a = a.WithY(pose.HeightOf(from, a));
+                b = b.WithY(pose.HeightOf(from, b));
+                Vec3 middle = (a + b) * 0.5;
+                double floorAt = pose.WorldHeight(new Vec3(middle.X, place.X, middle.Z));
+                double fall = Math.Max(from - Math.Max(inside, floorAt), 0.0);
+                double across = room.High.Z - room.Low.Z - OffShell;
+                double reach = 2.0 * Math.Sqrt(head * Math.Max(fall, 0.05));
+                cue = new FxCue(FxCue.Kind.Jet, tick, a)
+                {
+                    Toward = new Vec3(0.0, 0.0, -side),
+                    Radius = Lerp(LeastJet, MostJet, Size(opening.Area)),
+                    Rise = Math.Max(JetLeast, Math.Min(reach, Math.Max(across, JetLeast))),
+                    Drop = fall,
+                };
+            }
+            else
+            {
+                a = new Vec3(a.X, pose.HeightOf(inside, a), a.Z - (side * BoilIn));
+                b = new Vec3(b.X, pose.HeightOf(inside, b), a.Z);
+                cue = new FxCue(FxCue.Kind.Boil, tick, a);
+            }
+
+            cue.End = b;
+            cue.Strength = strength;
+            cue.Source = index;
+            cues.Add(cue);
+        }
+
+        /// <summary>The head the sea came in with through each stretch of the gash under a pose, as she was struck: the sea over the foot of its open part.</summary>
+        private void HeadsAt(ShipPose pose, HitDamage damage)
+        {
+            _started = new double[damage.Openings.Count];
+            for (int index = 0; index < damage.Openings.Count; index++)
+            {
+                ShipOpening opening = damage.Openings[index];
+                Vec3 foot = new Vec3(opening.Centre.X, _places[index].X, opening.Centre.Z);
+                _started[index] = _places[index].X < double.PositiveInfinity ? -pose.WorldHeight(foot) : 0.0;
             }
         }
 

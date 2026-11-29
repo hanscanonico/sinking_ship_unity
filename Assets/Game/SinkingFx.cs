@@ -17,14 +17,16 @@ namespace SinkingShip.Game
     {
         private readonly GashPlanner _gash;
         private readonly SeaPlanner _sea;
+        private readonly SinkSchedule _schedule;
         private readonly GashFx _fx;
         private readonly List<FxCue> _cues = new List<FxCue>();
         private readonly Transform? _eye;
 
-        public SinkingFx(SinkSchedule schedule, ShipLayout layout, Transform parent, Material spray, Material drops, WaterDecal? wash, Transform? eye, long seed, System.Func<Vector3, float>? seaAt = null)
+        public SinkingFx(SinkSchedule schedule, ShipLayout layout, Transform parent, Material spray, Material drops, WaterDecal? wash, Transform? eye, long seed, System.Func<Vector3, float>? seaAt = null, double atmosphere = 10.0)
         {
-            _gash = new GashPlanner(schedule, layout.Structure);
+            _gash = new GashPlanner(schedule, layout.Structure, layout, atmosphere);
             _sea = new SeaPlanner(layout, schedule);
+            _schedule = schedule;
             _fx = GashFx.Make(parent, spray, drops, wash, unchecked((int)seed), seaAt);
             _eye = eye;
         }
@@ -53,6 +55,7 @@ namespace SinkingShip.Game
             }
 
             _gash.Bursts(tick, _cues);
+            _gash.Breach((int)previous["tick"], tick, _schedule.PoseAt(tick), _cues);
             _sea.Plan(previous, current, events, _cues);
             if (ship == null)
             {

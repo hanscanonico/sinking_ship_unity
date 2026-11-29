@@ -17,7 +17,10 @@ namespace SinkingShip.Game
         /// into the sea. Strike: the sheet of white water the iceberg throws up out of a stretch
         /// of its gash as it strikes. Mist: spray mist billowing up off a stretch of the gash and drifting
         /// off. Froth: foam lying on the sea along a stretch of the gash for a while, thinning
-        /// out. Spurt: white water spurting up out of the gash after it struck. Bubbles: air
+        /// out. Spurt: white water spurting up out of the gash after it struck. Jet: the sea
+        /// jetting in through a stretch of the gash, in a sheet along it, across the room it
+        /// opens; Rise how far, Radius how thick. Boil: the sea boiling up on a room's water over
+        /// the gash it comes in by, along it. Bubbles: air
         /// boiling up through the sea for a while, over a flooding deck or a deep gash. The rest are
         /// the Godot game's, not yet played.
         /// </summary>
@@ -70,6 +73,12 @@ namespace SinkingShip.Game
 
         /// <summary>Strike, Mist, Spurt: how high over the sea its white water may climb, in metres.</summary>
         public double Rise;
+
+        /// <summary>Jet: how far its water falls on its way across, to the room's floor or water, in metres.</summary>
+        public double Drop;
+
+        /// <summary>Jet, Boil: what it keeps coming out of, numbered by its planner.</summary>
+        public int Source = -1;
 
         /// <summary>Bubbles: seconds it keeps going at full. Froth: seconds it lies, thinning.</summary>
         public double Seconds;

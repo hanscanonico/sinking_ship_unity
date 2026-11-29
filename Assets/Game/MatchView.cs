@@ -333,7 +333,7 @@ namespace SinkingShip.Game
             loop.Stepped += Kick;
             if (spray != null && drops != null)
             {
-                _fx = new SinkingFx(loop.Runner.Sim.Schedule, layout, transform, spray, drops, wash, eyes.transform, config.MatchSeed, SeaAt);
+                _fx = new SinkingFx(loop.Runner.Sim.Schedule, layout, transform, spray, drops, wash, eyes.transform, config.MatchSeed, SeaAt, Atmosphere(config));
                 loop.Stepped += Show;
             }
         }
@@ -374,6 +374,13 @@ namespace SinkingShip.Game
 
             float height = found.projectedPositionWS.y;
             return float.IsNaN(height) || float.IsInfinity(height) || Mathf.Abs(height) > SeaReach ? 0f : height;
+        }
+
+        /// <summary>The atmosphere's pressure as metres of sea: what the air in a pocket of her squeezes past.</summary>
+        private static double Atmosphere(MatchConfig config)
+        {
+            SeaPhysics sea = config.Sea();
+            return sea.SeaDensity > 0.0 && sea.Gravity > 0.0 ? sea.AirPressure / (sea.SeaDensity * sea.Gravity) : 10.0;
         }
 
         /// <summary>A stepped tick's sinking into what it shows (SinkingFx), on her as drawn.</summary>

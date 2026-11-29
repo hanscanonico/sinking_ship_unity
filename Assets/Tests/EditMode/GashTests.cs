@@ -107,6 +107,47 @@ namespace SinkingShip.Tests
         }
 
         [Test]
+        public void TheSeaJetsInThroughTheGashThenBoilsUp()
+        {
+            SinkSchedule schedule = Schedule(out ShipLayout layout);
+            GashPlanner planner = new GashPlanner(schedule, layout.Structure, layout);
+            int struck = schedule.HitTick();
+            int firstJet = -1;
+            int lastJet = -1;
+            int boils = 0;
+            List<FxCue> cues = new List<FxCue>();
+            for (int tick = struck + 1; tick <= schedule.EndTick(); tick++)
+            {
+                ShipPose pose = schedule.PoseAt(tick);
+                if (pose.Pieces.Count > 1)
+                {
+                    break;
+                }
+
+                cues.Clear();
+                planner.Breach(tick - 1, tick, pose, cues);
+                foreach (FxCue cue in cues)
+                {
+                    Assert.That(cue.Strength, Is.InRange(0.0, 1.0), cue.Describe());
+                    if (cue.What == FxCue.Kind.Jet)
+                    {
+                        firstJet = firstJet < 0 ? tick : firstJet;
+                        lastJet = tick;
+                        Assert.That(cue.Rise, Is.GreaterThanOrEqualTo(GashPlanner.JetLeast), "thrown across the room");
+                        Assert.That(cue.Radius, Is.InRange(GashPlanner.LeastJet, GashPlanner.MostJet));
+                        Assert.That(cue.Toward.Z, Is.EqualTo(-schedule.Hit()!.Side), "inboard, away from the side struck");
+                    }
+
+                    boils += cue.What == FxCue.Kind.Boil ? 1 : 0;
+                }
+            }
+
+            Assert.That(firstJet, Is.InRange(struck + 1, struck + GashPlanner.BreachTicks), "the sea jets in as she is struck");
+            Assert.That(boils, Is.GreaterThan(0), "and boils up once the rooms have filled toward it");
+            Assert.That(lastJet, Is.GreaterThan(firstJet), "jetting a while first");
+        }
+
+        [Test]
         public void TheCuesThrowGrains()
         {
             SinkSchedule schedule = Schedule(out ShipLayout layout);
