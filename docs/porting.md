@@ -92,7 +92,11 @@ follows. `CLAUDE.md` holds the architecture; this file holds the mechanics.
   a snapshot lists, read as hostile, never throws (`SnapshotHistory` holds a seat it
   cannot place, or a crate a shorter list leaves out). Godot compares two snapshot entries
   with `==`, by what they hold; so does `SnapshotEntries.Same`. What the codec could not
-  put goes to `WireCodec.Pushed`, where Godot pushes an error.
+  put goes to `WireCodec.Pushed`, where Godot pushes an error. The server reads no clock
+  of its own: `RoomServer` and `Room` take one in microseconds, none by default, so its
+  log's tick times and round trips are 0 in the tests where Godot's are the engine's; a
+  Godot signal is a C# event, and an enum a field of the same name would hide is renamed
+  (`RoomClient.ClientState`, `Room.RoomPhase`).
 - **A snapshot is a `Dictionary<string, object>`** with the keys of its record's `Fields`
   in their order: a whole number an `int` (the match's seed and its rng's state a
   `long`), an enum its `int`, a point or a speed a `Vec3`, amounts a `double[]`, ints a
@@ -481,10 +485,10 @@ them (#22). Where a Godot test plays a bots-only match, so does its port
 `sim/Match`'s `MatchArgs`, which `sim/Core.Tests` references for it. A test class takes
 the category of the CI job that has room for it (`CLAUDE.md`, Commands). What is left:
 
-- **Waiting for the net layer's rooms:** `tests/unit/net`'s `test_rooms`, `test_room_log`,
-  `test_handshake`, `test_quick_games`, `test_untrusted_peers` and `test_timeline_stream`
-  (`RoomServer`, `RoomClient`). `tests/unit/online` is the Godot game's online scenes and
-  its WebSocket and secure draws, which are the engine's: never ported.
+- **The Godot game's online play, which is the engine's:** `tests/unit/online` (its
+  online scenes, its WebSocket server loop and its secure draws, which read the engine's
+  crypto). The rooms' own tests are ported; a socket and secure draws are the game's to
+  add over `Transport` and `Draws`.
 - **The Godot game's scenes and art, which the presentation layer here replaces rather
   than ports** (`tests/unit/match`, `art`, `audio`, `game`; of `tests/unit/core`,
   `test_ship_scene_*` and `test_bench_config`), and the four tests of the sim's files that
