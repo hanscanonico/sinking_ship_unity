@@ -188,6 +188,18 @@ namespace SinkingShip.Game
         /// <summary>The seat whose eyes the view was last drawn from; -1 for none, as from a station (MatchHud).</summary>
         public int EyeSeatShown { get; private set; } = -1;
 
+        /// <summary>The views detached from a seat's eyes — the observer's and the free camera (ViewCameras) —; null in the menu.</summary>
+        public ViewCameras? Cameras { get; private set; }
+
+        /// <summary>The seat the view watches: whose eyes it is in, or the one a detached view follows; -1 for none.</summary>
+        public int Viewed { get; private set; } = -1;
+
+        /// <summary>Whether the view was last drawn from a detached camera (Cameras) rather than a seat's eyes or a station.</summary>
+        public bool Detached { get; private set; }
+
+        /// <summary>Where each seat's feet were last drawn, in the world on the sim's axes: what a detached view follows.</summary>
+        private Vec3[] _feetDrawn = Array.Empty<Vec3>();
+
         /// <summary>
         /// A piece of her as drawn: its layout, the node that follows its pose, and what is
         /// made again on a tick — its railings as they go, its crates — with its water and lamps.
@@ -305,6 +317,12 @@ namespace SinkingShip.Game
 
             eyes.nearClipPlane = Near;
             _iceberg = Iceberg.Make(loop.Runner.Sim.Schedule, layout, config.MatchSeed, kit, transform);
+            _feetDrawn = new Vec3[config.Seats];
+            if (!loop.InMenu)
+            {
+                Cameras = new ViewCameras(config, loop.Arguments.Observer, loop.Arguments.ObserverSide, loop.LocalSeat < 0);
+            }
+
             loop.Stepped += Kick;
         }
 
@@ -651,7 +669,18 @@ namespace SinkingShip.Game
         {
             List<Dictionary<string, object>> seatsThen = (List<Dictionary<string, object>>)previous["seats"];
             List<Dictionary<string, object>> seatsNow = (List<Dictionary<string, object>>)current["seats"];
-            int eyeSeat = Station == null ? EyeSeat(seatsNow) : -1;
+            int viewed = Station == null ? EyeSeat(seatsNow) : -1;
+            Vec3 viewedFeet = viewed >= 0 && viewed < _feetDrawn.Length ? _feetDrawn[viewed] : Vec3.Zero;
+            bool detached = false;
+            if (Station == null && Cameras != null && loop.Arguments.Capture.Length == 0)
+            {
+                Cameras.Press(current, loop.LocalSeat, LocalInputSource.CyclePressed(), viewedFeet + new Vec3(0.0, EyeHeight, 0.0), Axes.ToSim(eyes.transform.forward));
+                detached = Cameras.Detached;
+            }
+
+            int eyeSeat = detached ? -1 : viewed;
+            Viewed = viewed;
+            Detached = detached;
             EyeSeatShown = eyeSeat;
             Vector3 eye = eyes.transform.position;
             if (Station is { } station)
@@ -706,6 +735,7 @@ namespace SinkingShip.Game
                 Quaternion stands = pieceTurn * Axes.Rotation(Faces.ToShip(up) * new Basis(Vec3.Up, -facing));
                 Transform placed = drawn.transform;
                 Vector3 stood = pieceAt + (pieceTurn * Axes.Point(feet));
+                _feetDrawn[index] = Axes.ToSim(stood);
                 placed.SetPositionAndRotation(stood + (stands * Vector3.up * (tall * 0.5f)), stands);
                 placed.localScale = new Vector3(
                     (float)rules.BodyRadius / CapsuleRadius,
@@ -729,6 +759,16 @@ namespace SinkingShip.Game
                 Staged ?? (IReadOnlyList<SeatFigures.Staged>)Array.Empty<SeatFigures.Staged>(),
                 point => _cells != null && _cells.CellAt(point) != CellMap.None,
                 (float)rules.SwimDepth);
+
+            // A detached view looks from where it says, following the seat watched as drawn now.
+            if (detached)
+            {
+                _eyePiece = _standing[0];
+                Vec3 followed = viewed >= 0 && viewed < _feetDrawn.Length ? _feetDrawn[viewed] : Cameras!.Observer?.Target ?? Cameras.Free.Position;
+                bool turning = !loop.Paused && Cursor.lockState == CursorLockMode.Locked;
+                Cameras!.Place(followed, followed + new Vec3(0.0, EyeHeight, 0.0), turning, Time.deltaTime, out Vec3 at, out double yaw, out double pitch);
+                eye = Look(Vector3.zero, Quaternion.identity, (int)Faces.Up.Deck, at - new Vec3(0.0, EyeHeight, 0.0), yaw, pitch);
+            }
 
             // A body the eyes stand inside is not drawn: it would fill the view with its inside.
             for (int index = 0; index < _bodies.Length; index++)
