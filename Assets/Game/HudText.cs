@@ -139,6 +139,59 @@ namespace SinkingShip.Game
                 + "\n" + Switch;
         }
 
+        /// <summary>The keys into the free camera and to have it follow (LocalInputSource.FreePressed, FollowPressed).</summary>
+        public const string FreeKey = "C";
+        public const string FollowKey = "V";
+
+        /// <summary>Whose view it names from the free camera: nobody's.</summary>
+        public const string FreeView = "free camera";
+
+        /// <summary>Whose view it is from the observer camera (--observer): watching the local seat, or another.</summary>
+        public static string Observing(int seat)
+        {
+            return seat == LocalSeat ? "watching you" : "watching " + SeatName(seat);
+        }
+
+        /// <summary>What the follow key does from the free camera: has it follow the seat watched, or lets go of it while it follows.</summary>
+        public static string Follow(bool following)
+        {
+            return FollowKey + " " + (following ? "let go" : "follow");
+        }
+
+        /// <summary>
+        /// The spectating line with the detached views (the Godot game's spectating_text): as
+        /// Spectating, the view named the free camera's while it is, or the observer's; the
+        /// switch line ends on the key into the free camera — or back to the eyes from it —
+        /// unless the observer's is the view, and from the free camera a last line says what
+        /// the follow key does.
+        /// </summary>
+        public static string Spectating(
+            PlayerState.Cause cause, int place, int seats, int eyes, bool aboard, bool observer, bool free, bool following)
+        {
+            string whose = free ? FreeView : observer ? Observing(eyes) : WhoseView(eyes);
+            string text = OutWord(cause, aboard) + " — " + Ordinal(place) + " of " + seats + "   ·   " + whose + "\n" + Switch;
+            if (!observer)
+            {
+                text += "   ·   " + FreeKey + " " + (free ? "eyes" : FreeView);
+            }
+
+            return free ? text + "\n" + Follow(following) : text;
+        }
+
+        /// <summary>
+        /// The watcher's line while the match goes on (the Godot game's watching_text): whose
+        /// eyes the view is in — the free camera's, or following a seat from it —, what
+        /// switches the view and the key into the free camera or back, and from it what the
+        /// follow key does. The seat is named as the results name it for a watcher.
+        /// </summary>
+        public static string Watching(int seat, bool free, bool following)
+        {
+            string named = ResultsText.SeatName(seat, true);
+            string whose = free ? (following ? "following " + named : FreeView) : "through " + named + "'s eyes";
+            string text = "Watching   ·   " + whose + "\n" + Switch + "   ·   " + FreeKey + " " + (free ? "eyes" : FreeView);
+            return free ? text + "\n" + Follow(following) : text;
+        }
+
         /// <summary>The key Grab is pressed with, and the one held to climb out (LocalInputSource).</summary>
         public const string GrabKey = "G";
         public const string ClimbKey = "Space";
