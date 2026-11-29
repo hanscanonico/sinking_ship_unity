@@ -37,6 +37,8 @@ namespace SinkingShip.Game.Editor
         public const string ResultsLayoutPath = "Assets/UI/MatchResults.uxml";
         public const string PauseLayoutPath = "Assets/UI/PauseMenu.uxml";
         public const string MenuLayoutPath = "Assets/UI/MainMenu.uxml";
+        public const string AudioFolder = "Assets/Audio";
+        public const string SoundKitPath = "Assets/Audio/SoundKit.asset";
         public const string PanelPath = "Assets/UI/MatchHud.asset";
 
         /// <summary>The HDRP asset the game runs on (the first quality level): the one given SSR, clouds and decal layers.</summary>
@@ -277,6 +279,18 @@ namespace SinkingShip.Game.Editor
             Screen<PauseMenu>("Pause", PauseLayoutPath, document.panelSettings, 2f, loop, view);
             Screen<MainMenu>("Menu", MenuLayoutPath, document.panelSettings, 3f, loop, view);
 
+            // The match as heard, the music and the UI's ticks, from every sound of Assets/Audio.
+            SoundKit sounds = Sounds();
+            GameObject audioObject = new GameObject("Audio");
+            SerializedObject audioFields = new SerializedObject(audioObject.AddComponent<MatchAudio>());
+            audioFields.FindProperty("loop").objectReferenceValue = loop;
+            audioFields.FindProperty("view").objectReferenceValue = view;
+            audioFields.FindProperty("kit").objectReferenceValue = sounds;
+            audioFields.ApplyModifiedPropertiesWithoutUndo();
+            SerializedObject uiFields = new SerializedObject(audioObject.AddComponent<UiSounds>());
+            uiFields.FindProperty("kit").objectReferenceValue = sounds;
+            uiFields.ApplyModifiedPropertiesWithoutUndo();
+
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath)!);
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
@@ -322,6 +336,33 @@ namespace SinkingShip.Game.Editor
             panel.clearColor = false;
             EditorUtility.SetDirty(panel);
             return panel;
+        }
+
+        /// <summary>Every sound under Assets/Audio, each named by its path there without its extension (SoundKit).</summary>
+        private static SoundKit Sounds()
+        {
+            SoundKit? kit = AssetDatabase.LoadAssetAtPath<SoundKit>(SoundKitPath);
+            if (kit == null)
+            {
+                kit = ScriptableObject.CreateInstance<SoundKit>();
+                AssetDatabase.CreateAsset(kit, SoundKitPath);
+            }
+
+            string[] found = AssetDatabase.FindAssets("t:AudioClip", new[] { AudioFolder });
+            System.Array.Sort(found, (a, b) => string.CompareOrdinal(AssetDatabase.GUIDToAssetPath(a), AssetDatabase.GUIDToAssetPath(b)));
+            string[] names = new string[found.Length];
+            AudioClip[] clips = new AudioClip[found.Length];
+            for (int index = 0; index < found.Length; index++)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(found[index]);
+                string relative = path.Substring(AudioFolder.Length + 1);
+                names[index] = relative.Substring(0, relative.LastIndexOf('.'));
+                clips[index] = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+            }
+
+            kit.Fill(names, clips);
+            EditorUtility.SetDirty(kit);
+            return kit;
         }
 
         /// <summary>

@@ -103,6 +103,9 @@ namespace SinkingShip.Game
         /// <summary>The choices this load was made from, as the menu starts from them and a rematch plays them again.</summary>
         public MatchChoices Choices { get; private set; } = new MatchChoices();
 
+        /// <summary>Each step taken: the snapshot before it, the one after it, and the events it raised (MatchAudio).</summary>
+        public event Action<Dictionary<string, object>, Dictionary<string, object>, List<SimEvent>>? Stepped;
+
         /// <summary>While set the match stands still and the seat is held: the pause's.</summary>
         public bool Paused { get; set; }
 
@@ -331,8 +334,10 @@ namespace SinkingShip.Game
         private void Step()
         {
             Previous = Current;
-            Stats!.Add(Runner!.Step());
+            List<SimEvent> events = Runner!.Step();
+            Stats!.Add(events);
             Current = Runner.Snapshot;
+            Stepped?.Invoke(Previous, Current, events);
             int up = LocalUp();
             if (Local != null && up != _localUp)
             {
