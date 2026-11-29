@@ -95,8 +95,11 @@ her doors and their frames, her stairs, her portholes and deckhouse windows. Eve
 else is still a box, a cylinder or her lofted shell. The HUD is the Godot game's `Hud` so
 far (`MatchHud` over `HudText`, `Assets/UI`: seats left, the clock, the countdown, the
 goal and the keys, the line once you are out) and its results (`MatchResults` over
-`ResultsText`: the verdict, a row a seat, her fate, a rematch on a fresh seed), not yet
-its first-person dials; there is no sound; the
+`ResultsText`: the verdict, a row a seat, her fate, a rematch on a fresh seed) and the
+first of its `FirstPersonHud` (`DialText`: her heel and trim, the phase, the chips of a
+lurch or a deck going, the crosshair lit as a shove would land, the height over the sea,
+stamina and warmth) — not yet the chevrons over others, the prompts or the bonuses; there is
+no sound; the
 seat looked out of has no body of its own, no arms before its eyes. Her lifebuoys and the
 bonuses aboard are drawn (`LooseView`), her door leaves, falling funnels and collapsing
 decks (`StructureView`), and a hull that parts piece by piece, each from its own cut layout
