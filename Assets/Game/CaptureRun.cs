@@ -242,7 +242,7 @@ namespace SinkingShip.Game
             new Shot("92_own_arms_shoving", false, 7, 0.0, 0.0),
             new Shot("93_own_arms_braced_in_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -4.0),
             new Shot("94_own_arms_spread", false, 5, 0.0, 6.0),
-            new Shot("95_own_arms_swimming", false, new Vec3(3.0, -1.3, 13.0), 0.0, -6.0),
+            new Shot("95_own_arms_swimming", false, new Vec3(3.0, -4.7, 13.0), 0.0, -4.0),
             new Shot("62_first_water_in_her_lower_hold", true, new Vec3(7.0, -5.4, -1.5), 60.0, -25.0, 22.0),
             new Shot("33_a_watertight_door_closing", true, new Vec3(-5.6, -2.6, 0.0), 0.0, 0.0, 26.0),
             new Shot("34_a_watertight_door_closing_from_forward", true, new Vec3(-1.2, -2.6, 0.1), 180.0, 0.0, 27.0),
