@@ -8,8 +8,9 @@ namespace SinkingShip.Game
     /// What the HUD says, from the snapshot and nothing else (D5): the Godot game's Hud and
     /// its match scene's words, ported as they stand — seats left, the match clock, the
     /// countdown and its "Go!", what the match is played for, the keys while play begins,
-    /// and the line along the bottom once the local seat is out. Pure, so the edit-mode
-    /// tests hold it to the Godot game's.
+    /// and the line along the bottom once the local seat is out —, each in the language in
+    /// use (Language), English unless one is chosen. Pure, so the edit-mode tests hold it to
+    /// the Godot game's.
     /// </summary>
     public static class HudText
     {
@@ -22,12 +23,37 @@ namespace SinkingShip.Game
         /// <summary>The seat the local player plays (MatchLoop.LocalSeat).</summary>
         public const int LocalSeat = 0;
 
-        /// <summary>The keys for play, as the game reads them (LocalInputSource): keyboard and mouse, then a pad.</summary>
-        public const string Controls =
-            "WASD move  ·  Space jump  ·  F / left click shove  ·  Shift / right click brace  ·  G grab  ·  Esc pause";
+        /// <summary>The keys that move the view to the seat before and after (LocalInputSource.CyclePressed).</summary>
+        public const string BeforeKey = "Q";
+        public const string AfterKey = "E";
 
-        /// <summary>What moves the view to another seat's eyes (LocalInputSource.CyclePressed).</summary>
-        public const string Switch = "Q / E to switch";
+        /// <summary>The keys into the free camera and to have it follow (LocalInputSource.FreePressed, FollowPressed).</summary>
+        public const string FreeKey = "C";
+        public const string FollowKey = "V";
+
+        /// <summary>The key Grab is pressed with, and the one held to climb out (LocalInputSource), by its name.</summary>
+        public const string GrabKey = "G";
+        public const string ClimbKey = "Space";
+
+        /// <summary>
+        /// The keys for play, as the game reads them (LocalInputSource), keyboard and mouse:
+        /// "WASD move  ·  Space jump  ·  F / left click shove  ·  Shift / right click brace  ·  G grab  ·  Esc pause".
+        /// </summary>
+        public static string Controls()
+        {
+            static string Hint(string keys, string action) => keys + " " + Language.T(action);
+            return string.Join(
+                "  ·  ",
+                Hint("WASD", "move"),
+                Hint(Language.Key("Space"), "jump"),
+                Hint("F / " + Language.Small(Language.T("Left click")), "shove"),
+                Hint(Language.Key("Shift") + " / " + Language.Small(Language.T("Right click")), "brace"),
+                Hint(GrabKey, "grab"),
+                Hint(Language.Key("Esc"), "pause"));
+        }
+
+        /// <summary>What moves the view to another seat's eyes once out, said ahead, as the pause lists it: "Q / E to switch once you are out".</summary>
+        public static string SwitchOnceOut() => Language.F("%s / %s to switch once you are out", BeforeKey, AfterKey);
 
         /// <summary>The seats still in, of how many.</summary>
         public static string SeatsLeft(List<Dictionary<string, object>> seats)
@@ -41,7 +67,7 @@ namespace SinkingShip.Game
                 }
             }
 
-            return "Seats left " + left + " / " + seats.Count;
+            return Language.F("Seats left %d / %d", left, seats.Count);
         }
 
         /// <summary>The countdown at a tick of a match counted down over so many ticks: whole seconds left, then "Go!" for a moment, else nothing.</summary>
@@ -55,7 +81,7 @@ namespace SinkingShip.Game
 
             if (countdown > 0 && -left < Ticks.FromSeconds(GoSeconds))
             {
-                return "Go!";
+                return Language.T("Go!");
             }
 
             return string.Empty;
@@ -75,10 +101,10 @@ namespace SinkingShip.Game
         {
             if (goal == MatchRules.MatchGoal.Survival)
             {
-                return playing ? "Stay aboard as long as she floats." : "They stay aboard as long as she floats.";
+                return Language.T(playing ? "Stay aboard as long as she floats." : "They stay aboard as long as she floats.");
             }
 
-            return playing ? "Be the last one dry. Shove rivals into the sea." : "The last one dry wins.";
+            return Language.T(playing ? "Be the last one dry. Shove rivals into the sea." : "The last one dry wins.");
         }
 
         /// <summary>
@@ -89,43 +115,30 @@ namespace SinkingShip.Game
         {
             if (cause == PlayerState.Cause.WithHer)
             {
-                return "Sunk";
+                return Language.T("Sunk");
             }
 
             if (cause == PlayerState.Cause.Drowned)
             {
-                return "Drowned";
+                return Language.T("Drowned");
             }
 
-            return aboard ? "Frozen" : "Overboard";
+            return Language.T(aboard ? "Frozen" : "Overboard");
         }
 
-        /// <summary>A place as English writes it: 1st, 2nd, 3rd, 4th, 11th, 12th, 13th, 21st.</summary>
-        public static string Ordinal(int place)
-        {
-            int tens = place % 100;
-            string suffix = tens >= 11 && tens <= 13
-                ? "th"
-                : (place % 10) switch
-                {
-                    1 => "st",
-                    2 => "nd",
-                    3 => "rd",
-                    _ => "th",
-                };
-            return place + suffix;
-        }
+        /// <summary>A place as the language writes it (Language.Ordinal): in English 1st, 2nd, 3rd, 4th, 11th, 12th, 13th, 21st.</summary>
+        public static string Ordinal(int place) => Language.Ordinal(place);
 
         /// <summary>A seat's name: You on the local seat, and Bot 1 on, by seat, for the bots after it.</summary>
         public static string SeatName(int seat)
         {
-            return seat == LocalSeat ? "You" : "Bot " + seat;
+            return seat == LocalSeat ? Language.T("You") : Language.F("Bot %d", seat);
         }
 
         /// <summary>Whose view it is: the local seat's own, or another's eyes.</summary>
         public static string WhoseView(int seat)
         {
-            return seat == LocalSeat ? "through your own eyes" : "through " + SeatName(seat) + "'s eyes";
+            return seat == LocalSeat ? Language.T("through your own eyes") : Language.F("through %s's eyes", SeatName(seat));
         }
 
         /// <summary>
@@ -135,27 +148,23 @@ namespace SinkingShip.Game
         /// </summary>
         public static string Spectating(PlayerState.Cause cause, int place, int seats, int eyes, bool aboard = false)
         {
-            return OutWord(cause, aboard) + " — " + Ordinal(place) + " of " + seats + "   ·   " + WhoseView(eyes)
-                + "\n" + Switch;
+            return Language.F(
+                "%s — %s of %d   ·   %s\n%s / %s to switch", OutWord(cause, aboard), Ordinal(place), seats, WhoseView(eyes), BeforeKey, AfterKey);
         }
 
-        /// <summary>The keys into the free camera and to have it follow (LocalInputSource.FreePressed, FollowPressed).</summary>
-        public const string FreeKey = "C";
-        public const string FollowKey = "V";
-
         /// <summary>Whose view it names from the free camera: nobody's.</summary>
-        public const string FreeView = "free camera";
+        public static string FreeView() => Language.T("free camera");
 
         /// <summary>Whose view it is from the observer camera (--observer): watching the local seat, or another.</summary>
         public static string Observing(int seat)
         {
-            return seat == LocalSeat ? "watching you" : "watching " + SeatName(seat);
+            return seat == LocalSeat ? Language.T("watching you") : Language.F("watching %s", SeatName(seat));
         }
 
         /// <summary>What the follow key does from the free camera: has it follow the seat watched, or lets go of it while it follows.</summary>
         public static string Follow(bool following)
         {
-            return FollowKey + " " + (following ? "let go" : "follow");
+            return FollowKey + " " + Language.T(following ? "let go" : "follow");
         }
 
         /// <summary>
@@ -168,11 +177,12 @@ namespace SinkingShip.Game
         public static string Spectating(
             PlayerState.Cause cause, int place, int seats, int eyes, bool aboard, bool observer, bool free, bool following)
         {
-            string whose = free ? FreeView : observer ? Observing(eyes) : WhoseView(eyes);
-            string text = OutWord(cause, aboard) + " — " + Ordinal(place) + " of " + seats + "   ·   " + whose + "\n" + Switch;
+            string whose = free ? FreeView() : observer ? Observing(eyes) : WhoseView(eyes);
+            string text = Language.F(
+                "%s — %s of %d   ·   %s\n%s / %s to switch", OutWord(cause, aboard), Ordinal(place), seats, whose, BeforeKey, AfterKey);
             if (!observer)
             {
-                text += "   ·   " + FreeKey + " " + (free ? "eyes" : FreeView);
+                text += "   ·   " + FreeKey + " " + (free ? Language.T("eyes") : FreeView());
             }
 
             return free ? text + "\n" + Follow(following) : text;
@@ -190,17 +200,14 @@ namespace SinkingShip.Game
             string named = ResultsText.SeatName(seat, true);
             if (observer)
             {
-                return "Watching   ·   watching " + named + "\n" + Switch;
+                return Language.F("Watching   ·   %s\n%s / %s to switch", Language.F("watching %s", named), BeforeKey, AfterKey);
             }
 
-            string whose = free ? (following ? "following " + named : FreeView) : "through " + named + "'s eyes";
-            string text = "Watching   ·   " + whose + "\n" + Switch + "   ·   " + FreeKey + " " + (free ? "eyes" : FreeView);
+            string whose = free ? (following ? Language.F("following %s", named) : FreeView()) : Language.F("through %s's eyes", named);
+            string text = Language.F(
+                "Watching   ·   %s\n%s / %s to switch   ·   %s %s", whose, BeforeKey, AfterKey, FreeKey, free ? Language.T("eyes") : FreeView());
             return free ? text + "\n" + Follow(following) : text;
         }
-
-        /// <summary>The key Grab is pressed with, and the one held to climb out (LocalInputSource).</summary>
-        public const string GrabKey = "G";
-        public const string ClimbKey = "Space";
 
         /// <summary>
         /// Where a seat is, as the plate over its readouts names it (the Godot game's
@@ -211,16 +218,16 @@ namespace SinkingShip.Game
         {
             if (room >= 0 && room < layout.Rooms.Count)
             {
-                return ResultsText.Titled(layout.Rooms[room].Name);
+                return Language.Titled(layout.Rooms[room].Name);
             }
 
-            return surface >= 0 && surface < layout.Platforms.Count ? ResultsText.Titled(layout.Platforms[surface].Name) : string.Empty;
+            return surface >= 0 && surface < layout.Platforms.Count ? Language.Titled(layout.Platforms[surface].Name) : string.Empty;
         }
 
         /// <summary>
         /// What the prompt under the crosshair says a Grab press would do (the Godot game's
         /// grab_words): take a bonus in reach, by its kind's title; let go of the prop in the
-        /// hands; or grab one; empty for nothing.
+        /// hands; or grab one, the prop with its article; empty for nothing.
         /// </summary>
         public static string Grab(GrabReach.Pressed press, Dictionary<string, object> snapshot, ShipLayout layout, BonusRules? bonusRules)
         {
@@ -228,15 +235,17 @@ namespace SinkingShip.Game
             {
                 List<Dictionary<string, object>> bonuses = (List<Dictionary<string, object>>)snapshot["bonuses"];
                 int kind = (int)bonuses[press.Aboard]["kind"];
-                return GrabKey + " — take " + bonusRules.Kinds[kind].Title;
+                return Language.F("%s — take %s", GrabKey, Language.T(bonusRules.Kinds[kind].Title));
             }
 
             if (press.LetGo != -1)
             {
-                return GrabKey + " — let go of the " + PropName(layout, press.LetGo);
+                return Language.F("%s — let go of the %s", GrabKey, Language.WithArticle(PropName(layout, press.LetGo)));
             }
 
-            return press.Prop != -1 ? GrabKey + " — grab the " + PropName(layout, press.Prop) : string.Empty;
+            return press.Prop != -1
+                ? Language.F("%s — grab the %s", GrabKey, Language.WithArticle(PropName(layout, press.Prop)))
+                : string.Empty;
         }
 
         /// <summary>
@@ -262,9 +271,9 @@ namespace SinkingShip.Game
         }
 
         /// <summary>The prompt while pressing on would climb out of the water.</summary>
-        public static string Climb() => "Hold " + ClimbKey + " to climb";
+        public static string Climb() => Language.F("Hold %s to climb", Language.Key(ClimbKey));
 
-        /// <summary>A prop's name in words: its kind's ("lifebuoy", "deck chair").</summary>
+        /// <summary>A prop's name in words: its kind's ("lifebuoy", "deck chair"), in English — the key its translation is found by.</summary>
         public static string PropName(ShipLayout layout, int prop)
         {
             return layout.Props[prop].Kind.Replace('_', ' ');

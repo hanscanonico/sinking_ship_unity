@@ -255,7 +255,7 @@
 }
 
 .settings-plate {
-    width: 640px;
+    width: 700px;
 }
 
 .tabs {
@@ -310,7 +310,15 @@
 }
 
 .settings-plate .choice-name {
-    width: 190px;
+    width: 240px;
+}
+
+/* The language, under every page: the Godot game's foot. */
+.settings-foot {
+    margin-top: 10px;
+    padding-top: 6px;
+    border-top-width: 1px;
+    border-color: rgba(184, 145, 58, 0.5);
 }
 
 .credits-plate {

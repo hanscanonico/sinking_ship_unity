@@ -8,13 +8,15 @@ namespace SinkingShip.Game
     /// The arguments the game takes on its command line, after Unity's own:
     ///   --seed=N  --ship=NAME  --seats=N  --fast[=0]  --goal=last_standing|survival
     ///   --bonuses[=0]  --scenario=NAME  --watch  --data=FOLDER  --capture=FOLDER  --late=SECONDS
-    ///   --observer  --observer-side=starboard|port  --replay=PATH
+    ///   --observer  --observer-side=starboard|port  --replay=PATH  --language=en|fr|es
     /// The match choices are `make match`'s (sim/Match/MatchArgs), each one not given left to
     /// who asks; --watch seats a bot where the player would sit; --data is the Data folder the
     /// match plays from; --capture runs the capture sweep into a folder and quits (CaptureRun),
     /// its later shots at --late seconds of match time; --observer opens the observer camera for
     /// QA in place of the eyes (ObserverCamera, D14), watching from her starboard side, or from
-    /// her port side with --observer-side=port. Anything else is Unity's, and passed over.
+    /// her port side with --observer-side=port; --language speaks that language this run, over
+    /// the one saved in the settings and the system's (Language.Chosen), saving nothing.
+    /// Anything else is Unity's, and passed over.
     /// </summary>
     public sealed class MatchArguments
     {
@@ -29,6 +31,9 @@ namespace SinkingShip.Game
         /// <summary>A replay file to watch instead of playing a match (--replay=PATH); empty for none.</summary>
         public string Replay = "";
         public double Late = -1.0;
+
+        /// <summary>The language this run speaks (--language=fr), by its code; empty for the saved one or the system's.</summary>
+        public string Language = "";
 
         /// <summary>The beginnings of the names of the only shots a capture takes, by commas; empty for every one.</summary>
         public string Shots = "";
@@ -102,6 +107,9 @@ namespace SinkingShip.Game
                         }
 
                         parsed.ObserverSide = side ?? ObserverCamera.Beam.Starboard;
+                        break;
+                    case "--language":
+                        parsed.Language = value;
                         break;
                     case "--late":
                         double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed.Late);

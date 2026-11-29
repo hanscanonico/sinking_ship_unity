@@ -57,6 +57,10 @@
                     <ui:Toggle name="vsync" class="toggle field" />
                 </ui:VisualElement>
             </ui:VisualElement>
+            <ui:VisualElement class="choice settings-foot">
+                <ui:Label text="Language" class="choice-name" />
+                <ui:DropdownField name="language" class="field" />
+            </ui:VisualElement>
             <ui:VisualElement class="buttons">
                 <ui:Button name="defaults" text="Reset to defaults" class="button button-quiet" />
                 <ui:Button name="back" text="Back" class="button button-main" />

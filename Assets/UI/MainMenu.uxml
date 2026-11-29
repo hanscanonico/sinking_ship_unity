@@ -43,7 +43,7 @@
             <ui:Label name="problem" class="problem hidden" />
             <ui:VisualElement class="buttons">
                 <ui:Button name="play" text="Play" class="button button-main" />
-                <ui:Button name="watch" text="Watch" class="button" tooltip="Bots play every seat; watch from any seat's eyes" />
+                <ui:Button name="watch" text="Watch" class="button" tooltip="Bots play every seat; watch from any seat's eyes or the free camera" />
             </ui:VisualElement>
             <ui:VisualElement class="buttons">
                 <ui:Button name="replaysOpen" text="Replays" class="button button-quiet" />

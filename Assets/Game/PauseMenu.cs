@@ -20,6 +20,8 @@ namespace SinkingShip.Game
 
         private VisualElement? _pause;
         private bool _shown;
+        private UiWords? _words;
+        private Label? _controls;
 
         private void OnEnable()
         {
@@ -30,8 +32,26 @@ namespace SinkingShip.Game
             Button settings = root.Q<Button>("settings");
             settings.clicked += () => FindAnyObjectByType<SettingsMenu>()?.Open(() => settings.Focus());
             root.Q<Button>("quit").clicked += Quit;
-            root.Q<Label>("controls").text = HudText.Controls + "\n" + HudText.Switch + " once you are out";
+            _words = new UiWords(root);
+            _controls = root.Q<Label>("controls");
+            Language.Changed += Reword;
+            Reword();
             _shown = false;
+        }
+
+        private void OnDisable()
+        {
+            Language.Changed -= Reword;
+        }
+
+        /// <summary>The pause said again in the language now in use.</summary>
+        private void Reword()
+        {
+            _words?.Reword();
+            if (_controls != null)
+            {
+                _controls.text = HudText.Controls() + "\n" + HudText.SwitchOnceOut();
+            }
         }
 
         private void Update()

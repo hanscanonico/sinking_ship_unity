@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -9,7 +8,8 @@ namespace SinkingShip.Game
     /// <summary>
     /// The settings screen (the Godot game's SettingsMenu), from the menu or the pause, in
     /// three pages a row of tabs picks: Sound — master, music and effects; Controls — mouse
-    /// sensitivity, invert Y, field of view; Graphics — the window mode and VSync. Each
+    /// sensitivity, invert Y, field of view; Graphics — the window mode and VSync; and
+    /// under every page the language the game speaks (Language), each under its own name. Each
     /// change applies as it is made (GameSettings.Current); Back saves them and hands the
     /// screen back to the one that opened it.
     /// </summary>
@@ -17,10 +17,11 @@ namespace SinkingShip.Game
     public sealed class SettingsMenu : MonoBehaviour
     {
         private static readonly string[] Pages = { "sound", "controls", "graphics" };
-        private static readonly string[] Windows = { "Windowed", "Borderless fullscreen", "Exclusive fullscreen" };
+        public static readonly string[] Windows = { "Windowed", "Borderless fullscreen", "Exclusive fullscreen" };
 
         private VisualElement? _root;
         private Action? _closed;
+        private UiWords? _words;
 
         /// <summary>Whether a settings screen is up: Escape is then its, not the pause's.</summary>
         public static bool Up { get; private set; }
@@ -47,6 +48,8 @@ namespace SinkingShip.Game
         {
             Up = false;
             _root = GetComponent<UIDocument>().rootVisualElement.Q<VisualElement>("settings");
+            _words = new UiWords(_root);
+            Language.Changed += Reword;
             for (int page = 0; page < Pages.Length; page++)
             {
                 int picked = page;
@@ -56,26 +59,63 @@ namespace SinkingShip.Game
             Bind("master", value => GameSettings.Current.master = value, Percent);
             Bind("music", value => GameSettings.Current.music = value, Percent);
             Bind("effects", value => GameSettings.Current.effects = value, Percent);
-            Bind("mouse", value => GameSettings.Current.mouseDegPerPixel = value, value => value.ToString("0.00", CultureInfo.InvariantCulture) + "°");
+            Bind("mouse", value => GameSettings.Current.mouseDegPerPixel = value, Sensitivity);
             Bind("fov", value => GameSettings.Current.fovDeg = Mathf.Round(value), value => Mathf.Round(value) + "°");
             Bind("viewKick", value => GameSettings.Current.viewKick = value, Percent);
             _root.Q<Toggle>("invertY").RegisterValueChangedCallback(change => Change(() => GameSettings.Current.invertY = change.newValue));
             _root.Q<Toggle>("vsync").RegisterValueChangedCallback(change => Change(() => GameSettings.Current.vsync = change.newValue));
             DropdownField window = _root.Q<DropdownField>("window");
-            window.choices = new List<string>(Windows);
+            window.choices = Said(Windows);
             window.RegisterValueChangedCallback(_ =>
             {
                 GameSettings.Current.window = (GameSettings.Window)Math.Max(0, window.index);
                 GameSettings.Current.Apply(true);
             });
+            DropdownField language = _root.Q<DropdownField>("language");
+            List<string> names = new List<string>();
+            foreach (KeyValuePair<string, string> named in Language.Names)
+            {
+                names.Add(named.Value);
+            }
+
+            language.choices = names;
+            language.RegisterValueChangedCallback(_ =>
+            {
+                // The player's choice from then on, over the system's (the Godot game's _on_language).
+                List<string> codes = Language.Codes();
+                string code = codes[Math.Max(0, Math.Min(codes.Count - 1, language.index))];
+                GameSettings.Current.language = code;
+                Language.Use(code, MatchLoop.DataRoot());
+            });
+            _root.Q<Button>("defaults").text = Language.T("Reset to defaults", "settings");
             _root.Q<Button>("defaults").clicked += () =>
             {
-                GameSettings defaults = new GameSettings();
+                // The language stays as it was chosen: a reset of the look and the sound does not unsay the menu.
+                GameSettings defaults = new GameSettings { language = GameSettings.Current.language };
                 Fill(defaults);
                 JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(defaults), GameSettings.Current);
                 GameSettings.Current.Apply(false);
             };
             _root.Q<Button>("back").clicked += Close;
+        }
+
+        private void OnDisable()
+        {
+            Language.Changed -= Reword;
+        }
+
+        /// <summary>The screen said again in the language now in use, every setting as it stands.</summary>
+        private void Reword()
+        {
+            if (_root == null)
+            {
+                return;
+            }
+
+            _words?.Reword();
+            _root.Q<Button>("defaults").text = Language.T("Reset to defaults", "settings");
+            _root.Q<DropdownField>("window").choices = Said(Windows);
+            Fill(GameSettings.Current);
         }
 
         private void Update()
@@ -126,13 +166,14 @@ namespace SinkingShip.Game
             Set("master", settings.master, Percent);
             Set("music", settings.music, Percent);
             Set("effects", settings.effects, Percent);
-            Set("mouse", settings.mouseDegPerPixel, value => value.ToString("0.00", CultureInfo.InvariantCulture) + "°");
+            Set("mouse", settings.mouseDegPerPixel, Sensitivity);
             Set("fov", settings.fovDeg, value => Mathf.Round(value) + "°");
             Set("viewKick", settings.viewKick, Percent);
             _root!.Q<Toggle>("invertY").SetValueWithoutNotify(settings.invertY);
             _root.Q<Toggle>("vsync").SetValueWithoutNotify(settings.vsync);
             DropdownField window = _root.Q<DropdownField>("window");
-            window.SetValueWithoutNotify(Windows[(int)settings.window]);
+            window.SetValueWithoutNotify(window.choices[(int)settings.window]);
+            _root.Q<DropdownField>("language").SetValueWithoutNotify(Language.Names[Math.Max(0, Language.Codes().IndexOf(Language.Current))].Value);
         }
 
         private void Bind(string named, Action<float> apply, Func<float, string> said)
@@ -159,5 +200,9 @@ namespace SinkingShip.Game
         }
 
         private static string Percent(float value) => Mathf.RoundToInt(value * 100f) + "%";
+
+        private static string Sensitivity(float value) => Language.Decimal(value, 2) + "°";
+
+        private static List<string> Said(string[] english) => new List<string>(Array.ConvertAll(english, text => Language.T(text)));
     }
 }
