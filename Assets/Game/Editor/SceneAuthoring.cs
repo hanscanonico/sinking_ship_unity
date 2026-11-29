@@ -495,6 +495,8 @@ namespace SinkingShip.Game.Editor
             material.SetFloat("_EnableFogOnTransparent", 1f);
             material.SetFloat("_ReceivesSSRTransparent", 0f);
             material.SetFloat("_TransparentWritingMotionVec", 0f);
+            // Its sheen fades with it: kept specular would draw each clear corner of a puff.
+            material.SetFloat("_EnableBlendModePreserveSpecularLighting", 0f);
             HDMaterial.SetSurfaceType(material, true);
             HDMaterial.ValidateMaterial(material);
             EditorUtility.SetDirty(material);
