@@ -19,12 +19,6 @@ namespace SinkingShip.Game
         private static readonly string[] Pages = { "sound", "controls", "graphics" };
         private static readonly string[] Windows = { "Windowed", "Borderless fullscreen", "Exclusive fullscreen" };
 
-        [SerializeField]
-        private MatchLoop loop = null!;
-
-        [SerializeField]
-        private MatchView view = null!;
-
         private VisualElement? _root;
         private Action? _closed;
 

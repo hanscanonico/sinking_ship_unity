@@ -104,7 +104,8 @@ Display): the game opens on the menu over the data's ship held `MatchLoop.MenuSe
 her sinking, and Escape pauses an offline match; `SettingsMenu`, from either, keeps the
 player's `GameSettings` (volumes, mouse sensitivity, invert Y, field of view, window mode,
 VSync) in `settings.json` under the player's data folder — none of it the sim's, and a
-capture keeps its own field of view. There are no credits.
+capture keeps its own field of view; and `CreditsMenu` reads `Assets/Art/SOURCES.md`, carried
+into the build, as the credits (`CreditsText`).
 The match is heard as the Godot game's (`MatchAudio` over `CuePlanner`, `SoundBank`,
 `AmbienceMix`, `BonusSeeker`, `MusicPlayer`, `UiSounds`; the sounds in `Assets/Audio`, named
 in the `SoundKit` `make scene` writes): a cue a step for each footfall, shove, splash, creak,

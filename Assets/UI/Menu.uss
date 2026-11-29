@@ -312,3 +312,38 @@
 .settings-plate .choice-name {
     width: 190px;
 }
+
+.credits-plate {
+    position: absolute;
+    left: 64px;
+    bottom: 48px;
+    width: 820px;
+    height: 560px;
+}
+
+.register {
+    flex-grow: 1;
+}
+
+.credit {
+    white-space: normal;
+    font-size: 16px;
+    margin-bottom: 6px;
+}
+
+.credit-heading {
+    font-size: 22px;
+    -unity-font-style: bold;
+    color: rgb(222, 203, 160);
+    margin-top: 12px;
+}
+
+.credit-row {
+    font-size: 15px;
+    color: rgba(233, 228, 214, 0.8);
+    margin-bottom: 3px;
+}
+
+.credits-plate > .buttons {
+    flex-shrink: 0;
+}
