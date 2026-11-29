@@ -1,0 +1,241 @@
+using System;
+using System.Collections.Generic;
+using SinkingShip.Core;
+using SinkingShip.Core.Ai;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace SinkingShip.Game
+{
+    /// <summary>
+    /// The menu the game opens on (the Godot game's MainMenu over its MenuBackdrop): the
+    /// wordmark in her livery — cream over a boot-top red rule between brass lines — and a
+    /// plate of choices: every ship of the fleet, the seat counts the picked one takes, every
+    /// bot tier, survival, and folded under Custom match the seed, the fast clock and the
+    /// bonuses; Play plays them (MatchLoop.Play), Watch plays them with a bot in every seat.
+    /// Behind it the match data's ship as MatchLoop holds her, MatchLoop.MenuSeconds into
+    /// her sinking, seen from a camera drifting slowly about her quarter, framed to the right
+    /// of the plate. Shown only while the loop is InMenu.
+    /// </summary>
+    [RequireComponent(typeof(UIDocument))]
+    public sealed class MainMenu : MonoBehaviour
+    {
+        /// <summary>The camera's bearing off her bow toward starboard, and its height over the sea, in degrees and metres.</summary>
+        public const float BearingDeg = 118f;
+        public const float Height = 3.5f;
+
+        /// <summary>How far above her middle the camera aims, in metres.</summary>
+        public const float AimUp = 2f;
+
+        /// <summary>The drift: its sway either side, in degrees and metres of height, and how long one sway takes, in seconds.</summary>
+        public const float DriftDeg = 9f;
+        public const float DriftRise = 1.2f;
+        public const float DriftSeconds = 70f;
+
+        /// <summary>The share of the window's width the plate and its shade keep on the left, and how much of the rest she spans.</summary>
+        public const float Panel = 0.40f;
+        public const float Fill = 0.7f;
+
+        [SerializeField]
+        private MatchLoop loop = null!;
+
+        [SerializeField]
+        private MatchView view = null!;
+
+        private VisualElement? _root;
+        private DropdownField? _ship;
+        private DropdownField? _seats;
+        private DropdownField? _tier;
+        private Toggle? _survival;
+        private TextField? _seed;
+        private Toggle? _fast;
+        private Toggle? _bonuses;
+        private Button? _custom;
+        private VisualElement? _customChoices;
+        private Label? _problem;
+        private Fleet? _fleet;
+        private readonly List<string> _shipNames = new List<string>();
+        private readonly List<string> _tierNames = new List<string>();
+        private Vec3 _middle;
+        private double _length;
+
+        private void OnEnable()
+        {
+            _root = GetComponent<UIDocument>().rootVisualElement.Q<VisualElement>("menu");
+            if (!loop.InMenu || loop.Rules == null || loop.Runner == null)
+            {
+                _root.AddToClassList("hidden");
+                enabled = false;
+                return;
+            }
+
+            _ship = _root.Q<DropdownField>("ship");
+            _seats = _root.Q<DropdownField>("seats");
+            _tier = _root.Q<DropdownField>("tier");
+            _survival = _root.Q<Toggle>("survival");
+            _seed = _root.Q<TextField>("seed");
+            _fast = _root.Q<Toggle>("fast");
+            _bonuses = _root.Q<Toggle>("bonuses");
+            _custom = _root.Q<Button>("custom");
+            _customChoices = _root.Q<VisualElement>("customChoices");
+            _problem = _root.Q<Label>("problem");
+            _root.Q<Label>("version").text = MenuText.Version(Application.version);
+            _root.Q<Button>("play").clicked += () => Play(false);
+            _root.Q<Button>("watch").clicked += () => Play(true);
+            _root.Q<Button>("quit").clicked += Quit;
+            _custom.clicked += () => ShowCustom(_customChoices.ClassListContains("hidden"));
+            _ship.RegisterValueChangedCallback(_ => OfferSeats(PickedSeats()));
+            _seed.RegisterValueChangedCallback(typed =>
+            {
+                string kept = MenuText.SeedTyped(typed.newValue);
+                if (kept != typed.newValue)
+                {
+                    _seed.SetValueWithoutNotify(kept);
+                }
+            });
+
+            Offer(loop.Rules, loop.Runner.Sim.Config);
+            Frame(loop.Runner.Sim.Config.Ship);
+            _root.RemoveFromClassList("hidden");
+            _root.Q<Button>("play").Focus();
+        }
+
+        /// <summary>Offers the fleet's ships, the tiers and the rest, each chosen as the loop's choices have it.</summary>
+        private void Offer(MatchRules rules, MatchConfig config)
+        {
+            MatchChoices full = loop.Choices.Filled(rules);
+            _fleet = new Fleet(config.DataRoot);
+            _shipNames.Clear();
+            _shipNames.AddRange(_fleet.Names());
+            _ship!.choices = _shipNames.ConvertAll(MenuText.Shown);
+            _ship.index = Math.Max(0, _shipNames.IndexOf(full.Ship));
+            OfferSeats(full.Seats);
+
+            _tierNames.Clear();
+            _tierNames.AddRange(BotProfile.Tiers(config.DataRoot));
+            _tier!.choices = _tierNames.ConvertAll(MenuText.Shown);
+            _tier.index = Math.Max(0, _tierNames.IndexOf(full.BotTier));
+
+            _survival!.value = full.Goal == MatchChoices.Survival;
+            _seed!.value = MenuText.SeedTyped(full.SeedText);
+            _fast!.value = full.Fast;
+            _bonuses!.value = full.Bonuses;
+            ShowCustom(full.SeedText.Trim().Length != 0 || full.Fast != MatchChoices.PlayersFast || !full.Bonuses);
+        }
+
+        /// <summary>The seat counts the picked ship takes, a count chosen as near as she takes it.</summary>
+        private void OfferSeats(int seats)
+        {
+            ShipLayout? layout = _fleet!.Layout(PickedShip());
+            if (layout == null)
+            {
+                return;
+            }
+
+            List<int> counts = MenuText.SeatCounts(layout.MinSeats, layout.MaxSeats);
+            _seats!.choices = counts.ConvertAll(count => count.ToString());
+            _seats.index = counts.IndexOf(layout.SeatsNear(seats));
+        }
+
+        private string PickedShip()
+        {
+            return _ship!.index >= 0 && _ship.index < _shipNames.Count ? _shipNames[_ship.index] : string.Empty;
+        }
+
+        private int PickedSeats()
+        {
+            return int.TryParse(_seats!.value, out int seats) ? seats : 0;
+        }
+
+        private void ShowCustom(bool open)
+        {
+            _customChoices!.EnableInClassList("hidden", !open);
+            _custom!.text = MenuText.Fold(open);
+        }
+
+        /// <summary>The choices as they stand, played — or only watched — or what is wrong with them shown.</summary>
+        private void Play(bool watched)
+        {
+            MatchChoices picked = new MatchChoices
+            {
+                Ship = PickedShip(),
+                Seats = PickedSeats(),
+                BotTier = _tier!.index >= 0 && _tier.index < _tierNames.Count ? _tierNames[_tier.index] : string.Empty,
+                SeedText = _seed!.value,
+                Fast = _fast!.value,
+                Bonuses = _bonuses!.value,
+                Goal = _survival!.value ? MatchChoices.Survival : MatchChoices.LastStanding,
+                Watch = watched,
+            };
+            List<string> problems = picked.Problems(loop.Rules!);
+            if (problems.Count != 0)
+            {
+                _problem!.text = string.Join("\n", problems);
+                _problem.RemoveFromClassList("hidden");
+                return;
+            }
+
+            loop.Play(picked);
+        }
+
+        private static void Quit()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
+        /// <summary>Her middle in her own space and her length, from the floors her data has.</summary>
+        private void Frame(ShipLayout ship)
+        {
+            double aft = double.MaxValue;
+            double fore = double.MinValue;
+            double top = 0.0;
+            foreach (ShipPlatform platform in ship.Platforms)
+            {
+                aft = Math.Min(aft, platform.Area.Position.X);
+                fore = Math.Max(fore, platform.Area.End.X);
+                top = Math.Max(top, platform.Height);
+            }
+
+            _length = Math.Max(10.0, fore - aft);
+            _middle = new Vec3((aft + fore) * 0.5, top * 0.5, 0.0);
+        }
+
+        /// <summary>The camera, drifting about her quarter: set before the view draws (MatchView reads its station late).</summary>
+        private void Update()
+        {
+            MatchRunner? runner = loop.Runner;
+            Camera? camera = Camera.main;
+            if (runner == null || camera == null)
+            {
+                return;
+            }
+
+            float sway = Mathf.Sin(Time.unscaledTime * 2f * Mathf.PI / DriftSeconds);
+            float bearing = (BearingDeg + (DriftDeg * sway)) * Mathf.Deg2Rad;
+            float height = Height + (DriftRise * sway);
+
+            // She is framed in the room right of the plate: far enough off for her drawn length to span Fill of it.
+            float halfWide = Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad) * camera.aspect;
+            float room = (1f - Panel) * Fill;
+            double distance = _length * 0.5 * Math.Abs(Math.Sin(bearing)) / (room * halfWide) + (_length * 0.25);
+
+            ShipPose pose = runner.Sim.Schedule.PoseAt(runner.Tick());
+            Vec3 middle = pose.Transform * _middle;
+            Vec3 eye = new Vec3(middle.X + (distance * Math.Cos(bearing)), height, middle.Z + (distance * Math.Sin(bearing)));
+            Vec3 toward = new Vec3(middle.X - eye.X, middle.Y + AimUp - eye.Y, middle.Z - eye.Z);
+            double flat = Math.Sqrt((toward.X * toward.X) + (toward.Z * toward.Z));
+
+            // Looking left of her by as much as puts her in the middle of the room right of the plate.
+            double right = Panel + ((1.0 - Panel) * 0.5);
+            double aside = Math.Atan(((right * 2.0) - 1.0) * halfWide);
+            view.Station = new Vec3(eye.X, eye.Y - MatchView.EyeHeight, eye.Z);
+            view.StationInWorld = true;
+            view.StationYaw = Math.Atan2(toward.Z, toward.X) - aside;
+            view.StationPitch = Math.Atan2(toward.Y, flat);
+        }
+    }
+}
