@@ -101,8 +101,13 @@ lurch or a deck going, the crosshair lit as a shove would land, the height over 
 stamina and warmth) — not yet the chevrons over others, the prompts or the bonuses; and its
 `MainMenu` and `PauseMenu` (`MenuText`, `Assets/UI/Menu.uss` in her livery, Playfair
 Display): the game opens on the menu over the data's ship held `MatchLoop.MenuSeconds` into
-her sinking, and Escape pauses an offline match. There is no settings screen, no credits and
-no sound; the
+her sinking, and Escape pauses an offline match. There is no settings screen and no credits.
+The match is heard as the Godot game's (`MatchAudio` over `CuePlanner`, `SoundBank`,
+`AmbienceMix`, `BonusSeeker`, `MusicPlayer`, `UiSounds`; the sounds in `Assets/Audio`, named
+in the `SoundKit` `make scene` writes): a cue a step for each footfall, shove, splash, creak,
+flood and pour, beds of sea, wind and rushing water by the ears' height, her pace and the
+room they stand in, the menu's tune and the match's; the
+
 seat looked out of has no body of its own, no arms before its eyes. Her lifebuoys and the
 bonuses aboard are drawn (`LooseView`), her door leaves, falling funnels and collapsing
 decks (`StructureView`), and a hull that parts piece by piece, each from its own cut layout
@@ -400,6 +405,9 @@ transcripts (who goes out, when, where), not on hashes.
   in the PR that adds it. Two maps are derived from those scans (the slow blotches laid
   over large surfaces against tiling, the rust of the waterline decal) and one is
   arithmetic (the ripples of the water in her rooms); `SOURCES.md` says which.
+- **Sounds may come from any source whose licence lets them be bundled** (the owner's
+  rule): CC0 first; every file is a row in `Assets/Art/SOURCES.md` with its source, author
+  and licence, in the PR that adds it. The first set is the Godot game's, all CC0.
 - Texture budget: 2K maps, 4K only for the two or three largest surfaces if it shows; the
   whole of `Assets/Art/Textures` under about 250 MB of LFS (it is 35 MB). Texel density is
   real: a set is laid as wide as its scan was.

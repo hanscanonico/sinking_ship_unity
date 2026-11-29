@@ -48,6 +48,40 @@ tile and the lace where they cross, worked out by `tools/fetch_textures.py` (`FR
 - A new set is a line in `tools/fetch_textures.py` and a row here, in the PR that adds it.
 - Models are made in Blender, the `.blend` beside its export, and are recorded here too.
 
+## Sounds
+
+The Godot game's set (its `assets/audio`, listed in its `assets/LICENSES.md`), copied as it
+is into `Assets/Audio`: every file CC0 1.0. One-shots were cut, faded, mixed down to mono
+44.1 kHz 16-bit WAV and peak-normalised to −1 dBFS; the three beds were cut to a seamless loop
+and levelled to −20 dB RMS as Ogg Vorbis; the two tunes are their authors' files. Freesound's
+were taken from the page's high-quality Ogg preview — the same recording under the same
+licence. Copied 2026-11-29.
+
+| Files under `Assets/Audio` | Source | Licence |
+| --- | --- | --- |
+| `steps/wood_0`–`4`, `brawl/impact_0`–`4`, `brawl/vault_0`–`2`, `brawl/land_wood_0`–`2`, `brawl/land_metal_0`–`2`, `ship/bell` | Kenney, [Impact Sounds](https://kenney.nl/assets/impact-sounds) | CC0 1.0 |
+| `brawl/fall_0`–`2`, `ship/creak_0`–`2` | Kenney, [RPG Audio](https://kenney.nl/assets/rpg-audio) | CC0 1.0 |
+| `ui/select`, `ui/click` | Kenney, [UI Audio](https://kenney.nl/assets/ui-audio) | CC0 1.0 |
+| `steps/metal_0`–`4` | thimras, [Metal footsteps on concrete](https://opengameart.org/content/metal-footsteps-on-concrete) | CC0 1.0 |
+| `brawl/whoosh_0`–`3` | artisticdude, [Swishes Sound Pack](https://opengameart.org/content/swishes-sound-pack) | CC0 1.0 |
+| `brawl/splash_2`, `brawl/land_wet_0`–`1` | rubberduck, [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | CC0 1.0 |
+| `brawl/splash_0` | thimras, [Ocean splash](https://opengameart.org/content/ocean-splash) | CC0 1.0 |
+| `brawl/splash_1` | Fission9, [Rock Splash](https://freesound.org/people/Fission9/sounds/583348/) | CC0 1.0 |
+| `steps/wet_0`–`3` | conleec, [FOLEY_Footsteps_Wet_Gravel_001](https://freesound.org/people/conleec/sounds/149245/) | CC0 1.0 |
+| `brawl/grunt_0`–`3` | ale-batec, [Male Fight Grunts](https://freesound.org/people/ale-batec/sounds/511023/) | CC0 1.0 |
+| `ship/creak_3`–`5`, `ship/collapse_0` | Walter_Odington, [ship_creak](https://freesound.org/people/Walter_Odington/sounds/31574/) | CC0 1.0 |
+| `ship/groan_0` | hinchinbrook, [Metallic Groan](https://freesound.org/people/hinchinbrook/sounds/496836/) | CC0 1.0 |
+| `ship/groan_1` | NachtmahrTV, [Bending Metal](https://freesound.org/people/NachtmahrTV/sounds/556714/) | CC0 1.0 |
+| `ship/groan_2` | kyles, [metal crank groan](https://freesound.org/people/kyles/sounds/453333/) | CC0 1.0 |
+| `ship/flood_0`–`1` | KevinT1001, [Water_Flood_enhanced](https://freesound.org/people/KevinT1001/sounds/379906/) | CC0 1.0 |
+| `ship/horn` | monotraum, [ship horn](https://freesound.org/people/monotraum/sounds/208714/) | CC0 1.0 |
+| `beds/sea` | Ali_6868, [Waves Crashing Against Wall/Break Water 2](https://freesound.org/people/Ali_6868/sounds/384360/) | CC0 1.0 |
+| `beds/wind` | dhallcomposer, [Looping Gentle Wind Ambience on an Open Desert Plain](https://freesound.org/people/dhallcomposer/sounds/697217/) | CC0 1.0 |
+| `beds/rush` | AugustSandberg, [Sailboat Sailing Interior 2](https://freesound.org/people/AugustSandberg/sounds/252670/) | CC0 1.0 |
+| `music/sailors_chant` — the menu | thimras, [A sailor's chant](https://opengameart.org/content/a-sailors-chant) | CC0 1.0 |
+| `music/iridescent_deep` — the match | Tsorthan Grove, [Iridescent Deep](https://opengameart.org/content/iridescent-deep) | CC0 1.0 |
+| `bonus/hum`, `bonus/double_life`, `bonus/seek` | The Godot game's own, synthesised by its `tools/bonus_sounds.py` | CC0 1.0 |
+
 ## Fonts
 
 The one typeface of the UI, the Godot game's: not a scan nor CC0, but under the SIL Open
