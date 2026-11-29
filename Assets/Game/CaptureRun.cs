@@ -148,7 +148,18 @@ namespace SinkingShip.Game
             new Shot("06_off_her_port_quarter", false, new Vec3(-38.0, 2.4, -22.0), -3.0),
             new Shot("07_over_her_port_quarter", false, new Vec3(-34.0, 15.0, -18.0), -28.0),
             new Shot("08_over_her_starboard_side", false, new Vec3(2.0, 19.0, 26.0), -35.0),
+            new Shot("83_white_water_at_the_strike", false, new Vec3(9.5, 0.0, 3.6), 80.0, -14.0, 16.9),
+            new Shot("84_white_water_off_her_side", false, new Vec3(4.0, 2.5, 24.0), -100.0, -4.0, 17.3),
+            new Shot("85_foam_after_the_strike", false, new Vec3(4.0, 2.5, 24.0), -100.0, -8.0, 20.5),
+            new Shot("87_her_bow_awash", true, new Vec3(36.0, 2.4, 24.0), -3.0),
+            new Shot("88_the_sea_jetting_into_her_hold", false, new Vec3(7.0, -5.3125, -2.2), 60.0, 4.0, 17.5),
+            new Shot("89_the_sea_boiling_up_in_her_hold", false, new Vec3(7.0, -5.3125, -2.2), 60.0, 0.0, 60.0),
             new Shot("16_planks_and_a_rail", false, new Vec3(9.5, 0.0, 3.6), 35.0, -32.0),
+
+            // The iceberg (seed 1701 strikes her starboard bow at 16.2 s): closing in, at the strike, astern.
+            new Shot("80_the_iceberg_closing_in", false, new Vec3(9.5, 0.0, 3.6), 30.0, 2.0, 9.0),
+            new Shot("81_the_iceberg_striking", false, new Vec3(9.5, 0.0, 3.6), 80.0, -14.0, 17.0),
+            new Shot("82_the_iceberg_astern", false, new Vec3(-12.5, 0.0, 3.2), 125.0, 3.0, 90.0),
             new Shot("17_her_plating_at_the_waterline", false, new Vec3(3.0, 0.2, 13.0), 0.0),
             new Shot("18_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -6.0),
             new Shot("19_the_engine_room", false, 1, 60.0, -6.0),
@@ -443,6 +454,12 @@ namespace SinkingShip.Game
                     loop.Hold = true;
                 }
 
+                // The eyes stand where the shot is taken while the match is played up to it: what
+                // the sinking shows is shown to the eyes it is seen from (SinkingFx).
+                view.Station = shot.Spawn < 0 ? shot.Feet : layout.Spawns[Mathf.Min(shot.Spawn, layout.Spawns.Count - 1)];
+                view.StationYaw = SimMath.DegToRad(shot.YawDeg);
+                view.StationPitch = SimMath.DegToRad(shot.PitchDeg);
+                view.StationInWorld = !shot.Aboard;
                 int tick = Ticks.FromSeconds(shot.Seconds > 0.0 ? shot.Seconds : (shot.Late ? late : EarlySeconds));
                 while (runner.Tick() < tick && !runner.IsOver())
                 {
@@ -450,10 +467,6 @@ namespace SinkingShip.Game
                     yield return null;
                 }
 
-                view.Station = shot.Spawn < 0 ? shot.Feet : layout.Spawns[Mathf.Min(shot.Spawn, layout.Spawns.Count - 1)];
-                view.StationYaw = SimMath.DegToRad(shot.YawDeg);
-                view.StationPitch = SimMath.DegToRad(shot.PitchDeg);
-                view.StationInWorld = !shot.Aboard;
                 view.Staged = shot.People != null ? Stood(shot.People, runner) : null;
                 view.StagedArms = ArmsOf(shot.Name);
                 yield return new WaitForSecondsRealtime(SettleSeconds);

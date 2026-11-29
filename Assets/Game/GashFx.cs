@@ -1,0 +1,588 @@
+using System.Collections.Generic;
+using SinkingShip.Core;
+using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
+
+namespace SinkingShip.Game
+{
+    /// <summary>
+    /// The iceberg's strike as seen (GashPlanner's cues played): sheets of white water burst up
+    /// out of the gash and spurting up after it, falling back; spray mist billowing up her side
+    /// over it and drifting off downwind; foam lying on the sea along it, thinning out; and the
+    /// sea boiling over it where it runs deep. The white water and the mist each one particle
+    /// system in the world, its grains emitted one by one from where the cue has them, so a cue
+    /// never cuts another short; the foam the sea's own, a patch of it (a WaterDecal) laid where
+    /// a cue has it, which rides its waves. HDRP's lit material takes no colour from a particle: how strong each kind shows
+    /// is its material's alpha, and a grain fades by its size. The Godot game's GashFx.
+    /// </summary>
+    public sealed class GashFx : MonoBehaviour
+    {
+        /// <summary>The most sheets, mists and stretches of foam one strike has (GashPlanner).</summary>
+        public const int Strikes = 8;
+        public const int Mists = 6;
+        public const int Froths = 3;
+
+        /// <summary>Grains of white water a sheet throws, and a spurt; billows of mist a stretch throws.</summary>
+        public const int SheetGrains = 160;
+        public const int SpurtGrains = 50;
+        public const int MistGrains = 16;
+
+        /// <summary>A drop of white water across, at least and at most, in metres, and how deep under the sea and across a sheet it starts.</summary>
+        public const float LeastDrop = 0.16f;
+        public const float MostDrop = 0.42f;
+        public const float SheetDepth = 0.3f;
+
+        /// <summary>A drop at its top is StruckSlowed of its size, at its end StruckFallen: the Godot game's struck curve, StruckTop of its life up.</summary>
+        public const float StruckTop = 0.45f;
+        public const float StruckSlowed = 0.55f;
+        public const float StruckFallen = 0.3f;
+
+        /// <summary>
+        /// A billow of mist across, in metres; how long one lives, in seconds; how far over the
+        /// sea and across the gash it starts; how much of its life it climbs before it stops and
+        /// drifts; and how hard the wind and its own weight take it then, in m/s².
+        /// </summary>
+        public const float MistPuff = 2.8f;
+        public const float MistLife = 3.6f;
+        public const float MistFrom = 0.3f;
+        public const float MistAcross = 0.4f;
+        public const float MistStops = 0.5f;
+        public const float MistDrift = 1.2f;
+        public const float MistSink = 0.2f;
+
+        /// <summary>
+        /// Foam lies on the sea in a patch of the sea's own foam (a WaterDecal, as her wash is):
+        /// along a stretch of the gash, FrothBreadth across at full and FrothReach more at its
+        /// ends, pushed FrothDrift a second off her side as it lies; over a boil, its radius
+        /// round. How white it is is how thick, thinning as its time runs down.
+        /// </summary>
+        public const float FrothBreadth = 3.0f;
+        public const float FrothReach = 1.0f;
+        public const float FrothDrift = 0.25f;
+
+        /// <summary>
+        /// Over the foam the sea churns white: soft puffs ChurnLift over the sea, so the waves
+        /// never bury them, ChurnRate a second over a patch at its thickest, each ChurnPuff
+        /// across, rising ChurnRise a second for ChurnLife seconds.
+        /// </summary>
+        public const float ChurnLift = 0.35f;
+        public const float ChurnRate = 22f;
+        public const float ChurnPuff = 1.4f;
+        public const float ChurnRise = 0.25f;
+        public const float ChurnLife = 1.8f;
+        public const float ChurnOpacity = 0.6f;
+
+        /// <summary>The most patches of foam at once: the stretches and the boils of one strike, and decks going under.</summary>
+        public const int Patches = Froths + GashPlanner.BoilsAlong + 8;
+
+        /// <summary>Grains of the sea jetting in through a metre of the gash, a beat, at full.</summary>
+        public const int JetGrains = 110;
+
+        /// <summary>How long a drop of a jet is drawn, in seconds of its flight.</summary>
+        public const float StreakSeconds = 0.06f;
+
+        /// <summary>Grains of spray where a waterline meets a deck's edge, and of a splash, at full.</summary>
+        public const int SprayGrains = 70;
+        public const int SplashGrains = 50;
+
+        /// <summary>
+        /// The wash along a waterline: puffs WashPuff across, WashLift over the sea, WashRate a
+        /// second for each metre of it at full, living WashLife seconds and drifting up the deck
+        /// WashDrift a second.
+        /// </summary>
+        public const float WashPuff = 1.3f;
+        public const float WashLift = 0.25f;
+        public const float WashRate = 12f;
+        public const float WashLife = 1.8f;
+        public const float WashDrift = 0.4f;
+
+        /// <summary>How strong each kind shows: its material's alpha.</summary>
+        public const float WaterOpacity = 0.95f;
+        public const float MistOpacity = 0.55f;
+
+        /// <summary>
+        /// Near the eye, white water is thrown as specks, never a blob in its face: a grain within
+        /// Hushed metres is Speck of its size, coming up to all of it over HushEase more (the Godot
+        /// game's SinkingFx.shown).
+        /// </summary>
+        public const float Hushed = 8f;
+        public const float HushEase = 2f;
+        public const float Speck = 0.3f;
+
+        private const float Gravity = 9.8f;
+
+        private ParticleSystem _water = null!;
+
+        /// <summary>The sea jetting in: drops drawn drawn out along their flight, as a stream is seen.</summary>
+        private ParticleSystem _stream = null!;
+        private ParticleSystem _mist = null!;
+        private ParticleSystem _churn = null!;
+
+        /// <summary>The foam lying: each patch, where and how big, how thick, and its seconds in all and left.</summary>
+        private readonly List<Laying> _laying = new List<Laying>();
+
+        /// <summary>The patches of foam not lying, to be laid.</summary>
+        private readonly Stack<WaterDecal> _spare = new Stack<WaterDecal>();
+
+        private System.Random _random = new System.Random(1);
+
+        /// <summary>The height of the drawn sea's face under a point of the world, or null for its mean plane.</summary>
+        private System.Func<Vector3, float>? _seaAt;
+
+        /// <summary>The wash's puffs owed and not yet thrown, a share of one.</summary>
+        private float _washOwed;
+
+        /// <summary>Where the eye is as a cue is played, or null for none.</summary>
+        private Vector3? _eye;
+
+        private sealed class Laying
+        {
+            public WaterDecal Patch = null!;
+            public Vector3 Off;
+            public float Strength;
+            public float Seconds;
+            public float Left;
+            public float Owed;
+        }
+
+        /// <summary>
+        /// Its particle systems, made under a parent, each in its own copy of the spray's
+        /// material, and its patches of foam, each a copy of her wash; none without it.
+        /// </summary>
+        public static GashFx Make(Transform parent, Material spray, Material drops, WaterDecal? wash, int seed, System.Func<Vector3, float>? seaAt = null)
+        {
+            GameObject made = new GameObject("Gash");
+            made.transform.SetParent(parent, false);
+            GashFx fx = made.AddComponent<GashFx>();
+            fx._random = new System.Random(seed);
+            fx._seaAt = seaAt;
+            fx._water = System(made.transform, "Water", drops, WaterOpacity, 6000, ParticleSystemRenderMode.Billboard);
+            AnimationCurve dwindling = new AnimationCurve(new Keyframe(0f, 0.6f), new Keyframe(0.05f, 1f), new Keyframe(StruckTop, StruckSlowed), new Keyframe(1f, StruckFallen));
+            Sized(fx._water, dwindling);
+            ParticleSystem.MainModule water = fx._water.main;
+            water.gravityModifier = Gravity / Mathf.Max(0.01f, -Physics.gravity.y);
+
+            fx._stream = System(made.transform, "Stream", drops, WaterOpacity * 0.7f, 4000, ParticleSystemRenderMode.Stretch);
+            ParticleSystem.MainModule stream = fx._stream.main;
+            stream.gravityModifier = water.gravityModifier;
+            ParticleSystemRenderer streaked = fx._stream.GetComponent<ParticleSystemRenderer>();
+            streaked.velocityScale = StreakSeconds;
+            streaked.lengthScale = 1f;
+
+            fx._mist = System(made.transform, "Mist", spray, MistOpacity, Mists * MistGrains * 2, ParticleSystemRenderMode.Billboard);
+            AnimationCurve swelling = new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.08f, 0.5f), new Keyframe(MistStops, 1f), new Keyframe(0.8f, 0.85f), new Keyframe(1f, 0f));
+            Sized(fx._mist, swelling);
+            ParticleSystem.ForceOverLifetimeModule drift = fx._mist.forceOverLifetime;
+            drift.enabled = true;
+            drift.space = ParticleSystemSimulationSpace.World;
+            Vector3 wind = Axes.Point(StructureView.SmokeWind.Normalized()) * MistDrift + (Vector3.down * MistSink);
+            drift.x = wind.x;
+            drift.y = wind.y;
+            drift.z = wind.z;
+            ParticleSystem.LimitVelocityOverLifetimeModule stops = fx._mist.limitVelocityOverLifetime;
+            stops.enabled = true;
+            stops.dampen = 0.25f;
+            stops.limit = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 30f), new Keyframe(MistStops, 0.6f), new Keyframe(1f, 0.8f)));
+
+            fx._churn = System(made.transform, "Churn", spray, ChurnOpacity, 3000, ParticleSystemRenderMode.Billboard);
+            AnimationCurve churning = new AnimationCurve(new Keyframe(0f, 0.3f), new Keyframe(0.25f, 1f), new Keyframe(0.7f, 0.9f), new Keyframe(1f, 0f));
+            Sized(fx._churn, churning);
+
+            for (int index = 0; wash != null && index < Patches; index++)
+            {
+                WaterDecal patch = Instantiate(wash, made.transform);
+                patch.name = "Foam " + index;
+                patch.amplitude = 0f;
+                patch.gameObject.SetActive(false);
+                fx._spare.Push(patch);
+            }
+
+            return fx;
+        }
+
+        /// <summary>Plays a cue on a ship drawn at a transform (ship-local in the sim's axes to the world), seen from an eye where there is one.</summary>
+        public void Play(FxCue cue, Transform ship, Vector3? eye = null)
+        {
+            _eye = eye;
+            Vector3 at = World(cue.Position, cue.OnSea, ship);
+            Vector3 to = World(cue.End, cue.OnSea, ship);
+
+            // What happens on the sea happens on its face as drawn, on the wave there.
+            if (cue.OnSea)
+            {
+                at.y = Sea(at);
+                to.y = Sea(to);
+            }
+            Vector3 toward = ship.TransformDirection(Axes.Point(cue.Toward)).normalized;
+            switch (cue.What)
+            {
+                case FxCue.Kind.Strike:
+                case FxCue.Kind.Spurt:
+                    Burst(at, to, toward, (float)cue.Strength, (float)cue.Rise, cue.What == FxCue.Kind.Strike ? SheetGrains : SpurtGrains, 22f);
+                    break;
+                case FxCue.Kind.Spray:
+                    // A burst at a point, or a sheet along a line: as many more grains as it is long.
+                    int sprayed = Mathf.RoundToInt(SprayGrains * Mathf.Lerp(0.5f, 1f, (float)cue.Strength) * (1f + (Vector3.Distance(at, to) / 3f)));
+                    Burst(at, to, toward, (float)cue.Strength, (float)cue.Rise, sprayed, 22f);
+                    break;
+                case FxCue.Kind.Splash:
+                    Burst(at, at, Vector3.up, (float)cue.Strength, (float)cue.Rise, Mathf.RoundToInt(SplashGrains * Mathf.Lerp(0.5f, 1f, (float)cue.Strength)), 30f);
+                    break;
+                case FxCue.Kind.Wash:
+                    Wash(at, to, Level(toward), (float)cue.Strength);
+                    break;
+                case FxCue.Kind.Jet:
+                    Jet(at, to, toward, (float)cue.Strength, (float)cue.Rise, (float)cue.Drop, (float)cue.Radius);
+                    break;
+                case FxCue.Kind.Boil:
+                    Seethe(at, to, (float)cue.Strength);
+                    break;
+                case FxCue.Kind.Mist:
+                    Billow(at, to, toward, (float)cue.Strength, (float)cue.Rise);
+                    break;
+                case FxCue.Kind.Froth:
+                    float breadth = FrothBreadth * (float)cue.Strength;
+                    Lay((at + to) * 0.5f + (Level(toward) * (breadth * 0.5f)), Level(to - at), new Vector2(breadth, Vector3.Distance(at, to) + FrothReach), Level(toward), cue);
+                    break;
+                case FxCue.Kind.Bubbles:
+                    float round = 2f * (float)cue.Radius;
+                    Lay(at, Vector3.forward, new Vector2(round, round), Vector3.zero, cue);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Every system stood still again: emitting sets a paused system playing, and one left
+        /// playing would run on the wall's clock — through a pause, or a capture's hold — as
+        /// well as Advance's.
+        /// </summary>
+        public void Hold()
+        {
+            _water.Pause();
+            _stream.Pause();
+            _mist.Pause();
+            _churn.Pause();
+        }
+
+        /// <summary>Nothing going and nothing asked for: a replay sought.</summary>
+        public void Clear()
+        {
+            foreach (Laying lay in _laying)
+            {
+                Lift(lay);
+            }
+
+            _laying.Clear();
+            _water.Clear();
+            _stream.Clear();
+            _mist.Clear();
+            _churn.Clear();
+        }
+
+        /// <summary>How many grains are up, of every kind: for its tests.</summary>
+        public int Grains => _water.particleCount + _stream.particleCount + _mist.particleCount + _churn.particleCount;
+
+        /// <summary>How many patches of foam lie on the sea: for its tests.</summary>
+        public int Lying => _laying.Count;
+
+        /// <summary>
+        /// Lets so many seconds of the match go by: its grains fly that long and the foam owed
+        /// for it is laid. They go by the match's clock, not the wall's: still while it stands
+        /// still — paused, or held for a picture —, faster as a replay runs faster.
+        /// </summary>
+        public void Advance(float seconds)
+        {
+            if (seconds <= 0f)
+            {
+                return;
+            }
+
+            _water.Simulate(seconds, true, false, false);
+            _stream.Simulate(seconds, true, false, false);
+            _mist.Simulate(seconds, true, false, false);
+            _churn.Simulate(seconds, true, false, false);
+            for (int index = _laying.Count - 1; index >= 0; index--)
+            {
+                Laying lay = _laying[index];
+                lay.Left -= seconds;
+                if (lay.Left <= 0f)
+                {
+                    Lift(lay);
+                    _laying.RemoveAt(index);
+                    continue;
+                }
+
+                Thin(lay);
+                lay.Patch.transform.position += lay.Off * (FrothDrift * seconds);
+                lay.Owed += seconds * ChurnRate * lay.Patch.surfaceFoamDimmer;
+                for (; lay.Owed >= 1f; lay.Owed -= 1f)
+                {
+                    Churn(lay);
+                }
+            }
+        }
+
+        /// <summary>A patch of foam laid on the sea for a cue: its middle, the way along it, how big across and along, and the way it drifts off; none when every patch lies.</summary>
+        private void Lay(Vector3 middle, Vector3 along, Vector2 size, Vector3 off, FxCue cue)
+        {
+            if (_spare.Count == 0 || cue.Seconds <= 0.0)
+            {
+                return;
+            }
+
+            WaterDecal patch = _spare.Pop();
+            patch.transform.SetPositionAndRotation(new Vector3(middle.x, 0f, middle.z), Quaternion.LookRotation(along, Vector3.up));
+            patch.regionSize = size;
+            patch.gameObject.SetActive(true);
+            Laying lay = new Laying { Patch = patch, Off = off, Strength = (float)cue.Strength, Seconds = (float)cue.Seconds, Left = (float)cue.Seconds };
+            Thin(lay);
+            _laying.Add(lay);
+        }
+
+        /// <summary>A patch as white as it is thick: its strength, thinning as the root of its time left.</summary>
+        private static void Thin(Laying lay)
+        {
+            float thick = lay.Strength * Mathf.Sqrt(Mathf.Clamp01(lay.Left / lay.Seconds));
+            lay.Patch.surfaceFoamDimmer = thick;
+            lay.Patch.deepFoamDimmer = thick * 0.8f;
+        }
+
+        /// <summary>A puff of churned white somewhere over a patch, rising a little and drifting off with it.</summary>
+        private void Churn(Laying lay)
+        {
+            Transform patch = lay.Patch.transform;
+            Vector2 size = lay.Patch.regionSize;
+            Vector3 at = patch.position + (patch.right * (((Next() * 2f) - 1f) * size.x * 0.5f)) + (patch.forward * (((Next() * 2f) - 1f) * size.y * 0.5f));
+            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams
+            {
+                position = new Vector3(at.x, Sea(at) + (ChurnLift * Mathf.Lerp(0.6f, 1.2f, Next())), at.z),
+                velocity = (lay.Off * FrothDrift) + (Vector3.up * (ChurnRise * Next())),
+                startSize = ChurnPuff * Mathf.Lerp(0.6f, 1f, Next()),
+                startLifetime = ChurnLife * Mathf.Lerp(0.7f, 1f, Next()),
+                rotation = Next() * 360f,
+            };
+            _churn.Emit(grain, 1);
+        }
+
+        /// <summary>A patch off the sea, to be laid again.</summary>
+        private void Lift(Laying lay)
+        {
+            lay.Patch.gameObject.SetActive(false);
+            _spare.Push(lay.Patch);
+        }
+
+        /// <summary>
+        /// The white water along a line where the sea crosses a deck, for a step: puffs of churned
+        /// white on the sea along it, WashRate a second for each metre at full, drifting up the
+        /// deck as the sea climbs it.
+        /// </summary>
+        private void Wash(Vector3 at, Vector3 to, Vector3 uphill, float strength)
+        {
+            _washOwed += Vector3.Distance(at, to) * WashRate * strength / Ticks.Rate;
+            for (; _washOwed >= 1f; _washOwed -= 1f)
+            {
+                Vector3 on = Vector3.Lerp(at, to, Next());
+                ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams
+                {
+                    position = new Vector3(on.x, Sea(on) + (WashLift * Mathf.Lerp(0.5f, 1.2f, Next())), on.z),
+                    velocity = (uphill * (WashDrift * Next())) + (Vector3.up * (ChurnRise * 0.5f * Next())),
+                    startSize = WashPuff * Mathf.Lerp(0.6f, 1f, Next()),
+                    startLifetime = WashLife * Mathf.Lerp(0.7f, 1f, Next()),
+                    rotation = Next() * 360f,
+                };
+                _churn.Emit(grain, 1);
+            }
+        }
+
+        /// <summary>
+        /// The sea jetting in through a stretch of the gash for a beat: a sheet of drops along it,
+        /// so thick, thrown level across the room as far as its speed carries it falling so far,
+        /// and a veil of spray over where it lands.
+        /// </summary>
+        private void Jet(Vector3 at, Vector3 to, Vector3 toward, float strength, float reach, float fall, float thick)
+        {
+            float drop = Mathf.Max(fall, 0.1f);
+            float flight = Mathf.Sqrt(2f * drop / Gravity);
+            float speed = reach / flight;
+            int grains = Mathf.RoundToInt(JetGrains * Mathf.Lerp(0.4f, 1f, strength) * (1f + Vector3.Distance(at, to)));
+            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
+            for (int index = 0; index < grains; index++)
+            {
+                Vector3 from = Vector3.Lerp(at, to, Next()) + (Vector3.up * (((Next() * 2f) - 1f) * thick * 0.5f));
+                grain.position = from;
+                grain.velocity = (Spread(toward, 8f) * (speed * Mathf.Lerp(0.6f, 1f, Next()))) + (Vector3.up * (Next() * 0.4f));
+                grain.startSize = Mathf.Lerp(LeastDrop, MostDrop, strength) * Mathf.Lerp(0.25f, 0.45f, Next()) * Shown(from);
+                grain.startLifetime = Mathf.Clamp(flight * 1.3f, 0.3f, 1.6f);
+                grain.rotation = Next() * 360f;
+                _stream.Emit(grain, 1);
+            }
+
+            Vector3 landed = Vector3.Lerp(at, to, 0.5f) + (toward * reach) + (Vector3.down * drop);
+            for (int index = 0; index < 2; index++)
+            {
+                Churned(landed + (Vector3.Cross(toward, Vector3.up).normalized * (((Next() * 2f) - 1f) * Vector3.Distance(at, to) * 0.5f)), Vector3.up * 0.3f, WashPuff * 0.5f);
+            }
+        }
+
+        /// <summary>The sea boiling up on a room's water along a stretch of the gash, for a beat.</summary>
+        private void Seethe(Vector3 at, Vector3 to, float strength)
+        {
+            int puffs = 1 + Mathf.RoundToInt(3f * strength);
+            for (int index = 0; index < puffs; index++)
+            {
+                Churned(Vector3.Lerp(at, to, Next()) + (Vector3.up * 0.1f), Vector3.up * (0.1f + (0.2f * Next())), WashPuff * 0.5f);
+            }
+        }
+
+        /// <summary>A puff of churned white at a point of the world, so big, moving so.</summary>
+        private void Churned(Vector3 at, Vector3 velocity, float size)
+        {
+            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams
+            {
+                position = at,
+                velocity = velocity,
+                startSize = size * Mathf.Lerp(0.6f, 1f, Next()),
+                startLifetime = WashLife * Mathf.Lerp(0.7f, 1f, Next()),
+                rotation = Next() * 360f,
+            };
+            _churn.Emit(grain, 1);
+        }
+
+        private void Burst(Vector3 at, Vector3 to, Vector3 toward, float strength, float rise, int grains, float spread)
+        {
+            float top = Mathf.Max(rise, 0.3f);
+            float drop = Mathf.Lerp(LeastDrop, MostDrop, strength);
+            float speed = Mathf.Sqrt(2f * Gravity * Mathf.Max(top - (SheetDepth + (drop * 0.5f)), 0.1f));
+            float life = Mathf.Clamp(2f * speed / Gravity, 0.6f, 2.4f);
+            Vector3 along = to - at;
+            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
+            for (int index = 0; index < grains; index++)
+            {
+                Vector3 from = at + (along * Next()) + (Random3() * SheetDepth);
+                Vector3 way = Spread(toward, spread);
+                grain.position = from;
+                grain.velocity = way * (speed * Mathf.Lerp(0.45f, 1f, Next()));
+                grain.startSize = drop * Mathf.Lerp(0.6f, 1f, Next()) * Shown(from);
+                grain.startLifetime = life * Mathf.Lerp(0.8f, 1f, Next());
+                grain.rotation = Next() * 360f;
+                _water.Emit(grain, 1);
+            }
+        }
+
+        private void Billow(Vector3 at, Vector3 to, Vector3 toward, float strength, float rise)
+        {
+            float puff = MistPuff * Mathf.Lerp(0.75f, 1.05f, strength);
+
+            // Its billows' middles slow to a stop a billow short of its top: a climb of so much over MistStops of its life, slowing evenly.
+            float climb = Mathf.Max(rise - MistFrom - puff, 0.5f);
+            float speed = 2f * climb / (MistStops * MistLife);
+            Vector3 along = to - at;
+            Vector3 across = Vector3.Cross(along.normalized, Vector3.up);
+            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
+            for (int index = 0; index < MistGrains; index++)
+            {
+                grain.position = at + (along * Next()) + (Vector3.up * MistFrom) + (across * ((Next() * 2f) - 1f) * MistAcross);
+                grain.velocity = Spread(toward, 14f) * (speed * Mathf.Lerp(0.55f, 1f, Next()));
+                grain.startSize = puff * Mathf.Lerp(0.6f, 1f, Next());
+                grain.startLifetime = MistLife * Mathf.Lerp(0.8f, 1f, Next());
+                grain.rotation = Next() * 360f;
+                _mist.Emit(grain, 1);
+            }
+        }
+
+        /// <summary>How much of its size a grain at a point is drawn at: Speck of it near the eye, all of it past Hushed and HushEase.</summary>
+        private float Shown(Vector3 at)
+        {
+            if (_eye == null)
+            {
+                return 1f;
+            }
+
+            return Mathf.Lerp(Speck, 1f, Mathf.Clamp01((Vector3.Distance(at, _eye.Value) - Hushed) / HushEase));
+        }
+
+        /// <summary>The drawn sea's face under a point of the world.</summary>
+        private float Sea(Vector3 at)
+        {
+            return _seaAt != null ? _seaAt(at) : 0f;
+        }
+
+        /// <summary>A ship-local point in the world; one on the sea, on the sea's plane under it.</summary>
+        public static Vector3 World(Vec3 local, bool onSea, Transform ship)
+        {
+            Vector3 world = ship.TransformPoint(Axes.Point(local));
+            if (onSea)
+            {
+                world.y = 0f;
+            }
+
+            return world;
+        }
+
+        /// <summary>A way laid level, unit; along her side when it has no level part.</summary>
+        private static Vector3 Level(Vector3 way)
+        {
+            Vector3 level = new Vector3(way.x, 0f, way.z);
+            return level.sqrMagnitude > 1e-6f ? level.normalized : Vector3.forward;
+        }
+
+        /// <summary>A way within so many degrees of another, unit.</summary>
+        private Vector3 Spread(Vector3 way, float degrees)
+        {
+            Quaternion turn = Quaternion.AngleAxis(Next() * 360f, way) * Quaternion.AngleAxis(Next() * degrees, Vector3.Cross(way, Vector3.right).sqrMagnitude > 1e-4f ? Vector3.Cross(way, Vector3.right) : Vector3.forward);
+            return (turn * way).normalized;
+        }
+
+        private Vector3 Random3()
+        {
+            return new Vector3((Next() * 2f) - 1f, (Next() * 2f) - 1f, (Next() * 2f) - 1f);
+        }
+
+        private float Next()
+        {
+            return (float)_random.NextDouble();
+        }
+
+        private static ParticleSystem System(Transform parent, string name, Material spray, float opacity, int most, ParticleSystemRenderMode mode)
+        {
+            GameObject made = new GameObject(name, typeof(ParticleSystem));
+            made.transform.SetParent(parent, false);
+            ParticleSystem system = made.GetComponent<ParticleSystem>();
+            system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            ParticleSystem.MainModule main = system.main;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = most;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.startSpeed = 0f;
+            ParticleSystem.EmissionModule emission = system.emission;
+            emission.enabled = false;
+            ParticleSystem.ShapeModule shape = system.shape;
+            shape.enabled = false;
+            ParticleSystemRenderer drawn = made.GetComponent<ParticleSystemRenderer>();
+            Material own = new Material(spray);
+            Color colour = own.GetColor("_BaseColor");
+            colour.a = opacity;
+            own.SetColor("_BaseColor", colour);
+            drawn.sharedMaterial = own;
+            drawn.renderMode = mode;
+            drawn.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            drawn.receiveShadows = true;
+
+            // Lit outdoors and in her rooms alike, by the sky and her lamps: the sea comes in.
+            drawn.renderingLayerMask = MatchView.Indoors;
+
+            // Played and paused at once: Advance runs it, by the match's clock.
+            system.Play();
+            system.Pause();
+            return system;
+        }
+
+        private static void Sized(ParticleSystem system, AnimationCurve curve)
+        {
+            ParticleSystem.SizeOverLifetimeModule size = system.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, curve);
+        }
+    }
+}

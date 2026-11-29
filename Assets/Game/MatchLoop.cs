@@ -65,8 +65,32 @@ namespace SinkingShip.Game
         [Tooltip("Open on the menu, unless the command line names a match.")]
         private bool menuFirst = true;
 
-        /// <summary>The one loop; null when the match could not be made (the reasons are logged).</summary>
-        public MatchRunner? Runner { get; private set; }
+        /// <summary>
+        /// The one loop; null when the match could not be made (the reasons are logged). In a
+        /// replay, the timeline's: another after a seek back (Sought), on the same sim.
+        /// </summary>
+        public MatchRunner? Runner => Replay != null ? Replay.Runner() : _runner;
+
+        private MatchRunner? _runner;
+
+        /// <summary>The replay watched, its pace and whose eyes it is seen through; null while a match is played.</summary>
+        public ReplayTimeline? Replay { get; private set; }
+
+        public ReplayClock? Clock { get; private set; }
+
+        public ReplayEyes? Eyes { get; private set; }
+
+        /// <summary>The replay of this load's match once recorded, or the one watched; null before.</summary>
+        public ReplayFile? LastReplay { get; private set; }
+
+        /// <summary>The replay was sought: both snapshots are its snapshot there, and the stats count afresh.</summary>
+        public event Action? Sought;
+
+        /// <summary>The replay the next load watches; null for a match.</summary>
+        private static ReplayFile? _pendingReplay;
+
+        /// <summary>Whether a load has been made this run: the command line's replay is the first's only.</summary>
+        private static bool _played;
 
         public MatchArguments Arguments { get; private set; } = new MatchArguments();
 
@@ -144,7 +168,20 @@ namespace SinkingShip.Game
         {
             Arguments = MatchArguments.Parse(Environment.GetCommandLineArgs());
             GameSettings.Current.Apply(false);
-            InMenu = _toMenu || (_pending == null && menuFirst && !NamesAMatch(Arguments));
+            ReplayFile? replay = _toMenu ? null : _pendingReplay;
+            if (replay == null && !_toMenu && _pending == null && !_played && Arguments.Replay.Length != 0)
+            {
+                // The command line's replay, on the first load only: the menu and a rematch go on from there.
+                replay = new ReplayStore().Load(Arguments.Replay);
+                if (replay == null)
+                {
+                    Debug.LogError("replay: no replay at " + Arguments.Replay);
+                }
+            }
+
+            _played = true;
+            _pendingReplay = null;
+            InMenu = _toMenu || (replay == null && _pending == null && menuFirst && !NamesAMatch(Arguments));
             _toMenu = false;
             MatchChoices chosen = Chosen();
             Choices = InMenu ? _lastPlayed ?? chosen.WithSeed(string.Empty) : chosen;
@@ -166,8 +203,21 @@ namespace SinkingShip.Game
             {
                 MatchRules rules = MatchRules.Load(dataRoot);
                 Rules = rules;
-                problems.AddRange(chosen.Problems(rules));
-                if (problems.Count == 0)
+                if (replay != null)
+                {
+                    string reason = ReplayListing.Reason(replay, rules);
+                    config = reason.Length == 0 ? replay.Config(rules) : null;
+                    if (config == null)
+                    {
+                        problems.Add("the replay cannot be played: " + reason);
+                    }
+                }
+                else
+                {
+                    problems.AddRange(chosen.Problems(rules));
+                }
+
+                if (problems.Count == 0 && replay == null)
                 {
                     config = chosen.Config(rules);
                     problems.AddRange(config!.Problems());
@@ -178,6 +228,12 @@ namespace SinkingShip.Game
             {
                 Debug.LogError("match: " + string.Join("; ", problems));
                 enabled = false;
+                return;
+            }
+
+            if (replay != null)
+            {
+                Watch(replay, config);
                 return;
             }
 
@@ -195,7 +251,7 @@ namespace SinkingShip.Game
 
             BotProfile profile = BotProfile.ForTier(config.DataRoot, config.BotTier)!;
             sources.AddRange(BotInputSource.Fill(config, profile, sources.Count));
-            Runner = new MatchRunner(sim, sources);
+            _runner = new MatchRunner(sim, sources);
             Stats = InMenu ? null : new MatchStats(config.Seats, config.CountdownTicks);
             Current = Runner.Snapshot;
             Previous = Current;
@@ -218,6 +274,12 @@ namespace SinkingShip.Game
         {
             if (Runner == null)
             {
+                return;
+            }
+
+            if (Replay != null)
+            {
+                Watching();
                 return;
             }
 
@@ -319,6 +381,187 @@ namespace SinkingShip.Game
             return UnityEngine.Random.Range(1, int.MaxValue).ToString();
         }
 
+        /// <summary>Watches a replay: the scene is loaded anew on its match, run from its log.</summary>
+        public void WatchReplay(ReplayFile file)
+        {
+            _pendingReplay = file;
+            Reload();
+        }
+
+        /// <summary>
+        /// Starts watching a replay (R4): its sim run from its log (ReplayTimeline) and drawn as
+        /// a live match is, nobody playing, at the replay data's pace, through the recorded
+        /// player's eyes — or the best-placed seat's once that one is out.
+        /// </summary>
+        private void Watch(ReplayFile replay, MatchConfig config)
+        {
+            ReplayRules rules = ReplayRules.LoadDefault(config.DataRoot);
+            Replay = new ReplayTimeline(replay, rules, config);
+            Clock = new ReplayClock(rules.Speeds);
+            LastReplay = replay;
+            Choices = replay.Choices!;
+            Stats = new MatchStats(config.Seats, config.CountdownTicks);
+            Eyes = new ReplayEyes(0, Stats);
+            Current = Replay.Snapshot();
+            Previous = Current;
+            Cursor.lockState = CursorLockMode.None;
+            Debug.Log("replay: " + replay.Ship + " · seed " + replay.MatchSeed + " · " + MatchTranscript.Clock(replay.Ticks));
+        }
+
+        /// <summary>The replay on by a frame at the clock's pace, its keys read first; standing still while paused or at its end.</summary>
+        private void Watching()
+        {
+            switch (LocalInputSource.ReplayPressed())
+            {
+                case LocalInputSource.ReplayKey.Pause:
+                    TogglePause();
+                    break;
+                case LocalInputSource.ReplayKey.StepBack:
+                    StepOnce(-1);
+                    break;
+                case LocalInputSource.ReplayKey.StepOn:
+                    StepOnce(1);
+                    break;
+                case LocalInputSource.ReplayKey.Slower:
+                    ChangeSpeed(-1);
+                    break;
+                case LocalInputSource.ReplayKey.Faster:
+                    ChangeSpeed(1);
+                    break;
+                case LocalInputSource.ReplayKey.ToStart:
+                    Seek(Replay!.FirstTick());
+                    break;
+                case LocalInputSource.ReplayKey.ToEnd:
+                    Seek(Replay!.LastTick());
+                    break;
+                case LocalInputSource.ReplayKey.Leave:
+                    ToMenu();
+                    return;
+            }
+
+            int step = LocalInputSource.CyclePressed();
+            if (step != 0)
+            {
+                Eyes!.Cycle(Current, step);
+            }
+
+            int steps = Clock!.Advance(Time.deltaTime, Replay!.AtEnd());
+            if (Clock.Paused || Replay.AtEnd())
+            {
+                Previous = Current;
+                Alpha = 0f;
+                return;
+            }
+
+            for (int tick = 0; tick < steps && !Replay.AtEnd(); tick++)
+            {
+                StepReplay();
+            }
+
+            Alpha = (float)Clock.Alpha();
+        }
+
+        /// <summary>Pauses the replay, or plays it on.</summary>
+        public void TogglePause()
+        {
+            if (Clock != null)
+            {
+                Clock.Paused = !Clock.Paused;
+            }
+        }
+
+        /// <summary>The replay one tick on (1) or back (-1), paused first.</summary>
+        public void StepOnce(int direction)
+        {
+            if (Replay == null || Clock == null)
+            {
+                return;
+            }
+
+            Clock.Paused = true;
+            if (direction < 0)
+            {
+                Seek(Replay.Tick() - 1);
+                return;
+            }
+
+            if (!Replay.AtEnd())
+            {
+                StepReplay();
+                Previous = Current;
+                Alpha = 0f;
+                Clock.Reset();
+            }
+        }
+
+        /// <summary>Up (1) or down (-1) the replay's speed ladder.</summary>
+        public void ChangeSpeed(int direction)
+        {
+            if (direction > 0)
+            {
+                Clock?.SpeedUp();
+            }
+            else
+            {
+                Clock?.SpeedDown();
+            }
+        }
+
+        /// <summary>The replay to a tick, clamped to it: both snapshots its snapshot there, the stats counted afresh, and Sought told.</summary>
+        public void Seek(int tick)
+        {
+            if (Replay == null || Clock == null)
+            {
+                return;
+            }
+
+            Replay.Seek(tick);
+            Clock.Reset();
+            Current = Replay.Snapshot();
+            Previous = Current;
+            Alpha = 0f;
+            MatchConfig config = Replay.Sim().Config;
+            Stats = new MatchStats(config.Seats, config.CountdownTicks);
+            Eyes!.Stats = Stats;
+            Sought?.Invoke();
+        }
+
+        private void StepReplay()
+        {
+            Previous = Current;
+            List<SimEvent> events = Replay!.Step();
+            Stats!.Add(events);
+            Current = Replay.Snapshot();
+            Stepped?.Invoke(Previous, Current, events);
+        }
+
+        /// <summary>
+        /// Records the match played here as its replay and saves it, once: as it ends, or as it
+        /// is left early, its log ending where play ended (R3). Not a replay's, the menu's
+        /// backdrop, a capture's, or a match left before a tick was stepped; one the replay could
+        /// not rebuild is recorded and not saved.
+        /// </summary>
+        private void RecordReplay()
+        {
+            if (LastReplay != null || _runner == null || Replay != null || InMenu || Rules == null
+                || Arguments.Capture.Length != 0 || _runner.InputLog.LastTick() < _runner.InputLog.FirstTick)
+            {
+                return;
+            }
+
+            LastReplay = ReplayStore.Record(Choices, _runner, Rules);
+            if (LastReplay.Playable(Rules))
+            {
+                string saved = new ReplayStore().Save(LastReplay, ReplayRules.LoadDefault(Rules.DataRoot).KeepNewest);
+                Debug.Log("replay: saved " + saved);
+            }
+        }
+
+        private void OnApplicationQuit()
+        {
+            RecordReplay();
+        }
+
         private void Reload()
         {
             // A second press before the scene is loaded again would load it twice, the second time on nothing.
@@ -327,6 +570,7 @@ namespace SinkingShip.Game
                 return;
             }
 
+            RecordReplay();
             _leaving = true;
             Paused = false;
             UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.buildIndex);
@@ -339,6 +583,11 @@ namespace SinkingShip.Game
             Stats!.Add(events);
             Current = Runner.Snapshot;
             Stepped?.Invoke(Previous, Current, events);
+            if (Runner.IsOver())
+            {
+                RecordReplay();
+            }
+
             int up = LocalUp();
             if (Local != null && up != _localUp)
             {

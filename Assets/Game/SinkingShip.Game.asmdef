@@ -4,6 +4,7 @@
   "references": [
     "SinkingShip.Core",
     "Unity.InputSystem",
+    "Unity.Mathematics",
     "Unity.RenderPipelines.Core.Runtime",
     "Unity.RenderPipelines.HighDefinition.Runtime"
   ],

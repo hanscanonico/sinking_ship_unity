@@ -38,5 +38,8 @@ namespace SinkingShip.Game
 
         /// <summary>Weathered canvas and manila: a boat's cover, a davit's fall.</summary>
         Canvas,
+
+        /// <summary>Old ice under a crust of snow: the iceberg she strikes and its growlers.</summary>
+        Ice,
     }
 }

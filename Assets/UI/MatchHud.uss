@@ -292,6 +292,60 @@
     margin-top: 10px;
 }
 
+.replay {
+    position: absolute;
+    left: 340px;
+    right: 32px;
+    bottom: 24px;
+    padding: 10px 16px;
+    border-radius: 6px;
+    background-color: rgba(15, 23, 33, 0.8);
+}
+
+.replay-controls {
+    flex-direction: row;
+    align-items: center;
+}
+
+.replay-play {
+    width: 96px;
+    font-size: 18px;
+}
+
+.replay-speed {
+    width: 56px;
+    -unity-text-align: middle-center;
+}
+
+.replay-bar {
+    flex-grow: 1;
+    margin: 0 12px;
+}
+
+.replay-clock {
+    -unity-font-style: bold;
+}
+
+.replay-line {
+    flex-direction: row;
+    margin-top: 4px;
+}
+
+.replay-seat {
+    margin-right: 28px;
+}
+
+.replay-result {
+    -unity-font-style: bold;
+    color: rgb(255, 214, 120);
+}
+
+.replay-hints {
+    margin-top: 4px;
+    font-size: 15px;
+    color: rgba(255, 255, 255, 0.7);
+}
+
 .feed {
     align-items: flex-end;
     margin-top: 18px;

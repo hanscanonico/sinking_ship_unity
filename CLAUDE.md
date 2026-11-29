@@ -123,7 +123,9 @@ in the `SoundKit` `make scene` writes): a cue a step for each footfall, shove, s
 flood and pour, beds of sea, wind and rushing water by the ears' height, her pace and the
 room they stand in, the menu's tune and the match's; the
 
-seat looked out of has no body of its own but its arms before its eyes (`FirstPersonArms`). Her lifebuoys and the
+seat looked out of has no body of its own but its arms before its eyes (`FirstPersonArms`). The iceberg she strikes
+looms off her struck side, grinds along her gash and falls astern (`Iceberg`,
+`IcebergPlanner`, the Godot game's bergs as models). Her lifebuoys and the
 bonuses aboard are drawn (`LooseView`), her door leaves, falling funnels and collapsing
 decks (`StructureView`), and a hull that parts piece by piece, each from its own cut layout
 and pose, open at its torn ends (`MatchView`, `HullShape`), and a cell's first water only as
@@ -221,7 +223,10 @@ runs `Build/Windows/SinkingShip.exe` (`--seed=N --ship=NAME --seats=N --fast
 --goal=survival --watch`; the scene's `Match` object has the same choices as fields),
 building it first when there is none and saying when it was built from other sources. With
 none of those choices given it opens on the menu (`MatchLoop.Naming`); with any, or with
-`--capture`, straight on that match. A click takes the pointer and Escape or Start pauses
+`--capture`, straight on that match. Every match played (not a capture's) is kept as a replay,
+the newest 20, under the player's data folder (`ReplayStore`): watched from the menu's
+Replays, the results' Watch replay or `--replay=PATH`, with a plate of controls
+(`ReplayPlate`; Space, the arrows, − +, Home End, Q E, Escape). A click takes the pointer and Escape or Start pauses
 and gives it back; WASD or the arrows walk, Space jumps, F or the left button shoves, Shift or the right
 button braces, G grabs; once you are out — or all match long under `--watch` — Q / E (the
 d-pad) switch whose eyes you watch through, C (North) flies the free camera instead (WASD

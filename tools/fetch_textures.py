@@ -17,14 +17,16 @@ map is painted or generated. What the table can ask of a set:
   plain   the base colour as its luminance about a mean, so a paint's colour is the
           material's tint and the scan gives only its wear
   matte   no metal in the mask: a painted surface is its paint
+  floor   no texel darker than this share of the mean, and no occlusion or roughness under it: lifts the scan's
+          dirt out of clean snow
 
 It also writes two maps derived from those scans: macro_detail.png, a detail map of slow
 blotches (the smoothness of rusty_metal_sheet, blurred) laid over large surfaces many metres
 to a tile so a deck does not repeat every two; and waterline_rust_base.png, the rust of
 rusty_metal_04 with an alpha that keeps it to a band, for the decal along her waterline.
 
-And three that are no scan and no picture: smoke_base.png, a puff of a funnel's smoke worked out
-of sines (PUFF); ripples_normal.png and ripples_detail.png, the slopes
+And some that are no scan and no picture: smoke_base.png, a puff of a funnel's smoke worked out
+of sines (PUFF); drop_base.png, a drop of white water, a soft round disc (drop()); ripples_normal.png and ripples_detail.png, the slopes
 of a sum of sine waves that tile (RIPPLES below), for the water standing in her rooms; and
 froth_base.png, the frayed white of the lip at a front of her first water running across a
 floor (FROTH). They are arithmetic, as her meshes are, and the only maps here with no source.
@@ -59,6 +61,7 @@ SETS = {
     "joinery": ("rosewood_veneer1", 2048, {"matte": True}),
     "tweed": ("poly_wool_herringbone", 1024, {"plain": 0.735, "matte": True}),
     "canvas": ("rough_linen", 1024, {"plain": 0.9, "matte": True}),
+    "ice": ("snow_02", 2048, {"floor": 0.85, "matte": True}),
 }
 
 MACRO_FROM = "rusty_metal_sheet"
@@ -100,6 +103,16 @@ def plain(base, level):
     return Image.merge("RGB", (grey, grey, grey))
 
 
+def floored(base, share):
+    """A base colour with its darks, and the mask of them, — every texel under a share of the mean luminance, and a texel round
+    it — taken by the scan's own colour about them, blurred: the dirt goes out of clean snow, its grain stays."""
+    grey = base.convert("L")
+    least = share * mean(grey)
+    dark = grey.point(lambda value: 255 if value < least else 0).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2))
+    about = base.filter(ImageFilter.GaussianBlur(6))
+    return Image.composite(about, base, dark), dark
+
+
 def turned(image):
     return image.transpose(Image.ROTATE_90)
 
@@ -119,9 +132,22 @@ def pack(cache, out, name, source, size, options):
         base, normal, arm = turned(base), turned_normal(normal), turned(arm)
     if "plain" in options:
         base = plain(base, options["plain"])
+    if "floor" in options:
+        base, dirt = floored(base, options["floor"])
+        # Its dirt lies in grooves: they are laid flat in the normals with it, and so does every slope steeper
+        # than a snow's grain, a groove's walls.
+        steep = normal.split()[2].point(lambda value: 255 if value < 236 else 0)
+        grooves = ImageChops.lighter(dirt, steep.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(3)))
+        normal = Image.composite(Image.new("RGB", normal.size, (128, 128, 255)), normal, grooves)
     occlusion, roughness, metal = arm.split()
     if options.get("matte"):
         metal = Image.new("L", arm.size, 0)
+    if "floor" in options:
+        # Its crevices' dirt is in the occlusion too, and they are glossier, mirroring a dark sea:
+        # none darker than the floor, and none smoother than the floor of the scan's roughness.
+        occlusion = occlusion.point(lambda value: max(value, int(255 * options["floor"])))
+        rough = options["floor"] * mean(roughness)
+        roughness = roughness.point(lambda value: int(max(value, rough)))
 
     # Six bits of occlusion and of smoothness are all a scan's noise holds, and pack far smaller.
     step = lambda value: (value // 4) * 4 + 2
@@ -300,6 +326,24 @@ def froth(out):
     print("worked out froth")
 
 
+def drop(out):
+    """A drop of white water: white, its alpha a soft round disc with no lobes, so however many fly it never reads as a flower."""
+    size = 64
+    base = Image.new("RGBA", (size, size))
+    for row in range(size):
+        v = (row + 0.5) / size * 2.0 - 1.0
+        for column in range(size):
+            u = (column + 0.5) / size * 2.0 - 1.0
+            reach = min(1.0, math.sqrt(u * u + v * v))
+            body = 1.0 - reach
+            alpha = body * body * (3.0 - 2.0 * body)
+            base.putpixel((column, row), (255, 255, 255, int(round(alpha * 255))))
+    folder = os.path.join(out, "drop")
+    os.makedirs(folder, exist_ok=True)
+    base.save(os.path.join(folder, "drop_base.png"), optimize=True)
+    print("worked out drop")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", default=os.path.join("Assets", "Art", "Textures"))
@@ -312,6 +356,8 @@ def main():
             pack(args.cache, args.out, name, source, size, options)
     if not args.only or "smoke" in args.only:
         puff(args.out)
+    if not args.only or "drop" in args.only:
+        drop(args.out)
     if not args.only or "macro" in args.only:
         macro(args.cache, args.out)
     if not args.only or "waterline_rust" in args.only:

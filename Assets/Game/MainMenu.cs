@@ -53,6 +53,7 @@ namespace SinkingShip.Game
         private Button? _custom;
         private VisualElement? _customChoices;
         private Label? _problem;
+        private ReplaysMenu? _replays;
         private Fleet? _fleet;
         private readonly List<string> _shipNames = new List<string>();
         private readonly List<string> _tierNames = new List<string>();
@@ -101,6 +102,19 @@ namespace SinkingShip.Game
                         credits.Focus();
                     });
                 }
+            };
+            // The replays stand where the menu's plate does too.
+            Button replays = _root.Q<Button>("replaysOpen");
+            ReplaysMenu listed = new ReplaysMenu(_root, loop, loop.Rules, new ReplayStore());
+            _replays = listed;
+            replays.clicked += () =>
+            {
+                plate.AddToClassList("hidden");
+                listed.Open(() =>
+                {
+                    plate.RemoveFromClassList("hidden");
+                    replays.Focus();
+                });
             };
             _custom.clicked += () => ShowCustom(_customChoices.ClassListContains("hidden"));
             _ship.RegisterValueChangedCallback(_ => OfferSeats(PickedSeats()));
@@ -226,6 +240,11 @@ namespace SinkingShip.Game
         /// <summary>The camera, drifting about her quarter: set before the view draws (MatchView reads its station late).</summary>
         private void Update()
         {
+            if (_replays != null && _replays.Up && LocalInputSource.BackPressed())
+            {
+                _replays.Close();
+            }
+
             MatchRunner? runner = loop.Runner;
             Camera? camera = Camera.main;
             if (runner == null || camera == null)
