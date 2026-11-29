@@ -69,6 +69,15 @@ namespace SinkingShip.Game
         public const double AsternSeconds = 3.0;
         public const double BoilSeconds = 14.0;
 
+        /// <summary>
+        /// Wreckage: a piece thrown overboard comes down Overboard past the deck's edge; she
+        /// leaves Wreckage pieces where she went down. Furniture is not thrown: it stands till
+        /// the water takes it.
+        /// </summary>
+        public const double Overboard = 1.2;
+        public const int Wreckage = 6;
+        public static readonly HashSet<string> Furniture = new HashSet<string> { "dining_table", "dining_chair" };
+
         /// <summary>How far past a deck's plane every corner must stand from the sea to be passed over, in metres.</summary>
         public const double ClearOfSea = 0.01;
 
@@ -142,6 +151,21 @@ namespace SinkingShip.Game
                 if (told.Kind == SimEvent.EventKind.ShipLurched)
                 {
                     Lurch(told.HeelDeg, told.Tick, cues);
+                }
+                else if (told.Kind == SimEvent.EventKind.RailingBroke && told.Railing >= 0 && told.Railing < _layout.Railings.Count)
+                {
+                    ShipRailing span = _layout.Railings[told.Railing];
+                    Vec3 middle = _layout.RailingMiddle(told.Railing, 0.5);
+                    Vec3 outward = EdgeOutward(_layout.Platforms[span.Platform].Area, middle);
+                    Vec3 along = new Vec3(span.To.X - span.From.X, 0.0, span.To.Y - span.From.Y) * 0.25;
+                    Throw(FxCue.Piece.Plank, middle - along, outward, told.Tick, cues);
+                    Throw(FxCue.Piece.Plank, middle + along, outward, told.Tick, cues);
+                }
+                else if (told.Kind == SimEvent.EventKind.PropLost && told.Prop >= 0 && told.Prop < _layout.Props.Count && !Furniture.Contains(_layout.Props[told.Prop].Kind))
+                {
+                    Vec3 crate = (Vec3)((List<Dictionary<string, object>>)current["props"])[told.Prop]["pos"];
+                    FxCue.Piece piece = _layout.Props[told.Prop].Kind == ShipDrawing.Lifebuoy ? FxCue.Piece.Lifebelt : FxCue.Piece.Crate;
+                    Throw(piece, crate, SideOf(crate), told.Tick, cues);
                 }
             }
 
@@ -228,6 +252,64 @@ namespace SinkingShip.Game
                 Seconds = BoilSeconds,
                 Strength = 1.0,
             });
+            for (int index = 0; index < Wreckage; index++)
+            {
+                double turn = (2.0 * Math.PI * index / Wreckage) + 0.4;
+                Vec3 reach = new Vec3(SimMath.Cos(turn) * _hull.Size.X * 0.35, 0.0, SimMath.Sin(turn) * _hull.Size.Y * 0.5);
+                cues.Add(new FxCue(FxCue.Kind.Flotsam, tick, _centre + (reach * 0.5))
+                {
+                    Wreck = (FxCue.Piece)(index % 4),
+                    End = _centre + (reach * 1.6),
+                    Toward = reach.Normalized(),
+                    OnSea = true,
+                });
+            }
+        }
+
+        /// <summary>A piece of wreckage leaving her at a point (ship space) along a way out (ship plane, unit): over the deck's edge onto the sea.</summary>
+        private void Throw(FxCue.Piece piece, Vec3 from, Vec3 outward, int tick, List<FxCue> cues)
+        {
+            cues.Add(new FxCue(FxCue.Kind.Flotsam, tick, from)
+            {
+                Wreck = piece,
+                End = OverboardFrom(from, outward),
+                Toward = outward,
+                OnSea = true,
+            });
+        }
+
+        /// <summary>Where a piece going out a way from a point first clears every deck, and Overboard past, on the sea.</summary>
+        private Vec3 OverboardFrom(Vec3 from, Vec3 outward)
+        {
+            Vec3 at = from;
+            Vec3 step = outward * 0.25;
+            for (int steps = 0; steps < 200; steps++)
+            {
+                bool onDeck = false;
+                foreach (ShipPlatform platform in _layout.Platforms)
+                {
+                    if (platform.Area.Grow(0.05).HasPoint(new Vec2(at.X, at.Z)))
+                    {
+                        onDeck = true;
+                        break;
+                    }
+                }
+
+                if (!onDeck)
+                {
+                    break;
+                }
+
+                at += step;
+            }
+
+            return new Vec3(at.X, 0.0, at.Z) + (outward * Overboard);
+        }
+
+        /// <summary>Out of her the way a point lies from her middle line: to port or to starboard.</summary>
+        private Vec3 SideOf(Vec3 point)
+        {
+            return new Vec3(0.0, 0.0, point.Z >= _centre.Z ? 1.0 : -1.0);
         }
 
         /// <summary>The turn'th boil of air off her stern in the plunge: astern, or off a quarter, side by side in turn, spread round.</summary>
@@ -248,6 +330,14 @@ namespace SinkingShip.Game
                 Radius = AsternBoil,
                 Seconds = AsternSeconds,
                 Strength = 1.0,
+            });
+            Vec3 away = new Vec3(at.X - _centre.X, 0.0, at.Z - _centre.Z);
+            cues.Add(new FxCue(FxCue.Kind.Flotsam, tick, at)
+            {
+                Wreck = (FxCue.Piece)(turn % 4),
+                End = at,
+                Toward = away.Length() > 0.0 ? away.Normalized() : new Vec3(-1.0, 0.0, 0.0),
+                OnSea = true,
             });
         }
 

@@ -90,6 +90,7 @@ namespace SinkingShip.Tests
             int sprays = 0;
             int sheets = 0;
             int boils = 0;
+            int wrecks = 0;
             List<FxCue> cues = new List<FxCue>();
             Dictionary<string, object> before = new Dictionary<string, object> { { "tick", 0 }, { "seats", new List<Dictionary<string, object>>() } };
             for (int tick = 1; tick <= sim.Schedule.EndTick(); tick++)
@@ -108,6 +109,12 @@ namespace SinkingShip.Tests
                     sprays += cue.What == FxCue.Kind.Spray ? 1 : 0;
                     sheets += cue.What == FxCue.Kind.Spray && cue.End != cue.Position ? 1 : 0;
                     boils += cue.What == FxCue.Kind.Bubbles && cue.Radius > 5.0 ? 1 : 0;
+                    wrecks += cue.What == FxCue.Kind.Flotsam ? 1 : 0;
+                    if (cue.What == FxCue.Kind.Flotsam)
+                    {
+                        continue;
+                    }
+
                     Assert.That(cue.Strength, Is.InRange(SeaPlanner.WashLeast, 1.0), cue.Describe());
                 }
 
@@ -118,6 +125,7 @@ namespace SinkingShip.Tests
             Assert.That(sprays, Is.GreaterThan(0), "and bursting at their edges");
             Assert.That(sheets, Is.GreaterThan(0), "slapped up her side as she lurches, breaking over it in the plunge");
             Assert.That(boils, Is.EqualTo(1), "and boiling once where she went down");
+            Assert.That(wrecks, Is.GreaterThanOrEqualTo(SeaPlanner.Wreckage), "leaving her wreckage on the sea");
         }
     }
 }

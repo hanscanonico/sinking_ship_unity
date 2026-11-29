@@ -53,6 +53,18 @@ namespace SinkingShip.Game
             Well,
         }
 
+        /// <summary>Flotsam: a plank, a crate, a deck chair or a lifebelt.</summary>
+        public enum Piece
+        {
+            Plank,
+            Crate,
+            Chair,
+            Lifebelt,
+        }
+
+        /// <summary>Flotsam: which piece of wreckage it is.</summary>
+        public Piece Wreck;
+
         public readonly Kind What;
         public readonly int Tick;
 
