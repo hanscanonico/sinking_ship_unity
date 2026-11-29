@@ -716,7 +716,7 @@ namespace SinkingShip.Game
         /// <summary>Whether a pose keeps a level for each of her cells, and she is whole: her parted pieces' water is not heard.</summary>
         private bool KeepsCells(ShipPose pose)
         {
-            return _cells.Count != 0 && pose.Levels.Length == _cells.Count && pose.Pieces.Count == 0;
+            return _cells.Count != 0 && pose.Levels.Length == _cells.Count && PoseParts.Whole(pose);
         }
 
         private static AudioCue AtCrate(AudioCue.CueKind kind, int tick, Dictionary<string, object> entry)
