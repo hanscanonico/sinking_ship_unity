@@ -83,6 +83,15 @@ namespace SinkingShip.Game
         private VisualElement? _stamina;
         private VisualElement? _warmth;
         private Label? _place;
+        private VisualElement? _frost;
+        private VisualElement? _dark;
+        private VisualElement? _breath;
+        private VisualElement? _breathFill;
+        private VisualElement? _spares;
+        private VisualElement? _badges;
+        private readonly List<(BonusKind Kind, int Count)> _held = new List<(BonusKind Kind, int Count)>();
+        private int _frostStep = -1;
+        private int _darkStep = -1;
         private SeatMarks? _marks;
         private RoomIndex? _rooms;
         private int _shownTick = -1;
@@ -116,6 +125,13 @@ namespace SinkingShip.Game
             _stamina = _root.Q<VisualElement>("stamina");
             _warmth = _root.Q<VisualElement>("warmth");
             _place = _root.Q<Label>("place");
+            _frost = _root.Q<VisualElement>("frost");
+            _dark = _root.Q<VisualElement>("dark");
+            _breath = _root.Q<VisualElement>("breath");
+            _breathFill = _root.Q<VisualElement>("breathFill");
+            _spares = _root.Q<VisualElement>("spares");
+            _badges = _root.Q<VisualElement>("badges");
+            _badges.generateVisualContent += DrawBadges;
             _marks = new SeatMarks(_root.Q<VisualElement>("marks"), _root.Q<Label>("prompt"));
             _controls.text = HudText.Controls;
             _heelDial.generateVisualContent += context => Dial(context, Section, _heelDeg);
@@ -188,6 +204,8 @@ namespace SinkingShip.Game
             {
                 ShowSeat(runner, snapshot, seats[eyes], pose, config.Rules);
             }
+
+            ShowVeil(seeing ? seats[eyes] : null, config.Rules);
         }
 
         /// <summary>The dials: her heel and trim, each steep past the grip angle.</summary>
@@ -272,6 +290,117 @@ namespace SinkingShip.Game
             double warmth = Math.Max(0.0, Math.Min(1.0, (double)seat["cold"] / rules.ColdMeter));
             _warmth!.style.width = Length.Percent((float)(warmth * 100.0));
             _warmth.EnableInClassList("freezing", warmth < ColdLow);
+            ShowBonuses(runner.Sim.Config.BonusRules, snapshot, (int)seat["seat"]);
+        }
+
+        /// <summary>
+        /// The bonuses a seat holds, as badges under its readouts, one to a kind with how many
+        /// past one; and a strip under its warmth for each spare cold meter it has (Double
+        /// life), as the Godot game's FirstPersonHud shows them.
+        /// </summary>
+        private void ShowBonuses(BonusRules? bonusRules, Dictionary<string, object> snapshot, int seat)
+        {
+            List<(BonusKind Kind, int Count)> held = HudText.Held(BonusRules.OfSeat(bonusRules, snapshot, seat));
+            int spares = 0;
+            foreach ((BonusKind kind, int count) in held)
+            {
+                spares += kind.SpareMeter ? count : 0;
+            }
+
+            while (_spares!.childCount < spares)
+            {
+                VisualElement strip = new VisualElement { pickingMode = PickingMode.Ignore };
+                strip.AddToClassList("spare");
+                _spares.Add(strip);
+            }
+
+            while (_spares.childCount > spares)
+            {
+                _spares.RemoveAt(_spares.childCount - 1);
+            }
+
+            bool same = held.Count == _held.Count;
+            for (int index = 0; same && index < held.Count; index++)
+            {
+                same = held[index] == _held[index];
+            }
+
+            if (!same)
+            {
+                _held.Clear();
+                _held.AddRange(held);
+                Show(_badges!, held.Count != 0);
+                _badges!.MarkDirtyRepaint();
+            }
+        }
+
+        private void DrawBadges(MeshGenerationContext context)
+        {
+            const float Radius = 13f;
+            Painter2D paint = context.painter2D;
+            float x = Radius;
+            float y = context.visualElement.contentRect.height * 0.5f;
+            foreach ((BonusKind kind, int count) in _held)
+            {
+                Color mark = new Color((float)kind.Mark.X, (float)kind.Mark.Y, (float)kind.Mark.Z, (float)kind.Mark.W);
+                BonusIcons.Draw(paint, kind.Icon, new Vector2(x, y), Radius, mark);
+                x += Radius * 2f;
+                if (count > 1)
+                {
+                    // The count as tally strokes beside the badge: Painter2D draws no text.
+                    paint.strokeColor = mark;
+                    paint.lineWidth = 2f;
+                    for (int tally = 0; tally < count; tally++)
+                    {
+                        paint.BeginPath();
+                        paint.MoveTo(new Vector2(x + 4f + (tally * 5f), y - 7f));
+                        paint.LineTo(new Vector2(x + 4f + (tally * 5f), y + 7f));
+                        paint.Stroke();
+                    }
+
+                    x += 4f + (count * 5f);
+                }
+
+                x += 10f + Radius;
+            }
+        }
+
+        /// <summary>
+        /// What the water does to the eyes looked out of (SwimVeil): frost in from the edges as
+        /// a swimmer's cold meter empties, the dark as its breath runs out, and while that breath
+        /// is not full a bar of it under the crosshair.
+        /// </summary>
+        private void ShowVeil(Dictionary<string, object>? seat, BrawlRules rules)
+        {
+            float cold = 0f;
+            float breath = 1f;
+            if (seat != null)
+            {
+                bool swimming = (PlayerState.PlayerBody)(int)seat["state"] == PlayerState.PlayerBody.Swimming;
+                bool isOut = (bool)seat["out"];
+                cold = SwimVeil.ColdGone(swimming, isOut, (double)seat["cold"], rules.ColdMeter);
+                breath = SwimVeil.BreathLeft(isOut, (double)seat["breath"], rules.BreathMeter);
+            }
+
+            int frost = SwimVeil.Step(cold);
+            if (frost != _frostStep)
+            {
+                _frostStep = frost;
+                Show(_frost!, frost != 0);
+                _frost!.style.backgroundImage = frost != 0 ? new StyleBackground(SwimVeil.Frost(frost)) : new StyleBackground(StyleKeyword.None);
+            }
+
+            int dark = SwimVeil.Step(1f - breath);
+            if (dark != _darkStep)
+            {
+                _darkStep = dark;
+                Show(_dark!, dark != 0);
+                _dark!.style.backgroundImage = dark != 0 ? new StyleBackground(SwimVeil.Dark(dark)) : new StyleBackground(StyleKeyword.None);
+            }
+
+            Show(_breath!, breath < 1f);
+            _breathFill!.style.width = Length.Percent(breath * 100f);
+            _breathFill.EnableInClassList("gasping", breath < SwimVeil.BreathLow);
         }
 
         /// <summary>A dial: the hull turned by its angle against a level line, as the Godot game's _draw_dial.</summary>

@@ -180,6 +180,28 @@ namespace SinkingShip.Game
             return press.Prop != -1 ? GrabKey + " — grab the " + PropName(layout, press.Prop) : string.Empty;
         }
 
+        /// <summary>
+        /// The bonuses a seat holds, a run of one kind counted as one (the Godot game's
+        /// held_bonuses): each kind in the order held, with how many of it in a row.
+        /// </summary>
+        public static List<(BonusKind Kind, int Count)> Held(List<BonusKind> bonuses)
+        {
+            List<(BonusKind Kind, int Count)> held = new List<(BonusKind Kind, int Count)>();
+            foreach (BonusKind kind in bonuses)
+            {
+                if (held.Count != 0 && held[held.Count - 1].Kind == kind)
+                {
+                    held[held.Count - 1] = (kind, held[held.Count - 1].Count + 1);
+                }
+                else
+                {
+                    held.Add((kind, 1));
+                }
+            }
+
+            return held;
+        }
+
         /// <summary>The prompt while pressing on would climb out of the water.</summary>
         public static string Climb() => "Hold " + ClimbKey + " to climb";
 
