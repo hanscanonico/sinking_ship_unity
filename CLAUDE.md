@@ -98,7 +98,9 @@ goal and the keys, the line once you are out) and its results (`MatchResults` ov
 `ResultsText`: the verdict, a row a seat, her fate, a rematch on a fresh seed) and the
 first of its `FirstPersonHud` (`DialText`: her heel and trim, the phase, the chips of a
 lurch or a deck going, the crosshair lit as a shove would land, the height over the sea,
-stamina and warmth) — not yet the chevrons over others, the prompts or the bonuses; and its
+stamina and warmth; and `SeatMarks`: a chevron, a ring and a name over each brawler in sight,
+the wedges of a shove winding up out of view, the grab and climb prompts, the place's name)
+— not yet the bonuses' badges or the sea's frost and dark; and its
 `MainMenu` and `PauseMenu` (`MenuText`, `Assets/UI/Menu.uss` in her livery, Playfair
 Display): the game opens on the menu over the data's ship held `MatchLoop.MenuSeconds` into
 her sinking, and Escape pauses an offline match; `SettingsMenu`, from either, keeps the

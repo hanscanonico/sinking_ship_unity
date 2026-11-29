@@ -21,6 +21,7 @@ namespace SinkingShip.Game
     /// of the HUD — and once the match has ended.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
+    [DefaultExecutionOrder(50)]
     public sealed class MatchHud : MonoBehaviour
     {
         /// <summary>How long the phase's name stays up once it begins, in seconds.</summary>
@@ -81,12 +82,17 @@ namespace SinkingShip.Game
         private Label? _height;
         private VisualElement? _stamina;
         private VisualElement? _warmth;
+        private Label? _place;
+        private SeatMarks? _marks;
+        private RoomIndex? _rooms;
         private int _shownTick = -1;
         private double _heelDeg;
         private double _trimDeg;
         private bool _steep;
         private bool _lit;
         private string _chipsShown = string.Empty;
+        private string _placeShown = string.Empty;
+        private int _placeSeat = -1;
 
         private void OnEnable()
         {
@@ -109,6 +115,8 @@ namespace SinkingShip.Game
             _height = _root.Q<Label>("height");
             _stamina = _root.Q<VisualElement>("stamina");
             _warmth = _root.Q<VisualElement>("warmth");
+            _place = _root.Q<Label>("place");
+            _marks = new SeatMarks(_root.Q<VisualElement>("marks"), _root.Q<Label>("prompt"));
             _controls.text = HudText.Controls;
             _heelDial.generateVisualContent += context => Dial(context, Section, _heelDeg);
             _trimDial.generateVisualContent += context => Dial(context, Profile, _trimDeg);
@@ -133,6 +141,8 @@ namespace SinkingShip.Game
                 return;
             }
 
+            // The marks move with the eye, frame by frame; the rest is the tick's.
+            _marks!.Show(loop, view, runner, Camera.main);
             int tick = (int)snapshot["tick"];
             if (tick == _shownTick)
             {
@@ -252,6 +262,7 @@ namespace SinkingShip.Game
 
             double above = own.WorldHeight(feet);
             bool swimming = (PlayerState.PlayerBody)(int)seat["state"] == PlayerState.PlayerBody.Swimming;
+            ShowPlace(runner.Sim.Config, snapshot, seat, swimming);
             _height!.text = swimming ? DialText.Swimming(own.CellAt(feet) != CellMap.None) : DialText.Height(above);
             _height.EnableInClassList("low", above < LowOverSea);
 
@@ -367,6 +378,32 @@ namespace SinkingShip.Game
         private static string Heading(string phase)
         {
             return char.ToUpperInvariant(phase[0]) + phase.Substring(1);
+        }
+
+        /// <summary>
+        /// Where the seat is, over its readouts: the room it is in, else the deck under it —
+        /// or, while that has no name and it is not swimming, the last place it had, so the
+        /// plate does not go blank at every jump or stair (the Godot game's SeatRoom.held).
+        /// </summary>
+        private void ShowPlace(MatchConfig config, Dictionary<string, object> snapshot, Dictionary<string, object> seat, bool swimming)
+        {
+            bool decks = (int)seat["piece"] == 0 && MatchState.UpOf(snapshot, seat) == (int)Faces.Up.Deck;
+            string place = string.Empty;
+            if (decks)
+            {
+                _rooms ??= new RoomIndex(config.Ship);
+                int room = _rooms.RoomAt((Vec3)seat["pos"], config.Rules.StepHeight);
+                place = HudText.Place(config.Ship, room, (int)seat["surface"]);
+            }
+
+            if (place.Length != 0 || swimming || !decks || (int)seat["seat"] != _placeSeat)
+            {
+                _placeShown = place;
+                _placeSeat = (int)seat["seat"];
+            }
+
+            _place!.text = _placeShown;
+            Show(_place, _placeShown.Length != 0);
         }
 
         private static void Show(VisualElement element, bool shown)

@@ -138,5 +138,55 @@ namespace SinkingShip.Game
             return OutWord(cause, aboard) + " — " + Ordinal(place) + " of " + seats + "   ·   " + WhoseView(eyes)
                 + "\n" + Switch;
         }
+
+        /// <summary>The key Grab is pressed with, and the one held to climb out (LocalInputSource).</summary>
+        public const string GrabKey = "G";
+        public const string ClimbKey = "Space";
+
+        /// <summary>
+        /// Where a seat is, as the plate over its readouts names it (the Godot game's
+        /// SeatRoom.named): the room it is in, else the deck it stands on, in words; "" for
+        /// neither — a stair, a crate's lid, the air or the sea.
+        /// </summary>
+        public static string Place(ShipLayout layout, int room, int surface)
+        {
+            if (room >= 0 && room < layout.Rooms.Count)
+            {
+                return ResultsText.Titled(layout.Rooms[room].Name);
+            }
+
+            return surface >= 0 && surface < layout.Platforms.Count ? ResultsText.Titled(layout.Platforms[surface].Name) : string.Empty;
+        }
+
+        /// <summary>
+        /// What the prompt under the crosshair says a Grab press would do (the Godot game's
+        /// grab_words): take a bonus in reach, by its kind's title; let go of the prop in the
+        /// hands; or grab one; empty for nothing.
+        /// </summary>
+        public static string Grab(GrabReach.Pressed press, Dictionary<string, object> snapshot, ShipLayout layout, BonusRules? bonusRules)
+        {
+            if (press.Aboard != -1 && bonusRules != null)
+            {
+                List<Dictionary<string, object>> bonuses = (List<Dictionary<string, object>>)snapshot["bonuses"];
+                int kind = (int)bonuses[press.Aboard]["kind"];
+                return GrabKey + " — take " + bonusRules.Kinds[kind].Title;
+            }
+
+            if (press.LetGo != -1)
+            {
+                return GrabKey + " — let go of the " + PropName(layout, press.LetGo);
+            }
+
+            return press.Prop != -1 ? GrabKey + " — grab the " + PropName(layout, press.Prop) : string.Empty;
+        }
+
+        /// <summary>The prompt while pressing on would climb out of the water.</summary>
+        public static string Climb() => "Hold " + ClimbKey + " to climb";
+
+        /// <summary>A prop's name in words: its kind's ("lifebuoy", "deck chair").</summary>
+        public static string PropName(ShipLayout layout, int prop)
+        {
+            return layout.Props[prop].Kind.Replace('_', ' ');
+        }
     }
 }
