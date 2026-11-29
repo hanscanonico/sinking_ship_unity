@@ -210,15 +210,23 @@ namespace SinkingShip.Game
             Show(_controls!, local >= 0 && HudText.Hinting(tick, config.CountdownTicks));
 
             string line = string.Empty;
+            ViewCameras? cameras = view.Cameras;
+            bool free = cameras != null && cameras.Free.Active;
+            bool following = free && cameras!.Free.Following;
             if (local >= 0 && local < seats.Count && (bool)seats[local]["out"])
             {
                 Dictionary<string, object> mine = seats[local];
                 line = HudText.Spectating(
-                    (PlayerState.Cause)(int)mine["out_cause"], (int)mine["place"], seats.Count, view.EyeSeatShown);
+                    (PlayerState.Cause)(int)mine["out_cause"], (int)mine["place"], seats.Count, view.Viewed, false,
+                    cameras?.Observer != null, free, following);
+            }
+            else if (local < 0 && cameras != null && view.Viewed >= 0 && loop.Arguments.Capture.Length == 0)
+            {
+                line = HudText.Watching(view.Viewed, free, following, cameras.Observer != null);
             }
 
             _spectating!.text = line;
-            Show(_spectating, line.Length != 0 && view.EyeSeatShown >= 0);
+            Show(_spectating, line.Length != 0 && view.Viewed >= 0);
 
             SinkSchedule schedule = runner.Sim.Schedule;
             ShipPose pose = schedule.PoseAt(tick);
