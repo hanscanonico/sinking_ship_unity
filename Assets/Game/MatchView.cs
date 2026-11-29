@@ -160,6 +160,12 @@ namespace SinkingShip.Game
 
         private SeatFigures? _figures;
 
+        /// <summary>The arms of the seat looked out of, from its own eyes (FirstPersonArms); null where seats are capsules.</summary>
+        private FirstPersonArms? _arms;
+
+        /// <summary>The arms' move for a picture from a station, out of the player's seat's look, or null: the capture sweep's.</summary>
+        public ArmMove? StagedArms { get; set; }
+
         /// <summary>The eyes' kick for a shove landed or taken and their shake for the sinking (ViewKick).</summary>
         private readonly ViewKick _kick = new ViewKick();
 
@@ -310,6 +316,7 @@ namespace SinkingShip.Game
             if (figures != null && !loop.Arguments.Capsules)
             {
                 _figures = new SeatFigures(figures, transform, config.Seats);
+                _arms = new FirstPersonArms(figures, eyes.transform, excluder);
             }
 
             eyes.nearClipPlane = Near;
@@ -325,6 +332,7 @@ namespace SinkingShip.Game
         private void OnDestroy()
         {
             loop.Stepped -= Kick;
+            _arms?.Destroy();
         }
 
         /// <summary>A stepped tick's shoves and sinking into the eyes' kick, for the seat looked out of.</summary>
@@ -781,9 +789,36 @@ namespace SinkingShip.Game
                 }
             }
 
+            ShowArms(seatsThen, seatsNow, eyeSeat, alpha);
+
             // The sea's underwater look is on only where the sim has the eye in the sea, in no
             // cell of hers: a cell's water is its own.
             sea.underWater = !InCell(EyeInShip);
+        }
+
+        /// <summary>
+        /// The arms of the seat looked out of, from its own eyes only: none from a detached
+        /// view, a station or the menu's, nor once it is out — but a picture's from a station.
+        /// </summary>
+        private void ShowArms(List<Dictionary<string, object>> seatsThen, List<Dictionary<string, object>> seatsNow, int eyeSeat, float alpha)
+        {
+            if (_arms == null)
+            {
+                return;
+            }
+
+            if (Station != null && StagedArms is { } staged)
+            {
+                _arms.Stage(Math.Max(loop.LocalSeat, 0), staged, 0.25f, InCell(EyeInShip));
+            }
+            else if (Station == null && !loop.InMenu && eyeSeat >= 0 && eyeSeat < seatsNow.Count && !(bool)seatsNow[eyeSeat]["out"])
+            {
+                _arms.Show(eyeSeat, seatsThen[eyeSeat], seatsNow[eyeSeat], alpha, InCell(EyeInShip), Time.deltaTime);
+            }
+            else
+            {
+                _arms.Hide();
+            }
         }
 
         /// <summary>The seat looked out of: the player's while it is in, else the first seat still in; -1 for none.</summary>

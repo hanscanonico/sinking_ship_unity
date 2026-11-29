@@ -100,20 +100,7 @@ namespace SinkingShip.Game
                 }
 
                 (thinned ? far : near).Add(mesh);
-
-                Material[] slots = mesh.sharedMaterials;
-                Material[] given = new Material[slots.Length];
-                for (int slot = 0; slot < slots.Length; slot++)
-                {
-                    string name = slots[slot] != null ? slots[slot].name : "";
-                    given[slot] = kit.Of(name, look.Skin) ?? slots[slot];
-                    MaterialPropertyBlock tint = new MaterialPropertyBlock();
-                    tint.SetColor(BaseColor, look.Tint(name));
-                    mesh.SetPropertyBlock(tint, slot);
-                }
-
-                mesh.sharedMaterials = given;
-                mesh.updateWhenOffscreen = false;
+                Dress(mesh, kit, look);
 
                 // A swimmer lies along the sea and a crawler along the floor: its box is the reach of a person, any way up.
                 mesh.localBounds = new Bounds(Vector3.zero, Vector3.one * 2.6f);
@@ -163,6 +150,27 @@ namespace SinkingShip.Game
             output.SetSourcePlayable(_mixer);
             _weights[(int)FigureMove.Idle] = 1f;
             _graph.Play();
+        }
+
+        /// <summary>
+        /// Gives a mesh of the person the materials of its look, each slot tinted as the look
+        /// has it — its skin, its seat's colour on its coat —: what a seat's own arms wear too.
+        /// </summary>
+        public static void Dress(SkinnedMeshRenderer mesh, FigureKit kit, FigureLook look)
+        {
+            Material[] slots = mesh.sharedMaterials;
+            Material[] given = new Material[slots.Length];
+            for (int slot = 0; slot < slots.Length; slot++)
+            {
+                string name = slots[slot] != null ? slots[slot].name : "";
+                given[slot] = kit.Of(name, look.Skin) ?? slots[slot];
+                MaterialPropertyBlock tint = new MaterialPropertyBlock();
+                tint.SetColor(BaseColor, look.Tint(name));
+                mesh.SetPropertyBlock(tint, slot);
+            }
+
+            mesh.sharedMaterials = given;
+            mesh.updateWhenOffscreen = false;
         }
 
         public void Destroy()
