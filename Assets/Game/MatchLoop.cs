@@ -456,16 +456,32 @@ namespace SinkingShip.Game
             _baking = System.Threading.Tasks.Task.Run(() => Bake(choices, dataRoot));
         }
 
+        /// <summary>The match the worker makes for choices, as the loop takes it: for its tests.</summary>
+        public static MatchSim? MadeAhead(MatchChoices choices, string dataRoot)
+        {
+            return Bake(choices, dataRoot)?.Sim;
+        }
+
         /// <summary>A match made from choices on rules loaded for it alone; null where they have a problem, which the load says as it always did.</summary>
         private static Baked? Bake(MatchChoices choices, string dataRoot)
         {
+            // Choices of its own: a copy made with WithSeed shares its ships and sinkings with the
+            // choices it was made from, which the scene's own match may hold.
+            MatchChoices own = new MatchChoices();
+            foreach (KeyValuePair<string, object> field in choices.Fields())
+            {
+                own.Set(field.Key, field.Value);
+            }
+
+            own.Fixtures = choices.Fixtures;
+            own.SeedText = choices.SeedText;
             MatchRules rules = MatchRules.Load(dataRoot);
-            if (choices.Problems(rules).Count != 0)
+            if (own.Problems(rules).Count != 0)
             {
                 return null;
             }
 
-            MatchConfig? config = choices.Config(rules);
+            MatchConfig? config = own.Config(rules);
             if (config == null || config.Problems().Count != 0)
             {
                 return null;

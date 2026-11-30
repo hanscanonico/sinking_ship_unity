@@ -53,6 +53,11 @@ namespace SinkingShip.Game
         private Button? _custom;
         private VisualElement? _customChoices;
         private Label? _problem;
+
+        /// <summary>What the menu says while the match asked for has its sinking made (MatchLoop.Baking): the Godot game's words.</summary>
+        public const string Working = "Her sinking is being worked out";
+
+        private bool _bakingShown;
         private ReplaysMenu? _replays;
         private UiWords? _words;
         private Fleet? _fleet;
@@ -267,6 +272,16 @@ namespace SinkingShip.Game
         /// <summary>The camera, drifting about her quarter: set before the view draws (MatchView reads its station late).</summary>
         private void Update()
         {
+            if (_root != null && loop.Baking != _bakingShown)
+            {
+                _bakingShown = loop.Baking;
+                _root.Q<Button>("play").SetEnabled(!_bakingShown);
+                _root.Q<Button>("watch").SetEnabled(!_bakingShown);
+                _problem!.text = _bakingShown ? Language.T(Working) : string.Empty;
+                _problem.EnableInClassList("working", _bakingShown);
+                _problem.EnableInClassList("hidden", !_bakingShown);
+            }
+
             if (_replays != null && _replays.Up && LocalInputSource.BackPressed())
             {
                 _replays.Close();
