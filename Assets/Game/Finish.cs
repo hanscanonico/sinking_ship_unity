@@ -83,5 +83,11 @@ namespace SinkingShip.Game
 
         /// <summary>A sign's letters in ink, cut out of the baked picture of their glyphs (SignFont).</summary>
         Letters,
+
+        /// <summary>Blue glazed tile: a swimming bath's course and its basin, a Turkish bath's dado.</summary>
+        Faience,
+
+        /// <summary>Green glazed tile: a Turkish bath's borders and frieze.</summary>
+        Celadon,
     }
 }
