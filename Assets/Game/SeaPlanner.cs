@@ -280,7 +280,7 @@ namespace SinkingShip.Game
         }
 
         /// <summary>A piece of wreckage leaving her at a point (ship space) along a way out (ship plane, unit): over the deck's edge onto the sea.</summary>
-        private void Throw(FxCue.Piece piece, Vec3 from, Vec3 outward, int tick, List<FxCue> cues)
+        public void Throw(FxCue.Piece piece, Vec3 from, Vec3 outward, int tick, List<FxCue> cues)
         {
             cues.Add(new FxCue(FxCue.Kind.Flotsam, tick, from)
             {

@@ -352,6 +352,10 @@ namespace SinkingShip.Game
                 }
                 LooseView? loose = GetComponent<LooseView>();
                 _fx.Wreckage = Flotsam.Make(transform, paints.Length > (int)ShipPaint.Tread ? paints[(int)ShipPaint.Tread] : null, loose != null ? loose.Belt : Array.Empty<Material>(), SeaAt);
+                if (_ship != null)
+                {
+                    _fx.Debris = DeckDebris.Make(_ship, paints.Length > (int)ShipPaint.Tread ? paints[(int)ShipPaint.Tread] : null, layout);
+                }
                 loop.Stepped += Show;
             }
         }

@@ -21,8 +21,13 @@ namespace SinkingShip.Game
         /// jetting in through a stretch of the gash, in a sheet along it, across the room it
         /// opens; Rise how far, Radius how thick. Boil: the sea boiling up on a room's water over
         /// the gash it comes in by, along it. Bubbles: air
-        /// boiling up through the sea for a while, over a flooding deck or a deep gash. The rest are
-        /// the Godot game's, not yet played.
+        /// boiling up through the sea for a while, over a flooding deck or a deep gash. Planks: a
+        /// deck giving way throwing its planks up to rain on the open decks within Radius round it
+        /// (the Godot game's DEBRIS; DeckDebris) — Debris is the splinters a funnel's landing
+        /// throws, as a burst. Chunks: a deck's wreckage falling Radius to the floor beneath it, End
+        /// its half-extent. Slide: loose gear sliding Toward down the deck at Position, End its
+        /// half-extent, where the eye stands on it (DeckDebris). The rest are the Godot game's, not
+        /// yet played.
         /// </summary>
         public enum Kind
         {
@@ -51,6 +56,7 @@ namespace SinkingShip.Game
             Boil,
             Rent,
             Well,
+            Planks,
         }
 
         /// <summary>Flotsam: a plank, a crate, a deck chair or a lifebelt.</summary>
