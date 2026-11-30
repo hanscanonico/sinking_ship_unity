@@ -589,7 +589,124 @@ namespace SinkingShip.Game
 
             Furnished(layout, placed);
             Decked(layout, placed);
+            Machined(layout, placed);
             return placed;
+        }
+
+        /// <summary>
+        /// Shots of her machinery spaces (Machinery), where she has any: her first engine, the
+        /// largest, from a few metres off it on her floor; the first fired end of a boiler, from
+        /// its aisle; the first boilers set in a bulkhead, from across the room.
+        /// </summary>
+        private static void Machined(ShipLayout layout, List<Shot> placed)
+        {
+            bool Clear(Machinery.Space space, Vec2 at)
+            {
+                if (!space.Room.Area.Grow(-0.4).HasPoint(at))
+                {
+                    return false;
+                }
+
+                foreach (ShipBlocker blocker in layout.Blockers)
+                {
+                    bool over = blocker.Bottom < space.Room.FloorHeight + 1.9 && blocker.Top > space.Room.FloorHeight + 0.05;
+                    bool near = blocker.Shape == ShipBlocker.BlockerShape.Box
+                        ? blocker.Area.Grow(0.35).HasPoint(at)
+                        : at.DistanceTo(blocker.Centre) < blocker.Radius + 0.35;
+                    if (over && near)
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            List<Machinery.Space> spaces = Machinery.Of(layout);
+            Machinery.Found? engine = null;
+            Machinery.Space? engineRoom = null;
+            foreach (Machinery.Space space in spaces)
+            {
+                foreach (Machinery.Found found in space.Machines)
+                {
+                    if (found.Piece == Machinery.Piece.Engine && (engine == null || found.Blocker.Area.GetArea() > engine.Blocker.Area.GetArea()))
+                    {
+                        engine = found;
+                        engineRoom = space;
+                    }
+                }
+            }
+
+            if (engine != null && engineRoom != null)
+            {
+                Rect2 area = engine.Blocker.Area;
+                Vec2 middle = area.GetCenter();
+                double reach = 1.2 + (0.5 * Math.Min(area.Size.X, area.Size.Y));
+                bool done = false;
+                foreach (double off in new[] { reach + 1.5, reach + 0.6, reach + 3.0 })
+                {
+                    foreach (Vec2 way in new[] { new Vec2(-0.7, -1.0), new Vec2(-0.7, 1.0), new Vec2(0.7, -1.0), new Vec2(0.7, 1.0), new Vec2(0.0, -1.0), new Vec2(0.0, 1.0), new Vec2(-1.0, 0.0) })
+                    {
+                        Vec2 spot = middle + (way.Normalized() * off);
+                        if (!done && Clear(engineRoom, spot))
+                        {
+                            Vec3 feet = new Vec3(spot.X, engineRoom.Room.FloorHeight, spot.Y);
+                            Vec3 at = new Vec3(middle.X, engineRoom.Room.FloorHeight, middle.Y);
+                            double rise = Math.Min(30.0, Math.Atan2(0.45 * (engine.Blocker.Top - engine.Blocker.Bottom) - 1.6, off) * 180.0 / Math.PI);
+                            placed.Add(new Shot("200_her_engine", false, feet, Yaw(at - feet), rise));
+                            done = true;
+                        }
+                    }
+                }
+            }
+
+            foreach (Machinery.Space space in spaces)
+            {
+                Machinery.Found? boiler = space.Machines.Find(found => found.Piece == Machinery.Piece.Boiler && found.Fired.Count > 0);
+                if (boiler == null)
+                {
+                    continue;
+                }
+
+                Rect2 area = boiler.Blocker.Area;
+                Vec2 end = boiler.Fired[0];
+                double half = Math.Abs(end.Dot(area.Size)) * 0.5;
+                foreach (double off in new[] { 3.5, 2.5, 1.6 })
+                {
+                    Vec2 spot = area.GetCenter() + (end * (half + off)) + (new Vec2(-end.Y, end.X) * 0.8);
+                    if (Clear(space, spot))
+                    {
+                        Vec3 feet = new Vec3(spot.X, space.Room.FloorHeight, spot.Y);
+                        Vec3 at = new Vec3(area.GetCenter().X, space.Room.FloorHeight, area.GetCenter().Y);
+                        placed.Add(new Shot("201_a_boiler_front", false, feet, Yaw(at - feet), 12.0));
+                        break;
+                    }
+                }
+
+                break;
+            }
+
+            foreach (Machinery.Space space in spaces)
+            {
+                if (space.Boilers.Count == 0)
+                {
+                    continue;
+                }
+
+                RoomSides.Side side = space.Boilers[0].Side;
+                foreach (double off in new[] { 3.0, 2.2, 1.5, 4.0 })
+                {
+                    Vec3 at = side.At(side.Middle, 0.0);
+                    Vec3 from = side.At(side.Middle - 0.6, 0.0, off);
+                    if (Clear(space, new Vec2(from.X, from.Z)))
+                    {
+                        placed.Add(new Shot("202_boilers_in_a_bulkhead", false, from, Yaw(at - from), 6.0));
+                        break;
+                    }
+                }
+
+                break;
+            }
         }
 
         /// <summary>
