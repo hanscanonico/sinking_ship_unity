@@ -109,7 +109,8 @@ CC0 materials at real size (`Assets/Art/Textures`, `Assets/Art/SOURCES.md`) and 
 HDRP's high-fidelity tier without ray tracing (Realistic look, below), and dressed with
 the first models (`Assets/Art/Models`, Architecture below): a lamp fitting to each room,
 her deck lights, her doors and their frames, her stairs, her portholes and deckhouse windows,
-her deck gear, what stands on her open decks, her mooring gear and her rigging. Everything
+her deck gear, what stands on her open decks, her mooring gear and her rigging, her engines and
+boilers. Everything
 else is still a box, a cylinder or her lofted shell. The HUD is the Godot game's `Hud` so
 far (`MatchHud` over `HudText`, `Assets/UI`: seats left, the clock, the countdown, the
 goal and the keys, the line once you are out) and its results (`MatchResults` over
@@ -505,7 +506,12 @@ transcripts (who goes out, when, where), not on hashes.
   of it under a step), `RigFittings` (her halyards from each crosstree arm to its cleat,
   her stays from mast to spar, a two-masted ship's aerial and a cargo derrick over each hatch
   a mast works, every line a body's height and jump clear of what a body stands on under it,
-  else not drawn; the one family `MatchView` dresses with her rules). A model is never
+  else not drawn; the one family `MatchView` dresses with her rules) and `MachineryFittings`
+  (each machinery box `Machinery` finds in an engine room, a stokehold or a boiler room, by
+  the Godot game's EngineRoom and LinerBoiler: an engine in cylinders' bays, a condenser, a
+  pump, a Scotch boiler fired from its aisles, its furnaces glowing in the `Fire` finish;
+  boilers set in a stokehold's forward bulkhead, and on those rooms' walls — read as
+  `RoomSides` — pipes, a gauge board, fire buckets and a bunker's coal face). A model is never
   read for the match, and nothing is placed where her data has nothing to carry it.
 - **The scene is code**: `Assets/Game/Editor/SceneAuthoring.cs` writes `Match.unity`, the
   paints in `Assets/Art/Materials/` — each a line: which scanned set, how many metres to a
