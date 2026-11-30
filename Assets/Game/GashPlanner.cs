@@ -196,8 +196,10 @@ namespace SinkingShip.Game
             {
                 // Out of the part of it over the room's water, or off that water once it tops it.
                 double from = inside < high ? (Math.Max(inside, low) + Math.Min(0.0, high)) * 0.5 : inside;
-                a = a.WithY(pose.HeightOf(from, a));
-                b = b.WithY(pose.HeightOf(from, b));
+                // Within what the stretch opens of the room, however she lies: a level in the
+                // world runs up her length as she trims.
+                a = a.WithY(Math.Max(place.X, Math.Min(place.Y, pose.HeightOf(from, a))));
+                b = b.WithY(Math.Max(place.X, Math.Min(place.Y, pose.HeightOf(from, b))));
                 Vec3 middle = (a + b) * 0.5;
                 double floorAt = pose.WorldHeight(new Vec3(middle.X, place.X, middle.Z));
                 double fall = Math.Max(from - Math.Max(inside, floorAt), 0.0);
@@ -213,8 +215,8 @@ namespace SinkingShip.Game
             }
             else
             {
-                a = new Vec3(a.X, pose.HeightOf(inside, a), a.Z - (side * BoilIn));
-                b = new Vec3(b.X, pose.HeightOf(inside, b), a.Z);
+                a = new Vec3(a.X, Math.Max(place.X, Math.Min(place.Y, pose.HeightOf(inside, a))), a.Z - (side * BoilIn));
+                b = new Vec3(b.X, Math.Max(place.X, Math.Min(place.Y, pose.HeightOf(inside, b))), a.Z);
                 cue = new FxCue(FxCue.Kind.Boil, tick, a);
             }
 

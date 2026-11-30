@@ -27,6 +27,33 @@
     margin-bottom: 14px;
 }
 
+.tables {
+    flex-direction: row;
+    align-items: flex-start;
+}
+
+.session {
+    margin-left: 28px;
+    padding-left: 28px;
+    border-left-width: 1px;
+    border-left-color: rgba(150, 162, 176, 0.35);
+}
+
+.session-title {
+    font-size: 16px;
+    color: rgb(150, 162, 176);
+    -unity-text-align: middle-center;
+    margin-bottom: 4px;
+}
+
+.session .cell {
+    width: 80px;
+}
+
+.session .cell-name {
+    width: 160px;
+}
+
 .row {
     flex-direction: row;
     padding: 3px 0;

@@ -17,6 +17,7 @@ namespace SinkingShip.Game
     {
         private readonly GashPlanner _gash;
         private readonly SeaPlanner _sea;
+        private readonly MachineryPlanner _machinery;
         private readonly SinkSchedule _schedule;
         private readonly GashFx _fx;
         private readonly List<FxCue> _cues = new List<FxCue>();
@@ -26,6 +27,7 @@ namespace SinkingShip.Game
         {
             _gash = new GashPlanner(schedule, layout.Structure, layout, atmosphere);
             _sea = new SeaPlanner(layout, schedule);
+            _machinery = new MachineryPlanner(layout, schedule);
             _schedule = schedule;
             _fx = GashFx.Make(parent, spray, drops, wash, unchecked((int)seed), seaAt);
             _eye = eye;
@@ -35,6 +37,14 @@ namespace SinkingShip.Game
         public IReadOnlyList<FxCue> Cues => _cues;
 
         public GashFx Fx => _fx;
+
+        /// <summary>The wreckage she sheds onto the sea, where it is drawn; null for none.</summary>
+        public Flotsam? Wreckage { get; set; }
+
+        /// <summary>Her open decks soaked where the sea has been, and how they are drawn; null for none.</summary>
+        public DeckWetness? Wetness { get; set; }
+
+        public WetDecks? Wet { get; set; }
 
         /// <summary>Plans a step's cues from its events and plays them on her as drawn at a transform.</summary>
         public void Step(Dictionary<string, object> previous, Dictionary<string, object> current, IReadOnlyList<SimEvent> events, Transform? ship, int eyeSeat = -1)
@@ -57,6 +67,9 @@ namespace SinkingShip.Game
             _gash.Bursts(tick, _cues);
             _gash.Breach((int)previous["tick"], tick, _schedule.PoseAt(tick), _cues);
             _sea.Plan(previous, current, events, _cues);
+            _machinery.Plan((int)previous["tick"], tick, events, _cues);
+            Wetness?.Step(tick);
+            Wet?.Show(_schedule.PoseAt(tick).Pieces.Count <= 1);
             if (ship == null)
             {
                 return;
@@ -67,6 +80,21 @@ namespace SinkingShip.Game
                 // Nobody sees their own splash: the eyes are in it.
                 if (cue.Seat >= 0 && cue.Seat == eyeSeat)
                 {
+                    continue;
+                }
+
+                if (cue.What == FxCue.Kind.Flotsam)
+                {
+                    if (Wreckage != null)
+                    {
+                        // A piece from under the sea starts from the sea.
+                        Vector3 from = ship.TransformPoint(Axes.Point(cue.Position));
+                        from.y = Mathf.Max(from.y, 0f);
+                        Vector3 to = ship.TransformPoint(Axes.Point(cue.End));
+                        Vector3 away = ship.TransformDirection(Axes.Point(cue.Toward));
+                        Wreckage.Throw(cue.Wreck, from, to, new Vector2(away.x, away.z));
+                    }
+
                     continue;
                 }
 
@@ -109,6 +137,7 @@ namespace SinkingShip.Game
             if (by > 0.0)
             {
                 _fx.Advance((float)by);
+                Wreckage?.Advance((float)by);
                 _at = seconds;
             }
 
@@ -120,6 +149,8 @@ namespace SinkingShip.Game
         {
             _gash.Reset();
             _fx.Clear();
+            Wreckage?.Clear();
+            Wetness?.Clear();
         }
     }
 }

@@ -3,7 +3,13 @@
     <ui:VisualElement name="results" class="scrim hidden">
         <ui:VisualElement class="plate">
             <ui:Label name="title" class="title" />
-            <ui:VisualElement name="table" class="table" />
+            <ui:VisualElement class="tables">
+                <ui:VisualElement name="table" class="table" />
+                <ui:VisualElement name="session" class="session hidden">
+                    <ui:Label name="sessionTitle" class="session-title" />
+                    <ui:VisualElement name="sessionTable" class="table" />
+                </ui:VisualElement>
+            </ui:VisualElement>
             <ui:Label name="fate" class="fate" />
             <ui:Label name="seed" class="seed" />
             <ui:VisualElement class="buttons">

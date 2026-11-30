@@ -129,6 +129,13 @@ namespace SinkingShip.Tests
                 foreach (FxCue cue in cues)
                 {
                     Assert.That(cue.Strength, Is.InRange(0.0, 1.0), cue.Describe());
+                    if (cue.What == FxCue.Kind.Jet || cue.What == FxCue.Kind.Boil)
+                    {
+                        Vec2 opened = layout.OpenedPlace(schedule.Damage()!.Openings[cue.Source]);
+                        Assert.That(cue.Position.Y, Is.InRange(opened.X - 1e-9, opened.Y + 1e-9), "inside the room it opens, however she trims: " + cue.Describe());
+                        Assert.That(cue.End.Y, Is.InRange(opened.X - 1e-9, opened.Y + 1e-9), "inside the room it opens, however she trims: " + cue.Describe());
+                    }
+
                     if (cue.What == FxCue.Kind.Jet)
                     {
                         firstJet = firstJet < 0 ? tick : firstJet;

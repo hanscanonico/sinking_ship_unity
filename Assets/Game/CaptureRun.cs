@@ -152,6 +152,11 @@ namespace SinkingShip.Game
             new Shot("84_white_water_off_her_side", false, new Vec3(4.0, 2.5, 24.0), -100.0, -4.0, 17.3),
             new Shot("85_foam_after_the_strike", false, new Vec3(4.0, 2.5, 24.0), -100.0, -8.0, 20.5),
             new Shot("87_her_bow_awash", true, new Vec3(36.0, 2.4, 24.0), -3.0),
+            new Shot("78_under_the_water_in_her_hold", false, new Vec3(7.0, -5.3125, -2.2), 60.0, 10.0, 150.0),
+            new Shot("79_her_decks_soaked", true, new Vec3(12.6, 1.8, 0.5), 0.0, -32.0),
+            new Shot("80_steam_off_her_engine_room", false, new Vec3(12.0, 0.0, 2.0), 195.0, 8.0, 169.0),
+            new Shot("81_soot_as_her_funnel_goes", true, new Vec3(-12.0, 3.0, 30.0), 6.0),
+            new Shot("82_wreckage_on_the_sea", false, new Vec3(10.2, 0.0, 4.4), 95.0, -30.0, 186.0),
             new Shot("88_the_sea_jetting_into_her_hold", false, new Vec3(7.0, -5.3125, -2.2), 60.0, 4.0, 17.5),
             new Shot("89_the_sea_boiling_up_in_her_hold", false, new Vec3(7.0, -5.3125, -2.2), 60.0, 0.0, 60.0),
             new Shot("16_planks_and_a_rail", false, new Vec3(9.5, 0.0, 3.6), 35.0, -32.0),
@@ -248,6 +253,12 @@ namespace SinkingShip.Game
                     new SeatFigures.Staged(new Vec3(-8.8, 0.0, 1.8), 0.0, FigureMove.Crawl, 0.3f, 4),
                     new SeatFigures.Staged(new Vec3(-7.6, 0.0, 1.5), 180.0, FigureMove.Climb, 0.3f, 5),
                 }),
+            new Shot("90_own_arms_at_rest", false, 7, 0.0, 0.0),
+            new Shot("91_own_arms_in_a_windup", false, 7, 0.0, 0.0),
+            new Shot("92_own_arms_shoving", false, 7, 0.0, 0.0),
+            new Shot("93_own_arms_braced_in_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -4.0),
+            new Shot("94_own_arms_spread", false, 5, 0.0, 6.0),
+            new Shot("95_own_arms_swimming", false, new Vec3(3.0, -4.7, 13.0), 0.0, -4.0),
             new Shot("62_first_water_in_her_lower_hold", true, new Vec3(7.0, -5.4, -1.5), 60.0, -25.0, 22.0),
             new Shot("33_a_watertight_door_closing", true, new Vec3(-5.6, -2.6, 0.0), 0.0, 0.0, 26.0),
             new Shot("34_a_watertight_door_closing_from_forward", true, new Vec3(-1.2, -2.6, 0.1), 180.0, 0.0, 27.0),
@@ -271,6 +282,30 @@ namespace SinkingShip.Game
             // Last, as it is the latest: the match only goes on.
             new Shot("63_first_water_in_her_saloon", true, new Vec3(0.5, 0.0, -2.5), 68.0, -35.0, 362.0),
         };
+
+        /// <summary>
+        /// The shots of the player's own arms (FirstPersonArms), each still in a move's pose
+        /// from its station: at rest on deck, drawn up, shoving, braced in a cabin's lamplight,
+        /// spread in a jump, and swimming off her side.
+        /// </summary>
+        private static readonly (string Shot, ArmMove Move)[] ArmShots =
+        {
+            ("90_", ArmMove.AtRest), ("91_", ArmMove.Windup), ("92_", ArmMove.Shove),
+            ("93_", ArmMove.Brace), ("94_", ArmMove.Spread), ("95_", ArmMove.Swim),
+        };
+
+        private static ArmMove? ArmsOf(string shot)
+        {
+            foreach ((string begins, ArmMove move) in ArmShots)
+            {
+                if (shot.StartsWith(begins, StringComparison.Ordinal))
+                {
+                    return move;
+                }
+            }
+
+            return null;
+        }
 
         /// <summary>
         /// Shots placed by her data, so any ship has them: a boat at its station from the
@@ -438,6 +473,7 @@ namespace SinkingShip.Game
                 }
 
                 view.Staged = shot.People != null ? Stood(shot.People, runner) : null;
+                view.StagedArms = ArmsOf(shot.Name);
                 yield return new WaitForSecondsRealtime(SettleSeconds);
 
                 ScreenCapture.CaptureScreenshot(Path.Combine(folder, shot.Name + ".png"));
@@ -448,6 +484,7 @@ namespace SinkingShip.Game
 
                 told.Append(Told(shot.Name, runner));
                 view.Staged = null;
+                view.StagedArms = null;
             }
 
             File.WriteAllText(Path.Combine(folder, "captures.txt"), told.ToString(), new UTF8Encoding(false));
