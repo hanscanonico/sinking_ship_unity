@@ -279,7 +279,10 @@ named here is the default and can be rebound on the settings' Keys page (click a
 the key or mouse button, Escape to leave it as it was); `--settings=keys` (or `sound`,
 `controls`, `graphics`) opens the settings on that page over the menu, to see it. `--observer` (`--observer-side=port`)
 watches the whole match from the observer camera, a QA tool high off her starboard (port)
-beam that follows the seat watched, the wheel bringing it in (`ViewCameras`).
+beam that follows the seat watched, the wheel bringing it in (`ViewCameras`); with
+`--observer-cells` her cells are drawn over it (`CellOverlay`, on the HUD): each box in its
+kind's colour (a void's dashed), its water to the level the pose has, a trapped pocket pale
+over it, its name, depth and pocket's pressure.
 
 `make capture` is how a look is judged: it needs a `make build` of the head it shoots
 (seven minutes the first time, three after), takes some minutes, and writes a PNG at
