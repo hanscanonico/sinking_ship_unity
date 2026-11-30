@@ -24,11 +24,15 @@ jobs:
         shell: bash
     steps:
       # clean: false keeps the Library; the clean below drops everything else untracked.
+      # MSYS_NO_PATHCONV keeps Git Bash from making /Library/ a path under its own folder,
+      # which matched nothing and had every run delete the Library and import from cold.
       - uses: actions/checkout@v4
         with:
           lfs: true
           clean: false
       - run: git clean -ffdx -e /Library/
+        env:
+          MSYS_NO_PATHCONV: "1"
       - run: make import
       - run: make test-unity
       # A batch run empties m_RuntimeSettings in the HDRP global settings and can drop
