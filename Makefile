@@ -42,8 +42,10 @@ test:
 # bonuses (Brains), whole matches played (Matches), a whole ship walked or linted (Long),
 # the bots' own (Bots), and the tests of no category (test-quick). HALF=1 or HALF=2 runs
 # only the test classes whose names begin with a letter of that half of test-quick's or
-# test-slow's alphabet (QUICK_1 and QUICK_2, SLOW_1 and SLOW_2): CI runs each of the two as
-# two jobs. When one half grows past the other, move a letter across.
+# test-slow's alphabet (QUICK_1 and QUICK_2, SLOW_1 and SLOW_2): CI runs each of those two
+# parts as two jobs, ten in all. When one half grows past the other, move a letter across,
+# judged on the share of the part's time each letter has in CI's logs (TIMES=1), not on
+# one run's job times: runners differ in speed by half again.
 T := "$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) $(NO_ANALYZERS) $(LOGGER) --filter
 QUICK_1 := A B C D E F G H I J K L M N O P Q R
 QUICK_2 := S T U V W X Y Z
