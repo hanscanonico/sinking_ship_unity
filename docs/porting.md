@@ -77,9 +77,18 @@ follows. `CLAUDE.md` holds the architecture; this file holds the mechanics.
   dictionary. Nothing of the extension's twin paths is ported (those of `WalkGraph`, `WalkSearch`, `BotReckoning`, `BotRefuge`,
   `BotFloorWay` and `WalkPieces`, and what only feeds them).
 - **The net layer (`net/`).** `net/x.gd` → `Runtime/Net/X.cs`, namespace
-  `SinkingShip.Core.Net`. `web_socket_transport.gd` is the engine's and is not ported: a
-  `Transport` here is the interface and the in-process ends the tests and a local match
-  need (`LoopbackTransport`, `SharedTransport`); a socket is the game's to add over it.
+  `SinkingShip.Core.Net`. A `Transport` there is the interface and the in-process ends the
+  tests and a local match need (`LoopbackTransport`, `SharedTransport`).
+  `web_socket_transport.gd` is the engine's (`WebSocketMultiplayerPeer`), so its port is
+  written over .NET's sockets — `ClientWebSocket` to dial, a `TcpListener` and the RFC 6455
+  handshake to listen, `WebSocket.CreateFromStream` after it — in a package of its own,
+  `Packages/com.sinkingship.socket` (`SinkingShip.Socket.WebSocketTransport`): it works on
+  the thread pool, which `make check` keeps out of the sim, and hands nothing to its owner
+  until `Poll`, as the engine's peer does after its `poll()`. It keeps the engine's buffers
+  (a peer read no further while a buffer's worth is unread, a larger message ending its
+  connection, a packet past the way out's bytes or packets not sent); its server numbers
+  peers from 2 as they connect, where the engine draws them, and speaks no handshake of its
+  own past the WebSocket one, no packet crossing between the two games anyway.
   A packet is a `byte[]`, a `PackedInt32Array` of peers a `List<int>`, and a dictionary the
   Godot code walks for an order that reaches the wire (`MatchHost`'s clients, the order
   snapshots go out in, which is the order a lying loopback draws its losses in) keeps a
@@ -487,8 +496,8 @@ the category of the CI job that has room for it (`CLAUDE.md`, Commands). What is
 
 - **The Godot game's online play, which is the engine's:** `tests/unit/online` (its
   online scenes, its WebSocket server loop and its secure draws, which read the engine's
-  crypto). The rooms' own tests are ported; a socket and secure draws are the game's to
-  add over `Transport` and `Draws`.
+  crypto). The rooms' own tests are ported, and the socket has tests of its own
+  (`WebSocketTransportTests`); secure draws are the game's to add over `Draws`.
 - **The Godot game's scenes and art, which the presentation layer here replaces rather
   than ports** (`tests/unit/match`, `art`, `audio`, `game`; of `tests/unit/core`,
   `test_ship_scene_*` and `test_bench_config`), and the four tests of the sim's files that

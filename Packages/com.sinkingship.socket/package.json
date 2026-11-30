@@ -1,0 +1,10 @@
+{
+  "name": "com.sinkingship.socket",
+  "version": "0.1.0",
+  "displayName": "Sinking Ship Socket",
+  "description": "The wire between processes: a WebSocket Transport for the sim's net layer, engine-free. Also built by sim/Socket/Socket.csproj and tested with dotnet test.",
+  "unity": "6000.6",
+  "dependencies": {
+    "com.sinkingship.core": "0.1.0"
+  }
+}
