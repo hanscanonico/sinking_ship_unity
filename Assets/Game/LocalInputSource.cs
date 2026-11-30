@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using SinkingShip.Core;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
@@ -11,11 +12,13 @@ namespace SinkingShip.Game
     /// here unquantized, so the camera turns without lag, and quantized into each frame,
     /// whose move is relative to it (D3); the pitch never leaves this side (D14). Nothing
     /// past here knows a key, a mouse or a stick exists. The Godot game's LocalInputSource,
-    /// with its bindings: WASD or the arrows walk, Space jumps, F or the left button shoves,
-    /// Shift or the right button braces, G grabs; and what is pressed rather than held — Q / E
-    /// or the d-pad to switch eyes once out, C or North into the free camera and V or the right
-    /// stick to have it follow, the wheel to bring the observer in, R or Start to play again and Q to quit on the
-    /// results — asked of it by the view and the results (CyclePressed, AgainPressed, QuitPressed).
+    /// with its bindings — the keyboard's and the mouse's as the player chose them
+    /// (KeyBindings.Local), a pad's its own: WASD or the arrows walk, Space jumps, F or the
+    /// left button shoves, Shift or the right button braces, G grabs, Escape pauses; and what
+    /// is pressed rather than held — Q / E or the d-pad to switch eyes once out, C or North
+    /// into the free camera and V or the right stick to have it follow, the wheel to bring the
+    /// observer in, R or Start to play again and Q to quit on the results — asked of it by the
+    /// view and the results (CyclePressed, AgainPressed, QuitPressed).
     /// </summary>
     public sealed class LocalInputSource : InputSource
     {
@@ -32,14 +35,13 @@ namespace SinkingShip.Game
         /// </summary>
         public static int CyclePressed()
         {
-            Keyboard keys = Keyboard.current;
             Gamepad pad = Gamepad.current;
-            if ((keys != null && keys.qKey.wasPressedThisFrame) || (pad != null && pad.dpad.left.wasPressedThisFrame))
+            if (Pressed("spectate_previous") || (pad != null && pad.dpad.left.wasPressedThisFrame))
             {
                 return -1;
             }
 
-            if ((keys != null && keys.eKey.wasPressedThisFrame) || (pad != null && pad.dpad.right.wasPressedThisFrame))
+            if (Pressed("spectate_next") || (pad != null && pad.dpad.right.wasPressedThisFrame))
             {
                 return 1;
             }
@@ -54,11 +56,10 @@ namespace SinkingShip.Game
                 || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame);
         }
 
-        /// <summary>Escape, or a pad's Start, pressed this frame: the match's pause, or out of it.</summary>
+        /// <summary>The pause's key (Escape unless rebound), or a pad's Start, pressed this frame: the match's pause, or out of it.</summary>
         public static bool PausePressed()
         {
-            return (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
-                || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame);
+            return Pressed("pause") || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame);
         }
 
         /// <summary>Escape, or a pad's East button, pressed this frame: back out of a screen.</summary>
@@ -84,7 +85,7 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// The words for the replay's keys, in the order its hint line reads (MatchHud), in the
-        /// language in use: "Space pause  ·  ← → a tick  ·  − + speed  ·  Home End start, end  ·  Q E seat  ·  Esc menu".
+        /// language in use, the switches of view as bound (KeyBindings.Local): "Space pause  ·  ← → a tick  ·  − + speed  ·  Home End start, end  ·  Q E seat  ·  Esc menu".
         /// </summary>
         public static string ReplayHints()
         {
@@ -95,57 +96,78 @@ namespace SinkingShip.Game
                 Hint("← →", "a tick"),
                 Hint("− +", "speed"),
                 Hint(Language.Key("Home") + " " + Language.Key("End"), "start, end"),
-                Hint("Q E", "seat"),
+                Hint(KeyBindings.Local.Word("spectate_previous") + " " + KeyBindings.Local.Word("spectate_next"), "seat"),
                 Hint(Language.Key("Esc"), "menu"));
         }
 
         /// <summary>
-        /// The replay's key pressed this frame: Space or a pad's South pauses, the arrows or the
-        /// shoulders step a tick back or on, minus and plus or the d-pad down and up change the
-        /// speed, Home and End go to the start and the end, Escape or a pad's East leaves.
+        /// The keys a replay hears and what each does: Escape leaves, Space pauses, the arrows
+        /// (or comma and period) step a tick back or on, minus and plus change the speed, Home
+        /// and End go to the start and the end. They are heard before the switches of view,
+        /// which may not take one (KeyBindings.InReplays).
+        /// </summary>
+        public static readonly IReadOnlyList<(Key Key, ReplayKey Does)> ReplayKeys = new[]
+        {
+            (Key.Escape, ReplayKey.Leave),
+            (Key.Space, ReplayKey.Pause),
+            (Key.LeftArrow, ReplayKey.StepBack),
+            (Key.Comma, ReplayKey.StepBack),
+            (Key.RightArrow, ReplayKey.StepOn),
+            (Key.Period, ReplayKey.StepOn),
+            (Key.Minus, ReplayKey.Slower),
+            (Key.NumpadMinus, ReplayKey.Slower),
+            (Key.Equals, ReplayKey.Faster),
+            (Key.NumpadPlus, ReplayKey.Faster),
+            (Key.Home, ReplayKey.ToStart),
+            (Key.End, ReplayKey.ToEnd),
+        };
+
+        /// <summary>
+        /// The replay's key pressed this frame (ReplayKeys), or a pad's: East or Start leaves,
+        /// South pauses, the shoulders step a tick back or on, the d-pad down and up change the speed.
         /// </summary>
         public static ReplayKey ReplayPressed()
         {
             Keyboard keys = Keyboard.current;
             Gamepad pad = Gamepad.current;
-            bool Typed(Key key) => keys != null && keys[key].wasPressedThisFrame;
             bool Pad(Func<Gamepad, ButtonControl> button) => pad != null && button(pad).wasPressedThisFrame;
-            if (Typed(Key.Escape) || Pad(p => p.buttonEast) || Pad(p => p.startButton))
+            if (Pad(p => p.buttonEast) || Pad(p => p.startButton))
             {
                 return ReplayKey.Leave;
             }
 
-            if (Typed(Key.Space) || Pad(p => p.buttonSouth))
+            if (keys != null)
+            {
+                foreach ((Key key, ReplayKey does) in ReplayKeys)
+                {
+                    if (keys[key].wasPressedThisFrame)
+                    {
+                        return does;
+                    }
+                }
+            }
+
+            if (Pad(p => p.buttonSouth))
             {
                 return ReplayKey.Pause;
             }
 
-            if (Typed(Key.LeftArrow) || Typed(Key.Comma) || Pad(p => p.leftShoulder))
+            if (Pad(p => p.leftShoulder))
             {
                 return ReplayKey.StepBack;
             }
 
-            if (Typed(Key.RightArrow) || Typed(Key.Period) || Pad(p => p.rightShoulder))
+            if (Pad(p => p.rightShoulder))
             {
                 return ReplayKey.StepOn;
             }
 
-            if (Typed(Key.Minus) || Typed(Key.NumpadMinus) || Pad(p => p.dpad.down))
+            if (Pad(p => p.dpad.down))
             {
                 return ReplayKey.Slower;
             }
 
-            if (Typed(Key.Equals) || Typed(Key.NumpadPlus) || Pad(p => p.dpad.up))
-            {
-                return ReplayKey.Faster;
-            }
-
-            if (Typed(Key.Home))
-            {
-                return ReplayKey.ToStart;
-            }
-
-            return Typed(Key.End) ? ReplayKey.ToEnd : ReplayKey.None;
+            return Pad(p => p.dpad.up) ? ReplayKey.Faster : ReplayKey.None;
         }
 
         /// <summary>Q pressed this frame: the results' quit.</summary>
@@ -154,18 +176,16 @@ namespace SinkingShip.Game
             return Keyboard.current != null && Keyboard.current.qKey.wasPressedThisFrame;
         }
 
-        /// <summary>C, or a pad's North button, pressed this frame: into the free camera, or back to the eyes (ViewCameras).</summary>
+        /// <summary>C (unless rebound), or a pad's North button, pressed this frame: into the free camera, or back to the eyes (ViewCameras).</summary>
         public static bool FreePressed()
         {
-            return (Keyboard.current != null && Keyboard.current.cKey.wasPressedThisFrame)
-                || (Gamepad.current != null && Gamepad.current.buttonNorth.wasPressedThisFrame);
+            return Pressed("spectate_free") || (Gamepad.current != null && Gamepad.current.buttonNorth.wasPressedThisFrame);
         }
 
-        /// <summary>V, or a pad's right stick pressed in, pressed this frame: the free camera follows the seat watched, or lets go.</summary>
+        /// <summary>V (unless rebound), or a pad's right stick pressed in, pressed this frame: the free camera follows the seat watched, or lets go.</summary>
         public static bool FollowPressed()
         {
-            return (Keyboard.current != null && Keyboard.current.vKey.wasPressedThisFrame)
-                || (Gamepad.current != null && Gamepad.current.rightStickButton.wasPressedThisFrame);
+            return Pressed("spectate_follow") || (Gamepad.current != null && Gamepad.current.rightStickButton.wasPressedThisFrame);
         }
 
         /// <summary>How many notches the wheel turned this frame: one in (up) or out (down), none for no turn (the observer's zoom).</summary>
@@ -266,58 +286,162 @@ namespace SinkingShip.Game
         /// <summary>The move as a screen-relative stick: x right, y down, as InputFrame.FromScreen takes it.</summary>
         private static Vec2 Stick()
         {
-            double x = 0.0;
-            double y = 0.0;
-            Keyboard keys = Keyboard.current;
-            if (keys != null)
-            {
-                x += (keys.dKey.isPressed || keys.rightArrowKey.isPressed) ? 1.0 : 0.0;
-                x -= (keys.aKey.isPressed || keys.leftArrowKey.isPressed) ? 1.0 : 0.0;
-                y += (keys.sKey.isPressed || keys.downArrowKey.isPressed) ? 1.0 : 0.0;
-                y -= (keys.wKey.isPressed || keys.upArrowKey.isPressed) ? 1.0 : 0.0;
-            }
+            Gamepad pad = Gamepad.current;
+            return Stick(KeyBindings.Local, IsHeld, pad != null ? pad.leftStick.ReadValue() : UnityEngine.Vector2.zero);
+        }
 
-            if (Gamepad.current != null)
-            {
-                UnityEngine.Vector2 stick = Gamepad.current.leftStick.ReadValue();
-                x += stick.x;
-                y -= stick.y;
-            }
-
-            return new Vec2(x, y).LimitLength(1.0);
+        /// <summary>
+        /// The move from the keys each of its ways answers to (KeyBindings.KeysOf), each held as
+        /// held says, and a pad's left stick: x right, y down, no longer than one.
+        /// </summary>
+        public static Vec2 Stick(KeyBindings bindings, Func<KeyInput, bool> held, UnityEngine.Vector2 stick)
+        {
+            double x = (Holding(bindings, "move_right", held) ? 1.0 : 0.0) - (Holding(bindings, "move_left", held) ? 1.0 : 0.0);
+            double y = (Holding(bindings, "move_down", held) ? 1.0 : 0.0) - (Holding(bindings, "move_up", held) ? 1.0 : 0.0);
+            return new Vec2(x + stick.x, y - stick.y).LimitLength(1.0);
         }
 
         private static int Buttons()
         {
-            Keyboard keys = Keyboard.current;
-            Mouse mouse = Mouse.current;
-            Gamepad pad = Gamepad.current;
+            return Buttons(KeyBindings.Local, IsHeld, Gamepad.current);
+        }
+
+        /// <summary>
+        /// The buttons held, as a frame carries them: the keys and mouse buttons each action
+        /// answers to (KeyBindings.KeysOf), held as held says, or the pad's own button for it.
+        /// </summary>
+        public static int Buttons(KeyBindings bindings, Func<KeyInput, bool> held, Gamepad? pad)
+        {
             int buttons = 0;
-            if ((keys != null && keys.fKey.isPressed)
-                || (mouse != null && mouse.leftButton.isPressed)
+            if (Holding(bindings, "shove", held)
                 || (pad != null && (pad.buttonWest.isPressed || pad.rightTrigger.ReadValue() > TriggerHeld)))
             {
                 buttons |= InputFrame.Shove;
             }
 
-            if ((keys != null && keys.shiftKey.isPressed)
-                || (mouse != null && mouse.rightButton.isPressed)
+            if (Holding(bindings, "brace", held)
                 || (pad != null && (pad.rightShoulder.isPressed || pad.leftTrigger.ReadValue() > TriggerHeld)))
             {
                 buttons |= InputFrame.Brace;
             }
 
-            if ((keys != null && keys.spaceKey.isPressed) || (pad != null && pad.buttonSouth.isPressed))
+            if (Holding(bindings, "jump", held) || (pad != null && pad.buttonSouth.isPressed))
             {
                 buttons |= InputFrame.Jump;
             }
 
-            if ((keys != null && keys.gKey.isPressed) || (pad != null && pad.leftShoulder.isPressed))
+            if (Holding(bindings, "grab", held) || (pad != null && pad.leftShoulder.isPressed))
             {
                 buttons |= InputFrame.Grab;
             }
 
             return buttons;
+        }
+
+        /// <summary>Whether a key or mouse button is held now on the keyboard and mouse in use: either of a pair of shifts for the pair's one.</summary>
+        public static bool IsHeld(KeyInput input)
+        {
+            ButtonControl? control = Control(input);
+            ButtonControl? pair = Pair(input);
+            return (control != null && control.isPressed) || (pair != null && pair.isPressed);
+        }
+
+        /// <summary>Whether a key or mouse button went down this frame: either of a pair for the pair's one.</summary>
+        public static bool WentDown(KeyInput input)
+        {
+            ButtonControl? control = Control(input);
+            ButtonControl? pair = Pair(input);
+            return (control != null && control.wasPressedThisFrame) || (pair != null && pair.wasPressedThisFrame);
+        }
+
+        /// <summary>The key that went down this frame and could be bound, if any: the settings screen's next key (SettingsMenu).</summary>
+        public static KeyInput? KeyWentDown()
+        {
+            Keyboard keys = Keyboard.current;
+            if (keys == null)
+            {
+                return null;
+            }
+
+            foreach (KeyControl key in keys.allKeys)
+            {
+                if (key.wasPressedThisFrame && KeyInput.Bindable(key.keyCode))
+                {
+                    return KeyInput.Of(key.keyCode);
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Whether a key or mouse button an action answers to went down this frame (KeyBindings.Local).</summary>
+        private static bool Pressed(string action)
+        {
+            foreach (KeyInput key in KeyBindings.Local.KeysOf(action))
+            {
+                if (WentDown(key))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Whether any key or mouse button an action answers to is held, as held says.</summary>
+        private static bool Holding(KeyBindings bindings, string action, Func<KeyInput, bool> held)
+        {
+            foreach (KeyInput key in bindings.KeysOf(action))
+            {
+                if (held(key))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static ButtonControl? Control(KeyInput input)
+        {
+            if (!input.IsMouse)
+            {
+                return Keyboard.current?[input.Key];
+            }
+
+            Mouse mouse = Mouse.current;
+            if (mouse == null)
+            {
+                return null;
+            }
+
+            return input.Button switch
+            {
+                UnityEngine.InputSystem.LowLevel.MouseButton.Left => mouse.leftButton,
+                UnityEngine.InputSystem.LowLevel.MouseButton.Right => mouse.rightButton,
+                UnityEngine.InputSystem.LowLevel.MouseButton.Middle => mouse.middleButton,
+                UnityEngine.InputSystem.LowLevel.MouseButton.Forward => mouse.forwardButton,
+                _ => mouse.backButton,
+            };
+        }
+
+        /// <summary>The right of a pair of shifts, ctrls, alts or metas a binding names by the left, or none.</summary>
+        private static ButtonControl? Pair(KeyInput input)
+        {
+            Keyboard keys = Keyboard.current;
+            if (input.IsMouse || keys == null)
+            {
+                return null;
+            }
+
+            return input.Key switch
+            {
+                Key.LeftShift => keys[Key.RightShift],
+                Key.LeftCtrl => keys[Key.RightCtrl],
+                Key.LeftAlt => keys[Key.RightAlt],
+                Key.LeftMeta => keys[Key.RightMeta],
+                _ => null,
+            };
         }
     }
 }

@@ -36,7 +36,7 @@ namespace SinkingShip.Tests
             Assert.That(HudText.Grab(new GrabReach.Pressed { Prop = 0 }, snapshot, ship, rules.BonusRules), Is.EqualTo("G — grab the " + kind));
             Assert.That(HudText.Grab(new GrabReach.Pressed { LetGo = 0 }, snapshot, ship, rules.BonusRules), Is.EqualTo("G — let go of the " + kind));
             Assert.That(HudText.Grab(new GrabReach.Pressed(), snapshot, ship, rules.BonusRules), Is.Empty);
-            Assert.That(HudText.Climb(), Is.EqualTo("Hold Space to climb"));
+            Assert.That(HudText.Climb(), Is.EqualTo("Hold W to climb"), "a swimmer climbs out by pressing on, as the Godot game says it");
         }
 
         [Test]

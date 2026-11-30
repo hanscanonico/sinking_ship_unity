@@ -6,6 +6,7 @@
             <ui:VisualElement class="tabs">
                 <ui:Button name="soundTab" text="Sound" class="tab" />
                 <ui:Button name="controlsTab" text="Controls" class="tab" />
+                <ui:Button name="keysTab" text="Keys" class="tab" />
                 <ui:Button name="graphicsTab" text="Graphics" class="tab" />
             </ui:VisualElement>
             <ui:VisualElement name="soundPage" class="page">
@@ -46,6 +47,10 @@
                     <ui:Slider name="viewKick" low-value="0" high-value="1" class="setting-slider" />
                     <ui:Label name="viewKickValue" class="setting-value" />
                 </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="keysPage" class="page hidden">
+                <ui:VisualElement name="keyRows" class="key-rows" />
+                <ui:Button name="resetKeys" text="Reset to defaults" class="button button-quiet reset-keys" />
             </ui:VisualElement>
             <ui:VisualElement name="graphicsPage" class="page hidden">
                 <ui:VisualElement class="choice">
