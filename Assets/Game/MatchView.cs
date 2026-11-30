@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using SinkingShip.Core;
 using SinkingShip.Core.Sinking;
 using UnityEngine;
@@ -289,10 +290,27 @@ namespace SinkingShip.Game
                 Wash(layout.Structure);
             }
 
+            // Each piece's body is worked out at once, each on a worker of its own — the whole
+            // of her and each piece she parts into: it is the bulk of a large ship's load, and
+            // reads only its own layout. The rest of a piece, made of Unity's objects, is made
+            // here in order as its body comes.
             int count = loop.Runner.Sim.Schedule.PieceCount();
+            bool stairs = kit == null || !kit.Has(StairFittings.Tread);
+            bool boats = kit != null && kit.Has(BoatFittings.Boat) && kit.Has(BoatFittings.Davit);
+            bool vents = VentFittings.Has(kit);
+            List<ShipLayout> layouts = new List<ShipLayout>();
+            List<Task<Bodywork>> bodies = new List<Task<Bodywork>>();
             for (int index = 0; index < count; index++)
             {
-                _pieces.Add(Make(index, index == 0 ? layout : loop.Runner.Sim.Pieces.Layout(index)));
+                ShipLayout part = index == 0 ? layout : loop.Runner.Sim.Pieces.Layout(index);
+                DrawnApart? apart = DrawnApart.Of(part, loop.Runner.Sim.Schedule);
+                layouts.Add(part);
+                bodies.Add(Task.Run(() => Bodywork.Of(part, apart, stairs, boats, vents)));
+            }
+
+            for (int index = 0; index < count; index++)
+            {
+                _pieces.Add(Make(index, layouts[index], bodies[index].Result));
             }
 
             _ship = _pieces[0].Holder;
@@ -422,18 +440,15 @@ namespace SinkingShip.Game
         /// A piece of her, made from its layout under a node of its own: her body, her railings
         /// and crates' meshes, the water inside it, its lamps and fittings, and its band of rust.
         /// </summary>
-        private Piece Make(int index, ShipLayout layout)
+        private Piece Make(int index, ShipLayout layout, Bodywork body)
         {
             Piece piece = new Piece { Index = index, Layout = layout };
             piece.Holder = new GameObject(index == 0 ? "Ship" : "Piece " + index).transform;
             piece.Holder.SetParent(transform, false);
             Transform holder = piece.Holder;
-            MeshBuilder open = new MeshBuilder(ShipDrawing.Paints);
-            MeshBuilder indoor = new MeshBuilder(ShipDrawing.Paints);
-            MeshBuilder unsea = new MeshBuilder(1);
-            bool stairs = kit == null || !kit.Has(StairFittings.Tread);
-            bool boats = kit != null && kit.Has(BoatFittings.Boat) && kit.Has(BoatFittings.Davit);
-            ShipDrawing.Body(layout, open, indoor, unsea, DrawnApart.Of(layout, loop.Runner!.Sim.Schedule), stairs, boats, VentFittings.Has(kit));
+            MeshBuilder open = body.Open;
+            MeshBuilder indoor = body.Indoor;
+            MeshBuilder unsea = body.Unsea;
             // Her body never moves within her: a lamp's shadow keeps it (ShipLamps.ShadowTurn).
             Draw(holder, "Body", open.ToMesh("body"), paints, OpenAir | Weathered).staticShadowCaster = true;
             Draw(holder, "Body indoors", indoor.ToMesh("body indoors"), paints, Indoors).staticShadowCaster = true;
