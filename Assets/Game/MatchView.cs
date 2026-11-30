@@ -1369,6 +1369,7 @@ namespace SinkingShip.Game
             if (furniture)
             {
                 CabinFittings.Drawn(layout, found);
+                ServiceFittings.Drawn(layout, found);
             }
 
             if (gear)
