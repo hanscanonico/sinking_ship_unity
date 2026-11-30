@@ -11,7 +11,8 @@ namespace SinkingShip.Game
     /// soaked, and dries over DrySeconds once the sea has drawn back off it. A deck in her
     /// rooms is not tracked: a dry room below the waterline stays dry, and a flooding room's
     /// water is its own (InnerWater). Read off the schedule's pose, by the match's ticks, so a
-    /// replay and a live match soak alike. While she is whole. Presentation only: nothing it
+    /// replay and a live match soak alike. Once her hull has parted, each patch as the piece
+    /// of her it lies on stands (FxPieces). Presentation only: nothing it
     /// does reaches the sim.
     /// </summary>
     public sealed class DeckWetness
@@ -107,7 +108,7 @@ namespace SinkingShip.Game
         public void Step(int tick)
         {
             ShipPose pose = _schedule.PoseAt(tick);
-            if (_decks.Count == 0 || !SinkingFx.Whole(pose))
+            if (_decks.Count == 0)
             {
                 return;
             }
@@ -124,9 +125,11 @@ namespace SinkingShip.Game
 
                 for (int i = 0; i < deck.Along; i++)
                 {
+                    // A row of patches lies across her, all on the piece its x is along.
+                    ShipPose on = FxPieces.At(_schedule, pose, Patch(deck.Platform, deck.Along, deck.Across, i, 0));
                     for (int j = 0; j < deck.Across; j++)
                     {
-                        if (pose.WorldHeight(Patch(deck.Platform, deck.Along, deck.Across, i, j)) <= Reach)
+                        if (on.WorldHeight(Patch(deck.Platform, deck.Along, deck.Across, i, j)) <= Reach)
                         {
                             deck.WetAt[(i * deck.Across) + j] = tick;
                         }
