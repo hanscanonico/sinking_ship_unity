@@ -567,17 +567,53 @@ namespace SinkingShip.Game
         /// <summary>
         /// Shots of what stands on her open decks (DeckFurniture) and of her gear
         /// (GearFittings), where she has any: the first of each kind, from a few metres off its
-        /// corner toward her centre line, looking down at it.
+        /// corner on the first side of it where the eye stands on her deck clear of every box,
+        /// looking down at it.
         /// </summary>
         private static void Decked(ShipLayout layout, List<Shot> placed)
         {
+            bool Clear(Vec2 at, double floor)
+            {
+                bool decked = false;
+                foreach (ShipPlatform platform in layout.Platforms)
+                {
+                    decked = decked || (Math.Abs(platform.Height - floor) < 0.05 && platform.Area.Grow(-0.3).HasPoint(at));
+                }
+
+                foreach (ShipBlocker blocker in layout.Blockers)
+                {
+                    bool over = blocker.Bottom < floor + 1.9 && blocker.Top > floor + 0.05;
+                    bool near = blocker.Shape == ShipBlocker.BlockerShape.Box
+                        ? blocker.Area.Grow(0.4).HasPoint(at)
+                        : at.DistanceTo(blocker.Centre) < blocker.Radius + 0.4;
+                    if (over && near)
+                    {
+                        return false;
+                    }
+                }
+
+                return decked;
+            }
+
             void Look(string name, ShipBlocker blocker, double off)
             {
                 Vec2 middle = blocker.Shape == ShipBlocker.BlockerShape.Box ? blocker.Area.GetCenter() : blocker.Centre;
                 double inboard = middle.Y > 0.0 ? -1.0 : 1.0;
-                Vec3 feet = new Vec3(middle.X - off, blocker.Bottom, middle.Y + (inboard * off * 0.8));
-                Vec3 at = new Vec3(middle.X, blocker.Bottom, middle.Y);
-                placed.Add(new Shot(name, false, feet, Yaw(at - feet), -22.0));
+                Vec2[] ways = { new Vec2(-1.0, 0.8 * inboard), new Vec2(1.0, 0.8 * inboard), new Vec2(-1.0, 0.0), new Vec2(1.0, 0.0), new Vec2(0.0, inboard), new Vec2(-1.0, -0.8 * inboard), new Vec2(1.0, -0.8 * inboard) };
+                foreach (double reach in new[] { off, off * 1.5, off * 0.7 })
+                {
+                    foreach (Vec2 way in ways)
+                    {
+                        Vec2 spot = middle + (way * reach);
+                        if (Clear(spot, blocker.Bottom))
+                        {
+                            Vec3 feet = new Vec3(spot.X, blocker.Bottom, spot.Y);
+                            Vec3 at = new Vec3(middle.X, blocker.Bottom, middle.Y);
+                            placed.Add(new Shot(name, false, feet, Yaw(at - feet), -22.0));
+                            return;
+                        }
+                    }
+                }
             }
 
             HashSet<DeckFurniture.Piece> seen = new HashSet<DeckFurniture.Piece>();
