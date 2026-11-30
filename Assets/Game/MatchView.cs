@@ -275,6 +275,7 @@ namespace SinkingShip.Game
             /// <summary>The pieces standing when its props were last made.</summary>
             public int[] PropsStanding = Array.Empty<int>();
             public ShipLamps? Lamps;
+            public FurnaceFires? Fires;
             public DeckLights? DeckLights;
             public InnerWater? Water;
             public InnerPours? Pours;
@@ -644,6 +645,7 @@ namespace SinkingShip.Game
 
             Fittings? fittings = kit != null ? new Fittings(kit, layout) : null;
             piece.Lamps = new ShipLamps(layout, holder, globe, excluder, fittings);
+            piece.Fires = MachineryFittings.Has(kit) ? new FurnaceFires(layout, holder, kit) : null;
             if (fittings != null)
             {
                 piece.DeckLights = new DeckLights(layout, loop.Sim != null ? loop.Sim.Config.Rules.RailingHeight : 1.0, holder, fittings);
@@ -776,10 +778,12 @@ namespace SinkingShip.Game
                 if (lampsDue)
                 {
                     piece.Glass?.Show(pieceNow);
+                    piece.Fires?.Show(pieceNow);
                 }
 
                 Vec3 eyeOnPiece = Axes.ToSim(piece.Holder.InverseTransformPoint(eyes.transform.position));
                 piece.Lamps?.Shade(eyeOnPiece);
+                piece.Fires?.Waver(drawnAt, eyeOnPiece);
                 if (StagedSwing is float swung)
                 {
                     piece.Lamps?.Hold(Quaternion.AngleAxis(swung, Vector3.forward), eyeOnPiece);

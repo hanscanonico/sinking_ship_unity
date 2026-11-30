@@ -12,7 +12,8 @@ namespace SinkingShip.Game
     /// after face; a condenser's or a pump's box in its model scaled to the box; a boiler's box
     /// as a Scotch boiler lying along it, its shell as high as the box is broad, the uptake
     /// over it to the box's top, and a furnace front on each fired end; a boiler set in a
-    /// bulkhead as a front flat on it, drawn to its radius. On their walls: a pipe along each
+    /// bulkhead as a front flat on it, drawn to its radius — a front's fire, its Fire finish,
+    /// left to FurnaceFires, which puts it out as the water comes. On their walls: a pipe along each
     /// side her shell is beyond over a head's height, clear of her stairs; a gauge board and
     /// fire buckets on the after bulkhead; and in a boiler room the coal heaped against its
     /// forward bulkhead, the cross bunker's, up to CoalHeap but in its doorways, a shovel and a
@@ -108,7 +109,8 @@ namespace SinkingShip.Game
             {
                 Vec2 middle = placed.Room.Area.GetCenter();
                 Vector3 probe = Axes.Point(middle.X, placed.Room.FloorHeight + 1.0, middle.Y);
-                fittings.Add(placed.Part, placed.Place, fittings.Inside(probe));
+                // A front's fire is FurnaceFires', to burn and to go out.
+                fittings.Add(placed.Part, placed.Place, fittings.Inside(probe), placed.Part == Front ? Finish.Fire : (Finish?)null);
             }
         }
 
