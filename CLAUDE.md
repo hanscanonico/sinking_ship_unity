@@ -110,7 +110,7 @@ HDRP's high-fidelity tier without ray tracing (Realistic look, below), and dress
 the first models (`Assets/Art/Models`, Architecture below): a lamp fitting to each room,
 her deck lights, her doors and their frames, her stairs, her portholes and deckhouse windows,
 her deck gear, what stands on her open decks, her mooring gear and her rigging, her engines and
-boilers. Everything
+boilers, her holds, shaft tunnel, steering gear and chain locker, a ferry's car deck. Everything
 else is still a box, a cylinder or her lofted shell. The HUD is the Godot game's `Hud` so
 far (`MatchHud` over `HudText`, `Assets/UI`: seats left, the clock, the countdown, the
 goal and the keys, the line once you are out) and its results (`MatchResults` over
@@ -511,7 +511,13 @@ transcripts (who goes out, when, where), not on hashes.
   the Godot game's EngineRoom and LinerBoiler: an engine in cylinders' bays, a condenser, a
   pump, a Scotch boiler fired from its aisles, its furnaces glowing in the `Fire` finish;
   boilers set in a stokehold's forward bulkhead, and on those rooms' walls — read as
-  `RoomSides` — pipes, a gauge board, fire buckets and a bunker's coal face). A model is never
+  `RoomSides` — pipes, a gauge board, fire buckets and a bunker's coal face), `HoldFittings`
+  (a hold's frames, stringers and racks of stowed cargo over a head's height up its hull
+  sides, a lower space's frames; the Godot game's CargoHold and LowerSpaces), `LowerFittings`
+  (her shaft on its plummer blocks, her steering engine and quadrant, her chain lockers' bins,
+  a tank, each filling its box) and `VehicleFittings` (a car deck's lane lines broken round
+  its stairs, lashing points, stiffeners, hose boxes and its notices, the Godot game's
+  VehicleDeck). A model is never
   read for the match, and nothing is placed where her data has nothing to carry it.
 - **The scene is code**: `Assets/Game/Editor/SceneAuthoring.cs` writes `Match.unity`, the
   paints in `Assets/Art/Materials/` — each a line: which scanned set, how many metres to a
