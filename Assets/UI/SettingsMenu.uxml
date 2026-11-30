@@ -61,6 +61,24 @@
                     <ui:Label text="VSync" class="choice-name" />
                     <ui:Toggle name="vsync" class="toggle field" />
                 </ui:VisualElement>
+                <ui:VisualElement class="choice">
+                    <ui:Label text="Max FPS" class="choice-name" />
+                    <ui:DropdownField name="maxFps" class="field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="choice">
+                    <ui:Label text="Show FPS" class="choice-name" />
+                    <ui:Toggle name="showFps" class="toggle field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="choice">
+                    <ui:Label text="Quality" class="choice-name" />
+                    <ui:DropdownField name="quality" class="field" />
+                </ui:VisualElement>
+                <ui:Label name="qualityHint" class="quality-hint" />
+                <ui:VisualElement class="choice">
+                    <ui:Label text="Render scale" class="choice-name" />
+                    <ui:Slider name="renderScale" low-value="0.5" high-value="1" class="setting-slider" />
+                    <ui:Label name="renderScaleValue" class="setting-value" />
+                </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement class="choice settings-foot">
                 <ui:Label text="Language" class="choice-name" />

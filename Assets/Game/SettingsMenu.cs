@@ -10,7 +10,9 @@ namespace SinkingShip.Game
     /// four pages a row of tabs picks: Sound — master, music and effects; Controls — mouse
     /// sensitivity, invert Y, field of view; Keys — the key or mouse button of each action of
     /// play and of spectating (KeyBindings), picked by clicking its row and pressing it, Escape
-    /// leaving it as it was; Graphics — the window mode and VSync; and under every page the
+    /// leaving it as it was; Graphics — the window mode, VSync, a frame-rate cap, whether the
+    /// frame rate shows, the preset (GraphicsQuality) with what it changes, and the 3D view's
+    /// render scale, which a preset brings until the player moves it; and under every page the
     /// language the game speaks (Language), each under its own name. Each change applies as it
     /// is made (GameSettings.Current, KeyBindings.Local); Back saves them and hands the screen
     /// back to the one that opened it. --settings=keys opens it on a page over the menu
@@ -88,6 +90,23 @@ namespace SinkingShip.Game
                 GameSettings.Current.window = (GameSettings.Window)Math.Max(0, window.index);
                 GameSettings.Current.Apply(true);
             });
+            DropdownField maxFps = _root.Q<DropdownField>("maxFps");
+            maxFps.choices = FpsChoices();
+            maxFps.RegisterValueChangedCallback(_ => Change(() => GameSettings.Current.maxFps = GameSettings.MaxFpsChoices[Math.Max(0, maxFps.index)]));
+            _root.Q<Toggle>("showFps").RegisterValueChangedCallback(change => Change(() => GameSettings.Current.showFps = change.newValue));
+            DropdownField quality = _root.Q<DropdownField>("quality");
+            quality.choices = Presets();
+            quality.RegisterValueChangedCallback(_ =>
+            {
+                // The player's choice from then on; a scale left to the preset follows it.
+                Change(() => GameSettings.Current.quality = Math.Max(0, quality.index));
+                Fill(GameSettings.Current);
+            });
+            _root.Q<Slider>("renderScale").RegisterValueChangedCallback(change =>
+            {
+                Change(() => GameSettings.Current.renderScale = GraphicsQuality.Scale(change.newValue));
+                _root.Q<Label>("renderScaleValue").text = Percent(GraphicsQuality.Scale(change.newValue));
+            });
             DropdownField language = _root.Q<DropdownField>("language");
             List<string> names = new List<string>();
             foreach (KeyValuePair<string, string> named in Language.Names)
@@ -133,6 +152,8 @@ namespace SinkingShip.Game
             _words?.Reword();
             _root.Q<Button>("defaults").text = Language.T("Reset to defaults", "settings");
             _root.Q<DropdownField>("window").choices = Said(Windows);
+            _root.Q<DropdownField>("maxFps").choices = FpsChoices();
+            _root.Q<DropdownField>("quality").choices = Presets();
             Fill(GameSettings.Current);
             foreach (KeyValuePair<string, (Label Title, Button Key)> row in _keyRows)
             {
@@ -378,6 +399,13 @@ namespace SinkingShip.Game
             _root.Q<Toggle>("vsync").SetValueWithoutNotify(settings.vsync);
             DropdownField window = _root.Q<DropdownField>("window");
             window.SetValueWithoutNotify(window.choices[(int)settings.window]);
+            DropdownField maxFps = _root.Q<DropdownField>("maxFps");
+            maxFps.SetValueWithoutNotify(maxFps.choices[Math.Max(0, Array.IndexOf(GameSettings.MaxFpsChoices, settings.maxFps))]);
+            _root.Q<Toggle>("showFps").SetValueWithoutNotify(settings.showFps);
+            DropdownField quality = _root.Q<DropdownField>("quality");
+            quality.SetValueWithoutNotify(quality.choices[(int)settings.Preset()]);
+            _root.Q<Label>("qualityHint").text = Language.T(GraphicsQuality.Of(settings.Preset()).Summary);
+            Set("renderScale", settings.RenderScale(), Percent);
             _root.Q<DropdownField>("language").SetValueWithoutNotify(Language.Names[Math.Max(0, Language.Codes().IndexOf(Language.Current))].Value);
         }
 
@@ -407,6 +435,13 @@ namespace SinkingShip.Game
         private static string Percent(float value) => Mathf.RoundToInt(value * 100f) + "%";
 
         private static string Sensitivity(float value) => Language.Decimal(value, 2) + "°";
+
+        /// <summary>The frame-rate caps as the settings offer them, none first.</summary>
+        private static List<string> FpsChoices() =>
+            new List<string>(Array.ConvertAll(GameSettings.MaxFpsChoices, fps => fps == 0 ? Language.T("Unlimited") : fps.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+
+        /// <summary>The presets by name, in their order.</summary>
+        private static List<string> Presets() => new List<string>(Array.ConvertAll(GraphicsQuality.Rows, row => Language.T(row.Name)));
 
         private static List<string> Said(string[] english) => new List<string>(Array.ConvertAll(english, text => Language.T(text)));
     }

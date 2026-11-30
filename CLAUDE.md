@@ -122,8 +122,12 @@ the wedges of a shove winding up out of view, the grab and climb prompts, the pl
 Display): the game opens on the menu over the data's ship held `MatchLoop.MenuSeconds` into
 her sinking, and Escape pauses an offline match; `SettingsMenu`, from either, keeps the
 player's `GameSettings` (volumes, mouse sensitivity, invert Y, field of view, window mode,
-VSync) in `settings.json` under the player's data folder — none of it the sim's, and a
-capture keeps its own field of view — and on its Keys page the player's `KeyBindings` (the
+VSync, a frame-rate cap, the frame rate shown on the HUD, and the graphics: a preset of
+`GraphicsQuality` — Low, Medium, High, the look as tuned and the default — that turns the
+costliest parts of the look off in the eyes' frame settings, and a render scale HDRP's dynamic
+resolution draws the 3D at, both put on the camera by `GraphicsLook`) in `settings.json` under
+the player's data folder — none of it the sim's, and a capture keeps its own field of view
+and graphics — and on its Keys page the player's `KeyBindings` (the
 Godot game's: one key or mouse button for each action of play and of spectating, heading
 the action's keys in place of the game's first of its kind, a pad's never touched, a bind
 that would leave a switch of view on a replay's key refused) in `key_bindings.json` beside

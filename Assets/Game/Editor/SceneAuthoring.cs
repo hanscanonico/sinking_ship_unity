@@ -203,6 +203,8 @@ namespace SinkingShip.Game.Editor
             look.dithering = true;
             look.stopNaNs = true;
             Frame(look);
+            camera.allowDynamicResolution = true;
+            eyes.AddComponent<GraphicsLook>();
             eyes.transform.position = new Vector3(0f, 6f, -30f);
 
             GameObject match = new GameObject("Match");
@@ -922,7 +924,8 @@ namespace SinkingShip.Game.Editor
         /// What the look needs of the HDRP assets: the Water System and its exclusion in every
         /// one of them; and in the one the game runs on, reflections off the screen — for
         /// what is see-through too —, volumetric clouds, decals kept to a layer, and the sea
-        /// worked out at its finest.
+        /// worked out at its finest; and dynamic resolution, by which the graphics settings
+        /// draw the 3D at their render scale (GraphicsLook), down to GraphicsQuality.ScaleMin.
         /// </summary>
         private static void TurnOn()
         {
@@ -933,6 +936,10 @@ namespace SinkingShip.Game.Editor
                 SerializedObject fields = new SerializedObject(asset);
                 fields.FindProperty("m_RenderPipelineSettings.supportWater").boolValue = true;
                 fields.FindProperty("m_RenderPipelineSettings.supportWaterExclusion").boolValue = true;
+                fields.FindProperty("m_RenderPipelineSettings.dynamicResolutionSettings.enabled").boolValue = true;
+                fields.FindProperty("m_RenderPipelineSettings.dynamicResolutionSettings.minPercentage").floatValue =
+                    GraphicsQuality.ScaleMin * 100f;
+                fields.FindProperty("m_RenderPipelineSettings.dynamicResolutionSettings.maxPercentage").floatValue = 100f;
                 if (path == FidelityPath)
                 {
                     fields.FindProperty("m_RenderPipelineSettings.supportSSR").boolValue = true;

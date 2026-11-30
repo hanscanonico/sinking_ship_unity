@@ -7,7 +7,9 @@ namespace SinkingShip.Game
     /// <summary>
     /// The player's settings (the Godot game's AudioSettings and ViewSettings): the master,
     /// music and effects volumes; the look's mouse sensitivity, invert Y and field of view;
-    /// the window mode and VSync; the language the game speaks (Language), the system's until
+    /// the window mode, VSync, a frame-rate cap and whether the frame rate shows; the graphics
+    /// preset (GraphicsQuality) and the 3D view's render scale, each the game's own until the
+    /// player picks one; the language the game speaks (Language), the system's until
     /// the player picks one. Each is kept to its range however it is set or read, saved
     /// as JSON under the player's data folder (Path) and read once a run (Current). None of
     /// it is the sim's: nothing here reaches a frame but the look's turn per pixel, which
@@ -21,6 +23,12 @@ namespace SinkingShip.Game
         public const float FovMax = 110f;
         public const float MouseMin = 0.01f;
         public const float MouseMax = 1f;
+
+        /// <summary>A graphics choice the player has not made: the game's own stands in.</summary>
+        public const int Automatic = -1;
+
+        /// <summary>The frame-rate caps on offer, 0 for none (the Godot game's).</summary>
+        public static readonly int[] MaxFpsChoices = { 0, 60, 120, 144, 240 };
 
         public enum Window
         {
@@ -46,6 +54,18 @@ namespace SinkingShip.Game
         public float viewKick = 1f;
         public Window window = Window.Borderless;
         public bool vsync = true;
+
+        /// <summary>The most frames a second the game draws, one of MaxFpsChoices, 0 for no cap.</summary>
+        public int maxFps;
+
+        /// <summary>Whether the match shows how many frames a second it draws, along the HUD's top.</summary>
+        public bool showFps = true;
+
+        /// <summary>The graphics preset (GraphicsQuality.Preset), or Automatic until the player picks one: then the game's own (Preset()).</summary>
+        public int quality = Automatic;
+
+        /// <summary>The share of the window's pixels, across and down, the 3D view is drawn at, or Automatic until the player picks one: then the preset's (RenderScale()).</summary>
+        public float renderScale = Automatic;
 
         /// <summary>The language the player picked (Language), by its code, or empty until they pick one: the system's then.</summary>
         public string language = "";
@@ -99,6 +119,9 @@ namespace SinkingShip.Game
             mouseDegPerPixel = Mathf.Clamp(mouseDegPerPixel, MouseMin, MouseMax);
             fovDeg = Mathf.Clamp(fovDeg, FovMin, FovMax);
             viewKick = Mathf.Clamp01(viewKick);
+            maxFps = Array.IndexOf(MaxFpsChoices, maxFps) >= 0 ? maxFps : 0;
+            quality = quality < 0 ? Automatic : (int)GraphicsQuality.Of(quality);
+            renderScale = renderScale <= 0f || float.IsNaN(renderScale) ? Automatic : GraphicsQuality.Scale(renderScale);
             if (!Enum.IsDefined(typeof(Window), window))
             {
                 window = Window.Borderless;
@@ -128,6 +151,18 @@ namespace SinkingShip.Game
                 SystemLanguage.Spanish => "es",
                 _ => Language.Source,
             };
+        }
+
+        /// <summary>The preset the game draws with: the player's, else the game's own until they pick one.</summary>
+        public GraphicsQuality.Preset Preset()
+        {
+            return quality == Automatic ? GraphicsQuality.Automatic : GraphicsQuality.Of(quality);
+        }
+
+        /// <summary>The render scale the game draws its 3D at: the player's, else the preset's until they pick one.</summary>
+        public float RenderScale()
+        {
+            return renderScale <= 0f ? GraphicsQuality.Of(Preset()).RenderScale : GraphicsQuality.Scale(renderScale);
         }
 
         /// <summary>The look's turn per pixel of the mouse, in radians, and which way up moves it.</summary>

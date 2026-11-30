@@ -134,3 +134,14 @@ msgstr "Share"
 
 msgid "play again"
 msgstr "rejouer"
+
+# Graphics
+
+msgid "Half the 3D resolution, and none of the light bounced between surfaces, the reflections worked out on the screen, the clouds and fog with depth, the shadows where things touch or the glow."
+msgstr "La moitié de la résolution 3D, et ni la lumière renvoyée d'une surface à l'autre, ni les reflets calculés à l'écran, ni les nuages et le brouillard en volume, ni les ombres là où les choses se touchent, ni le halo."
+
+msgid "Every part of the look but the light bounced between surfaces and the shadows where things touch, at the full resolution."
+msgstr "Tout le rendu sauf la lumière renvoyée d'une surface à l'autre et les ombres là où les choses se touchent, à pleine résolution."
+
+msgid "The look as tuned, whatever it costs: light bounced between surfaces, reflections, clouds and fog with depth, shadows where things touch and glow."
+msgstr "Le rendu tel qu'il a été réglé, quoi qu'il coûte : la lumière renvoyée d'une surface à l'autre, les reflets, les nuages et le brouillard en volume, les ombres là où les choses se touchent et le halo."
