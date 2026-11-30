@@ -62,6 +62,11 @@ SETS = {
     "tweed": ("poly_wool_herringbone", 1024, {"plain": 0.735, "matte": True}),
     "canvas": ("rough_linen", 1024, {"plain": 0.9, "matte": True}),
     "ice": ("snow_02", 2048, {"floor": 0.85, "matte": True}),
+    "panelling": ("wooden_panels", 2048, {"plain": 0.9, "matte": True}),
+    "wall_tile": ("long_white_tiles", 2048, {"turn": True, "matte": True}),
+    "floor_tile": ("checkered_pavement_tiles", 2048, {"matte": True}),
+    "quarry_tile": ("terracotta_floor_tiles", 2048, {"matte": True}),
+    "carpet": ("dirty_carpet", 1024, {"plain": 0.9, "matte": True}),
 }
 
 MACRO_FROM = "rusty_metal_sheet"
