@@ -1,7 +1,9 @@
 using System.Collections.Generic;
+using System.IO;
 using NUnit.Framework;
 using SinkingShip.Core;
 using SinkingShip.Game;
+using UnityEngine;
 
 namespace SinkingShip.Tests
 {
@@ -25,7 +27,7 @@ namespace SinkingShip.Tests
             wall.Top = 2.5;
             layout.Blockers = new List<ShipBlocker> { wall };
             layout.Spawns = new List<Vec3> { Vec3.Zero };
-            return new Surfaces(layout, null);
+            return new Surfaces(layout, IndexRules.LoadDefault(Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Data"))));
         }
 
         private static ShipPose Level()
