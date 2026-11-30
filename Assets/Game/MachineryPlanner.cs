@@ -11,7 +11,8 @@ namespace SinkingShip.Game
     /// the skylights over a machinery room as the sea first reaches its floor, and harder as it
     /// drowns its machine, the funnel steaming then too; soot belched from her funnel as the
     /// plunge begins, as it is torn loose and as its top comes down near the sea; and a hiss of
-    /// steam on the sea as it goes under. Never from a funnel that has fallen (the Godot game
+    /// steam on the sea as it goes under; and a puff of steam out of a boiler front as the water
+    /// puts its fire out (Furnaces.Burning). Never from a funnel that has fallen (the Godot game
     /// belches from where it stood). Once her hull has parted, each machinery room is read as
     /// the piece of her its middle lies on stands, and her funnel as the piece it stands on
     /// (FxPieces). Presentation
@@ -28,6 +29,10 @@ namespace SinkingShip.Game
 
         /// <summary>How many vents a machinery room breathes through, at most.</summary>
         public const int Vents = 2;
+
+        /// <summary>The puff of steam out of a boiler front as its fire goes out: for how many seconds, how hard.</summary>
+        public const double FireOut = 2.5;
+        public const double FireOutStrength = 0.5;
 
         /// <summary>Where a machinery room's machine is taken to stand to when no box of her data stands in it, over its floor, in metres.</summary>
         public const double MachineHeight = 1.5;
@@ -51,6 +56,9 @@ namespace SinkingShip.Game
         /// <summary>What each point read under the pose at _tick; -1 before any.</summary>
         private byte[] _wet = Array.Empty<byte>();
         private int _tick = -1;
+
+        /// <summary>Her boiler fronts' fires, whose going out steams.</summary>
+        private readonly List<Furnaces.Fire> _fires;
 
         public MachineryPlanner(ShipLayout layout, SinkSchedule schedule)
         {
@@ -121,7 +129,11 @@ namespace SinkingShip.Game
             }
 
             _points = points.Count != 0 ? new StillPoints(points.ToArray()) : null;
+            _fires = Furnaces.Of(layout);
         }
+
+        /// <summary>How many boiler fronts' fires she has.</summary>
+        public int Fires => _fires.Count;
 
         /// <summary>How many machinery rooms she has, and the vents of one.</summary>
         public int Rooms => _vents.Count;
@@ -159,6 +171,7 @@ namespace SinkingShip.Game
             }
 
             Machinery(then, now, fromTick, tick, standing, cues);
+            FiresOut(then, now, tick, cues);
             if (standing)
             {
                 FunnelGoing(then, now, tick, cues);
@@ -252,6 +265,19 @@ namespace SinkingShip.Game
             }
 
             return wet;
+        }
+
+        /// <summary>A puff of steam out of each boiler front whose fire the water has put out in the step.</summary>
+        private void FiresOut(ShipPose then, ShipPose now, int tick, List<FxCue> cues)
+        {
+            foreach (Furnaces.Fire fire in _fires)
+            {
+                if (Furnaces.Burning(FxPieces.At(_schedule, now, fire.Grate), fire.Grate) <= 0.0
+                    && Furnaces.Burning(FxPieces.At(_schedule, then, fire.Grate), fire.Grate) > 0.0)
+                {
+                    cues.Add(new FxCue(FxCue.Kind.Steam, tick, fire.Mouth) { Inside = true, Seconds = FireOut, Strength = FireOutStrength });
+                }
+            }
         }
 
         /// <summary>The funnel belches as its top comes down near the sea, and hisses as it goes under.</summary>

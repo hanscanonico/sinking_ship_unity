@@ -531,10 +531,10 @@ namespace SinkingShip.Game
         /// The shots as the sweep takes them, by name and time: the table's, and with a ship those
         /// her data places too, as Start takes them — for its tests.
         /// </summary>
-        public static List<(string Name, double Seconds)> Sweep(double late = LateSeconds, ShipLayout? layout = null)
+        public static List<(string Name, double Seconds)> Sweep(double late = LateSeconds, ShipLayout? layout = null, SinkSchedule? schedule = null)
         {
             List<(string Name, double Seconds)> named = new List<(string Name, double Seconds)>();
-            foreach (Shot shot in Swept(layout, late))
+            foreach (Shot shot in Swept(layout, late, schedule))
             {
                 named.Add((shot.Name, When(shot, late)));
             }
@@ -547,12 +547,12 @@ namespace SinkingShip.Game
         /// then the late ones, all in the order of their times: the match only goes on, so a
         /// shot is never taken after a later one.
         /// </summary>
-        private static List<Shot> Swept(ShipLayout? layout, double late)
+        private static List<Shot> Swept(ShipLayout? layout, double late, SinkSchedule? schedule = null)
         {
             List<Shot> sweep = new List<Shot>(Shots);
             if (layout != null)
             {
-                sweep.InsertRange(sweep.FindIndex(shot => shot.Late), Placed(layout));
+                sweep.InsertRange(sweep.FindIndex(shot => shot.Late), Placed(layout, schedule));
             }
 
             return Ordered(sweep, late);
@@ -576,7 +576,7 @@ namespace SinkingShip.Game
             return null;
         }
 
-        private static List<Shot> Placed(ShipLayout layout)
+        private static List<Shot> Placed(ShipLayout layout, SinkSchedule? schedule)
         {
             List<Shot> placed = new List<Shot>();
             if (layout.Structure != null)
@@ -660,6 +660,11 @@ namespace SinkingShip.Game
             Lowered(layout, placed);
             Cabined(layout, placed);
             Corridored(layout, placed);
+            if (schedule != null)
+            {
+                Fired(layout, schedule, placed);
+            }
+
             return placed;
         }
 
@@ -813,6 +818,61 @@ namespace SinkingShip.Game
             Vec3 at = new Vec3(middle.X, room.FloorHeight, middle.Y);
             placed.Add(new Shot(name, false, feet, Yaw(at - feet), 4.0));
             return true;
+        }
+
+        /// <summary>
+        /// Shots of the first of her furnaces' fires the sea puts out (Furnaces), where she has
+        /// any: from a couple of metres out in its stokehold, looking at its front — early and
+        /// burning, as the water dims it, and just out, its steam puffing.
+        /// </summary>
+        private static void Fired(ShipLayout layout, SinkSchedule schedule, List<Shot> placed)
+        {
+            List<Furnaces.Fire> fires = Furnaces.Of(layout);
+            HashSet<Furnaces.Fire> tried = new HashSet<Furnaces.Fire>();
+            for (int tick = 0; tick <= schedule.EndTick() && fires.Count != 0; tick += Ticks.Rate / 2)
+            {
+                ShipPose pose = schedule.PoseAt(tick);
+                if (!SinkingFx.Whole(pose))
+                {
+                    return;
+                }
+
+                foreach (Furnaces.Fire fire in fires)
+                {
+                    if (tried.Contains(fire) || Furnaces.Burning(pose, fire.Grate) > 0.0)
+                    {
+                        continue;
+                    }
+
+                    tried.Add(fire);
+
+                    int dim = tick;
+                    while (dim > 0 && Furnaces.Burning(schedule.PoseAt(dim - (Ticks.Rate / 2)), fire.Grate) < 0.6)
+                    {
+                        dim -= Ticks.Rate / 2;
+                    }
+
+                    // From the aisle a little to one side of it, looking down at the plates before
+                    // it, where its light falls; else from straight out of it.
+                    Vec2 side = new Vec2(-fire.Out.Z, fire.Out.X);
+                    foreach ((double off, double aside) in new[] { (2.2, 1.3), (2.2, -1.3), (1.8, 1.0), (1.8, -1.0), (2.4, 0.0), (2.0, 0.0), (1.6, 0.0), (1.2, 0.0) })
+                    {
+                        Vec2 spot = new Vec2(fire.Mouth.X + (fire.Out.X * off), fire.Mouth.Z + (fire.Out.Z * off)) + (side * aside);
+                        if (fire.Room.Area.Grow(-0.3).HasPoint(spot) && ClearIn(layout, fire.Room, spot))
+                        {
+                            Vec3 feet = new Vec3(spot.X, fire.Room.FloorHeight, spot.Y);
+                            Vec3 at = new Vec3(fire.Mouth.X + (fire.Out.X * 0.6), fire.Room.FloorHeight + 0.6, fire.Mouth.Z + (fire.Out.Z * 0.6));
+                            Vec3 way = at - (feet + new Vec3(0.0, 1.6, 0.0));
+                            double yaw = Yaw(way);
+                            double pitch = SimMath.RadToDeg(Math.Atan2(way.Y, Math.Sqrt((way.X * way.X) + (way.Z * way.Z))));
+                            placed.Add(new Shot("500_a_stokehold_by_its_fires", false, feet, yaw, pitch, EarlySeconds));
+                            placed.Add(new Shot("501_a_fire_the_water_dims", false, feet, yaw, pitch, Math.Max(EarlySeconds + 1.0, dim / (double)Ticks.Rate)));
+                            placed.Add(new Shot("502_a_fire_out_in_its_steam", false, feet, yaw, pitch, Math.Max(EarlySeconds + 2.0, (tick / (double)Ticks.Rate) + 0.6)));
+                            return;
+                        }
+                    }
+                }
+            }
         }
 
         /// <summary>
@@ -1233,7 +1293,7 @@ namespace SinkingShip.Game
             string[] only = loop.Arguments.Shots.Length != 0 ? loop.Arguments.Shots.Split(',') : Array.Empty<string>();
             int taken = 0;
             MeterEachFrame();
-            List<Shot> sweep = Swept(layout, late);
+            List<Shot> sweep = Swept(layout, late, runner.Sim.Schedule);
             string? clash = Clash(sweep.ConvertAll(shot => (shot.Name, When(shot, late))));
             if (clash != null)
             {
