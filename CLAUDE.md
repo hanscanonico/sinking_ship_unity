@@ -128,7 +128,7 @@ Godot game's: one key or mouse button for each action of play and of spectating,
 the action's keys in place of the game's first of its kind, a pad's never touched, a bind
 that would leave a switch of view on a replay's key refused) in `key_bindings.json` beside
 it, plain JSON of at most 4096 bytes, every entry checked as it is read; `LocalInputSource`
-reads each action by the keys bound to it, and the hints name them as bound; and `CreditsMenu` reads `Assets/Art/SOURCES.md`, carried
+reads each action by the keys bound to it, and the hints name them as bound — or, once a pad was the last thing used, that pad's buttons as it labels them, an Xbox's or a PlayStation's (`InputPrompts`); and `CreditsMenu` reads `Assets/Art/SOURCES.md`, carried
 into the build, as the credits (`CreditsText`).
 Every word of it is said in English, French or Spanish, as the Godot game's `Language` says
 it: `Language` looks each text up by its English in `Data/locale` — the Godot game's
@@ -490,7 +490,7 @@ transcripts (who goes out, when, where), not on hashes.
   braced on her bridge.
 - **Online is a session that outlives the scene** (`OnlineSession`, the Godot game's
   OnlinePlay): the menu's Online opens the Online screen (`OnlineMenu`: the server, this
-  machine's own at first, a name, Create a room, Join by its code, Quick game), whose
+  machine's own at first, a name, Create a room, Join by its code — typed, or a letter at a time pressed and turned on a pad (`CodePicker`) —, Quick game), whose
   choice is checked as an `OnlineLink` before a session dials it; while the session holds
   a room the menu shows it (`RoomScreen`, its words `RoomText`), and the host's Start has
   the server begin the match, which `MatchLoop` plays on a scene loaded for it — the
