@@ -357,6 +357,13 @@ namespace SinkingShip.Game
             new Shot("120_under_the_water_in_a_lit_room", true, new Vec3(9.0, -2.6, 0.0), 0.0, 22.0, 316.0),
             new Shot("121_a_cabin_with_her_lamps_out", true, new Vec3(-12.6, -2.6, 1.1), 50.0, -6.0, 372.0),
 
+            // Her deck lights at dusk (DeckLights, DuskShots), seed 1701 afloat: the lamps over her
+            // deckhouse doors and her helm's green sidelight from her starboard deck forward, the
+            // red from her port deck, and her stern light from her poop.
+            new Shot("134_deck_lights_at_dusk_to_starboard", false, new Vec3(6.0, 0.0, 4.0), 188.0, 10.0, 3.0),
+            new Shot("135_deck_lights_at_dusk_to_port", false, new Vec3(6.0, 0.0, -4.0), 172.0, 10.0, 3.0),
+            new Shot("136_her_stern_light_at_dusk", false, new Vec3(-15.0, 1.2, 1.0), 191.0, -5.0, 3.0),
+
             // The freighter parted (make capture SHIP=freighter SEED=1656700529 FAST=1 SHOTS=130,131,132,133):
             // her hull parts at 3:18.6, her bow piece under at once, her stern piece afloat till
             // 3:52 — the sea's waterlines, spray and soaked decks on it as it stands (FxPieces).
@@ -372,6 +379,15 @@ namespace SinkingShip.Game
         /// them only far under the sea.
         /// </summary>
         private static readonly string[] BrokenShots = { "124_", "125_" };
+
+        /// <summary>
+        /// The shots taken at dusk: the sun set DuskDeg under the horizon for them alone, as the
+        /// match has no evening of its own, so her deck lights are seen as they are meant to be,
+        /// and DuskSettle seconds more for the eye's exposure to come down to it.
+        /// </summary>
+        private static readonly string[] DuskShots = { "134_", "135_", "136_" };
+        public const float DuskDeg = -4f;
+        public const float DuskSettle = 6f;
 
         /// <summary>
         /// The shots of the player's own arms (FirstPersonArms), each still in a move's pose
@@ -714,6 +730,26 @@ namespace SinkingShip.Game
                     view.Lens?.HoldWet(WetLensSeconds);
                 }
 
+                Light? sun = null;
+                Quaternion day = Quaternion.identity;
+                if (Array.Exists(DuskShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal)))
+                {
+                    foreach (Light light in FindObjectsByType<Light>(FindObjectsSortMode.None))
+                    {
+                        if (light.type == LightType.Directional)
+                        {
+                            sun = light;
+                        }
+                    }
+
+                    if (sun != null)
+                    {
+                        day = sun.transform.rotation;
+                        sun.transform.rotation = Quaternion.Euler(DuskDeg, day.eulerAngles.y, 0f);
+                        yield return new WaitForSecondsRealtime(DuskSettle);
+                    }
+                }
+
                 yield return new WaitForSecondsRealtime(SettleSeconds);
 
                 ScreenCapture.CaptureScreenshot(Path.Combine(folder, shot.Name + ".png"));
@@ -723,6 +759,11 @@ namespace SinkingShip.Game
                 }
 
                 told.Append(Told(shot.Name, runner));
+                if (sun != null)
+                {
+                    sun.transform.rotation = day;
+                }
+
                 view.Staged = null;
                 view.StagedArms = null;
                 view.StagedGlass = false;
