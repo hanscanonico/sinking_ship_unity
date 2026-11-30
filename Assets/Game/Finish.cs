@@ -41,5 +41,17 @@ namespace SinkingShip.Game
 
         /// <summary>Old ice under a crust of snow: the iceberg she strikes and its growlers.</summary>
         Ice,
+
+        /// <summary>White linen: a table's cloth, a berth's mattress and pillow.</summary>
+        Linen,
+
+        /// <summary>Green baize: a card table's top.</summary>
+        Baize,
+
+        /// <summary>A saloon's plush: a settee's and an armchair's covering.</summary>
+        Upholstery,
+
+        /// <summary>Dark leather: a writing desk's top, a gymnasium's pad, a smoking room's seats.</summary>
+        Leather,
     }
 }

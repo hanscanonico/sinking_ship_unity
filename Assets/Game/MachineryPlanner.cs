@@ -99,7 +99,7 @@ namespace SinkingShip.Game
                     Vec2 at = new Vec2(area.Position.X + (area.Size.X * (share + 1.0) / (Vents + 1.0)), area.GetCenter().Y);
                     double deck = DeckOver(layout, at, room.FloorHeight);
                     Vec3 vent = new Vec3(at.X, deck, at.Y);
-                    if (!double.IsNaN(deck) && (cells == null || cells.CellAt(vent + new Vec3(0.0, 0.5, 0.0)) < 0))
+                    if (!double.IsNaN(deck) && !cells.Covered(vent + new Vec3(0.0, 0.5, 0.0)))
                     {
                         found.Add(vent);
                     }

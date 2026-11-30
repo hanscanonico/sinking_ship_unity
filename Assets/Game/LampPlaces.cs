@@ -66,6 +66,103 @@ namespace SinkingShip.Game
             public double Radius => Globe ? GlobeRadius : BulbRadius;
         }
 
+        /// <summary>
+        /// A room is lit by one lamp for every so many metres of it each way, so no corner of
+        /// the square each lights is further from it, along the floor, than a lamp lights
+        /// (ShipLamps.Range): a cabin or a corridor has the one, a liner's saloon a score. Any
+        /// closer and the lamps near the eye outrun the shadows kept for them (ShipLamps.Shadowed).
+        /// </summary>
+        public const double Spacing = 8.0;
+
+        /// <summary>Where in its square a lamp may hang, as shares of the square from its middle: the middle first.</summary>
+        private static readonly Vec2[] Within =
+        {
+            new Vec2(0.0, 0.0), new Vec2(0.0, 0.3), new Vec2(0.0, -0.3), new Vec2(0.3, 0.0), new Vec2(-0.3, 0.0),
+            new Vec2(0.3, 0.3), new Vec2(-0.3, 0.3), new Vec2(0.3, -0.3), new Vec2(-0.3, -0.3),
+            new Vec2(0.0, 0.45), new Vec2(0.0, -0.45), new Vec2(0.45, 0.0), new Vec2(-0.45, 0.0),
+            new Vec2(0.45, 0.45), new Vec2(-0.45, 0.45), new Vec2(0.45, -0.45), new Vec2(-0.45, -0.45),
+        };
+
+        /// <summary>How many lamps a room has along a side of it so long.</summary>
+        public static int Along(double length)
+        {
+            return Math.Max(1, (int)Math.Ceiling(length / Spacing));
+        }
+
+        /// <summary>
+        /// Every lamp of a room: the one of Of where it needs only one; else one over the middle
+        /// of each square of a grid laid over it, under the deckhead there wherever one is within
+        /// reach, else under however high a deckhead it has — none where it is open to the
+        /// sky —, or the one of Of where no square has a deckhead at all.
+        /// </summary>
+        public static List<Hung> All(ShipLayout layout, ShipRoom room, CellMap? cells)
+        {
+            int across = Along(room.Area.Size.X);
+            int down = Along(room.Area.Size.Y);
+            List<Hung> lamps = new List<Hung>();
+            if (across * down == 1)
+            {
+                lamps.Add(Of(layout, room, cells));
+                return lamps;
+            }
+
+            double floor = room.FloorHeight;
+            for (int i = 0; i < across; i++)
+            {
+                for (int j = 0; j < down; j++)
+                {
+                    // The square's middle, else the first of a few points about it under a deckhead
+                    // within reach; else under the first deckhead there is, however high (as Of).
+                    Vec2 square = new Vec2(room.Area.Size.X / across, room.Area.Size.Y / down);
+                    Vec2? high = null;
+                    double highest = double.NaN;
+                    bool hung = false;
+                    foreach (Vec2 share in Within)
+                    {
+                        Vec2 at = room.Area.Position + new Vec2(square.X * (i + 0.5 + share.X), square.Y * (j + 0.5 + share.Y));
+                        double deckhead = Deckhead(layout, at, floor);
+                        if (double.IsNaN(deckhead))
+                        {
+                            continue;
+                        }
+
+                        if (deckhead - floor > Reach)
+                        {
+                            if (high == null)
+                            {
+                                high = at;
+                                highest = deckhead;
+                            }
+
+                            continue;
+                        }
+
+                        lamps.Add(Under(at, deckhead, Lived(layout, cells, new Vec3(at.X, floor + Bare, at.Y))));
+                        hung = true;
+                        break;
+                    }
+
+                    if (!hung && high is Vec2 over)
+                    {
+                        lamps.Add(Under(over, highest, false));
+                    }
+                }
+            }
+
+            if (lamps.Count == 0)
+            {
+                lamps.Add(Of(layout, room, cells));
+            }
+
+            return lamps;
+        }
+
+        private static bool Lived(ShipLayout layout, CellMap? cells, Vec3 point)
+        {
+            int cell = cells == null ? CellMap.None : cells.CellAt(point);
+            return cell != CellMap.None && layout.Structure!.Cells[cell].Kind == FloodCell.CellKind.Accommodation;
+        }
+
         public static Hung Of(ShipLayout layout, ShipRoom room, CellMap? cells)
         {
             Vec2 middle = room.Area.GetCenter();

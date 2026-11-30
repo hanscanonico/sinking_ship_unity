@@ -270,7 +270,7 @@ namespace SinkingShip.Game
         private void Place(MeshRenderer drawn, Vec3 point, int piece)
         {
             view.Hang(drawn.transform, piece == Along ? view.PieceAt(point.X) : piece);
-            bool inside = _cells != null && _cells.CellAt(point) != CellMap.None;
+            bool inside = _cells.Covered(point);
             drawn.renderingLayerMask = inside ? MatchView.Indoors : MatchView.OpenAir;
             if (!_twins.TryGetValue(drawn, out MeshRenderer twin))
             {

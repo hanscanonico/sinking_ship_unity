@@ -201,6 +201,11 @@
     -unity-text-align: middle-center;
 }
 
+/* A replay's plate stands at the foot of the screen: the line naming the view stands over it. */
+.spectating.over-replay {
+    margin-bottom: 150px;
+}
+
 .hidden {
     display: none;
 }
