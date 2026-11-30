@@ -598,7 +598,96 @@ namespace SinkingShip.Game
             Furnished(layout, placed);
             Decked(layout, placed);
             Machined(layout, placed);
+            Lowered(layout, placed);
             return placed;
+        }
+
+        /// <summary>
+        /// Shots of her shaft tunnel, her steering gear, her chain locker, her largest hold and a
+        /// ferry's vehicle deck, where she has them: from the clear spot of the room nearest one
+        /// end of its length, looking along it.
+        /// </summary>
+        private static void Lowered(ShipLayout layout, List<Shot> placed)
+        {
+            RoomKind[] kinds = RoomKinds.Of(layout);
+            (RoomKind Kind, string Name)[] wanted =
+            {
+                (RoomKind.Shaft, "210_her_shaft_tunnel"), (RoomKind.Steering, "211_her_steering_gear"), (RoomKind.Locker, "212_her_chain_locker"),
+                (RoomKind.Hold, "213_a_hold"), (RoomKind.Vehicle, "214_the_car_deck"),
+            };
+            HashSet<ShipBlocker> lower = new HashSet<ShipBlocker>();
+            LowerFittings.Drawn(layout, lower);
+            foreach ((RoomKind kind, string name) in wanted)
+            {
+                ShipRoom? room = null;
+                for (int index = 0; index < kinds.Length; index++)
+                {
+                    ShipRoom each = layout.Rooms[index];
+                    if (kinds[index] != kind)
+                    {
+                        continue;
+                    }
+
+                    bool holds = kind == RoomKind.Hold || kind == RoomKind.Vehicle;
+                    foreach (ShipBlocker box in lower)
+                    {
+                        holds = holds || (each.Area.HasPoint(box.Area.GetCenter()) && Math.Abs(box.Bottom - each.FloorHeight) < 0.05);
+                    }
+
+                    if (holds && (room == null || (kind == RoomKind.Hold && each.Area.GetArea() > room.Area.GetArea())))
+                    {
+                        room = each;
+                    }
+                }
+
+                if (room == null)
+                {
+                    continue;
+                }
+
+                Rect2 area = room.Area;
+                bool alongX = area.Size.X >= area.Size.Y;
+                Vec2 end = alongX ? new Vec2(area.End.X - 0.8, area.GetCenter().Y) : new Vec2(area.GetCenter().X, area.End.Y - 0.8);
+                Vec2? best = null;
+                double nearest = double.PositiveInfinity;
+                for (double x = area.Position.X + 0.4; x < area.End.X - 0.3; x += 0.25)
+                {
+                    for (double z = area.Position.Y + 0.4; z < area.End.Y - 0.3; z += 0.25)
+                    {
+                        Vec2 spot = new Vec2(x, z);
+                        if (spot.DistanceTo(end) < nearest && ClearIn(layout, room, spot))
+                        {
+                            nearest = spot.DistanceTo(end);
+                            best = spot;
+                        }
+                    }
+                }
+
+                if (best != null)
+                {
+                    Vec3 feet = new Vec3(best.Value.X, room.FloorHeight, best.Value.Y);
+                    Vec3 far = alongX ? new Vec3(area.Position.X, room.FloorHeight, area.GetCenter().Y) : new Vec3(area.GetCenter().X, room.FloorHeight, area.Position.Y);
+                    placed.Add(new Shot(name, false, feet, Yaw(far - feet), kind == RoomKind.Vehicle ? -8.0 : 0.0));
+                }
+            }
+        }
+
+        /// <summary>Whether a body stands clear at a point of a room's floor: on her deck and clear of every box by a body's breadth.</summary>
+        private static bool ClearIn(ShipLayout layout, ShipRoom room, Vec2 at)
+        {
+            foreach (ShipBlocker blocker in layout.Blockers)
+            {
+                bool over = blocker.Bottom < room.FloorHeight + 1.9 && blocker.Top > room.FloorHeight + 0.05;
+                bool near = blocker.Shape == ShipBlocker.BlockerShape.Box
+                    ? blocker.Area.Grow(0.35).HasPoint(at)
+                    : at.DistanceTo(blocker.Centre) < blocker.Radius + 0.35;
+                if (over && near)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>
