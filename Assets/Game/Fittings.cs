@@ -97,6 +97,7 @@ namespace SinkingShip.Game
             MachineryFittings.EngineBay, MachineryFittings.Auxiliary, MachineryFittings.Condenser, MachineryFittings.Shell,
             MachineryFittings.Uptake, HoldFittings.Rack, LowerFittings.Plummer, LowerFittings.Steering, LowerFittings.Bin,
             LowerFittings.Tank,
+            CabinFittings.Locker, CabinFittings.Washstand, CabinFittings.Folded,
         };
 
         public Fittings(ModelKit kit, ShipLayout layout)
