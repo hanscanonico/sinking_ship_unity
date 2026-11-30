@@ -682,6 +682,7 @@ namespace SinkingShip.Game
             Corridored(layout, placed);
             Propped(layout, placed);
             Saloons(layout, placed);
+            Served(layout, placed);
             if (schedule != null)
             {
                 Fired(layout, schedule, placed);
@@ -913,15 +914,67 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
+        /// Shots of her baths, her squash court, her rooms of service and her wheelhouse
+        /// (ServiceFittings): across her Turkish bath's cooling room, her swimming bath, her
+        /// squash court, her galley and her gymnasium, and before her wheel.
+        /// </summary>
+        private static void Served(ShipLayout layout, List<Shot> placed)
+        {
+            RoomWalls walls = new RoomWalls(layout);
+            List<ServiceFittings.Placed> parts = ServiceFittings.Placements(layout, ShipDrawing.Indoors(layout));
+            if (parts.Count == 0)
+            {
+                return;
+            }
+
+            foreach ((string name, string room) in new[]
+            {
+                ("710_her_turkish_baths_cooling_room", "Turkish bath, cooling room"), ("711_her_swimming_bath", "swimming bath"),
+                ("712_her_squash_court", "squash court"), ("713_her_galley", "galley"), ("715_her_gymnasium", "gymnasium"),
+            })
+            {
+                List<ShipRoom> rooms = new List<ShipRoom>();
+                foreach (ShipRoom each in layout.Rooms)
+                {
+                    if (each.Name == room)
+                    {
+                        rooms.Add(each);
+                    }
+                }
+
+                rooms.Sort((a, b) => (b.Area.Size.X * b.Area.Size.Y).CompareTo(a.Area.Size.X * a.Area.Size.Y));
+                foreach (ShipRoom each in rooms)
+                {
+                    if (AcrossRoom(walls, each, name, placed))
+                    {
+                        break;
+                    }
+                }
+            }
+
+            foreach (ServiceFittings.Placed each in parts)
+            {
+                if (each.Part == ServiceFittings.Wheel && Before(walls, each.Room, each.Place, "714_her_wheel", 1.1, placed))
+                {
+                    break;
+                }
+            }
+        }
+
+        /// <summary>
         /// A shot of a part set down in a room: one on a wall from a few metres before it, looking
         /// at it so high over the floor; one hung overhead (height NaN) from a few metres off it,
         /// looking up at it — from a clear spot of the room's floor; false where it has none.
         /// </summary>
         private static bool Before(RoomWalls walls, PublicFittings.Placed part, string name, double height, List<Shot> placed)
         {
-            ShipRoom room = part.Room;
-            Vec3 at = Axes.ToSim((Vector3)part.Place.GetColumn(3));
-            Vec3 front = Axes.ToSim(-(Vector3)part.Place.GetColumn(2));
+            return Before(walls, part.Room, part.Place, name, height, placed);
+        }
+
+        private static bool Before(RoomWalls walls, ShipRoom room, Matrix4x4 place, string name, double height, List<Shot> placed)
+        {
+            Vec3 at = Axes.ToSim((Vector3)place.GetColumn(3));
+            Vec3 front = Axes.ToSim(-(Vector3)place.GetColumn(2)).Normalized();
             bool overhead = double.IsNaN(height);
             Vec2 ahead = overhead ? (room.Area.GetCenter() - new Vec2(at.X, at.Z)) : new Vec2(front.X, front.Z);
             ahead = ahead.Length() < 0.1 ? new Vec2(1.0, 0.0) : ahead * (1.0 / ahead.Length());
