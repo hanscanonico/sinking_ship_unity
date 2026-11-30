@@ -36,6 +36,10 @@ FINISHES = {
     "Leather": dict(color=(0.17, 0.08, 0.04), metallic=0.0, roughness=0.45),
     "Bore": dict(color=(0.004, 0.004, 0.005), metallic=0.0, roughness=0.9),
     "Shard": dict(color=(0.62, 0.78, 0.72), metallic=0.0, roughness=0.04, transmission=0.6),
+    "Bright": dict(color=(0.62, 0.62, 0.63), metallic=1.0, roughness=0.2),
+    "Coal": dict(color=(0.02, 0.02, 0.022), metallic=0.0, roughness=0.55),
+    "Fire": dict(color=(1.0, 0.42, 0.08), metallic=0.0, roughness=0.9, emission=8.0),
+    "Signal": dict(color=(0.45, 0.04, 0.03), metallic=0.0, roughness=0.4),
 }
 
 
