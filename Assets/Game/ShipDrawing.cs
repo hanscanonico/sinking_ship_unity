@@ -109,7 +109,7 @@ namespace SinkingShip.Game
                 if ((apart == null || !apart.Blockers.Contains(blocker)) && !(boats && BoatFittings.IsBoat(layout, blocker)) && !(vents && VentFittings.IsVent(blocker))
                     && (furnished == null || !furnished.Contains(blocker)))
                 {
-                    Blocker(mesh, blocker);
+                    Blocker(mesh, layout, blocker);
                 }
             }
 
@@ -424,7 +424,7 @@ namespace SinkingShip.Game
             }
         }
 
-        private static void Blocker(MeshBuilder mesh, ShipBlocker blocker)
+        private static void Blocker(MeshBuilder mesh, ShipLayout layout, ShipBlocker blocker)
         {
             float top = (float)blocker.Top - BlockerShort;
             float bottom = (float)blocker.Bottom;
@@ -444,7 +444,7 @@ namespace SinkingShip.Game
             }
 
             Vector3 foot = Axes.Point(blocker.Centre.X, bottom, blocker.Centre.Y);
-            if (blocker.Radius < FunnelRadius)
+            if (!MastFittings.IsFunnel(layout, blocker))
             {
                 mesh.Cylinder((int)ShipPaint.Steel, foot, (float)blocker.Radius, top - bottom, 16);
                 return;

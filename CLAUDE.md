@@ -109,7 +109,7 @@ CC0 materials at real size (`Assets/Art/Textures`, `Assets/Art/SOURCES.md`) and 
 HDRP's high-fidelity tier without ray tracing (Realistic look, below), and dressed with
 the first models (`Assets/Art/Models`, Architecture below): a lamp fitting to each room,
 her deck lights, her doors and their frames, her stairs, her portholes and deckhouse windows,
-her deck gear, what stands on her open decks and her mooring gear. Everything
+her deck gear, what stands on her open decks, her mooring gear and her rigging. Everything
 else is still a box, a cylinder or her lofted shell. The HUD is the Godot game's `Hud` so
 far (`MatchHud` over `HudText`, `Assets/UI`: seats left, the clock, the countdown, the
 goal and the keys, the line once you are out) and its results (`MatchResults` over
@@ -500,7 +500,10 @@ transcripts (who goes out, when, where), not on hashes.
   `EndDeck`: her anchor cable from each cable holder to its hawse pipe, or hawse to
   spurling pipe, a fathom at a time; a pair of bitts and a coil of line either side, where
   they lie bare and clear of a seat's start or a boarding ladder: none of it a blocker, all
-  of it under a step). A model is never
+  of it under a step), `RigFittings` (her halyards from each crosstree arm to its cleat,
+  her stays from mast to spar, a two-masted ship's aerial and a cargo derrick over each hatch
+  a mast works, every line a body's height and jump clear of what a body stands on under it,
+  else not drawn; the one family `MatchView` dresses with her rules). A model is never
   read for the match, and nothing is placed where her data has nothing to carry it.
 - **The scene is code**: `Assets/Game/Editor/SceneAuthoring.cs` writes `Match.unity`, the
   paints in `Assets/Art/Materials/` — each a line: which scanned set, how many metres to a
