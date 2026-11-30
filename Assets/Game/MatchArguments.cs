@@ -10,7 +10,7 @@ namespace SinkingShip.Game
     ///   --bonuses[=0]  --scenario=NAME  --watch  --data=FOLDER  --capture=FOLDER  --late=SECONDS
     ///   --observer  --observer-side=starboard|port  --replay=PATH  --language=en|fr|es
     ///   --settings=sound|controls|keys|graphics
-    ///   --connect=ws://HOST:PORT  --create | --room=CODE  --name=NAME
+    ///   --connect=ws://HOST:PORT  --create | --room=CODE  --name=NAME  --autoplay  --start-at=N
     /// The match choices are `make match`'s (sim/Match/MatchArgs), each one not given left to
     /// who asks; --watch seats a bot where the player would sit; --data is the Data folder the
     /// match plays from; --capture runs the capture sweep into a folder and quits (CaptureRun),
@@ -20,7 +20,8 @@ namespace SinkingShip.Game
     /// the one saved in the settings and the system's (Language.Chosen), saving nothing;
     /// --settings opens the menu's settings screen on that page (SettingsMenu), to see it;
     /// --connect plays online on that server (OnlineLink), creating a room or joining one by
-    /// its code, under --name or the one remembered.
+    /// its code, under --name or the one remembered; with --autoplay a bot plays there with no
+    /// scene (OnlineAutoplay), the room's creator starting the match once --start-at players are in.
     /// Anything else is Unity's, and passed over.
     /// </summary>
     public sealed class MatchArguments
@@ -56,6 +57,10 @@ namespace SinkingShip.Game
         public bool CreateRoom;
         public string Room = "";
         public string Name = "";
+
+        /// <summary>Online, a bot plays the seat with no scene (OnlineAutoplay), its room's creator starting once StartAt players are in.</summary>
+        public bool Autoplay;
+        public int StartAt = 1;
 
         /// <summary>Whether every seat is drawn as the capsule of its body and no person: to time what the people cost.</summary>
         public bool Capsules;
@@ -147,6 +152,12 @@ namespace SinkingShip.Game
                         break;
                     case "--name":
                         parsed.Name = value;
+                        break;
+                    case "--autoplay":
+                        parsed.Autoplay = value != "0";
+                        break;
+                    case "--start-at":
+                        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed.StartAt);
                         break;
                     case "--late":
                         double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed.Late);

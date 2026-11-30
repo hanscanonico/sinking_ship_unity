@@ -206,6 +206,13 @@ namespace SinkingShip.Game
         /// <summary>How long the last frame's ticks took to step, in milliseconds; 0 for a frame that stepped none.</summary>
         public float SteppedMs { get; private set; }
 
+        /// <summary>
+        /// Online, the local seat's corrections drawn away (CorrectionSmoother, D12): the view adds
+        /// its offset to the seat's body and eyes and advances it each frame. Null offline.
+        /// </summary>
+        public CorrectionSmoother? Smoother { get; private set; }
+
+        private OnlineAutoplay? _autoplay;
         private readonly System.Diagnostics.Stopwatch _watch = new System.Diagnostics.Stopwatch();
         private double _accumulator;
         private bool _leaving;
@@ -237,6 +244,12 @@ namespace SinkingShip.Game
             PlayDriver.Begin(Arguments.Play);
             GameSettings.Current.Apply(false);
             Language.Start(Language.Chosen(Arguments.Language, GameSettings.Current.language, GameSettings.SystemCode()), DataRoot());
+            if (Arguments.Autoplay && Arguments.Connect.Length != 0)
+            {
+                StartAutoplay();
+                return;
+            }
+
             ReplayFile? replay = _toMenu ? null : _pendingReplay;
             if (replay == null && !_toMenu && _pending == null && !_played && Arguments.Replay.Length != 0)
             {
@@ -387,6 +400,18 @@ namespace SinkingShip.Game
 
         private void Update()
         {
+            if (_autoplay != null)
+            {
+                _autoplay.Frame(Time.unscaledDeltaTime);
+                if (_autoplay.Done && !_leaving)
+                {
+                    _leaving = true;
+                    Application.Quit(_autoplay.Status);
+                }
+
+                return;
+            }
+
             OnlineSession? online = OnlineSession.Current;
             if (online != null && !_leaving && (online.MatchWaiting || (online.Ended && !InMenu)))
             {
@@ -623,6 +648,22 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
+        /// --connect with --autoplay: a bot plays on the server with no scene (OnlineAutoplay),
+        /// headless, at the server's own frame rate; the game quits as it is done, with its status.
+        /// Nothing of the match or the menu is built, and every presenter finds no match to show.
+        /// </summary>
+        private void StartAutoplay()
+        {
+            string dataRoot = Arguments.Data.Length != 0 ? Arguments.Data : DataRoot();
+            ServerRules serverRules = ServerRules.LoadDefault(dataRoot);
+            Application.targetFrameRate = serverRules.HeadlessFps;
+            InMenu = false;
+            _autoplay = new OnlineAutoplay(
+                OnlineAutoplay.LinkOf(Arguments, serverRules), Arguments.StartAt, MatchRules.Load(dataRoot), NetRules.LoadDefault(dataRoot),
+                dataRoot, line => Debug.Log(line), line => Debug.LogError(line));
+        }
+
+        /// <summary>
         /// Plays a match the server began: its RemoteMatch stepped here, this player's seat
         /// theirs (or none, to watch), every seat named as the room lists its players.
         /// </summary>
@@ -632,6 +673,7 @@ namespace SinkingShip.Game
             Rules = MatchRules.Load(dataRoot);
             MatchConfig config = begun.Config;
             Online = begun.Match;
+            Smoother = new CorrectionSmoother(NetRules.LoadDefault(dataRoot).CorrectionTime);
             Local = begun.Local;
             LocalSeat = begun.Seat;
             HudText.LocalSeat = begun.Seat;
@@ -665,6 +707,7 @@ namespace SinkingShip.Game
                 steps++;
                 Previous = Current;
                 List<SimEvent> events = Online!.Step();
+                Smoother?.Absorb(Online.Client.Correction);
                 Stats!.Add(events);
                 Current = Online.Client.View();
                 Stepped?.Invoke(Previous, Current, events);
