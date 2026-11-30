@@ -133,14 +133,14 @@ namespace SinkingShip.Game
 
         private void LateUpdate()
         {
-            MatchRunner? runner = loop.Runner;
-            if (runner == null || view.Ship == null)
+            MatchSim? sim = loop.Sim;
+            if (sim == null || view.Ship == null)
             {
                 return;
             }
 
-            ShipLayout layout = runner.Sim.Config.Ship;
-            SinkSchedule schedule = runner.Sim.Schedule;
+            ShipLayout layout = sim.Config.Ship;
+            SinkSchedule schedule = sim.Schedule;
             if (!_made)
             {
                 Make(layout, schedule);
@@ -154,7 +154,7 @@ namespace SinkingShip.Game
             ShipPose now = schedule.PoseAt(tickNow);
             ShowLeaves(then, now, alpha);
             ShowFunnels(layout, now, tick);
-            ShowSmoke(runner, now, tick);
+            ShowSmoke(sim, now, tick);
             ShowDecks(now, tickNow, tick);
 
             // Each under the piece of her it stands on, once she is in pieces.
@@ -410,10 +410,10 @@ namespace SinkingShip.Game
         /// Each funnel's smoke as thick as the sinking's progress has it, in SmokeSteps steps,
         /// and none once the funnel is half down (FunnelArt.down) or before she is hit.
         /// </summary>
-        private void ShowSmoke(MatchRunner runner, ShipPose now, double tick)
+        private void ShowSmoke(MatchSim sim, ShipPose now, double tick)
         {
-            double start = Ticks.FromSeconds(runner.Sim.Config.Scenario.StartsAt);
-            double end = runner.Sim.Schedule.EndTick();
+            double start = Ticks.FromSeconds(sim.Config.Scenario.StartsAt);
+            double end = sim.Schedule.EndTick();
             double progress = end > start ? SimMath.Clamp((tick - start) / (end - start), 0.0, 1.0) : 0.0;
             foreach (Funnel funnel in _funnels)
             {

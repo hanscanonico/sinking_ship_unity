@@ -85,9 +85,9 @@ namespace SinkingShip.Game
         private void Reword()
         {
             _words?.Reword();
-            if (_shown && loop.Runner != null && loop.Stats != null)
+            if (_shown && loop.Sim != null && loop.Stats != null)
             {
-                Fill(loop.Runner, loop.Stats);
+                Fill(loop.Sim, loop.Stats);
             }
         }
 
@@ -109,18 +109,18 @@ namespace SinkingShip.Game
                 return;
             }
 
-            MatchRunner? runner = loop.Runner;
+            MatchSim? sim = loop.Sim;
             MatchStats? stats = loop.Stats;
-            Offer(runner, stats);
+            Offer(sim, stats);
             if (!_shown)
             {
-                if (runner == null || stats == null || !stats.Ended || !runner.IsOver() || loop.Replay != null
+                if (sim == null || stats == null || !stats.Ended || !loop.Over || loop.Replay != null
                     || loop.Arguments.Capture.Length != 0 || view.Station != null)
                 {
                     return;
                 }
 
-                Show(runner, stats);
+                Show(sim, stats);
             }
 
             bool ready = Time.unscaledTime - _shownAt >= PressGuard;
@@ -168,14 +168,14 @@ namespace SinkingShip.Game
         }
 
         /// <summary>The out plate put up the once a match its seat goes out, taken away as the match ends; its presses heard while it stands.</summary>
-        private void Offer(MatchRunner? runner, MatchStats? stats)
+        private void Offer(MatchSim? sim, MatchStats? stats)
         {
             if (_out == null)
             {
                 return;
             }
 
-            bool due = runner != null && OutDue(stats, loop.LocalSeat) && loop.Replay == null && !loop.InMenu
+            bool due = sim != null && OutDue(stats, loop.LocalSeat) && loop.Replay == null && !loop.InMenu
                 && loop.Arguments.Capture.Length == 0 && view.Station == null;
             if (!due)
             {
@@ -190,8 +190,9 @@ namespace SinkingShip.Game
             if (!_outOffered)
             {
                 _outOffered = true;
-                bool survival = runner!.Sim.Config.Goal == MatchRules.MatchGoal.Survival;
+                bool survival = sim!.Config.Goal == MatchRules.MatchGoal.Survival;
                 _out.Q<Label>("outTitle").text = ResultsText.Title(stats!, loop.LocalSeat, survival);
+                Online();
                 _out.RemoveFromClassList("hidden");
                 OutUp = true;
                 _outAt = Time.unscaledTime;
@@ -246,11 +247,27 @@ namespace SinkingShip.Game
             }
         }
 
+        /// <summary>Online, the next match is the room's: Rematch goes back to it (MatchLoop.Rematch), Menu leaves it, and there is no replay to watch.</summary>
+        private void Online()
+        {
+            if (loop.Online == null)
+            {
+                return;
+            }
+
+            _again!.text = Language.T("Back to room");
+            _menu!.text = Language.T("Leave room");
+            _outRematch!.text = Language.T("Back to room");
+            _outMenu!.text = Language.T("Leave room");
+            _watchReplay!.AddToClassList("hidden");
+        }
+
         /// <summary>Fills the plate from the match's stats and shows it.</summary>
-        private void Show(MatchRunner runner, MatchStats stats)
+        private void Show(MatchSim sim, MatchStats stats)
         {
             Count(stats);
-            Fill(runner, stats);
+            Fill(sim, stats);
+            Online();
             _results!.RemoveFromClassList("hidden");
             _shown = true;
             _shownAt = Time.unscaledTime;
@@ -258,10 +275,10 @@ namespace SinkingShip.Game
         }
 
         /// <summary>The plate's words from the match's stats, in the language in use.</summary>
-        private void Fill(MatchRunner runner, MatchStats stats)
+        private void Fill(MatchSim sim, MatchStats stats)
         {
             VisualElement root = _results!;
-            MatchConfig config = runner.Sim.Config;
+            MatchConfig config = sim.Config;
             int local = loop.LocalSeat;
             bool watched = local < 0;
             bool survival = config.Goal == MatchRules.MatchGoal.Survival;
@@ -275,7 +292,7 @@ namespace SinkingShip.Game
                 table.Add(Row(ResultsText.Row(line, watched), line.Seat == local ? "local" : null));
             }
 
-            string fate = ResultsText.Fate(Fleet.NameOf(config.Ship), runner.Sim.Schedule, stats.EndedTick);
+            string fate = ResultsText.Fate(Fleet.NameOf(config.Ship), sim.Schedule, stats.EndedTick);
             Label fateLabel = root.Q<Label>("fate");
             fateLabel.text = fate;
             fateLabel.EnableInClassList("hidden", fate.Length == 0);

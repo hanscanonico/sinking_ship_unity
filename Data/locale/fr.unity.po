@@ -65,3 +65,32 @@ msgstr "joueur"
 # The plate a seat gets as it goes out, the match going on (OutPlate)
 msgid "Esc — watch   ·   R — rematch"
 msgstr "Échap — regarder   ·   R — rejouer"
+
+# Online
+
+msgid "Online"
+msgstr "En ligne"
+
+msgid "Play with others on a server: make a room, join one by its code, or a quick game"
+msgstr "Jouer avec d'autres sur un serveur : créer un salon, en rejoindre un par son code, ou une partie rapide"
+
+msgid "Server"
+msgstr "Serveur"
+
+msgid "The server to play on: ws:// or wss://, a host and a port"
+msgstr "Le serveur où jouer : ws:// ou wss://, un hôte et un port"
+
+msgid "Play with everyone else asking for one: no code needed"
+msgstr "Jouer avec tous ceux qui en demandent une : aucun code requis"
+
+msgid "Room"
+msgstr "Salon"
+
+msgid "Watch the match without a seat"
+msgstr "Regarder la partie sans siège"
+
+msgid "Back to room"
+msgstr "Retour au salon"
+
+msgid "This game stalled too long, and the server let it go."
+msgstr "Ce jeu s'est figé trop longtemps, et le serveur l'a laissé partir."

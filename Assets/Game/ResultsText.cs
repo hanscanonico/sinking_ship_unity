@@ -35,7 +35,7 @@ namespace SinkingShip.Game
         /// <summary>A seat's name: You on the local seat and Bot 1 on for the bots after it; with no local seat, Bot 1 on from the first.</summary>
         public static string SeatName(int seat, bool watched)
         {
-            return watched ? Language.F("Bot %d", seat + 1) : HudText.SeatName(seat);
+            return watched && HudText.Names == null ? Language.F("Bot %d", seat + 1) : HudText.SeatName(seat);
         }
 
         /// <summary>

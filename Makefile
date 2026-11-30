@@ -172,7 +172,7 @@ play:
 		$(if $(SEED),--seed=$(SEED)) $(if $(SHIP),--ship=$(SHIP)) $(if $(SEATS),--seats=$(SEATS)) \
 		$(if $(SCENARIO),--scenario=$(SCENARIO)) $(if $(GOAL),--goal=$(GOAL)) $(if $(FAST),--fast) \
 		$(if $(BONUSES),--bonuses=$(BONUSES)) $(if $(WATCH),--watch) $(if $(LANGUAGE),--language=$(LANGUAGE)) \
-		$(if $(DRIVE),--play="$(DRIVE)") > /dev/null; \
+		$(if $(DRIVE),--play="$(DRIVE)") $(if $(CONNECT),--connect=$(CONNECT)) $(if $(CREATE),--create) 		$(if $(ROOM),--room=$(ROOM)) $(if $(NAME),--name="$(NAME)") > /dev/null; \
 	status=$$?; grep -E "^match: |Exception" Logs/play.log | sort -u; \
 	[ $$status -eq 0 ] || { echo "play: FAIL (Logs/play.log)"; exit 1; }
 

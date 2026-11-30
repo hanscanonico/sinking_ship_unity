@@ -290,7 +290,7 @@ namespace SinkingShip.Game
         /// <summary>One frame of a wait: a tick of the match, while it is live and not paused.</summary>
         private void Tick()
         {
-            if (_loop != null && _loop.Runner != null && !_loop.InMenu && !_loop.Paused && _loop.Replay == null && !_loop.Runner.IsOver())
+            if (_loop != null && _loop.Sim != null && !_loop.InMenu && !_loop.Paused && _loop.Replay == null && !_loop.Over)
             {
                 _loop.Advance(1);
             }
@@ -645,9 +645,9 @@ namespace SinkingShip.Game
                     bool shows = texts.Exists(text => text.IndexOf(_untilText, StringComparison.OrdinalIgnoreCase) >= 0);
                     return _until == "text" ? shows : !shows;
                 case "live":
-                    return _loop != null && _loop.Runner != null && !_loop.InMenu && _loop.Replay == null;
+                    return _loop != null && _loop.Sim != null && !_loop.InMenu && _loop.Replay == null;
                 case "over":
-                    return _loop != null && _loop.Runner != null && !_loop.InMenu && _loop.Runner.IsOver();
+                    return _loop != null && _loop.Sim != null && !_loop.InMenu && _loop.Over;
                 case "out":
                     return Seat() is Dictionary<string, object> seat && (bool)seat["out"];
                 default:
@@ -658,7 +658,7 @@ namespace SinkingShip.Game
 
         private Dictionary<string, object>? Seat()
         {
-            if (_loop == null || _loop.Runner == null || _loop.InMenu || _loop.LocalSeat < 0)
+            if (_loop == null || _loop.Sim == null || _loop.InMenu || _loop.LocalSeat < 0)
             {
                 return null;
             }
@@ -672,12 +672,12 @@ namespace SinkingShip.Game
         {
             CultureInfo plain = CultureInfo.InvariantCulture;
             StringBuilder answer = new StringBuilder();
-            string phase = _loop == null || _loop.Runner == null ? "loading"
+            string phase = _loop == null || _loop.Sim == null ? "loading"
                 : _loop.InMenu ? "menu"
                 : _loop.Replay != null ? "replay"
-                : _loop.Runner.IsOver() ? "over"
+                : _loop.Over ? "over"
                 : _loop.Paused ? "paused" : "live";
-            int tick = _loop != null && _loop.Runner != null && !_loop.InMenu ? (int)_loop.Current["tick"] : 0;
+            int tick = _loop != null && _loop.Sim != null && !_loop.InMenu ? (int)_loop.Current["tick"] : 0;
             answer.Append("batch " + _batch.ToString("D4", plain) + " · frame " + _frames.ToString(plain) + " · " + phase
                 + (phase == "menu" || phase == "loading" ? "" : " · tick " + tick.ToString(plain) + " (" + MatchTranscript.Clock(tick) + ")")
                 + " · pointer " + (UnityEngine.Cursor.lockState == CursorLockMode.Locked ? "taken" : "free") + "\n");

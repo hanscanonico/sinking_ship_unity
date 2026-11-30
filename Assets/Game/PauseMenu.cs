@@ -7,7 +7,9 @@ namespace SinkingShip.Game
     /// The pause over an offline match (the Godot game's PauseMenu): while MatchLoop is
     /// Paused — Escape or Start — the match stands still under a scrim, with the controls
     /// of play, and resume, leave for the menu, or quit. Only what it shows: MatchLoop is
-    /// what stops the match.
+    /// what stops the match. Online it is the Godot game's OnlinePause: the match goes on
+    /// under it, the seat standing still, and Leave match hangs up for the Online screen, the
+    /// server handing the seat to a bot.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public sealed class PauseMenu : MonoBehaviour
@@ -71,6 +73,10 @@ namespace SinkingShip.Game
             _pause.EnableInClassList("hidden", !shown);
             if (shown)
             {
+                // Online nothing pauses: the match goes on under it, and Menu leaves the room (the Godot game's OnlinePause).
+                bool online = loop.Online != null;
+                _pause.Q<Label>(className: "plate-title").text = Language.T(online ? (loop.LocalSeat < 0 ? "Still watching" : "Still playing") : "Paused");
+                _pause.Q<Button>("menu").text = Language.T(online ? "Leave match" : "Menu");
                 _pause.Q<Button>("resume").Focus();
             }
         }

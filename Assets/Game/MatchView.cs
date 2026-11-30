@@ -47,7 +47,7 @@ namespace SinkingShip.Game
         /// </summary>
         public int PieceAt(double x)
         {
-            return loop.Runner == null || _standing.Length == 1 ? _standing[0] : loop.Runner.Sim.Pieces.PieceAt(_standing, x);
+            return loop.Sim == null || _standing.Length == 1 ? _standing[0] : loop.Sim.Pieces.PieceAt(_standing, x);
         }
 
         /// <summary>
@@ -274,12 +274,12 @@ namespace SinkingShip.Game
 
         private void Start()
         {
-            if (loop.Runner == null)
+            if (loop.Sim == null)
             {
                 return;
             }
 
-            MatchConfig config = loop.Runner.Sim.Config;
+            MatchConfig config = loop.Sim.Config;
             ShipLayout layout = config.Ship;
             if (layout.Structure != null)
             {
@@ -299,7 +299,7 @@ namespace SinkingShip.Game
             // of her and each piece she parts into: it is the bulk of a large ship's load, and
             // reads only its own layout. The rest of a piece, made of Unity's objects, is made
             // here in order as its body comes.
-            int count = loop.Runner.Sim.Schedule.PieceCount();
+            int count = loop.Sim.Schedule.PieceCount();
             bool stairs = kit == null || !kit.Has(StairFittings.Tread);
             bool boats = kit != null && kit.Has(BoatFittings.Boat) && kit.Has(BoatFittings.Davit);
             bool vents = VentFittings.Has(kit);
@@ -307,8 +307,8 @@ namespace SinkingShip.Game
             List<Task<Bodywork>> bodies = new List<Task<Bodywork>>();
             for (int index = 0; index < count; index++)
             {
-                ShipLayout part = index == 0 ? layout : loop.Runner.Sim.Pieces.Layout(index);
-                DrawnApart? apart = DrawnApart.Of(part, loop.Runner.Sim.Schedule);
+                ShipLayout part = index == 0 ? layout : loop.Sim.Pieces.Layout(index);
+                DrawnApart? apart = DrawnApart.Of(part, loop.Sim.Schedule);
                 HashSet<ShipBlocker>? furnished = FurnitureFittings.Has(kit) ? FurnitureFittings.Furnished(part) : null;
                 layouts.Add(part);
                 bodies.Add(Task.Run(() => Bodywork.Of(part, apart, stairs, boats, vents, furnished)));
@@ -358,7 +358,7 @@ namespace SinkingShip.Game
             }
 
             eyes.nearClipPlane = Near;
-            _iceberg = Iceberg.Make(loop.Runner.Sim.Schedule, layout, config.MatchSeed, kit, transform);
+            _iceberg = Iceberg.Make(loop.Sim.Schedule, layout, config.MatchSeed, kit, transform);
             _feetDrawn = new Vec3[config.Seats];
             if (!loop.InMenu)
             {
@@ -369,9 +369,9 @@ namespace SinkingShip.Game
             _marks = new BrawlMarks(config.Seats, config.Rules, _ship, waterline);
             if (spray != null && drops != null)
             {
-                _fx = new SinkingFx(loop.Runner.Sim.Schedule, layout, transform, spray, drops, wash, eyes.transform, config.MatchSeed, SeaAt, Atmosphere(config));
+                _fx = new SinkingFx(loop.Sim.Schedule, layout, transform, spray, drops, wash, eyes.transform, config.MatchSeed, SeaAt, Atmosphere(config));
                 _lens = LensDrops.Make(transform);
-                _fx.Wetness = new DeckWetness(layout, loop.Runner.Sim.Schedule);
+                _fx.Wetness = new DeckWetness(layout, loop.Sim.Schedule);
                 _fx.Marks = _marks;
                 if (_ship != null)
                 {
@@ -540,8 +540,8 @@ namespace SinkingShip.Game
 
         private void Drawn()
         {
-            MatchRunner? runner = loop.Runner;
-            if (runner == null || _ship == null)
+            MatchSim? sim = loop.Sim;
+            if (sim == null || _ship == null)
             {
                 return;
             }
@@ -549,13 +549,13 @@ namespace SinkingShip.Game
             Dictionary<string, object> previous = loop.Previous;
             Dictionary<string, object> current = loop.Current;
             float alpha = loop.Alpha;
-            ShipPose then = runner.Sim.Schedule.PoseAt((int)previous["tick"]);
-            ShipPose now = runner.Sim.Schedule.PoseAt((int)current["tick"]);
+            ShipPose then = sim.Schedule.PoseAt((int)previous["tick"]);
+            ShipPose now = sim.Schedule.PoseAt((int)current["tick"]);
             _standing = now.Standing;
             bool lampsDue = _lampsTick != (int)current["tick"];
             _lampsTick = (int)current["tick"];
             bool railingsDue = Gone(current, now);
-            List<Vec2>? spans = _standing.Length > 1 ? runner.Sim.Pieces.Walked(_standing) : null;
+            List<Vec2>? spans = _standing.Length > 1 ? sim.Pieces.Walked(_standing) : null;
             foreach (Piece piece in _pieces)
             {
                 bool standing = Array.IndexOf(_standing, piece.Index) >= 0;
@@ -566,7 +566,7 @@ namespace SinkingShip.Game
 
                 if (railingsDue)
                 {
-                    ShowRailings(piece, runner.Sim.Config.Rules.RailingHeight);
+                    ShowRailings(piece, sim.Config.Rules.RailingHeight);
                 }
 
                 if (!standing)
@@ -628,7 +628,7 @@ namespace SinkingShip.Game
             _kick.Strength = Station == null ? GameSettings.Current.viewKick : 0f;
             _kick.Advance(Time.deltaTime);
             _fx?.Advance(((int)previous["tick"] + (((int)current["tick"] - (int)previous["tick"]) * (double)alpha)) / Ticks.Rate);
-            ShowSeats(runner.Sim.Config.Rules, previous, current, then, now, alpha);
+            ShowSeats(sim.Config.Rules, previous, current, then, now, alpha);
             _iceberg?.Show((int)previous["tick"] + (((int)current["tick"] - (int)previous["tick"]) * (double)alpha));
 
             // Indoors' look comes in as the eye goes into a cell of hers, and goes as it leaves.
@@ -798,7 +798,7 @@ namespace SinkingShip.Game
                 HashSet<int> own = new HashSet<int>();
                 for (int railing = 0; railing < piece.Layout.Railings.Count; railing++)
                 {
-                    if (_gone.Contains(loop.Runner!.Sim.Pieces.Rail(piece.Index, railing)))
+                    if (_gone.Contains(loop.Sim!.Pieces.Rail(piece.Index, railing)))
                     {
                         own.Add(railing);
                     }
@@ -907,7 +907,7 @@ namespace SinkingShip.Game
                 {
                     _eyePiece = piece;
                     bool local = index == loop.LocalSeat && loop.Local != null;
-                    MatchSim held = loop.Runner!.Sim;
+                    MatchSim held = loop.Sim!;
                     eye = Look(
                         pieceAt, pieceTurn, up, feet, local ? loop.Local!.Yaw : facing, local ? loop.Local!.Pitch : 0.0,
                         (piece == 0 ? held.Faces : held.Pieces.Faces(piece)).Surfaces(up), now.OfPiece(piece));
@@ -916,7 +916,7 @@ namespace SinkingShip.Game
 
                 // A body is as tall as the sim has it where it is: on all fours in a crawl space,
                 // so nothing of it stands up through the deck over it.
-                MatchSim sim = loop.Runner!.Sim;
+                MatchSim sim = loop.Sim!;
                 Vec3 inFrame = Faces.ToShip(up).Transposed() * feet;
                 float tall = (float)rules.HeightAt((piece == 0 ? sim.Faces : sim.Pieces.Faces(piece)).Surfaces(up), inFrame);
                 _marks?.Show(index, entryNow, piece, up, feet, facing, index == eyeSeat, sim.Surfaces, now);
@@ -1015,7 +1015,7 @@ namespace SinkingShip.Game
         /// <summary>The water on the lens: wetted as the eye shown comes up out of the sea or her cell's water, dried as it goes, a cut to another eye finding it dry (LensDrops).</summary>
         private void ShowLens(int eyeSeat)
         {
-            if (_lens == null || loop.Runner == null)
+            if (_lens == null || loop.Sim == null)
             {
                 return;
             }
@@ -1035,7 +1035,7 @@ namespace SinkingShip.Game
                 return eyes.transform.position.y < SeaAt(eyes.transform.position);
             }
 
-            ShipPose pose = loop.Runner!.Sim.Schedule.PoseAt(loop.Runner.Tick()).OfPiece(_eyePiece);
+            ShipPose pose = loop.Sim!.Schedule.PoseAt(loop.Tick()).OfPiece(_eyePiece);
             return cell < pose.Levels.Length && pose.WorldHeight(EyeInShip) < pose.Levels[cell];
         }
 

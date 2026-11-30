@@ -57,7 +57,7 @@ namespace SinkingShip.Game
         }
 
         /// <summary>The marks of this frame, from the eyes the view is in; none from no seat's.</summary>
-        public void Show(MatchLoop loop, MatchView view, MatchRunner runner, Camera? camera)
+        public void Show(MatchLoop loop, MatchView view, MatchSim sim, Camera? camera)
         {
             _shown.Clear();
             _wedges.Clear();
@@ -68,13 +68,13 @@ namespace SinkingShip.Game
             if (camera != null && eyes >= 0 && eyes < seats.Count && !(bool)seats[eyes]["out"] && _marks.panel != null)
             {
                 Dictionary<string, object> me = seats[eyes];
-                ShipPose pose = runner.Sim.Schedule.PoseAt(runner.Tick());
+                ShipPose pose = sim.Schedule.PoseAt(loop.Tick());
                 double yaw = eyes == loop.LocalSeat && loop.Local != null ? loop.Local.Yaw : (double)me["facing"];
-                Chevrons(runner, view, camera, seats, eyes, pose, loop.LocalSeat < 0);
-                Wedges(runner.Sim.Config.Rules, seats, eyes, yaw);
+                Chevrons(sim, view, camera, seats, eyes, pose, loop.LocalSeat < 0);
+                Wedges(sim.Config.Rules, seats, eyes, yaw);
                 if (eyes == loop.LocalSeat)
                 {
-                    prompt = Prompt(runner, snapshot, me, pose, yaw);
+                    prompt = Prompt(sim, snapshot, me, pose, yaw);
                 }
             }
 
@@ -109,9 +109,9 @@ namespace SinkingShip.Game
 
         /// <summary>A chevron, a ring and a name over every other brawler in sight within range, nearest last so it draws over.</summary>
         private void Chevrons(
-            MatchRunner runner, MatchView view, Camera camera, List<Dictionary<string, object>> seats, int eyes, ShipPose pose, bool watched)
+            MatchSim sim, MatchView view, Camera camera, List<Dictionary<string, object>> seats, int eyes, ShipPose pose, bool watched)
         {
-            BrawlRules rules = runner.Sim.Config.Rules;
+            BrawlRules rules = sim.Config.Rules;
             Dictionary<string, object> me = seats[eyes];
             Vec3 mine = (Vec3)me["pos"];
             Vec3 eye = new Vec3(0.0, MatchView.EyeHeight, 0.0);
@@ -126,7 +126,7 @@ namespace SinkingShip.Game
 
                 Vec3 theirs = (Vec3)entry["pos"];
                 double distance = mine.DistanceTo(theirs);
-                if (distance > ChevronRange || (whole && !runner.Sim.Surfaces.LineOfSight(mine + eye, theirs + eye, pose)))
+                if (distance > ChevronRange || (whole && !sim.Surfaces.LineOfSight(mine + eye, theirs + eye, pose)))
                 {
                     continue;
                 }
@@ -211,9 +211,9 @@ namespace SinkingShip.Game
         }
 
         /// <summary>What a Grab press would do on deck, or that pressing on would climb out in the sea.</summary>
-        private string Prompt(MatchRunner runner, Dictionary<string, object> snapshot, Dictionary<string, object> me, ShipPose pose, double yaw)
+        private string Prompt(MatchSim sim, Dictionary<string, object> snapshot, Dictionary<string, object> me, ShipPose pose, double yaw)
         {
-            MatchConfig config = runner.Sim.Config;
+            MatchConfig config = sim.Config;
             if (!PoseParts.Whole(pose) || (int)me["piece"] != 0 || (int)me["stagger"] > 0)
             {
                 return string.Empty;
@@ -228,11 +228,11 @@ namespace SinkingShip.Game
 
                 double climbReach = SeatRules.InSnapshot(snapshot, (int)me["seat"], config.Ship, config.Rules, config.BonusRules).ClimbReach;
                 Vec2 toward = new Vec2(Math.Cos(yaw), Math.Sin(yaw));
-                return runner.Sim.Surfaces.ClimbOut((Vec3)me["pos"], toward, pose, config.Rules, climbReach) != null ? HudText.Climb() : string.Empty;
+                return sim.Surfaces.ClimbOut((Vec3)me["pos"], toward, pose, config.Rules, climbReach) != null ? HudText.Climb() : string.Empty;
             }
 
             _reach ??= new GrabReach(config.Ship, config.Rules, config.BonusRules);
-            return HudText.Grab(_reach.WouldPress(snapshot, (int)me["seat"], runner.Sim.Surfaces), snapshot, config.Ship, config.BonusRules);
+            return HudText.Grab(_reach.WouldPress(snapshot, (int)me["seat"], sim.Surfaces), snapshot, config.Ship, config.BonusRules);
         }
 
         private void Draw(MeshGenerationContext context)

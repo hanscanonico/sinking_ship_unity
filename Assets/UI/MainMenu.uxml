@@ -44,6 +44,7 @@
             <ui:VisualElement class="buttons">
                 <ui:Button name="play" text="Play" class="button button-main" />
                 <ui:Button name="watch" text="Watch" class="button" tooltip="Bots play every seat; watch from any seat's eyes or the free camera" />
+                <ui:Button name="onlineOpen" text="Online" class="button" tooltip="Play with others on a server: make a room, join one by its code, or a quick game" />
             </ui:VisualElement>
             <ui:VisualElement class="buttons">
                 <ui:Button name="replaysOpen" text="Replays" class="button button-quiet" />
@@ -60,6 +61,50 @@
             <ui:Label name="replaysEmpty" class="replay-sub hidden" />
             <ui:VisualElement class="buttons">
                 <ui:Button name="replaysBack" text="Back" class="button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="online" class="plate menu-plate hidden">
+            <ui:Label text="Online" class="plate-title" />
+            <ui:VisualElement class="choice" tooltip="The server to play on: ws:// or wss://, a host and a port">
+                <ui:Label text="Server" class="choice-name" />
+                <ui:TextField name="onlineServer" max-length="256" class="field" />
+            </ui:VisualElement>
+            <ui:VisualElement class="choice">
+                <ui:Label text="Name" class="choice-name" />
+                <ui:TextField name="onlineName" class="field" />
+            </ui:VisualElement>
+            <ui:Label name="nameRule" class="online-rule" />
+            <ui:VisualElement class="buttons">
+                <ui:Button name="onlineCreate" text="Create a room" class="button button-main" />
+                <ui:Button name="onlineQuick" text="Quick game" class="button" tooltip="Play with everyone else asking for one: no code needed" />
+            </ui:VisualElement>
+            <ui:VisualElement class="choice">
+                <ui:Label text="Room code" class="choice-name" />
+                <ui:TextField name="onlineCode" max-length="4" class="field online-code-field" />
+            </ui:VisualElement>
+            <ui:VisualElement class="buttons">
+                <ui:Button name="onlineJoin" text="Join" class="button" />
+                <ui:Button name="onlineRejoin" text="Rejoin" class="button hidden" />
+            </ui:VisualElement>
+            <ui:Label name="onlineStatus" class="online-status hidden" />
+            <ui:VisualElement class="buttons">
+                <ui:Button name="onlineBack" text="Back" class="button button-quiet" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="room" class="plate menu-plate room-plate hidden">
+            <ui:Label text="Room" class="plate-title" />
+            <ui:VisualElement class="room-head">
+                <ui:Label name="roomCode" class="room-code" />
+                <ui:Button name="roomCopy" text="Copy code" class="button button-quiet" />
+            </ui:VisualElement>
+            <ui:Label name="roomStatus" class="online-status" />
+            <ui:Label name="roomNote" class="problem hidden" />
+            <ui:Label name="roomAboard" class="room-aboard" />
+            <ui:VisualElement name="roomRows" class="room-rows" />
+            <ui:Toggle name="roomWatch" text="Watch" class="toggle" tooltip="Watch the match without a seat" />
+            <ui:VisualElement class="buttons">
+                <ui:Button name="roomStart" text="Start" class="button button-main" />
+                <ui:Button name="roomLeave" text="Leave room" class="button" />
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:Label name="version" class="version" picking-mode="Ignore" />

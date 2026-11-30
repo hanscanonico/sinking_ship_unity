@@ -466,3 +466,83 @@
     font-size: 15px;
     color: rgb(255, 140, 110);
 }
+
+/* The Online screen and a room's: the name's rule under it, what went wrong or what the room waits for, the code large. */
+.online-rule {
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.6);
+    margin: -4px 0 8px 0;
+}
+
+.online-status {
+    font-size: 16px;
+    white-space: normal;
+    margin: 8px 0;
+}
+
+.online-code-field {
+    max-width: 140px;
+}
+
+.room-plate {
+    width: 560px;
+}
+
+.room-head {
+    flex-direction: row;
+    align-items: center;
+}
+
+.room-code {
+    font-size: 44px;
+    -unity-font-style: bold;
+    letter-spacing: 12px;
+    flex-grow: 1;
+}
+
+.room-aboard {
+    font-size: 15px;
+    color: rgba(255, 255, 255, 0.65);
+    margin-top: 6px;
+}
+
+.room-rows {
+    margin: 4px 0 10px 0;
+}
+
+.room-row {
+    flex-direction: row;
+    align-items: center;
+    padding: 0;
+}
+
+.room-seat {
+    width: 22px;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.room-name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.room-name.room-you {
+    color: rgb(240, 214, 150);
+}
+
+.room-name.room-bot {
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.room-tag {
+    font-size: 13px;
+    margin-left: 8px;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.room-tag.room-host {
+    color: rgb(214, 176, 92);
+}

@@ -89,7 +89,8 @@ processes beside the sim, not in it: `WebSocketTransport`, in its own package
 `SecureDraws` a server's room codes come from; its tests play over this machine's loopback,
 RoomServer's rooms among them. And the server, `sim/Server` (`make serve`, the Godot game's
 `--server`): `ServerLoop` steps RoomServer's rooms at 30 Hz over that socket, headless,
-with no Unity, as told by `ServerArgs`. Nothing in the game plays over it yet.
+with no Unity, as told by `ServerArgs`. And the game plays over it: the menu's Online
+(Architecture below).
 Not ported: the bulk of the bodies'
 Godot tests that play a `MatchSim` (`docs/porting.md` lists what is ported and what waits).
 `Data/` holds every `data/**/*.tres` of the Godot game as JSON (and its `locale/fr.po` and
@@ -193,7 +194,7 @@ make figures BLENDER="/path/to/blender"  # write every Assets/Art/Figures/NAME/S
 make scene UNITY="/path/to/Unity"        # rewrite Assets/Scenes/Match.unity, its paints, its model kit, its figure kit and its volume profiles from Assets/Game/Editor/SceneAuthoring.cs; ends on "scene: PASS"
 make test-unity UNITY="/path/to/Unity"   # the edit-mode tests under the editor's Mono: the golden match, the maths table and the data's numbers against the goldens of every platform; ends on "test-unity: PASS"
 make build UNITY="/path/to/Unity"        # a Windows player in Build/Windows (Mono), Data copied into its StreamingAssets; ends on "build: PASS"
-make play SEED=7 SHIP=trawler            # the game from a terminal: that player on the match asked for, built first when there is none (SEATS=, SCENARIO=, GOAL=survival, FAST=1, BONUSES=0, WATCH=1, LANGUAGE=fr, W= H= a window, REBUILD=1)
+make play SEED=7 SHIP=trawler            # the game from a terminal: that player on the match asked for, built first when there is none (SEATS=, SCENARIO=, GOAL=survival, FAST=1, BONUSES=0, WATCH=1, LANGUAGE=fr, W= H= a window, REBUILD=1; CONNECT=ws://HOST:PORT CREATE=1 or ROOM=CODE, NAME= to play online)
 make capture                             # that player shoots itself into captures/ at a few moments of a match, with captures.txt (SEED=, SHIP=, LATE=seconds, FAST=1, W= H= the window, CAPTURES=folder, SHOTS=50,51 only the shots whose names begin so); ends on "capture: PASS"
 make export-data GODOT="/path/to/godot"  # rewrite Data/ from the Godot game's data/**/*.tres (GODOT_REPO=../sinking_ship); ends on "export: PASS"
 make export-fixtures GODOT="/path/to/godot"  # rewrite sim/Core.Tests/Fixtures/ from the Godot game's tests/fixtures the same way
@@ -478,6 +479,18 @@ transcripts (who goes out, when, where), not on hashes.
   carry, so it never lies on a person, a rail or a crate. Read off the snapshots alone,
   and cleared as a replay is sought (`SinkingFx`); `CaptureRun`'s shot 96 is two bots
   braced on her bridge.
+- **Online is a session that outlives the scene** (`OnlineSession`, the Godot game's
+  OnlinePlay): the menu's Online opens the Online screen (`OnlineMenu`: the server, this
+  machine's own at first, a name, Create a room, Join by its code, Quick game), whose
+  choice is checked as an `OnlineLink` before a session dials it; while the session holds
+  a room the menu shows it (`RoomScreen`, its words `RoomText`), and the host's Start has
+  the server begin the match, which `MatchLoop` plays on a scene loaded for it — the
+  session's `RemoteMatch` stepped at 30 Hz in place of the runner, nothing pausing it.
+  Every presenter asks the loop for the match's sim, tick and end (`MatchLoop.Sim`,
+  `Tick`, `Over`), never the runner, so both play the same. The results' Play again goes
+  back to the room and Menu leaves it; the session's end, whatever it was, takes the scene
+  back to the Online screen with its sentence. The flags `--connect`, `--create`,
+  `--room` and `--name` start one from the command line.
 - The Godot game's `scenes/match/` is the reference for what a presenter reads from a
   snapshot; its art code is not ported.
 

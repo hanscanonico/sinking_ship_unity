@@ -84,8 +84,8 @@ namespace SinkingShip.Game
             MusicPlayer.Play(kit, loop.InMenu ? MusicPlayer.Menu : MusicPlayer.Match, loop.InMenu ? MusicPlayer.MenuDb : MusicPlayer.MatchDb);
             _sea = Bed(Sea, 1f, out _seaFilter);
             _wind = Bed(Wind, 1f, out _windFilter);
-            MatchRunner? runner = loop.Runner;
-            if (runner == null || loop.InMenu)
+            MatchSim? sim = loop.Sim;
+            if (sim == null || loop.InMenu)
             {
                 return;
             }
@@ -106,8 +106,8 @@ namespace SinkingShip.Game
             _seek.Source.clip = kit.Clip(SoundBank.Files(AudioCue.CueKind.Seek)[0]);
             _rush = Bed(Rush, 1f, out _);
             _lap = Bed(Sea, LapPitch, out _);
-            _rooms = new RoomIndex(runner.Sim.Config.Ship);
-            _planner = new CuePlanner(runner.Sim.Config, runner.Sim.Surfaces, runner.Sim.Schedule, loop.LocalSeat);
+            _rooms = new RoomIndex(sim.Config.Ship);
+            _planner = new CuePlanner(sim.Config, sim.Surfaces, sim.Schedule, loop.LocalSeat);
             loop.Stepped += OnStepped;
         }
 
@@ -132,24 +132,24 @@ namespace SinkingShip.Game
 
         private void LateUpdate()
         {
-            MatchRunner? runner = loop.Runner;
+            MatchSim? sim = loop.Sim;
             Camera? camera = Camera.main;
-            if (runner == null || camera == null || _sea == null)
+            if (sim == null || camera == null || _sea == null)
             {
                 return;
             }
 
             Vector3 eye = camera.transform.position;
             double aboveSea = eye.y - MatchView.EyeHeight;
-            int tick = runner.Tick();
+            int tick = loop.Tick();
             int piece = EyePiece();
-            ShipPose pose = runner.Sim.Schedule.PoseAt(tick).OfPiece(piece);
+            ShipPose pose = sim.Schedule.PoseAt(tick).OfPiece(piece);
             Vec3 inShip = pose.Transform.AffineInverse() * Axes.ToSim(eye);
             bool under = pose.WaterLevel(inShip) > Axes.ToSim(eye).Y;
             if (tick != _mixedTick)
             {
                 _mixedTick = tick;
-                ReadSinking(runner, tick, piece, inShip);
+                ReadSinking(sim, tick, piece, inShip);
             }
 
             _enclosure = Mathf.MoveTowards(_enclosure, Enclosed(), Time.deltaTime / EncloseSeconds);
@@ -176,8 +176,8 @@ namespace SinkingShip.Game
                 voice.Room(_enclosure, (float)_cueHz);
             }
 
-            KeepHumming(runner, pose);
-            KeepSeeking(runner, pose);
+            KeepHumming(sim, pose);
+            KeepSeeking(sim, pose);
         }
 
         /// <summary>
@@ -185,9 +185,9 @@ namespace SinkingShip.Game
         /// —, read once a tick; once she has parted, the cell of the piece of her the listener
         /// stands on, in that piece's own cells.
         /// </summary>
-        private void ReadSinking(MatchRunner runner, int tick, int piece, Vec3 inShip)
+        private void ReadSinking(MatchSim sim, int tick, int piece, Vec3 inShip)
         {
-            SinkSchedule schedule = runner.Sim.Schedule;
+            SinkSchedule schedule = sim.Schedule;
             ShipPose whole = schedule.PoseAt(tick);
             ShipPose wholeBefore = schedule.PoseAt(Math.Max(0, tick - Ticks.Rate));
             _sinkRate = whole.Sink - wholeBefore.Sink;
@@ -230,7 +230,7 @@ namespace SinkingShip.Game
             }
 
             int piece = (int)seats[seat]["piece"];
-            ShipPose pose = loop.Runner!.Sim.Schedule.PoseAt(loop.Runner.Tick());
+            ShipPose pose = loop.Sim!.Schedule.PoseAt(loop.Tick());
             return piece >= 0 && piece < Math.Max(1, pose.Pieces.Count) ? piece : 0;
         }
 
@@ -244,7 +244,7 @@ namespace SinkingShip.Game
                 return 0f;
             }
 
-            return _rooms.RoomAt((Vec3)seats[seat]["pos"], loop.Runner!.Sim.Config.Rules.StepHeight) != -1 ? 1f : 0f;
+            return _rooms.RoomAt((Vec3)seats[seat]["pos"], loop.Sim!.Config.Rules.StepHeight) != -1 ? 1f : 0f;
         }
 
         private void Play(AudioCue cue, Dictionary<string, object> current)
@@ -300,12 +300,12 @@ namespace SinkingShip.Game
         /// <summary>Where a cue sounds in the world: its point in the space of its piece of her, as her pose stands that piece now.</summary>
         private Vector3 World(AudioCue cue)
         {
-            ShipPose pose = loop.Runner!.Sim.Schedule.PoseAt(loop.Runner.Tick());
+            ShipPose pose = loop.Sim!.Schedule.PoseAt(loop.Tick());
             return Axes.Point(pose.OfPiece(cue.Piece).Transform * cue.Position);
         }
 
         /// <summary>A voice humming at each bonus aboard, the same one for as long as it lies there.</summary>
-        private void KeepHumming(MatchRunner runner, ShipPose pose)
+        private void KeepHumming(MatchSim sim, ShipPose pose)
         {
             List<AudioCue> hums = _planner!.Hums(loop.Current);
             HashSet<Vec3> kept = new HashSet<Vec3>();
@@ -344,9 +344,9 @@ namespace SinkingShip.Game
         }
 
         /// <summary>Pings from the bonus aboard nearest the seat heard through, quicker and higher the nearer it is.</summary>
-        private void KeepSeeking(MatchRunner runner, ShipPose pose)
+        private void KeepSeeking(MatchSim sim, ShipPose pose)
         {
-            ShipLayout layout = runner.Sim.Config.Ship;
+            ShipLayout layout = sim.Config.Ship;
             int seat = view.EyeSeatShown;
             int sought = BonusSeeker.Sought(loop.Current, layout, seat);
             if (sought == -1)
