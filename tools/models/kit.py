@@ -40,6 +40,7 @@ FINISHES = {
     "Coal": dict(color=(0.02, 0.02, 0.022), metallic=0.0, roughness=0.55),
     "Fire": dict(color=(1.0, 0.42, 0.08), metallic=0.0, roughness=0.9, emission=8.0),
     "Signal": dict(color=(0.45, 0.04, 0.03), metallic=0.0, roughness=0.4),
+    "Lane": dict(color=(0.75, 0.55, 0.05), metallic=0.0, roughness=0.6),
 }
 
 

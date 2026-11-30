@@ -71,5 +71,8 @@ namespace SinkingShip.Game
 
         /// <summary>Signal red paint: a fire bucket.</summary>
         Signal,
+
+        /// <summary>Yellow deck paint: a vehicle deck's lane lines.</summary>
+        Lane,
     }
 }

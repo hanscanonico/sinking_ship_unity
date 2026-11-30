@@ -476,6 +476,7 @@ namespace SinkingShip.Game.Editor
                 Paint("Coal", new Color(0.018f, 0.018f, 0.02f), 0.45f),
                 Fire("Fire", new Color(1f, 0.3f, 0.04f), FireNits),
                 Paint("Signal", new Color(0.42f, 0.035f, 0.03f), 0.55f),
+                Paint("Lane", new Color(0.78f, 0.64f, 0.06f), 0.35f),
             };
             SerializedObject fields = new SerializedObject(kit);
             SerializedProperty list = fields.FindProperty("meshes");
