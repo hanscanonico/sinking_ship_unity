@@ -53,5 +53,11 @@ namespace SinkingShip.Game
 
         /// <summary>Dark leather: a writing desk's top, a gymnasium's pad, a smoking room's seats.</summary>
         Leather,
+
+        /// <summary>The dark of a bore with its glass gone: a broken porthole's, a broken window's.</summary>
+        Bore,
+
+        /// <summary>Broken glass, green at its edges: the shards left in a broken pane's frame.</summary>
+        Shard,
     }
 }

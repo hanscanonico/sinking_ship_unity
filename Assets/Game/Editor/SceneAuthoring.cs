@@ -459,6 +459,8 @@ namespace SinkingShip.Game.Editor
                 Surface("Baize", "canvas", 0.4f, new Color(0.13f, 0.36f, 0.17f), 0.5f, 0f),
                 Surface("Upholstery", "tweed", 0.25f, new Color(0.42f, 0.07f, 0.08f), 0.7f, 0f),
                 Surface("Leather", "canvas", 0.8f, new Color(0.36f, 0.19f, 0.11f), 0.25f, 0.4f),
+                Paint("Bore", new Color(0.006f, 0.007f, 0.008f), 0.1f),
+                Glass("Shard", new Color(0.55f, 0.74f, 0.68f, 0.45f)),
             };
             SerializedObject fields = new SerializedObject(kit);
             SerializedProperty list = fields.FindProperty("meshes");

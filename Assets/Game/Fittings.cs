@@ -93,11 +93,38 @@ namespace SinkingShip.Game
         };
 
         public Fittings(ModelKit kit, ShipLayout layout)
+            : this(kit, layout, ShipDrawing.Indoors(layout))
+        {
+        }
+
+        private Fittings(ModelKit kit, ShipLayout layout, Func<Vector3, bool>? indoors)
         {
             _kit = kit;
             Layout = layout;
-            _indoors = ShipDrawing.Indoors(layout);
+            _indoors = indoors;
         }
+
+        /// <summary>What is set down apart, by name: each gathered on its own and hung hidden (Apart).</summary>
+        private readonly SortedDictionary<string, Fittings> _apart = new SortedDictionary<string, Fittings>();
+        private readonly Dictionary<string, GameObject> _aparts = new Dictionary<string, GameObject>();
+
+        /// <summary>
+        /// What is set down under a name, gathered on its own and hung by Into as a node of its
+        /// own, hidden, for its owner to show: a pane's broken look (BrokenGlass).
+        /// </summary>
+        public Fittings Apart(string name)
+        {
+            if (!_apart.TryGetValue(name, out Fittings? apart))
+            {
+                apart = new Fittings(_kit, Layout, _indoors);
+                _apart[name] = apart;
+            }
+
+            return apart;
+        }
+
+        /// <summary>The nodes Into hung what was set down apart under, by its name: empty before it.</summary>
+        public IReadOnlyDictionary<string, GameObject> Aparts => _aparts;
 
         public ShipLayout Layout { get; }
 
@@ -211,7 +238,8 @@ namespace SinkingShip.Game
                     && (piece.Finish == Finish.White || piece.Finish == Finish.Wood || piece.Finish == Finish.Tread)
                     ? painted.Value
                     : (covered != null && piece.Finish == Finish.Upholstery ? covered.Value : piece.Finish);
-                var key = (inside, finish == Finish.Glass, casts && finish != Finish.Glass, stretch, level);
+                bool glass = finish == Finish.Glass || finish == Finish.Shard;
+                var key = (inside, glass, casts && !glass, stretch, level);
                 Gathered into = _gathered.TryGetValue(key, out Gathered? found) ? found : (_gathered[key] = new Gathered());
 
                 List<int> corners = into.Corners[(int)finish];
@@ -416,6 +444,15 @@ namespace SinkingShip.Game
                 string named = "Fittings" + (held.Key.Glass ? "' glass" : string.Empty) + (held.Key.Inside ? " indoors" : string.Empty)
                     + " " + held.Key.Along + " " + held.Key.Up;
                 Draw(holder.transform, named, held.Value, held.Key.Inside ? MatchView.Indoors : MatchView.OpenAir, held.Key.Casts, held.Key.Inside);
+            }
+
+            foreach (KeyValuePair<string, Fittings> apart in _apart)
+            {
+                GameObject node = new GameObject("Apart " + apart.Key);
+                node.transform.SetParent(holder.transform, false);
+                apart.Value.Into(node.transform);
+                node.SetActive(false);
+                _aparts[apart.Key] = node;
             }
         }
 

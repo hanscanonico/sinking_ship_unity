@@ -270,6 +270,7 @@ namespace SinkingShip.Game
             public ShipLamps? Lamps;
             public InnerWater? Water;
             public InnerPours? Pours;
+            public BrokenGlass? Glass;
             public CellMap? Cells;
 
             /// <summary>Halfway along it, in ship space: where the foam under her lies while it is the first piece standing.</summary>
@@ -588,6 +589,7 @@ namespace SinkingShip.Game
             {
                 ShipFittings.Dress(fittings);
                 fittings.Into(holder);
+                piece.Glass = new BrokenGlass(fittings.Aparts);
                 if (index == 0)
                 {
                     Debug.Log(fittings.Told());
@@ -692,6 +694,11 @@ namespace SinkingShip.Game
                 if (piece.Lamps != null && lampsDue)
                 {
                     piece.Lamps.Show(pieceNow, (int)current["tick"] / (double)Ticks.Rate);
+                }
+
+                if (lampsDue)
+                {
+                    piece.Glass?.Show(pieceNow);
                 }
 
                 piece.Lamps?.Shade(Axes.ToSim(piece.Holder.InverseTransformPoint(eyes.transform.position)));

@@ -14,12 +14,19 @@ namespace SinkingShip.Game
     /// brass frame on both faces of its wall. They are fittings on a surface: no hole is cut,
     /// the pane is dark glass, and one with no wall or shell behind it, or with a door's leaf
     /// lying open over it, is not drawn. The sizes are the models' (tools/models/ports.py).
+    /// Over every fitting of a pane the sinking can break (BrokenGlass.Breaks), at its place,
+    /// its broken look is set down apart under the opening's name, for BrokenGlass to show.
     /// </summary>
     public static class PortFittings
     {
         public const string Outer = "porthole_outer";
         public const string Inner = "porthole_inner";
         public const string Window = "window_frame";
+
+        /// <summary>Each fitting's pane broken: set over it at its place (tools/models/ports.py).</summary>
+        public const string OuterBroken = "porthole_outer_broken";
+        public const string InnerBroken = "porthole_inner_broken";
+        public const string WindowBroken = "window_broken";
 
         /// <summary>The glass the porthole models have, and the window the frame was made for.</summary>
         public const float Glass = 0.32f;
@@ -130,7 +137,9 @@ namespace SinkingShip.Game
             Vector3 onShell = Axes.Point(centre.X, centre.Y, side * breadth);
             float scale = (float)Math.Max(opening.Size.X, opening.Size.Y) / Glass;
             Vector3 sized = Vector3.one * scale;
-            fittings.Add(Outer, Fittings.Stand(onShell + (outward * Proud), across, outward, up, sized), false);
+            Matrix4x4 outer = Fittings.Stand(onShell + (outward * Proud), across, outward, up, sized);
+            fittings.Add(Outer, outer, false);
+            Broken(fittings, opening, OuterBroken, outer, false);
 
             // Inside: on the wall that lines her side there, where it stands clear of her plating; else on her plating's own inside.
             double lined = wall == null
@@ -151,7 +160,9 @@ namespace SinkingShip.Game
 
             if (fittings.Kit.Has(Inner) && fittings.Inside(within + (inward * 0.1f)))
             {
-                fittings.Add(Inner, Fittings.Stand(within + (inward * Proud), Vector3.Cross(inward, up), inward, up, sized), true);
+                Matrix4x4 inner = Fittings.Stand(within + (inward * Proud), Vector3.Cross(inward, up), inward, up, sized);
+                fittings.Add(Inner, inner, true);
+                Broken(fittings, opening, InnerBroken, inner, true);
             }
         }
 
@@ -181,12 +192,25 @@ namespace SinkingShip.Game
                 bool inside = fittings.Inside(Axes.Point(on + (looks * 0.2)));
                 if (!porthole)
                 {
-                    fittings.Add(Window, Fittings.Stand(at, across, outward, Vector3.up, new Vector3(wide / Wide, 1f, high / High)), inside);
+                    Matrix4x4 frame = Fittings.Stand(at, across, outward, Vector3.up, new Vector3(wide / Wide, 1f, high / High));
+                    fittings.Add(Window, frame, inside);
+                    Broken(fittings, opening, WindowBroken, frame, inside);
                     continue;
                 }
 
                 string part = inside && fittings.Kit.Has(Inner) ? Inner : Outer;
-                fittings.Add(part, Fittings.Stand(at, across, outward, Vector3.up, Vector3.one * (Mathf.Max(wide, high) / Glass)), inside);
+                Matrix4x4 place = Fittings.Stand(at, across, outward, Vector3.up, Vector3.one * (Mathf.Max(wide, high) / Glass));
+                fittings.Add(part, place, inside);
+                Broken(fittings, opening, part == Inner ? InnerBroken : OuterBroken, place, inside);
+            }
+        }
+
+        /// <summary>A fitting's pane broken, set down apart under its opening's name where the sinking can break it.</summary>
+        private static void Broken(Fittings fittings, ShipOpening opening, string part, Matrix4x4 place, bool inside)
+        {
+            if (BrokenGlass.Breaks(opening) && fittings.Kit.Has(part))
+            {
+                fittings.Apart(opening.Name).Add(part, place, inside);
             }
         }
 
