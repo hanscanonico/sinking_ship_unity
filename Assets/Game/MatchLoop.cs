@@ -73,6 +73,9 @@ namespace SinkingShip.Game
 
         private MatchRunner? _runner;
 
+        /// <summary>The played match's bots deciding a beat ahead; null before one is made.</summary>
+        private BotsAhead? _ahead;
+
         /// <summary>The replay watched, its pace and whose eyes it is seen through; null while a match is played.</summary>
         public ReplayTimeline? Replay { get; private set; }
 
@@ -314,6 +317,10 @@ namespace SinkingShip.Game
 
             BotProfile profile = BotProfile.ForTier(config.DataRoot, config.BotTier)!;
             sources.AddRange(BotInputSource.Fill(config, profile, sources.Count));
+            // The bots decide each next beat on a worker thread while the frames before it are drawn (BotsAhead).
+            _ahead?.Finish();
+            sources = BotsAhead.Of(sources, out BotsAhead ahead);
+            _ahead = ahead;
             _runner = new MatchRunner(sim, sources);
             Stats = InMenu ? null : new MatchStats(config.Seats, config.CountdownTicks);
             Current = Runner.Snapshot;
@@ -695,7 +702,14 @@ namespace SinkingShip.Game
 
         private void OnApplicationQuit()
         {
+            _ahead?.Finish();
             RecordReplay();
+        }
+
+        private void OnDestroy()
+        {
+            // No bot is left thinking on a worker once the match is let go.
+            _ahead?.Finish();
         }
 
         private void Reload()
