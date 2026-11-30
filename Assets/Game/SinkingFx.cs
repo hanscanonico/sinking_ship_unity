@@ -18,6 +18,7 @@ namespace SinkingShip.Game
         private readonly GashPlanner _gash;
         private readonly SeaPlanner _sea;
         private readonly MachineryPlanner _machinery;
+        private readonly FailurePlanner _failures;
         private readonly SinkSchedule _schedule;
         private readonly GashFx _fx;
         private readonly List<FxCue> _cues = new List<FxCue>();
@@ -28,9 +29,21 @@ namespace SinkingShip.Game
             _gash = new GashPlanner(schedule, layout.Structure, layout, atmosphere);
             _sea = new SeaPlanner(layout, schedule);
             _machinery = new MachineryPlanner(layout, schedule);
+            _failures = new FailurePlanner(layout, schedule, _machinery.FunnelFitting);
             _schedule = schedule;
             _fx = GashFx.Make(parent, spray, drops, wash, unchecked((int)seed), seaAt);
             _eye = eye;
+        }
+
+        /// <summary>
+        /// Whether a pose has her whole (the Godot game's PieceViews.whole): a hull that never
+        /// breaks has no pieces, and one that can stands as its first piece alone till it parts.
+        /// Her pieces are listed from the start on a hull that can break, so their count alone
+        /// does not say she has.
+        /// </summary>
+        public static bool Whole(ShipPose pose)
+        {
+            return pose.Pieces.Count == 0 || (pose.Standing.Length == 1 && pose.Standing[0] == 0);
         }
 
         /// <summary>The cues of the last step, as they were played: for its tests.</summary>
@@ -68,8 +81,9 @@ namespace SinkingShip.Game
             _gash.Breach((int)previous["tick"], tick, _schedule.PoseAt(tick), _cues);
             _sea.Plan(previous, current, events, _cues);
             _machinery.Plan((int)previous["tick"], tick, events, _cues);
+            _failures.Plan((int)previous["tick"], tick, events, _cues);
             Wetness?.Step(tick);
-            Wet?.Show(_schedule.PoseAt(tick).Pieces.Count <= 1);
+            Wet?.Show(Whole(_schedule.PoseAt(tick)));
             if (ship == null)
             {
                 return;

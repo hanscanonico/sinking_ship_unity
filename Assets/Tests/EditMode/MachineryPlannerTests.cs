@@ -48,7 +48,7 @@ namespace SinkingShip.Tests
             List<FxCue> cues = new List<FxCue>();
             for (int tick = 1; tick <= sim.Schedule.EndTick(); tick++)
             {
-                if (sim.Schedule.PoseAt(tick).Pieces.Count > 1)
+                if (!SinkingFx.Whole(sim.Schedule.PoseAt(tick)))
                 {
                     break;
                 }

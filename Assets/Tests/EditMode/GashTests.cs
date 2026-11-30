@@ -106,6 +106,25 @@ namespace SinkingShip.Tests
             Assert.That(cues, Is.Empty, "and done");
         }
 
+        /// <summary>
+        /// On a hull that can break, her pieces are listed from the start, so their count does
+        /// not say she has broken: SinkingFx.Whole does — whole till she parts, then not. Counting
+        /// them had every planner stand down on such a ship from the first tick.
+        /// </summary>
+        [Test]
+        public void AHullThatCanBreakIsWholeTillItParts()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            MatchRules rules = MatchRules.Load(Path.Combine(root, "Data"));
+            MatchSim sim = MatchSim.Create(new MatchChoices { Ship = "freighter" }.WithSeed("1656700529").Config(rules)!);
+            SinkSchedule schedule = sim.Schedule;
+            Assert.That(schedule.PoseAt(1).Pieces.Count, Is.GreaterThan(1), "a hull that can break lists its pieces from the start");
+            Assert.That(SinkingFx.Whole(schedule.PoseAt(1)), Is.True, "whole all the same");
+            Assert.That(SinkingFx.Whole(schedule.PoseAt(schedule.HitTick() + 1)), Is.True, "and once she is holed");
+            Assert.That(SinkingFx.Whole(schedule.PoseAt(schedule.EndTick())), Is.False, "till she parts");
+            Assert.That(SinkingFx.Whole(Schedule(out ShipLayout _).PoseAt(1)), Is.True, "a hull that never breaks is whole");
+        }
+
         [Test]
         public void TheSeaJetsInThroughTheGashThenBoilsUp()
         {
@@ -119,7 +138,7 @@ namespace SinkingShip.Tests
             for (int tick = struck + 1; tick <= schedule.EndTick(); tick++)
             {
                 ShipPose pose = schedule.PoseAt(tick);
-                if (pose.Pieces.Count > 1)
+                if (!SinkingFx.Whole(pose))
                 {
                     break;
                 }

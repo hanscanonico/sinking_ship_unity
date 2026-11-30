@@ -40,7 +40,7 @@ namespace SinkingShip.Tests
             for (int tick = 0; tick <= sim.Schedule.EndTick() && crossed < 20; tick += 90)
             {
                 ShipPose pose = sim.Schedule.PoseAt(tick);
-                if (pose.Pieces.Count > 1)
+                if (!SinkingFx.Whole(pose))
                 {
                     break;
                 }
@@ -117,7 +117,7 @@ namespace SinkingShip.Tests
             Dictionary<string, object> before = new Dictionary<string, object> { { "tick", 0 }, { "seats", new List<Dictionary<string, object>>() } };
             for (int tick = 1; tick <= sim.Schedule.EndTick(); tick++)
             {
-                if (sim.Schedule.PoseAt(tick).Pieces.Count > 1)
+                if (!SinkingFx.Whole(sim.Schedule.PoseAt(tick)))
                 {
                     break;
                 }
