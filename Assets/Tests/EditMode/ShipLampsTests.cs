@@ -48,5 +48,28 @@ namespace SinkingShip.Tests
                 Assert.That(ShipLamps.Glow(Dim, Full, since, 7.0 + since), Is.EqualTo(ShipLamps.Glow(Dim, Full, since, 7.0 + since)));
             }
         }
+
+        /// <summary>A lamp is written to only when what it shows changes: a large ship has thousands, and rewriting each every tick cost milliseconds.</summary>
+        [Test]
+        public void ALampIsWrittenOnlyWhenItChanges()
+        {
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(UnityEngine.Application.dataPath, ".."));
+            SinkingShip.Core.MatchRules rules = SinkingShip.Core.MatchRules.Load(System.IO.Path.Combine(root, "Data"));
+            SinkingShip.Core.MatchSim sim = SinkingShip.Core.MatchSim.Create(new SinkingShip.Core.MatchChoices().WithSeed("1701").Config(rules)!);
+            UnityEngine.GameObject holder = new UnityEngine.GameObject("lamps");
+            try
+            {
+                ShipLamps lamps = new ShipLamps(sim.Config.Ship, holder.transform, null!, null!, null);
+                SinkingShip.Core.ShipPose pose = sim.Schedule.PoseAt(1);
+                lamps.Show(pose, 1.0);
+                Assert.That(lamps.Written, Is.GreaterThan(0), "the first showing sets every lamp");
+                lamps.Show(pose, 1.0 + (1.0 / 30.0));
+                Assert.That(lamps.Written, Is.EqualTo(0), "nothing changed, nothing written");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(holder);
+            }
+        }
     }
 }

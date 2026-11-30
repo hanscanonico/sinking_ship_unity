@@ -194,6 +194,12 @@ namespace SinkingShip.Game
 
         // Per lamp: the power it was last shown on, the power before a drop, and the moment of the drop.
         private readonly List<ShipPower.Power> _shown = new List<ShipPower.Power>();
+
+        /// <summary>What each lamp and globe was last set to show; -1 for never. A lamp is written only when it changes: a large ship has thousands.</summary>
+        private readonly List<int> _set = new List<int>();
+
+        /// <summary>How many lamps the last Show wrote to.</summary>
+        public int Written { get; private set; }
         private readonly List<ShipPower.Power> _was = new List<ShipPower.Power>();
         private readonly List<double> _dropped = new List<double>();
 
@@ -229,7 +235,10 @@ namespace SinkingShip.Game
                 _shown.Add(ShipPower.Power.Dark);
                 _was.Add(ShipPower.Power.Dark);
                 _dropped.Add(double.NegativeInfinity);
+                _set.Add(-1);
             }
+
+            Written = 0;
 
             for (int index = 0; index < _lamps.Count; index++)
             {
@@ -246,6 +255,13 @@ namespace SinkingShip.Game
                 }
 
                 lit = double.IsNaN(seconds) ? lit : Glow(lit, _was[index], seconds - _dropped[index], seconds + (index * 0.37));
+                if (_set[index] == (int)lit)
+                {
+                    continue;
+                }
+
+                _set[index] = (int)lit;
+                Written++;
                 Light lamp = _lamps[index];
                 float lumens = lit == ShipPower.Power.Emergency ? EmergencyLumens : Lumens;
                 lamp.enabled = lit != ShipPower.Power.Dark;
