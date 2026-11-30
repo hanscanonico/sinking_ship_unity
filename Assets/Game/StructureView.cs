@@ -120,6 +120,14 @@ namespace SinkingShip.Game
             public MeshRenderer[] Drawn = Array.Empty<MeshRenderer>();
             public double Floor;
             public bool Lit;
+
+            /// <summary>Its rim, its shards and where each comes to rest, its loose planks and the torn ends on the walls: none for a deck too small to break up.</summary>
+            public GameObject? Rim;
+            public Transform[] Shards = Array.Empty<Transform>();
+            public (Vector3 At, Quaternion Turn)[] Rests = Array.Empty<(Vector3, Quaternion)>();
+            public GameObject? Loose;
+            public GameObject? Torn;
+            public double Shown = -1.0;
         }
 
         private readonly List<Leaf> _leaves = new List<Leaf>();
@@ -266,16 +274,48 @@ namespace SinkingShip.Game
             foreach (KeyValuePair<ShipPlatform, SinkSchedule.Scheduled> collapse in apart.Collapses)
             {
                 Transform node = Node("Deck " + collapse.Key.Name, view.Ship!);
-                _hung.Add((node, collapse.Key.Area.GetCenter().X));
-                MeshRenderer[] drawn = Part(layout, node, "deck", mesh => ShipDrawing.Platform(mesh, collapse.Key), MatchView.Trodden);
-                _decks.Add(new Deck
+                double x = collapse.Key.Area.GetCenter().X;
+                _hung.Add((node, x));
+                DeckWreck wreck = new DeckWreck(collapse.Key);
+                Deck deck = new Deck
                 {
                     Platform = collapse.Key,
                     Collapse = collapse.Value,
                     Node = node,
-                    Drawn = drawn,
                     Floor = FloorBeneath(layout, collapse.Key),
-                });
+                };
+                List<MeshRenderer> drawn = new List<MeshRenderer>();
+                if (!wreck.Breaks)
+                {
+                    drawn.AddRange(Part(layout, node, "deck", mesh => ShipDrawing.Platform(mesh, collapse.Key), MatchView.Trodden));
+                }
+                else
+                {
+                    // Every piece made up front: a mesh made as the deck falls would stall the frame.
+                    Transform rim = Node("rim", node);
+                    drawn.AddRange(Part(layout, rim, "rim", wreck.DrawRim, MatchView.Trodden));
+                    deck.Rim = rim.gameObject;
+                    deck.Shards = new Transform[wreck.Outlines.Count];
+                    deck.Rests = new (Vector3, Quaternion)[wreck.Outlines.Count];
+                    for (int index = 0; index < wreck.Outlines.Count; index++)
+                    {
+                        int shard = index;
+                        deck.Shards[index] = Node("shard " + index, node);
+                        drawn.AddRange(Part(layout, deck.Shards[index], "shard", mesh => wreck.DrawShard(mesh, shard), MatchView.Trodden));
+                        deck.Rests[index] = (Axes.Point(wreck.Rests[index].Origin), Axes.Rotation(wreck.Rests[index].Basis));
+                    }
+
+                    Transform loose = Node("loose planks", node);
+                    Part(layout, loose, "loose", wreck.DrawLoose, MatchView.Trodden);
+                    deck.Loose = loose.gameObject;
+                    Transform torn = Node("Torn " + collapse.Key.Name, view.Ship!);
+                    _hung.Add((torn, x));
+                    Part(layout, torn, "torn", wreck.DrawTorn);
+                    deck.Torn = torn.gameObject;
+                }
+
+                deck.Drawn = drawn.ToArray();
+                _decks.Add(deck);
             }
         }
 
@@ -458,6 +498,7 @@ namespace SinkingShip.Game
                     : SimMath.Clamp((tick - deck.Collapse.At) * Ticks.SecondsPerTick / FallSeconds, 0.0, 1.0);
                 Transform3D wrecked = Wrecked(deck.Platform, deck.Floor, fallen);
                 deck.Node.SetLocalPositionAndRotation(Axes.Point(wrecked.Origin), Axes.Rotation(wrecked.Basis));
+                Break(deck, fallen);
                 bool lit = now.Collapsing.Contains(deck.Platform.Name) && tickNow / BlinkTicks % 2 == 0;
                 if (lit == deck.Lit)
                 {
@@ -476,6 +517,32 @@ namespace SinkingShip.Game
                     drawn.SetPropertyBlock(flash);
                 }
             }
+        }
+
+        /// <summary>
+        /// A deck's pieces as far (0…1) down as it has fallen: its rim on the walls till it
+        /// starts, the torn ends there once it has, its shards coming apart from halfway down
+        /// (DeckWreck.Apart), its loose planks once it is down.
+        /// </summary>
+        private static void Break(Deck deck, double fallen)
+        {
+            if (deck.Rim == null || fallen == deck.Shown)
+            {
+                return;
+            }
+
+            deck.Shown = fallen;
+            float apart = (float)DeckWreck.Apart(fallen);
+            for (int index = 0; index < deck.Shards.Length; index++)
+            {
+                deck.Shards[index].SetLocalPositionAndRotation(
+                    Vector3.Lerp(Vector3.zero, deck.Rests[index].At, apart),
+                    Quaternion.Slerp(Quaternion.identity, deck.Rests[index].Turn, apart));
+            }
+
+            deck.Rim.SetActive(fallen <= 0.0);
+            deck.Loose!.SetActive(fallen >= 1.0);
+            deck.Torn!.SetActive(fallen > 0.0);
         }
 
         /// <summary>
