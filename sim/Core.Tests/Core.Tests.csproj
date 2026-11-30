@@ -22,6 +22,8 @@
     <ProjectReference Include="../Match/Match.csproj" />
     <!-- The WebSocket transport, for its tests over this machine's loopback. -->
     <ProjectReference Include="../Socket/Socket.csproj" />
+    <!-- `make serve`'s loop and arguments, for the tests of the headless server. -->
+    <ProjectReference Include="../Server/Server.csproj" />
   </ItemGroup>
 
 </Project>

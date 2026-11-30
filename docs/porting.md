@@ -494,10 +494,11 @@ them (#22). Where a Godot test plays a bots-only match, so does its port
 `sim/Match`'s `MatchArgs`, which `sim/Core.Tests` references for it. A test class takes
 the category of the CI job that has room for it (`CLAUDE.md`, Commands). What is left:
 
-- **The Godot game's online play, which is the engine's:** `tests/unit/online` (its
-  online scenes, its WebSocket server loop and its secure draws, which read the engine's
-  crypto). The rooms' own tests are ported, and the socket has tests of its own
-  (`WebSocketTransportTests`); secure draws are the game's to add over `Draws`.
+- **The Godot game's online scenes:** of `tests/unit/online`, all but `test_server_loop`
+  and `test_secure_draws`, which are ported with the server (`ServerLoopTests`,
+  `SecureDrawsTests`; `--server` is `sim/Server` here, a .NET program, and `--crew` is not
+  ported). The rooms' own tests are ported, and the socket has tests of its own
+  (`WebSocketTransportTests`).
 - **The Godot game's scenes and art, which the presentation layer here replaces rather
   than ports** (`tests/unit/match`, `art`, `audio`, `game`; of `tests/unit/core`,
   `test_ship_scene_*` and `test_bench_config`), and the four tests of the sim's files that

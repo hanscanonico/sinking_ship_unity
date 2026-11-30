@@ -85,9 +85,11 @@ it (`RoomServer` with its `Room`s, `RoomCodec` and `RoomRoster`, `RoomClient` wi
 from, `SeededDraws`). Every Godot test of `net/` is ported. And the wire between
 processes beside the sim, not in it: `WebSocketTransport`, in its own package
 `Packages/com.sinkingship.socket` (asmdef `SinkingShip.Socket`, engine-free, built as
-`sim/Socket/Socket.csproj`), since a socket runs on threads and the sim may not; its tests
-play over this machine's loopback, RoomServer's rooms among them. Nothing in the game plays
-over it yet.
+`sim/Socket/Socket.csproj`), since a socket runs on threads and the sim may not, with the
+`SecureDraws` a server's room codes come from; its tests play over this machine's loopback,
+RoomServer's rooms among them. And the server, `sim/Server` (`make serve`, the Godot game's
+`--server`): `ServerLoop` steps RoomServer's rooms at 30 Hz over that socket, headless,
+with no Unity, as told by `ServerArgs`. Nothing in the game plays over it yet.
 Not ported: the bulk of the bodies'
 Godot tests that play a `MatchSim` (`docs/porting.md` lists what is ported and what waits).
 `Data/` holds every `data/**/*.tres` of the Godot game as JSON (and its `locale/fr.po` and
@@ -179,6 +181,7 @@ make test-slow                           # the Slow category: a whole bake of a 
 make test-long TIMES=1                   # any of them with each test's time printed, as CI runs them
 make match SEED=1701                     # one bots-only match, headless, as a transcript in the Godot game's format; how fast it stepped goes to stderr
 make match SEED=7 SHIP=trawler FAST=1    # another ship, her sinking on the fast clock (SEATS=, SCENARIO=, HIT=, GOAL=survival, BONUSES=0, SECONDS=, STOP=mm:ss)
+make serve                              # the game's rooms served over WebSocket, headless, on Data/net/server.json's port (PORT=, BIND=0.0.0.0, MATCHES=N then quit, SEED= repeating seeds); Ctrl+C stops it
 make match SEED=1701 TRACE=out.trace     # the same, with every tick's running digest and every seat's frame written to a file, to find the tick two builds part on
 make goldens PYTHON=python               # write sim/Core.Tests/Golden/*.txt, one file for every platform, from what the golden tests print here; RUN=<verify run id> writes what CI printed in that run
 make check                               # the engine-free rule over Packages/com.sinkingship.core (tools/check_engine_free.sh)
