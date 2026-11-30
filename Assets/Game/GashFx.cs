@@ -150,6 +150,30 @@ namespace SinkingShip.Game
 
         private readonly List<Plume> _plumes = new List<Plume>();
 
+        /// <summary>
+        /// The plunge's spray raining before a first-person eye (the Godot game's FxAroundEye.rain):
+        /// thin streaks blown out of a box RainAhead before the eye, RainOver over it and RainUpwind
+        /// up the wind, RainBox big (across, up, ahead), falling along the wind and RainFall down
+        /// it at RainSpeed; RainRate a second at its worst, as many fewer as it is weaker. Kept up
+        /// for as long as it is told, each time.
+        /// </summary>
+        public const float RainAhead = 13f;
+        public const float RainOver = 4f;
+        public const float RainUpwind = 4f;
+        public static readonly Vector3 RainBox = new Vector3(9f, 2f, 4f);
+        public const float RainFall = 0.7f;
+        public const float RainSpeed = 9f;
+        public const float RainRate = 120f;
+        public const float RainDrop = 0.06f;
+        public const float RainStreak = 0.1f;
+
+        private ParticleSystem _rain = null!;
+        private Vector3 _rainEye;
+        private Vector3 _rainAhead;
+        private float _rainStrength;
+        private float _rainLeft;
+        private float _rainOwed;
+
         /// <summary>Steam and soot: white puffs rising off her and black ones belched from her funnel.</summary>
         private ParticleSystem _steam = null!;
 
@@ -281,6 +305,10 @@ namespace SinkingShip.Game
                 fx._spare.Push(patch);
             }
 
+            fx._rain = System(made.transform, "Rain", drops, WaterOpacity * 0.5f, 600, ParticleSystemRenderMode.Stretch);
+            ParticleSystemRenderer rained = fx._rain.GetComponent<ParticleSystemRenderer>();
+            rained.velocityScale = RainStreak;
+            rained.lengthScale = 1f;
             fx._waterIn = Unglowing(fx._water, "Water inside");
             fx._streamIn = Unglowing(fx._stream, "Stream inside");
             fx._churnIn = Unglowing(fx._churn, "Churn inside");
@@ -382,6 +410,7 @@ namespace SinkingShip.Game
         {
             _water.Pause();
             _stream.Pause();
+            _rain.Pause();
             _waterIn.Pause();
             _streamIn.Pause();
             _churnIn.Pause();
@@ -404,6 +433,7 @@ namespace SinkingShip.Game
             _laying.Clear();
             _water.Clear();
             _stream.Clear();
+            _rain.Clear();
             _waterIn.Clear();
             _streamIn.Clear();
             _churnIn.Clear();
@@ -414,10 +444,12 @@ namespace SinkingShip.Game
             _splinters.Clear();
             _soot.Clear();
             _plumes.Clear();
+            _rainLeft = 0f;
+            _rainOwed = 0f;
         }
 
         /// <summary>How many grains are up, of every kind: for its tests.</summary>
-        public int Grains => _water.particleCount + _stream.particleCount + _mist.particleCount + _churn.particleCount + _steam.particleCount + _soot.particleCount + _dust.particleCount + _splinters.particleCount + _waterIn.particleCount + _streamIn.particleCount + _churnIn.particleCount;
+        public int Grains => _water.particleCount + _stream.particleCount + _mist.particleCount + _churn.particleCount + _steam.particleCount + _soot.particleCount + _dust.particleCount + _splinters.particleCount + _rain.particleCount + _waterIn.particleCount + _streamIn.particleCount + _churnIn.particleCount;
 
         /// <summary>How many patches of foam lie on the sea: for its tests.</summary>
         public int Lying => _laying.Count;
@@ -445,6 +477,8 @@ namespace SinkingShip.Game
             _dust.Simulate(seconds, true, false, false);
             _splinters.Simulate(seconds, true, false, false);
             _soot.Simulate(seconds, true, false, false);
+            _rain.Simulate(seconds, true, false, false);
+            Raining(seconds);
             for (int index = _plumes.Count - 1; index >= 0; index--)
             {
                 Plume plume = _plumes[index];
@@ -665,6 +699,44 @@ namespace SinkingShip.Game
                 grain.startLifetime = flight * 1.5f;
                 grain.rotation = Next() * 360f;
                 _splinters.Emit(grain, 1);
+            }
+        }
+
+        /// <summary>The plunge's spray raining before an eye at a point, looking along a way (world), so strong (0…1), for so many seconds more.</summary>
+        public void Rain(Vector3 eye, Vector3 looking, float strength, float seconds)
+        {
+            _rainEye = eye;
+            Vector3 level = new Vector3(looking.x, 0f, looking.z);
+            _rainAhead = level.sqrMagnitude > 1e-6f ? level.normalized : Vector3.forward;
+            _rainStrength = Mathf.Clamp01(strength);
+            _rainLeft = Mathf.Max(_rainLeft, seconds);
+        }
+
+        private void Raining(float seconds)
+        {
+            if (_rainLeft <= 0f)
+            {
+                return;
+            }
+
+            float spent = Mathf.Min(seconds, _rainLeft);
+            _rainLeft -= seconds;
+            _rainOwed += spent * RainRate * _rainStrength;
+            Vector3 wind = Axes.Point(StructureView.SmokeWind.Normalized());
+            Vector3 across = Vector3.Cross(Vector3.up, _rainAhead).normalized;
+            Vector3 middle = _rainEye + (_rainAhead * RainAhead) + (Vector3.up * RainOver) - (wind * RainUpwind);
+            Vector3 falling = (wind + (Vector3.down * RainFall)).normalized * RainSpeed;
+            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
+            for (; _rainOwed >= 1f; _rainOwed -= 1f)
+            {
+                grain.position = middle
+                    + (across * (((Next() * 2f) - 1f) * RainBox.x * 0.5f))
+                    + (Vector3.up * (((Next() * 2f) - 1f) * RainBox.y * 0.5f))
+                    + (_rainAhead * (((Next() * 2f) - 1f) * RainBox.z * 0.5f));
+                grain.velocity = falling * Mathf.Lerp(0.85f, 1.15f, Next());
+                grain.startSize = RainDrop * Shown(grain.position);
+                grain.startLifetime = 1.2f;
+                _rain.Emit(grain, 1);
             }
         }
 

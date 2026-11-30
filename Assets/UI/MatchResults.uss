@@ -35,6 +35,8 @@
     bottom: 0;
     align-items: center;
     justify-content: center;
+    /* Outside the results' scrim, which gives its own words their white: its own here. */
+    color: rgb(255, 255, 255);
 }
 
 .out-plate {

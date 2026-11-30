@@ -56,6 +56,9 @@ namespace SinkingShip.Game
         private readonly CellMap _cells;
         private readonly MeshBuilder _builder = new MeshBuilder(Paints);
 
+        /// <summary>Each cell's water swinging as she turns (CellSlosh).</summary>
+        private readonly CellSlosh _slosh;
+
         // A spreading cell's fronts (FrontMask.Of), and its spans across her at a strip's ends and middle.
         private readonly List<Vec4> _rects = new List<Vec4>();
         private readonly List<double> _reaches = new List<double>();
@@ -70,6 +73,7 @@ namespace SinkingShip.Game
         {
             _structure = structure;
             _cells = new CellMap(structure);
+            _slosh = new CellSlosh(_cells);
             Mesh.MarkDynamic();
         }
 
@@ -77,28 +81,42 @@ namespace SinkingShip.Game
         /// Draws every cell's water at its level — the world heights a pose has, one per cell —
         /// in the space of a ship standing at a place in the world; a cell the pose has spreading
         /// only as far as its fronts have run, alpha of the way on from the pose before it
-        /// (FrontMask). No pose: every cell whole.
+        /// (FrontMask). No pose: every cell whole. Drawn at a moment of the match, in seconds,
+        /// each cell's water sloshes as she turns (CellSlosh); at none (NaN) it lies level.
         /// </summary>
         public void Show(
             double[] levels, Vector3 shipPosition, Quaternion shipRotation,
-            ShipPose? now = null, ShipPose? then = null, double alpha = 1.0)
+            ShipPose? now = null, ShipPose? then = null, double alpha = 1.0, double seconds = double.NaN)
         {
             _builder.Clear();
 
             // The world's up in her space: a point of hers stands at the height up·p + her origin's.
             Vector3 up = Quaternion.Inverse(shipRotation) * Vector3.up;
+            Vec3 upHers = Axes.ToSim(up);
+            _slosh.Begin(upHers, (shipRotation * Axes.Point(new Vec3(1.0, 0.0, 0.0))).y, (shipRotation * Axes.Point(new Vec3(0.0, 0.0, 1.0))).y, seconds);
             if (up.y > 0.05f)
             {
                 for (int cell = 0; cell < _cells.Count() && cell < levels.Length; cell++)
                 {
                     double level = levels[cell] - shipPosition.y;
+                    Vector3 sheet = up;
+                    Vec3 slope = _slosh.Slope(cell, level);
+                    if (slope != Vec3.Zero)
+                    {
+                        // Tilted about the water's middle: (up - slope)·p = level - slope·middle.
+                        Core.Aabb box = _cells.BoxOf(cell);
+                        Vec3 middle = box.Position + (box.Size * 0.5);
+                        sheet = Axes.Point(upHers - slope);
+                        level -= slope.Dot(middle);
+                    }
+
                     if (now != null && FrontMask.Of(now, then ?? now, alpha, cell, _rects, _reaches))
                     {
-                        Masked(cell, level, up);
+                        Masked(cell, level, sheet);
                     }
                     else
                     {
-                        Sheet(cell, level, up);
+                        Sheet(cell, level, sheet);
                     }
                 }
             }

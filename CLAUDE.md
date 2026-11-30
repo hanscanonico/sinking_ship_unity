@@ -144,10 +144,13 @@ seat looked out of has no body of its own but its arms before its eyes (`FirstPe
 looms off her struck side, grinds along her gash and falls astern (`Iceberg`,
 `IcebergPlanner`, the Godot game's bergs as models). Her lifebuoys and the
 bonuses aboard are drawn (`LooseView`), her door leaves, falling funnels and collapsing
-decks (`StructureView`), and a hull that parts piece by piece, each from its own cut layout
+decks (`StructureView`) — a deck giving way throwing up a cloud, its planks raining on the
+open decks round it and before the eye and its wreckage falling, and a lurch or the plunge
+sliding loose gear down the deck the eye stands on (`CollapsePlanner`, `DeckDebris`) —, and a hull that parts piece by piece, each from its own cut layout
 and pose, open at its torn ends (`MatchView`, `HullShape`), and a cell's first water only as
 far across its floor as its fronts have run, a lip of froth at each (`InnerWater`,
-`FrontMask`). Not drawn yet: water pouring through an opening.
+`FrontMask`), and the scuffs a bracing body's boots leave on her decks (`BrawlMarks`).
+Not drawn yet: water pouring through an opening.
 `Assets/Tests/EditMode` plays the golden match under the editor's Mono
 (`make test-unity`) and holds it to the golden .NET is held to on Windows and on Linux,
 and works the table of the sim's maths and reads every number of `Data/` again, to the
@@ -409,7 +412,10 @@ transcripts (who goes out, when, where), not on hashes.
   walls with a wall over it; steel to the weather and the working spaces, wood between
   rooms people live in, the watertight ones' leaves `StructureView`'s to slide),
   `StairFittings` (a stair to each ramp's rise, run and width), `PortFittings` (her
-  structure's portholes and windows: fittings on a wall, no hole cut). A model is never
+  structure's portholes and windows: fittings on a wall, no hole cut), `FurnitureFittings`
+  (each low box `RoomFurniture` finds on a room's floor, by the Godot game's rule, as the
+  table, seat, counter, range, stores or berth its shape and its room say, filling the box;
+  `ShipDrawing` draws those boxes no more). A model is never
   read for the match, and nothing is placed where her data has nothing to carry it.
 - **The scene is code**: `Assets/Game/Editor/SceneAuthoring.cs` writes `Match.unity`, the
   paints in `Assets/Art/Materials/` — each a line: which scanned set, how many metres to a
@@ -447,6 +453,17 @@ transcripts (who goes out, when, where), not on hashes.
   `CaptureRun` poses it for its pictures (`MatchView.StagedArms`, shots 90 to 95).
   `--capsules` (`make capture CAPSULES=1`) draws the capsules instead, to time what the
   people cost.
+- **A brace scuffs the deck under it** (`BrawlMarks`, the Godot game's): while a seat's
+  entry has it bracing, grounded on a floor of her whole ship that is no stair and out of
+  the sea, a decal lies at its feet over the arc its brace covers — a dark smudge, skid
+  marks dragged toward the feet, a pale ragged crescent at the far edge, one picture worked
+  out in code —, turned by the seat's look and fitted short of a wall, a railing or the
+  floor's edge (`Surfaces`), again only as the body moves or turns. One to a seat, never
+  the seat looked out of; under her node, so it follows her pose; on the rendering layer
+  `MatchView.Trodden`, which only her body's meshes and the decks `StructureView` draws
+  carry, so it never lies on a person, a rail or a crate. Read off the snapshots alone,
+  and cleared as a replay is sought (`SinkingFx`); `CaptureRun`'s shot 96 is two bots
+  braced on her bridge.
 - The Godot game's `scenes/match/` is the reference for what a presenter reads from a
   snapshot; its art code is not ported.
 
