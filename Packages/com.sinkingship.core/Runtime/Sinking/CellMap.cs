@@ -43,6 +43,9 @@ namespace SinkingShip.Core.Sinking
         private readonly Basis _toShip;
         private readonly bool _framed;
 
+        /// <summary>The structure whose cells these are.</summary>
+        public ShipStructure Structure => _structure;
+
         /// <summary>A structure's cells, read in her own frame.</summary>
         public CellMap(ShipStructure structure)
             : this(structure, Basis.Identity)

@@ -30,6 +30,10 @@ FINISHES = {
     "Plate": dict(color=(0.09, 0.09, 0.10), metallic=0.6, roughness=0.5),
     "Canvas": dict(color=(0.62, 0.58, 0.48), metallic=0.0, roughness=0.85),
     "Ice": dict(color=(0.78, 0.86, 0.92), metallic=0.0, roughness=0.35),
+    "Linen": dict(color=(0.86, 0.85, 0.81), metallic=0.0, roughness=0.8),
+    "Baize": dict(color=(0.05, 0.20, 0.09), metallic=0.0, roughness=0.95),
+    "Upholstery": dict(color=(0.32, 0.05, 0.06), metallic=0.0, roughness=0.75),
+    "Leather": dict(color=(0.17, 0.08, 0.04), metallic=0.0, roughness=0.45),
 }
 
 

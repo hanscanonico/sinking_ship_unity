@@ -77,9 +77,12 @@ namespace SinkingShip.Game.Editor
 
         private static readonly Color White = new Color(1f, 0.99f, 0.95f);
         private static readonly Color Buff = new Color(0.86f, 0.66f, 0.36f);
-        private static readonly Color Black = new Color(0.075f, 0.075f, 0.08f);
+        // A tint is sRGB, read as linear albedo times the scan's: black paint is about 0.03 of
+        // the light back (0.19 here), dark iron 0.04 (0.22). Darker is no paint there is, and
+        // reads as a hole in the picture under any sun.
+        private static readonly Color Black = new Color(0.19f, 0.19f, 0.2f);
         private static readonly Color RedOxide = new Color(0.36f, 0.09f, 0.06f);
-        private static readonly Color DarkIron = new Color(0.10f, 0.10f, 0.11f);
+        private static readonly Color DarkIron = new Color(0.22f, 0.22f, 0.235f);
 
         public static void Build()
         {
@@ -437,6 +440,10 @@ namespace SinkingShip.Game.Editor
                 paints[(int)ShipPaint.EngineFloor],
                 Surface("Canvas", "canvas", 1.0f, new Color(0.86f, 0.82f, 0.70f), 1f, 0.3f),
                 Surface("Ice", "ice", IceMetres, new Color(0.86f, 0.93f, 1.0f), 0.8f, 0f),
+                Surface("Linen", "canvas", 0.6f, new Color(1f, 0.99f, 0.95f), 0.6f, 0f),
+                Surface("Baize", "canvas", 0.4f, new Color(0.13f, 0.36f, 0.17f), 0.5f, 0f),
+                Surface("Upholstery", "tweed", 0.25f, new Color(0.42f, 0.07f, 0.08f), 0.7f, 0f),
+                Surface("Leather", "canvas", 0.8f, new Color(0.36f, 0.19f, 0.11f), 0.25f, 0.4f),
             };
             SerializedObject fields = new SerializedObject(kit);
             SerializedProperty list = fields.FindProperty("meshes");

@@ -34,6 +34,9 @@ namespace SinkingShip.Game
         public string Replay = "";
         public double Late = -1.0;
 
+        /// <summary>--play=DIR: the folder a driver plays the local seat from (PlayDriver); empty for the keys.</summary>
+        public string Play = "";
+
         /// <summary>The language this run speaks (--language=fr), by its code; empty for the saved one or the system's.</summary>
         public string Language = "";
 
@@ -118,6 +121,9 @@ namespace SinkingShip.Game
                         break;
                     case "--settings":
                         parsed.Settings = value;
+                        break;
+                    case "--play":
+                        parsed.Play = value;
                         break;
                     case "--late":
                         double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed.Late);
