@@ -153,8 +153,10 @@ both catalogs (`LanguageTests`). The asset register the credits read stays Engli
 The match is heard as the Godot game's (`MatchAudio` over `CuePlanner`, `SoundBank`,
 `AmbienceMix`, `BonusSeeker`, `MusicPlayer`, `UiSounds`; the sounds in `Assets/Audio`, named
 in the `SoundKit` `make scene` writes): a cue a step for each footfall, shove, splash, creak,
-flood and pour, beds of sea, wind and rushing water by the ears' height, her pace and the
-room they stand in, the menu's tune and the match's; the
+flood and pour, an open deck heard as the sea crosses it, beds of sea, wind and rushing
+water by the ears' height, her pace and the room they stand in, the menu's tune and the
+match's; once her hull parts, each cue from the piece of her it happens on (`FxPieces`),
+her water read piece by piece, and her breaking heard where she breaks; the
 
 seat looked out of has no body of its own but its arms before its eyes (`FirstPersonArms`), and a
 shove coming shows on people and arms alike — hands glowing through a wind-up, sparks and speed

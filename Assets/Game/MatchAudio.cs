@@ -176,8 +176,10 @@ namespace SinkingShip.Game
                 voice.Room(_enclosure, (float)_cueHz);
             }
 
-            KeepHumming(sim, pose);
-            KeepSeeking(sim, pose);
+            // A bonus hums and pings from the piece of her it lies on, not the listener's.
+            ShipPose whole = sim.Schedule.PoseAt(tick);
+            KeepHumming(sim, whole);
+            KeepSeeking(sim, whole);
         }
 
         /// <summary>
@@ -304,7 +306,7 @@ namespace SinkingShip.Game
             return Axes.Point(pose.OfPiece(cue.Piece).Transform * cue.Position);
         }
 
-        /// <summary>A voice humming at each bonus aboard, the same one for as long as it lies there.</summary>
+        /// <summary>A voice humming at each bonus aboard, the same one for as long as it lies there, on the piece of her it lies along (FxPieces).</summary>
         private void KeepHumming(MatchSim sim, ShipPose pose)
         {
             List<AudioCue> hums = _planner!.Hums(loop.Current);
@@ -324,7 +326,7 @@ namespace SinkingShip.Game
                     _hums[hum.Position] = voice;
                 }
 
-                voice.transform.position = Axes.Point(pose.Transform * hum.Position);
+                voice.transform.position = Axes.Point(FxPieces.At(sim.Schedule, pose, hum.Position).Transform * hum.Position);
             }
 
             List<Vec3> gone = new List<Vec3>();
@@ -359,7 +361,7 @@ namespace SinkingShip.Game
             Vec3 at = layout.BonusSpots[(int)bonuses[sought]["spot"]].Point;
             List<Dictionary<string, object>> seats = (List<Dictionary<string, object>>)loop.Current["seats"];
             double distance = ((Vec3)seats[seat]["pos"]).DistanceTo(at);
-            _seek!.Source.transform.position = Axes.Point(pose.Transform * at);
+            _seek!.Source.transform.position = Axes.Point(FxPieces.At(sim.Schedule, pose, at).Transform * at);
             if (_seeker.Ping(Time.deltaTime, distance))
             {
                 _seek.Source.volume = Linear(SoundBank.Db(AudioCue.CueKind.Seek));
