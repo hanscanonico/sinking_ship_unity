@@ -1,0 +1,133 @@
+using System.Collections.Generic;
+using System.IO;
+using NUnit.Framework;
+using SinkingShip.Core;
+using SinkingShip.Core.Sinking;
+using SinkingShip.Game;
+using UnityEngine;
+
+namespace SinkingShip.Tests
+{
+    /// <summary>The lights on her open decks (DeckLightPlaces, DeckLights; the Godot game's test of DeckLights): where each goes by the rules, and how each burns as the pose has it.</summary>
+    public class DeckLightsTests
+    {
+        private static MatchSim Sim(string ship, string seed = "1701")
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            MatchRules rules = MatchRules.Load(Path.Combine(root, "Data"));
+            return MatchSim.Create(new MatchChoices { Ship = ship }.WithSeed(seed).Config(rules)!);
+        }
+
+        private static List<DeckLightPlaces.Light> Of(List<DeckLightPlaces.Light> lights, DeckLightPlaces.Kind kind)
+        {
+            return lights.FindAll(light => light.Kind == kind);
+        }
+
+        /// <summary>Every ship's door lamps stand over a door out onto an open deck — her cells behind it, the sky over the deck before it — on the wall over its head, out of a body's way.</summary>
+        [Test]
+        public void ADoorLampHangsOverEveryDoorOutOntoAnOpenDeck([Values("steamer", "trawler", "freighter", "titanic")] string ship)
+        {
+            MatchSim sim = Sim(ship);
+            ShipLayout layout = sim.Config.Ship;
+            CellMap cells = new CellMap(layout.Structure!);
+            List<DeckLightPlaces.Light> doors = Of(DeckLightPlaces.All(layout, sim.Config.Rules.RailingHeight), DeckLightPlaces.Kind.Door);
+            Assert.That(doors, Is.Not.Empty, ship + " has doors out onto her decks");
+            foreach (DeckLightPlaces.Light lamp in doors)
+            {
+                Assert.That(cells.CellAt(lamp.Behind), Is.Not.EqualTo(CellMap.None), "wired from her cells behind it");
+                Vec3 before = lamp.Mount + (lamp.Out * DeckLightPlaces.Behind);
+                Assert.That(cells.CellAt(before.WithY(lamp.Behind.Y)), Is.EqualTo(CellMap.None), "the open air before it");
+                Assert.That(lamp.Out.Y, Is.EqualTo(0.0), "out of its wall, level");
+                Assert.That((lamp.Glass - lamp.Mount).Length(), Is.EqualTo(LampPlaces.LampOut).Within(1e-9), "its bulb its fitting's reach out of the wall");
+                double sill = lamp.Behind.Y - DeckLightPlaces.BehindUp;
+                Assert.That(lamp.Mount.Y - DeckLightPlaces.LampRadius - sill, Is.GreaterThan(DoorFittings.Lowest), "over the door's head, out of a body's way");
+                Assert.That(DeckLightPlaces.OpenToTheSky(layout, lamp.Mount + (lamp.Out * DeckLightPlaces.SkyOut), sill), Is.True, "no deck over the deck before it");
+            }
+        }
+
+        /// <summary>A helm's sidelights: red on its port wall, green on its starboard, facing out of her side, with the sky behind them and clear of her glass.</summary>
+        [Test]
+        public void AHelmCarriesItsSidelights([Values("steamer", "titanic")] string ship)
+        {
+            MatchSim sim = Sim(ship);
+            ShipLayout layout = sim.Config.Ship;
+            CellMap cells = new CellMap(layout.Structure!);
+            List<DeckLightPlaces.Light> lights = DeckLightPlaces.All(layout, sim.Config.Rules.RailingHeight);
+            List<DeckLightPlaces.Light> port = Of(lights, DeckLightPlaces.Kind.Port);
+            List<DeckLightPlaces.Light> starboard = Of(lights, DeckLightPlaces.Kind.Starboard);
+            Assert.That(port, Is.Not.Empty, "a red one to port");
+            Assert.That(starboard, Has.Count.EqualTo(port.Count), "and a green one to starboard for each");
+            foreach (DeckLightPlaces.Light light in port)
+            {
+                Assert.That(light.Out.Z, Is.EqualTo(-1.0), "to port");
+            }
+
+            foreach (DeckLightPlaces.Light light in starboard)
+            {
+                Assert.That(light.Out.Z, Is.EqualTo(1.0), "to starboard");
+            }
+
+            port.AddRange(starboard);
+            foreach (DeckLightPlaces.Light light in port)
+            {
+                Assert.That(cells.CellAt(light.Mount + (light.Out * DeckLightPlaces.Behind)), Is.EqualTo(CellMap.None), "the sky behind it");
+                Assert.That(DeckLightPlaces.ClearOfGlass(layout.Structure!, light.Mount, light.Out.Z), Is.True, "clear of her windows");
+                Assert.That((light.Glass - light.Mount).Dot(light.Out), Is.LessThanOrEqualTo(DeckLightPlaces.LanternDepth), "flat on its wall");
+            }
+
+            Assert.That(DeckLights.ColourOf(DeckLightPlaces.Kind.Port).r, Is.GreaterThan(DeckLights.ColourOf(DeckLightPlaces.Kind.Port).g), "port is red");
+            Assert.That(DeckLights.ColourOf(DeckLightPlaces.Kind.Starboard).g, Is.GreaterThan(DeckLights.ColourOf(DeckLightPlaces.Kind.Starboard).r), "starboard green");
+        }
+
+        /// <summary>Her stern light stands on her taffrail at her middle line, facing aft.</summary>
+        [Test]
+        public void HerSternLightIsOnHerTaffrail([Values("steamer", "trawler", "titanic")] string ship)
+        {
+            MatchSim sim = Sim(ship);
+            ShipLayout layout = sim.Config.Ship;
+            List<DeckLightPlaces.Light> stern = Of(DeckLightPlaces.All(layout, sim.Config.Rules.RailingHeight), DeckLightPlaces.Kind.Stern);
+            Assert.That(stern, Has.Count.EqualTo(1), "one stern light");
+            double end = double.PositiveInfinity;
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                end = System.Math.Min(end, platform.Area.Position.X);
+            }
+
+            Assert.That(stern[0].Mount.X, Is.EqualTo(end).Within(1e-9), "at her aft end");
+            Assert.That(stern[0].Mount.Z, Is.EqualTo(0.0), "on her middle line");
+            Assert.That(stern[0].Out.X, Is.EqualTo(-1.0), "facing aft");
+            Assert.That(stern[0].Glass.X, Is.LessThan(end), "its glass on its after face");
+        }
+
+        /// <summary>A light burns as the cell it is wired from is lit, and goes out once that cell's water stands at its glass.</summary>
+        [Test]
+        public void ALightBurnsAsItsCellIsLitTillItsWaterReachesIt()
+        {
+            MatchSim sim = Sim("steamer");
+            SinkSchedule schedule = sim.Schedule;
+            List<DeckLightPlaces.Light> lights = DeckLightPlaces.All(sim.Config.Ship, sim.Config.Rules.RailingHeight);
+            ShipPose first = schedule.PoseAt(1);
+            foreach (DeckLightPlaces.Light light in lights)
+            {
+                Assert.That(DeckLights.PowerOf(light, first), Is.EqualTo((ShipPower.Power)first.LitAt(light.Behind)), "as its cell is lit, afloat");
+            }
+
+            bool drowned = false;
+            for (int tick = schedule.HitTick(); tick <= schedule.EndTick(); tick += Ticks.Rate)
+            {
+                ShipPose pose = schedule.PoseAt(tick);
+                foreach (DeckLightPlaces.Light light in lights)
+                {
+                    int cell = pose.CellAt(light.Behind);
+                    if (cell != CellMap.None && pose.Levels[cell] >= pose.WorldHeight(light.Glass))
+                    {
+                        drowned = true;
+                        Assert.That(DeckLights.PowerOf(light, pose), Is.EqualTo(ShipPower.Power.Dark), "out once its water reaches it");
+                    }
+                }
+            }
+
+            Assert.That(drowned, Is.True, "her water reaches her deck lights as she goes");
+        }
+    }
+}
