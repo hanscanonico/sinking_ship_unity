@@ -7,6 +7,7 @@
     <IsPackable>false</IsPackable>
     <RootNamespace>SinkingShip.Core.Tests</RootNamespace>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>
