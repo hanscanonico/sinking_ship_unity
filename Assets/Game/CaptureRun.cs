@@ -659,7 +659,77 @@ namespace SinkingShip.Game
             Machined(layout, placed);
             Lowered(layout, placed);
             Cabined(layout, placed);
+            Corridored(layout, placed);
             return placed;
+        }
+
+        /// <summary>
+        /// Shots of her passages and corridors (CorridorFittings): down the longest first-class
+        /// corridor from one end, down the longest passage, and the first sign over a doorway
+        /// out of a passage, from a couple of metres before it.
+        /// </summary>
+        private static void Corridored(ShipLayout layout, List<Shot> placed)
+        {
+            RoomWalls walls = new RoomWalls(layout);
+            RoomKind[] kinds = walls.Kinds;
+            foreach ((string name, RoomKind kind) in new[] { ("410_a_first_class_corridor", RoomKind.FirstCorridor), ("411_a_passage", RoomKind.Passage) })
+            {
+                ShipRoom? longest = null;
+                for (int index = 0; index < kinds.Length; index++)
+                {
+                    ShipRoom room = layout.Rooms[index];
+                    double length = Math.Max(room.Area.Size.X, room.Area.Size.Y);
+                    if (kinds[index] == kind && (longest == null || length > Math.Max(longest.Area.Size.X, longest.Area.Size.Y)))
+                    {
+                        longest = room;
+                    }
+                }
+
+                if (longest == null)
+                {
+                    continue;
+                }
+
+                Rect2 area = longest.Area;
+                bool alongX = area.Size.X >= area.Size.Y;
+                Vec2 middle = area.GetCenter();
+                Vec2 way = alongX ? new Vec2(1.0, 0.0) : new Vec2(0.0, 1.0);
+                double half = Math.Max(area.Size.X, area.Size.Y) * 0.5;
+                for (double back = half - 0.6; back > 0.5; back -= 0.5)
+                {
+                    Vec2 spot = middle - (way * back);
+                    if (walls.Clear(new Rect2(spot, Vec2.Zero).Grow(0.3), longest.FloorHeight + 0.05, longest.FloorHeight + 1.9))
+                    {
+                        Vec3 feet = new Vec3(spot.X, longest.FloorHeight, spot.Y);
+                        placed.Add(new Shot(name, false, feet, Yaw(new Vec3(way.X, 0.0, way.Y)), 2.0));
+                        break;
+                    }
+                }
+            }
+
+            ModelKit? kit = null;
+            foreach (ModelKit found in Resources.FindObjectsOfTypeAll<ModelKit>())
+            {
+                kit = found;
+            }
+
+            SignFont? font = kit != null ? kit.Letters : null;
+            if (font == null)
+            {
+                return;
+            }
+
+            foreach (CorridorFittings.Sign sign in CorridorFittings.Signs(walls, font, words => words))
+            {
+                Vec2 at = new Vec2(sign.Centre.X, sign.Centre.Z) + (sign.Normal * 2.2);
+                if (sign.Room.Area.HasPoint(at) && walls.Clear(new Rect2(at, Vec2.Zero).Grow(0.3), sign.Room.FloorHeight + 0.05, sign.Room.FloorHeight + 1.9))
+                {
+                    Vec3 feet = new Vec3(at.X, sign.Room.FloorHeight, at.Y);
+                    double rise = Math.Atan2(sign.Centre.Y - sign.Room.FloorHeight - 1.6, 2.2) * 180.0 / Math.PI;
+                    placed.Add(new Shot("412_a_door_sign", false, feet, Yaw(new Vec3(-sign.Normal.X, 0.0, -sign.Normal.Y)), rise));
+                    break;
+                }
+            }
         }
 
         /// <summary>
