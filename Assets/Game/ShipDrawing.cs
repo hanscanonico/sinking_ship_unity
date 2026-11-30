@@ -212,7 +212,7 @@ namespace SinkingShip.Game
 
             CellMap cells = new CellMap(layout.Structure);
             HullShape shell = new HullShape(layout.Structure);
-            return point => cells.CellAt(Axes.ToSim(point)) != CellMap.None && Within(shell, point, 0f);
+            return point => cells.Covered(Axes.ToSim(point)) && Within(shell, point, 0f);
         }
 
         /// <summary>
@@ -240,7 +240,7 @@ namespace SinkingShip.Game
                 }
 
                 int cell = cells.CellAt(Axes.ToSim(point));
-                if (cell == CellMap.None)
+                if (cell == CellMap.None || structure.Cells[cell].Kind == FloodCell.CellKind.OpenWell)
                 {
                     return paint;
                 }

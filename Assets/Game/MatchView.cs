@@ -593,7 +593,7 @@ namespace SinkingShip.Game
             _iceberg?.Show((int)previous["tick"] + (((int)current["tick"] - (int)previous["tick"]) * (double)alpha));
 
             // Indoors' look comes in as the eye goes into a cell of hers, and goes as it leaves.
-            bool inside = InCell(EyeInShip);
+            bool inside = Undercover(EyeInShip);
             _within = Mathf.MoveTowards(_within, inside ? 1f : 0f, Time.unscaledDeltaTime / IndoorsSeconds);
             if (indoors != null)
             {
@@ -737,11 +737,22 @@ namespace SinkingShip.Game
             }
         }
 
-        /// <summary>Whether a point in the space of the piece the eyes look from is in one of its cells.</summary>
+        /// <summary>Whether a point in the space of the piece the eyes look from is in one of its cells: the sea's, there, is not drawn.</summary>
         private bool InCell(Vec3 point)
         {
-            CellMap? cells = _eyePiece < _pieces.Count ? _pieces[_eyePiece].Cells : _cells;
+            CellMap? cells = EyeCells();
             return cells != null && cells.CellAt(point) != CellMap.None;
+        }
+
+        /// <summary>Whether a point in the space of the piece the eyes look from is under cover (Cover): lit indoors, at indoors' exposure.</summary>
+        private bool Undercover(Vec3 point)
+        {
+            return EyeCells().Covered(point);
+        }
+
+        private CellMap? EyeCells()
+        {
+            return _eyePiece < _pieces.Count ? _pieces[_eyePiece].Cells : _cells;
         }
 
         /// <summary>
@@ -822,8 +833,9 @@ namespace SinkingShip.Game
                 Renderer drawn = _bodies[index];
                 bool shown = !(bool)entryNow["out"] && index != eyeSeat;
                 drawn.enabled = shown && _figures == null;
-                bool within = _cells != null && _cells.CellAt(feet + new Vec3(0.0, tall * 0.5, 0.0)) != CellMap.None;
-                drawn.renderingLayerMask = within ? Indoors : OpenAir;
+                Vec3 waist = feet + new Vec3(0.0, tall * 0.5, 0.0);
+                bool within = _cells != null && _cells.CellAt(waist) != CellMap.None;
+                drawn.renderingLayerMask = _cells.Covered(waist) ? Indoors : OpenAir;
                 _bodiesUnsea[index].enabled = shown && within;
                 Quaternion stands = pieceTurn * Axes.Rotation(Faces.ToShip(up) * new Basis(Vec3.Up, -facing));
                 Transform placed = drawn.transform;
@@ -850,7 +862,7 @@ namespace SinkingShip.Game
             _figures?.Stage(
                 _ship,
                 Staged ?? (IReadOnlyList<SeatFigures.Staged>)Array.Empty<SeatFigures.Staged>(),
-                point => _cells != null && _cells.CellAt(point) != CellMap.None,
+                point => _cells.Covered(point),
                 (float)rules.SwimDepth);
 
             // A detached view looks from where it says, following the seat watched as drawn now.
@@ -930,11 +942,11 @@ namespace SinkingShip.Game
 
             if (Station != null && StagedArms is { } staged)
             {
-                _arms.Stage(Math.Max(loop.LocalSeat, 0), staged, 0.25f, InCell(EyeInShip));
+                _arms.Stage(Math.Max(loop.LocalSeat, 0), staged, 0.25f, Undercover(EyeInShip));
             }
             else if (Station == null && !loop.InMenu && eyeSeat >= 0 && eyeSeat < seatsNow.Count && !(bool)seatsNow[eyeSeat]["out"])
             {
-                _arms.Show(eyeSeat, seatsThen[eyeSeat], seatsNow[eyeSeat], alpha, InCell(EyeInShip), Time.deltaTime);
+                _arms.Show(eyeSeat, seatsThen[eyeSeat], seatsNow[eyeSeat], alpha, Undercover(EyeInShip), Time.deltaTime);
             }
             else
             {
