@@ -577,14 +577,14 @@ namespace SinkingShip.Game
                 bool decked = false;
                 foreach (ShipPlatform platform in layout.Platforms)
                 {
-                    decked = decked || (Math.Abs(platform.Height - floor) < 0.05 && platform.Area.Grow(-0.3).HasPoint(at));
+                    decked = decked || (Math.Abs(platform.Height - floor) < 0.05 && platform.Area.HasPoint(at));
                 }
 
                 foreach (ShipBlocker blocker in layout.Blockers)
                 {
                     bool over = blocker.Bottom < floor + 1.9 && blocker.Top > floor + 0.05;
                     bool near = blocker.Shape == ShipBlocker.BlockerShape.Box
-                        ? blocker.Area.Grow(0.4).HasPoint(at)
+                        ? blocker.Area.Grow(Math.Min(blocker.Area.Size.X, blocker.Area.Size.Y) <= 0.3 ? 0.9 : 0.4).HasPoint(at)
                         : at.DistanceTo(blocker.Centre) < blocker.Radius + 0.4;
                     if (over && near)
                     {
@@ -599,8 +599,8 @@ namespace SinkingShip.Game
             {
                 Vec2 middle = blocker.Shape == ShipBlocker.BlockerShape.Box ? blocker.Area.GetCenter() : blocker.Centre;
                 double inboard = middle.Y > 0.0 ? -1.0 : 1.0;
-                Vec2[] ways = { new Vec2(-1.0, 0.8 * inboard), new Vec2(1.0, 0.8 * inboard), new Vec2(-1.0, 0.0), new Vec2(1.0, 0.0), new Vec2(0.0, inboard), new Vec2(-1.0, -0.8 * inboard), new Vec2(1.0, -0.8 * inboard) };
-                foreach (double reach in new[] { off, off * 1.5, off * 0.7 })
+                Vec2[] ways = { new Vec2(-1.0, 0.8 * inboard), new Vec2(1.0, 0.8 * inboard), new Vec2(-1.0, 0.0), new Vec2(1.0, 0.0), new Vec2(0.0, inboard), new Vec2(-1.0, -0.8 * inboard), new Vec2(1.0, -0.8 * inboard), new Vec2(0.0, -inboard) };
+                foreach (double reach in new[] { off, off * 1.5, off * 0.7, off * 2.0, off * 0.5 })
                 {
                     foreach (Vec2 way in ways)
                     {
