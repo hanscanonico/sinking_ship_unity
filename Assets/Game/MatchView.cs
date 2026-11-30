@@ -140,6 +140,10 @@ namespace SinkingShip.Game
         private Material[] innerWater = Array.Empty<Material>();
 
         [SerializeField]
+        [Tooltip("Water pouring through an opening inside her and the froth on her water (InnerPours): each sheet takes a copy.")]
+        private Material? pour;
+
+        [SerializeField]
         [Tooltip("The foam where she meets the sea: kept under her, her size.")]
         private WaterDecal wash = null!;
 
@@ -246,6 +250,7 @@ namespace SinkingShip.Game
             public int[] PropsStanding = Array.Empty<int>();
             public ShipLamps? Lamps;
             public InnerWater? Water;
+            public InnerPours? Pours;
             public CellMap? Cells;
 
             /// <summary>Halfway along it, in ship space: where the foam under her lies while it is the first piece standing.</summary>
@@ -437,6 +442,18 @@ namespace SinkingShip.Game
             return sea.SeaDensity > 0.0 && sea.Gravity > 0.0 ? sea.AirPressure / (sea.SeaDensity * sea.Gravity) : 10.0;
         }
 
+        /// <summary>How many sheets of water pouring through her openings are drawn now, every piece's (InnerPours): what a capture says of itself.</summary>
+        public int PoursShown()
+        {
+            int shown = 0;
+            foreach (Piece piece in _pieces)
+            {
+                shown += piece.Pours != null && piece.Holder.gameObject.activeSelf ? piece.Pours.Showing() : 0;
+            }
+
+            return shown;
+        }
+
         /// <summary>A stepped tick's sinking into what it shows (SinkingFx), on her as drawn.</summary>
         private void Show(Dictionary<string, object> previous, Dictionary<string, object> current, List<SimEvent> events)
         {
@@ -509,6 +526,22 @@ namespace SinkingShip.Game
                 piece.RailingsUnsea = new Mesh { name = "railings' sea excluder" };
                 Draw(holder, "Railings' sea excluder", piece.RailingsUnsea, new[] { excluder }, OpenAir).shadowCastingMode = ShadowCastingMode.Off;
                 Draw(holder, "Inner water", piece.Water.Mesh, _waters, Indoors).shadowCastingMode = ShadowCastingMode.Off;
+                if (pour != null && loop.Sim != null)
+                {
+                    // The whole ship pours through every opening; a piece through those it keeps (AirVents.Kept).
+                    SinkSchedule schedule = loop.Sim.Schedule;
+                    List<ShipOpening> passages = schedule.Passages();
+                    List<ShipOpening> failing = schedule.Failing();
+                    if (index != 0)
+                    {
+                        Vec2 span = schedule.SpanOf(index);
+                        passages = AirVents.Kept(passages, layout.Structure, span);
+                        failing = AirVents.Kept(failing, layout.Structure, span);
+                    }
+
+                    piece.Pours = new InnerPours(new PourPlan(layout.Structure, passages, failing), holder, pour);
+                }
+
                 piece.Middle = Weather(layout.Structure, holder);
             }
 
@@ -590,6 +623,7 @@ namespace SinkingShip.Game
                     // At the moment drawn, so each cell's water sloshes as she turns (CellSlosh).
                     double moment = ((int)previous["tick"] + (((int)current["tick"] - (int)previous["tick"]) * (double)alpha)) / Ticks.Rate;
                     piece.Water.Show(levels, pieceAt, pieceTurn, pieceNow, pieceThen, alpha, moment);
+                    piece.Pours?.Show(levels, pieceThen, pieceNow, pieceAt, pieceTurn, Time.deltaTime);
                 }
 
                 // Its crates: those over its stretch, while she is in pieces. Made again only

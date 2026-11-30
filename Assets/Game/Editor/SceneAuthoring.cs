@@ -216,6 +216,7 @@ namespace SinkingShip.Game.Editor
             viewFields.FindProperty("spray").objectReferenceValue = Spray("Spray", "smoke");
             viewFields.FindProperty("drops").objectReferenceValue = Spray("Drops", "drop");
             viewFields.FindProperty("wash").objectReferenceValue = foam;
+            viewFields.FindProperty("pour").objectReferenceValue = Pour();
             viewFields.FindProperty("body").objectReferenceValue = body;
             viewFields.FindProperty("waterline").objectReferenceValue = rust;
             viewFields.FindProperty("globe").objectReferenceValue = globe;
@@ -657,6 +658,40 @@ namespace SinkingShip.Game.Editor
             EditorUtility.SetDirty(material);
             return material;
         }
+
+        /// <summary>The graph water pouring through an opening inside her is drawn with (InnerPours; tools/shaders/pour_graph.py writes it).</summary>
+        public const string PourGraph = "Assets/Game/Shaders/Pour.shadergraph";
+
+        /// <summary>
+        /// Water pouring through an opening inside her and the froth on her water (InnerPours):
+        /// Pour.shadergraph in the sea's shallow green and white water's off-white, each sheet
+        /// a copy of it told its own shape.
+        /// </summary>
+        private static Material Pour()
+        {
+            string path = MaterialFolder + "/Pour.mat";
+            Shader shader = AssetDatabase.LoadAssetAtPath<Shader>(PourGraph);
+            Material? material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader);
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            material.shader = shader;
+            material.SetColor("_WaterColour", PourWater);
+            material.SetColor("_FoamColour", PourFoam);
+
+            // Drawn after the water it pours into, whichever is nearer the eye.
+            material.SetFloat("_TransparentSortPriority", 1f);
+            HDMaterial.ValidateMaterial(material);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>The colours of water pouring inside her: the sea's green where it is clear, white where air is in it.</summary>
+        private static readonly Color PourWater = new Color(0.12f, 0.3f, 0.31f);
+        private static readonly Color PourFoam = new Color(0.85f, 0.88f, 0.88f);
 
         /// <summary>
         /// A puff of her funnel's coal smoke: the worked-out puff (tools/fetch_textures.py,
