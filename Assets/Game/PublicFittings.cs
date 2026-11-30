@@ -41,7 +41,7 @@ namespace SinkingShip.Game
         public const string ClockPanel = "clock_panel";
         public const string Sideboard = "sideboard";
         public const string Hatch = "serving_hatch";
-        public const string Buckets = "fire_buckets";
+        public const string Buckets = MachineryFittings.Buckets;
         public const string Notices = "notice_board";
         public const string Basket = "hanging_basket";
         public const string Chandelier = "chandelier";
@@ -96,10 +96,11 @@ namespace SinkingShip.Game
         public const double HatchHalf = 0.65;
         public const double HatchHeight = 1.3;
         public const double BucketsHalf = 0.45;
-        public const double BucketsTop = 0.28;
+        /// <summary>The fire buckets' shelf, the machinery's (MachineryFittings): its reach either side of its middle, how high it stands over its pivot at a head's height.</summary>
+        public const double BucketsHigh = CorridorFittings.BucketsHigh;
 
-        /// <summary>How far under its rack the buckets' brackets reach.</summary>
-        public const double BucketsUnder = 0.12;
+        /// <summary>How far over its pivot the machinery's fire buckets' brackets start: it is set down this far under a head's height.</summary>
+        public const double BucketsFoot = 0.8;
         public const double NoticesHalf = 0.33;
         public const double NoticesHeight = 1.45;
         public const double BasketDrop = 0.51;
@@ -683,10 +684,10 @@ namespace SinkingShip.Game
                 }
             }
 
-            /// <summary>Fire buckets on their rack over a head's height on a wall at a point along it, where the deckhead leaves room and nothing a body may stand on is under them.</summary>
+            /// <summary>Fire buckets on their shelf over a head's height on a wall at a point along it, where the deckhead leaves room and nothing a body may stand on is under them.</summary>
             private void HangBuckets(RoomWalls.Wall wall, double along, List<CabinFittings.Pane> glass)
             {
-                if (HeadOver(wall, along) < RoomWalls.Headroom + BucketsUnder + BucketsTop + 0.05)
+                if (HeadOver(wall, along) < RoomWalls.Headroom + BucketsHigh)
                 {
                     return;
                 }
@@ -701,8 +702,7 @@ namespace SinkingShip.Game
                     }
                 }
 
-                double rack = RoomWalls.Headroom + BucketsUnder;
-                WallPart(Buckets, wall, along, rack, BucketsHalf, BucketsHalf, RoomWalls.Headroom, rack + BucketsTop, glass);
+                WallPart(Buckets, wall, along, RoomWalls.Headroom - BucketsFoot, BucketsHalf, BucketsHalf, RoomWalls.Headroom, RoomWalls.Headroom + BucketsHigh, glass);
             }
 
             /// <summary>A pilaster on a wall at a point along it, from its floor to its deckhead: its base, its shaft and its capital where told — none where nothing roofs it.</summary>

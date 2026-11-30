@@ -31,8 +31,6 @@ the wall.
   serving_hatch   a serving hatch: two panelled shutters drawn down in an architrave over a
                   shelf on brackets, its pivot at its opening's middle (1.22 wide, 0.82 high,
                   0.1 out)
-  fire_buckets    four red fire buckets on a rack over a head's height, its pivot on the wall
-                  under the rack's middle, its brackets 0.12 under it (0.9 wide, 0.28 high, 0.3 out)
   notice_board    cork in an oak frame, notices pinned to it, its middle at the pivot (0.65
                   wide, 0.49 high, 0.026 out)
   hanging_basket  a wicker basket of greenery on three chains from a hook, from its pivot at
@@ -361,30 +359,6 @@ def serving_hatch(at):
     return owner
 
 
-def fire_buckets(at):
-    owner = part("fire_buckets", at)
-    iron = [slab(-0.45, 0.45, -0.3, 0.0, 0.0, 0.025, 0.003, 1)]
-    for x in (-0.4, 0.4):
-        iron.append(side_profile([(0.0, -0.12), (0.0, 0.0), (-0.28, 0.0), (-0.28, 0.02), (-0.02, 0.02), (-0.02, -0.12)], x - 0.008, x + 0.008))
-    iron.append(tube([(-0.45, -0.29, 0.14), (0.45, -0.29, 0.14)], 0.006, 6))
-    signal = []
-    white = []
-    for k in range(4):
-        x = -0.33 + k * 0.22
-        bucket = lathe([(0.0, 0.0), (0.075, 0.0), (0.1, 0.22), (0.104, 0.225), (0.094, 0.225), (0.07, 0.006), (0.0, 0.006)], 20, "Z")
-        move(bucket, (x, -0.15, 0.025))
-        signal.append(bucket)
-        handle = tube(arc((x, -0.15, 0.25), 0.1, 0, 180, 8, "XZ"), 0.003, 4)
-        iron.append(handle)
-        band = lathe([(0.088, 0.15), (0.094, 0.15), (0.096, 0.19), (0.09, 0.19)], 20, "Z")
-        move(band, (x, -0.15, 0.025))
-        white.append(band)
-    mesh(owner, "Iron", join(*iron), 35.0)
-    mesh(owner, "Signal", join(*signal), 40.0)
-    mesh(owner, "White", join(*white), 40.0)
-    return owner
-
-
 def notice_board(at):
     owner = part("notice_board", at)
     w, h = 0.325, 0.245
@@ -518,7 +492,6 @@ wall_clock((3.3, 0.0, 1.8))
 clock_panel((4.5, 0.0, 0.0))
 sideboard((6.5, 0.0, 0.0))
 serving_hatch((8.2, 0.0, 1.3))
-fire_buckets((8.2, 0.0, 1.85))
 notice_board((3.3, 0.0, 1.3))
 hanging_basket((1.0, -1.2, 2.6))
 chandelier((3.0, -1.4, 2.6))
