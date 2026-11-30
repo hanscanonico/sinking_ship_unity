@@ -87,6 +87,9 @@ namespace SinkingShip.Game
         {
             "stair_tread", "stair_plate_tread", "stair_riser", "stair_stringer", "steel_leaf", "wood_leaf",
             BoatFittings.Boat, BoatFittings.Davit, VentFittings.Cowl, VentFittings.Mushroom,
+            FurnitureFittings.Cloth, FurnitureFittings.CardTable, FurnitureFittings.Desk, FurnitureFittings.Mess,
+            FurnitureFittings.Seat, FurnitureFittings.Settee, FurnitureFittings.Armchair, FurnitureFittings.Counter,
+            FurnitureFittings.Range, FurnitureFittings.Crate, FurnitureFittings.Apparatus, FurnitureFittings.Berth,
         };
 
         public Fittings(ModelKit kit, ShipLayout layout)
@@ -170,9 +173,10 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// A part set down for good, indoors or out as told: but its meshes of one finish, and
-        /// with its paint — what the model has in White, Wood or Tread — in another finish if given.
+        /// with its paint — what the model has in White, Wood or Tread — in another finish if given,
+        /// and its covering — what it has in Upholstery — in another if given: a smoking room's leather.
         /// </summary>
-        public void Add(string part, Matrix4x4 place, bool inside, Finish? but = null, Finish? painted = null)
+        public void Add(string part, Matrix4x4 place, bool inside, Finish? but = null, Finish? painted = null, Finish? covered = null)
         {
             IReadOnlyList<ModelKit.Piece> pieces = _kit.Part(part);
             if (pieces.Count == 0)
@@ -206,7 +210,7 @@ namespace SinkingShip.Game
                 Finish finish = painted != null
                     && (piece.Finish == Finish.White || piece.Finish == Finish.Wood || piece.Finish == Finish.Tread)
                     ? painted.Value
-                    : piece.Finish;
+                    : (covered != null && piece.Finish == Finish.Upholstery ? covered.Value : piece.Finish);
                 var key = (inside, finish == Finish.Glass, casts && finish != Finish.Glass, stretch, level);
                 Gathered into = _gathered.TryGetValue(key, out Gathered? found) ? found : (_gathered[key] = new Gathered());
 

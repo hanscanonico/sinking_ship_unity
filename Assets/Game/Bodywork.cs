@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using SinkingShip.Core;
 
 namespace SinkingShip.Game
@@ -14,10 +15,10 @@ namespace SinkingShip.Game
         public readonly MeshBuilder Indoor = new MeshBuilder(ShipDrawing.Paints);
         public readonly MeshBuilder Unsea = new MeshBuilder(1);
 
-        public static Bodywork Of(ShipLayout layout, DrawnApart? apart, bool stairs, bool boats, bool vents)
+        public static Bodywork Of(ShipLayout layout, DrawnApart? apart, bool stairs, bool boats, bool vents, HashSet<ShipBlocker>? furnished = null)
         {
             Bodywork made = new Bodywork();
-            ShipDrawing.Body(layout, made.Open, made.Indoor, made.Unsea, apart, stairs, boats, vents);
+            ShipDrawing.Body(layout, made.Open, made.Indoor, made.Unsea, apart, stairs, boats, vents, furnished);
             return made;
         }
     }
