@@ -1,0 +1,383 @@
+using System;
+using System.Collections.Generic;
+using SinkingShip.Core;
+using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
+using UnityEngine.Rendering;
+
+namespace SinkingShip.Game
+{
+    /// <summary>
+    /// Your own arms in first person (D14), the Godot game's FirstPersonArms: the sleeves and
+    /// hands of the seat looked out of, on that seat's own person dressed as its look has it
+    /// (FigureLook) — the coat others see it in, its skin —, hung from the eyes by its
+    /// shoulders and held upright under them, so only sleeves and hands come into view. It is
+    /// posed from the seat's two snapshot entries (D5) and drives nothing, in poses of its own
+    /// framed for the eye (ArmPoses): each hand put at its wrist's place by the humanoid's own
+    /// reach (ArmsJob), its elbow hanging down, its fingers closed or spread by the rig's
+    /// muscles, over the person's standing clip. Its head is drawn at nothing, and it casts
+    /// no shadow.
+    ///
+    /// It is drawn squashed toward the eye (ArmPoses.Squash): the picture is the same, but no
+    /// part of it is further off than a body's radius, so a wall the body stands against never
+    /// comes between the eye and its hands. Inside her it keeps the sea off itself as a body
+    /// does, by a copy of its meshes in the sea's excluder.
+    /// </summary>
+    public sealed class FirstPersonArms
+    {
+        /// <summary>The share of its size a head is drawn at: none.</summary>
+        public const float NoHead = 1e-4f;
+
+        /// <summary>Degrees each joint of a finger closes past the rig's own fist.</summary>
+        public const float FistBeyond = 28f;
+
+        private readonly FigureKit _kit;
+        private readonly Material _excluder;
+        private readonly Transform _holder;
+
+        private GameObject? _root;
+        private int _look = -1;
+        private PlayableGraph _graph;
+        private AnimationScriptPlayable _pass;
+        private ArmsJob _job;
+        private Transform _head = null!;
+        private Transform _leftHand = null!;
+        private Transform _rightHand = null!;
+        private Transform _leftUpper = null!;
+        private Transform _rightUpper = null!;
+        private Transform[] _leftFingers = Array.Empty<Transform>();
+        private Transform[] _rightFingers = Array.Empty<Transform>();
+        private readonly List<Renderer> _drawn = new List<Renderer>();
+        private readonly List<Renderer> _unsea = new List<Renderer>();
+
+        /// <summary>The middle of the shoulders in the person's own space, as it stands.</summary>
+        private Vector3 _shoulders;
+
+        /// <summary>Each hand's bone's turn at a goal turned not at all, and its fingers' and palm's ways at a turn of none.</summary>
+        private Quaternion _leftRig = Quaternion.identity;
+        private Quaternion _rightRig = Quaternion.identity;
+        private Quaternion _leftAxes = Quaternion.identity;
+        private Quaternion _rightAxes = Quaternion.identity;
+
+        private ArmPose _shown;
+        private bool _posed;
+        private float _stroke;
+        private float _stride;
+        private uint _layers;
+        private bool _shownNow;
+
+        /// <summary>Hangs the arms from the eyes; none are drawn until a seat's are shown.</summary>
+        public FirstPersonArms(FigureKit kit, Transform eyes, Material excluder)
+        {
+            _kit = kit;
+            _excluder = excluder;
+            _holder = new GameObject("Own arms").transform;
+            _holder.SetParent(eyes, false);
+            _holder.localScale = Vector3.one * ArmPoses.Squash;
+        }
+
+        /// <summary>Whether a seat's arms are drawn now.</summary>
+        public bool Shown => _shownNow;
+
+        /// <summary>The person the arms are on, while there is one: what the tests stand it by.</summary>
+        public Transform? Person => _root != null ? _root.transform : null;
+
+        public void Hide()
+        {
+            if (_root != null && _shownNow)
+            {
+                _root.SetActive(false);
+            }
+
+            _shownNow = false;
+            _posed = false;
+        }
+
+        public void Destroy()
+        {
+            if (_graph.IsValid())
+            {
+                _graph.Destroy();
+            }
+
+            if (_holder != null)
+            {
+                Gone(_holder.gameObject);
+            }
+        }
+
+        /// <summary>
+        /// Shows a seat's arms at the moment a share of the way from one of its snapshot
+        /// entries to the next, so many seconds on from the last frame, inside her or not.
+        /// </summary>
+        public void Show(int seat, Dictionary<string, object> then, Dictionary<string, object> now, float alpha, bool inside, float seconds)
+        {
+            Vec3 velocity = ((Vec3)then["vel"]).Lerp((Vec3)now["vel"], alpha);
+            float speed = (float)Math.Sqrt((velocity.X * velocity.X) + (velocity.Z * velocity.Z));
+            ArmMove move = ArmPoses.Of(now);
+            float stroke = speed >= FigureMoves.SwimFrom ? ArmPoses.StrokeSeconds : ArmPoses.TreadSeconds;
+            _stroke = move == ArmMove.Swim ? Mathf.Repeat(_stroke + (seconds / stroke), 1f) : 0f;
+            _stride = Mathf.Repeat(_stride + (speed * seconds / SeatFigure.WalkStride), 1f);
+            ArmPose wanted = ArmPoses.Pose(move, _stroke);
+            if (move == ArmMove.AtRest)
+            {
+                Vector3 swing = ArmPoses.Swing(_stride, speed);
+                wanted = wanted.Swung(swing, new Vector3(0f, swing.y, -swing.z));
+            }
+
+            _shown = _posed ? ArmPose.Lerp(_shown, wanted, 1f - Mathf.Exp(-seconds / ArmPoses.Blend(move))) : wanted;
+            _posed = true;
+            Draw(seat, _shown, inside);
+        }
+
+        /// <summary>Shows a seat's arms still in a move's pose, a stroke a share of the way round: a picture's.</summary>
+        public void Stage(int seat, ArmMove move, float stroke, bool inside)
+        {
+            _shown = ArmPoses.Pose(move, stroke);
+            _posed = true;
+            Draw(seat, _shown, inside);
+        }
+
+        private void Draw(int seat, ArmPose pose, bool inside)
+        {
+            FigureLook look = new FigureLook(seat);
+            int lookAt = ((seat % FigureLook.Colours.Length) + FigureLook.Colours.Length) % FigureLook.Colours.Length;
+            if (_root == null || lookAt != _look)
+            {
+                Make(look);
+                _look = lookAt;
+            }
+
+            if (!_shownNow)
+            {
+                _root!.SetActive(true);
+                _shownNow = true;
+            }
+
+            Transform root = _root!.transform;
+            root.localRotation = Quaternion.identity;
+            root.localPosition = ArmPoses.Shoulders - (_shoulders * look.Height);
+            _job.LeftHand = _holder.TransformPoint(pose.LeftHand);
+            _job.RightHand = _holder.TransformPoint(pose.RightHand);
+            _job.LeftElbow = _holder.TransformPoint(Hint(true, pose.LeftHand));
+            _job.RightElbow = _holder.TransformPoint(Hint(false, pose.RightHand));
+            _job.LeftTurn = Turn(pose.LeftFingers, pose.LeftPalm, _leftAxes, _leftRig);
+            _job.RightTurn = Turn(pose.RightFingers, pose.RightPalm, _rightAxes, _rightRig);
+            _job.Turned = 1f;
+            _job.LeftFist = pose.LeftFist;
+            _job.RightFist = pose.RightFist;
+            _job.Spread = pose.Spread;
+            Evaluate();
+            Close(_leftFingers, pose.LeftFingers, pose.LeftPalm, pose.LeftFist);
+            Close(_rightFingers, pose.RightFingers, pose.RightPalm, pose.RightFist);
+
+            uint layers = inside ? MatchView.Indoors : MatchView.OpenAir;
+            if (layers != _layers)
+            {
+                _layers = layers;
+                foreach (Renderer drawn in _drawn)
+                {
+                    drawn.renderingLayerMask = layers;
+                }
+            }
+
+            foreach (Renderer kept in _unsea)
+            {
+                kept.enabled = inside;
+            }
+        }
+
+        /// <summary>Where an elbow is drawn toward: down from its shoulder, halfway to its wrist.</summary>
+        private static Vector3 Hint(bool left, Vector3 wrist)
+        {
+            Vector3 shoulder = ArmPoses.Shoulder(left);
+            Vector3 bend = left ? ArmPoses.LeftElbow : ArmPose.Mirror(ArmPoses.LeftElbow);
+            return Vector3.Lerp(shoulder, wrist, 0.5f) + (bend.normalized * 0.3f);
+        }
+
+        /// <summary>
+        /// The goal turn that brings a hand's fingers to point and its palm to face the ways
+        /// given in the eye's space: the bone's turn wanted, less the rig's own at a goal of none.
+        /// </summary>
+        private Quaternion Turn(Vector3 fingers, Vector3 palm, Quaternion axes, Quaternion rig)
+        {
+            Quaternion wanted = Quaternion.LookRotation(_holder.TransformDirection(fingers), _holder.TransformDirection(palm));
+            return wanted * Quaternion.Inverse(axes) * Quaternion.Inverse(rig);
+        }
+
+        /// <summary>
+        /// Closes a hand's four fingers further than the rig's muscles reach, each joint the
+        /// same way toward the palm, so a fist is a fist and not a claw.
+        /// </summary>
+        private void Close(Transform[] fingers, Vector3 along, Vector3 palm, float fist)
+        {
+            if (fist <= 0f || fingers.Length == 0)
+            {
+                return;
+            }
+
+            Vector3 axis = Vector3.Cross(_holder.TransformDirection(along), _holder.TransformDirection(palm));
+            Quaternion closer = Quaternion.AngleAxis(FistBeyond * fist, axis.normalized);
+            foreach (Transform joint in fingers)
+            {
+                joint.rotation = closer * joint.rotation;
+            }
+        }
+
+        private void Evaluate()
+        {
+            _pass.SetJobData(_job);
+            _graph.Evaluate(0f);
+            _head.localScale = Vector3.one * NoHead;
+        }
+
+        /// <summary>The person dressed as a look has it, only its body and its coat kept, and the pass that poses its arms.</summary>
+        private void Make(FigureLook look)
+        {
+            if (_graph.IsValid())
+            {
+                _graph.Destroy();
+            }
+
+            if (_root != null)
+            {
+                Gone(_root);
+            }
+
+            _drawn.Clear();
+            _unsea.Clear();
+            _layers = 0;
+            _root = UnityEngine.Object.Instantiate(_kit.Person, _holder, false);
+            _root.name = "Person";
+            Transform root = _root.transform;
+            root.localScale = Vector3.one * look.Height;
+            root.localPosition = Vector3.zero;
+            root.localRotation = Quaternion.identity;
+            foreach (SkinnedMeshRenderer mesh in _root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (mesh.name != "Body" && mesh.name != look.Outfit)
+                {
+                    Gone(mesh.gameObject);
+                    continue;
+                }
+
+                SeatFigure.Dress(mesh, _kit, look);
+                mesh.localBounds = new Bounds(Vector3.zero, Vector3.one * 2.6f);
+                mesh.shadowCastingMode = ShadowCastingMode.Off;
+                mesh.skinnedMotionVectors = true;
+                _drawn.Add(mesh);
+
+                // Inside her the sea is not drawn over the arms: the same skin in the sea's excluder.
+                GameObject made = new GameObject(mesh.name + " sea excluder");
+                made.transform.SetParent(mesh.transform.parent, false);
+                made.transform.localPosition = mesh.transform.localPosition;
+                made.transform.localRotation = mesh.transform.localRotation;
+                made.transform.localScale = mesh.transform.localScale;
+                SkinnedMeshRenderer kept = made.AddComponent<SkinnedMeshRenderer>();
+                kept.sharedMesh = mesh.sharedMesh;
+                kept.bones = mesh.bones;
+                kept.rootBone = mesh.rootBone;
+                Material[] unsea = new Material[mesh.sharedMesh.subMeshCount];
+                Array.Fill(unsea, _excluder);
+                kept.sharedMaterials = unsea;
+                kept.localBounds = mesh.localBounds;
+                kept.shadowCastingMode = ShadowCastingMode.Off;
+                kept.enabled = false;
+                _unsea.Add(kept);
+            }
+
+            Animator animator = _root.GetComponent<Animator>();
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            _head = animator.GetBoneTransform(HumanBodyBones.Head);
+            _leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            _rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            _leftUpper = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            _rightUpper = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+
+            // Each hand's ways in its own bone, read off its rest pose before anything poses it.
+            _leftAxes = Axes(animator, true);
+            _rightAxes = Axes(animator, false);
+            _leftFingers = Joints(animator, HumanBodyBones.LeftIndexProximal);
+            _rightFingers = Joints(animator, HumanBodyBones.RightIndexProximal);
+
+            _graph = PlayableGraph.Create("Own arms");
+            _graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+            _job = new ArmsJob { LeftTurn = Quaternion.identity, RightTurn = Quaternion.identity };
+            _pass = AnimationScriptPlayable.Create(_graph, _job, 1);
+            AnimationClip? standing = _kit.Clip(FigureMove.Idle);
+            if (standing != null)
+            {
+                AnimationClipPlayable clip = AnimationClipPlayable.Create(_graph, standing);
+                clip.SetApplyFootIK(false);
+                clip.SetSpeed(0.0);
+                clip.SetTime(0.0);
+                _graph.Connect(clip, 0, _pass, 0);
+                _pass.SetInputWeight(0, 1f);
+            }
+
+            AnimationPlayableOutput output = AnimationPlayableOutput.Create(_graph, "own arms", animator);
+            output.SetSourcePlayable(_pass);
+
+            // The rig's own turn of each hand at a goal of none, and where its shoulders stand.
+            _job.LeftHand = _holder.TransformPoint(ArmPoses.Pose(ArmMove.AtRest).LeftHand);
+            _job.RightHand = _holder.TransformPoint(ArmPoses.Pose(ArmMove.AtRest).RightHand);
+            _job.Turned = 1f;
+            _job.LeftTurn = _holder.rotation;
+            _job.RightTurn = _holder.rotation;
+            Evaluate();
+            _leftRig = Quaternion.Inverse(_holder.rotation) * _leftHand.rotation;
+            _rightRig = Quaternion.Inverse(_holder.rotation) * _rightHand.rotation;
+            Vector3 middle = (_leftUpper.position + _rightUpper.position) * 0.5f;
+            _shoulders = root.InverseTransformPoint(middle);
+        }
+
+        /// <summary>Destroys something made, at once outside play — in an edit-mode test — and at the frame's end in it.</summary>
+        private static void Gone(UnityEngine.Object made)
+        {
+            if (Application.isPlaying)
+            {
+                UnityEngine.Object.Destroy(made);
+            }
+            else
+            {
+                UnityEngine.Object.DestroyImmediate(made);
+            }
+        }
+
+        /// <summary>The joints of a hand's four fingers from its index's first, each finger root to tip: the humanoid's order.</summary>
+        private static Transform[] Joints(Animator animator, HumanBodyBones first)
+        {
+            List<Transform> joints = new List<Transform>();
+            for (int bone = (int)first; bone < (int)first + 12; bone++)
+            {
+                Transform? joint = animator.GetBoneTransform((HumanBodyBones)bone);
+                if (joint != null)
+                {
+                    joints.Add(joint);
+                }
+            }
+
+            return joints.ToArray();
+        }
+
+        /// <summary>
+        /// A hand's fingers' and palm's ways in its own bone, as the rest pose has them: the
+        /// turn a LookRotation of the two undoes. The palm is the side the fingers close
+        /// toward, read off the knuckles: across them from the little finger to the index, and
+        /// the fingers' way, whatever way up the rest pose holds the hand.
+        /// </summary>
+        private static Quaternion Axes(Animator animator, bool left)
+        {
+            Transform hand = animator.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+            Transform? middle = animator.GetBoneTransform(left ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
+            Transform? index = animator.GetBoneTransform(left ? HumanBodyBones.LeftIndexProximal : HumanBodyBones.RightIndexProximal);
+            Transform? little = animator.GetBoneTransform(left ? HumanBodyBones.LeftLittleProximal : HumanBodyBones.RightLittleProximal);
+            Vector3 fingers = middle != null ? middle.position - hand.position : hand.position - hand.parent.position;
+            Vector3 across = index != null && little != null ? index.position - little.position : animator.transform.forward;
+            Vector3 palm = Vector3.Cross(fingers, across) * (left ? -1f : 1f);
+            return Quaternion.LookRotation(hand.InverseTransformDirection(fingers), hand.InverseTransformDirection(palm));
+        }
+    }
+}
