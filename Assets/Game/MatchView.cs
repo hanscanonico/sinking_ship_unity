@@ -654,6 +654,7 @@ namespace SinkingShip.Game
                 }
 
                 fittings.Into(holder);
+                HungBoats.Hang(fittings.Kit, layout, holder);
                 piece.Glass = new BrokenGlass(fittings.Aparts);
                 if (index == 0)
                 {
