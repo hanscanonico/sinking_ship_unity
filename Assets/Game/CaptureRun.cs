@@ -635,6 +635,18 @@ namespace SinkingShip.Game
                     Look("15" + index + "_her_" + kinds[index].Replace(' ', '_'), gear, kinds[index] == "electric crane house" ? 7.0 : 4.0);
                 }
             }
+
+            // Her mooring gear and her anchor cable (MooringFittings): the first pair of bitts, the first fathom.
+            List<MooringFittings.Placed> moored = MooringFittings.Placements(layout);
+            foreach ((string part, string name) in new[] { (MooringFittings.Bitts, "160_her_bitts"), (MooringFittings.Chain, "161_her_anchor_cable") })
+            {
+                MooringFittings.Placed? first = moored.Find(piece => piece.Part == part);
+                if (first != null)
+                {
+                    Rect2 at = first.Footprint;
+                    Look(name, new ShipBlocker { Shape = ShipBlocker.BlockerShape.Box, Area = at, Bottom = first.Height, Top = first.Height + first.Tall }, 2.5);
+                }
+            }
         }
 
         /// <summary>
