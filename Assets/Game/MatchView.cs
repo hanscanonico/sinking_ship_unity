@@ -582,6 +582,7 @@ namespace SinkingShip.Game
             Dictionary<string, object> previous = loop.Previous;
             Dictionary<string, object> current = loop.Current;
             float alpha = loop.Alpha;
+            loop.Smoother?.Advance(Time.deltaTime);
             ShipPose then = sim.Schedule.PoseAt((int)previous["tick"]);
             ShipPose now = sim.Schedule.PoseAt((int)current["tick"]);
             _standing = now.Standing;
@@ -930,6 +931,11 @@ namespace SinkingShip.Game
                 Vec3 feet = moved
                     ? (Vec3)entryNow["pos"]
                     : ((Vec3)entryThen["pos"]).Lerp((Vec3)entryNow["pos"], alpha);
+                if (index == loop.LocalSeat && loop.Smoother != null)
+                {
+                    // Online, a correction of the local seat's prediction is drawn away, its eyes with it (D12).
+                    feet += loop.Smoother.Offset;
+                }
                 double facing = (double)entryNow["facing"];
                 if (!turned)
                 {

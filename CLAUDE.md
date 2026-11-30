@@ -504,7 +504,13 @@ transcripts (who goes out, when, where), not on hashes.
   `Tick`, `Over`), never the runner, so both play the same. The results' Play again goes
   back to the room and Menu leaves it; the session's end, whatever it was, takes the scene
   back to the Online screen with its sentence. The flags `--connect`, `--create`,
-  `--room` and `--name` start one from the command line.
+  `--room` and `--name` start one from the command line; with `--autoplay` a bot plays
+  that seat instead, headless and with no scene (`OnlineAutoplay`, a dev tool: `-batchmode
+  -nographics`, its lines in the player's log), the room's creator starting the match once
+  `--start-at=N` players are in, and the game quits as the match ends, 0, or as anything
+  goes wrong, 1. A correction of the local seat's prediction is drawn away over the net
+  rules' `correction_time` (`CorrectionSmoother`, D12): its body and eyes where they were,
+  closing on the prediction; the sim never sees it.
 - The Godot game's `scenes/match/` is the reference for what a presenter reads from a
   snapshot; its art code is not ported.
 
