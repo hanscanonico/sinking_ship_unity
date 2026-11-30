@@ -207,6 +207,13 @@ namespace SinkingShip.Game
         /// <summary>The arms' move for a picture from a station, out of the player's seat's look, or null: the capture sweep's.</summary>
         public ArmMove? StagedArms { get; set; }
 
+        /// <summary>
+        /// While set, her hanging globes are held swung so many degrees athwart her, as at the
+        /// height of a lurch (ShipLamps.Hold), for a picture: a held match stands still, and a
+        /// swing dies away in the seconds a capture settles.
+        /// </summary>
+        public float? StagedSwing { get; set; }
+
         /// <summary>The eyes' kick for a shove landed or taken and their shake for the sinking (ViewKick).</summary>
         private readonly ViewKick _kick = new ViewKick();
 
@@ -766,6 +773,14 @@ namespace SinkingShip.Game
 
                 Vec3 eyeOnPiece = Axes.ToSim(piece.Holder.InverseTransformPoint(eyes.transform.position));
                 piece.Lamps?.Shade(eyeOnPiece);
+                if (StagedSwing is float swung)
+                {
+                    piece.Lamps?.Hold(Quaternion.AngleAxis(swung, Vector3.forward), eyeOnPiece);
+                }
+                else
+                {
+                    piece.Lamps?.Swing(piece.Holder, Time.deltaTime, eyeOnPiece);
+                }
                 piece.Pours?.LightPocket(eyeOnPiece);
             }
 

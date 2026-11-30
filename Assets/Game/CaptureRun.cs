@@ -385,6 +385,12 @@ namespace SinkingShip.Game
             new Shot("138_a_door_lamp_at_dusk", false, new Vec3(0.4, 0.0, 5.4), -90.0, 14.0, 3.0),
             new Shot("139_her_red_sidelight_at_dusk", false, new Vec3(16.0, 6.0, -16.0), -6.0),
 
+            // A cabin's globe (LampSwing), seed 1701: held at the height of a lurch's swing early
+            // (SwingShots), hanging still beside it, and hanging plumb as she lists late.
+            new Shot("149_a_globe_mid_lurch", false, new Vec3(-12.6, -2.6, 1.1), 50.0, 28.0, 3.0),
+            new Shot("150_a_globe_hanging_still", false, new Vec3(-12.6, -2.6, 1.1), 50.0, 28.0, 3.5),
+            new Shot("151_a_globe_plumb_as_she_lists", true, new Vec3(-12.6, -2.6, 1.1), 50.0, 28.0, 190.0),
+
             // The freighter parted (make capture SHIP=freighter SEED=1656700529 FAST=1 SHOTS=130,131,132,133):
             // her hull parts at 3:18.6, her bow piece under at once, her stern piece afloat till
             // 3:52 — the sea's waterlines, spray and soaked decks on it as it stands (FxPieces).
@@ -412,6 +418,10 @@ namespace SinkingShip.Game
         /// them only far under the sea.
         /// </summary>
         private static readonly string[] BrokenShots = { "124_", "125_" };
+
+        /// <summary>The shots her globes are held swung for (MatchView.StagedSwing), and how far, in degrees athwart her.</summary>
+        private static readonly string[] SwingShots = { "149_" };
+        public const float SwungDeg = 14f;
 
         /// <summary>
         /// The shots taken at dusk: the sun set DuskDeg under the horizon for them alone, as the
@@ -843,6 +853,7 @@ namespace SinkingShip.Game
                 view.Staged = shot.People != null ? Stood(shot.People, runner) : null;
                 view.StagedArms = ArmsOf(shot.Name);
                 view.StagedGlass = Array.Exists(BrokenShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal));
+                view.StagedSwing = Array.Exists(SwingShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal)) ? SwungDeg : (float?)null;
                 if (shot.Name.StartsWith(WetLensShot, StringComparison.Ordinal))
                 {
                     // A still shot has no surfacing: the lens is held as it is a moment after one.
@@ -886,6 +897,7 @@ namespace SinkingShip.Game
                 view.Staged = null;
                 view.StagedArms = null;
                 view.StagedGlass = false;
+                view.StagedSwing = null;
                 view.Cameras?.Ghost.Leave();
 
                 if (shot.Name.StartsWith(WetLensShot, StringComparison.Ordinal))
