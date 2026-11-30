@@ -62,7 +62,7 @@ namespace SinkingShip.Game
         /// over. A ship with no structure has no cells, and is all open. What is drawn apart —
         /// a deck that collapses, a funnel — is left out (StructureView draws it), and her
         /// stairs, her boats and her ventilators too where their models are drawn for them
-        /// (StairFittings, BoatFittings, VentFittings).
+        /// (StairFittings, BoatFittings, VentFittings), and the boxes furnished given (FurnitureFittings).
         /// </summary>
         public static void Body(
             ShipLayout layout,
@@ -72,7 +72,8 @@ namespace SinkingShip.Game
             DrawnApart? apart = null,
             bool stairs = true,
             bool boats = false,
-            bool vents = false)
+            bool vents = false,
+            ISet<ShipBlocker>? furnished = null)
         {
             MeshBuilder mesh = open;
             HullShape? shape = null;
@@ -105,7 +106,8 @@ namespace SinkingShip.Game
 
             foreach (ShipBlocker blocker in layout.Blockers)
             {
-                if ((apart == null || !apart.Blockers.Contains(blocker)) && !(boats && BoatFittings.IsBoat(layout, blocker)) && !(vents && VentFittings.IsVent(blocker)))
+                if ((apart == null || !apart.Blockers.Contains(blocker)) && !(boats && BoatFittings.IsBoat(layout, blocker)) && !(vents && VentFittings.IsVent(blocker))
+                    && (furnished == null || !furnished.Contains(blocker)))
                 {
                     Blocker(mesh, blocker);
                 }

@@ -410,7 +410,10 @@ transcripts (who goes out, when, where), not on hashes.
   walls with a wall over it; steel to the weather and the working spaces, wood between
   rooms people live in, the watertight ones' leaves `StructureView`'s to slide),
   `StairFittings` (a stair to each ramp's rise, run and width), `PortFittings` (her
-  structure's portholes and windows: fittings on a wall, no hole cut). A model is never
+  structure's portholes and windows: fittings on a wall, no hole cut), `FurnitureFittings`
+  (each low box `RoomFurniture` finds on a room's floor, by the Godot game's rule, as the
+  table, seat, counter, range, stores or berth its shape and its room say, filling the box;
+  `ShipDrawing` draws those boxes no more). A model is never
   read for the match, and nothing is placed where her data has nothing to carry it.
 - **The scene is code**: `Assets/Game/Editor/SceneAuthoring.cs` writes `Match.unity`, the
   paints in `Assets/Art/Materials/` — each a line: which scanned set, how many metres to a
