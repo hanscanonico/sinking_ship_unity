@@ -433,7 +433,14 @@ namespace SinkingShip.Game
                 _fx.Wreckage = Flotsam.Make(transform, paints.Length > (int)ShipPaint.Tread ? paints[(int)ShipPaint.Tread] : null, loose != null ? loose.Belt : Array.Empty<Material>(), SeaAt);
                 if (_ship != null)
                 {
-                    _fx.Debris = DeckDebris.Make(_ship, paints.Length > (int)ShipPaint.Tread ? paints[(int)ShipPaint.Tread] : null, layout);
+                    // A piece's wreckage on deck hangs under that piece, on its own decks.
+                    DeckDebris[] debris = new DeckDebris[_pieces.Count];
+                    for (int piece = 0; piece < _pieces.Count; piece++)
+                    {
+                        debris[piece] = DeckDebris.Make(_pieces[piece].Holder, paints.Length > (int)ShipPaint.Tread ? paints[(int)ShipPaint.Tread] : null, _pieces[piece].Layout);
+                    }
+
+                    _fx.Debris = debris;
                 }
                 loop.Stepped += Show;
             }

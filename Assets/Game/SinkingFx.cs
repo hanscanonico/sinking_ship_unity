@@ -72,8 +72,13 @@ namespace SinkingShip.Game
         /// <summary>Whether the eye is a first-person one out on deck — a seat's, or a capture's station —, which the plunge's spray rains before (the observer looks on from outside, and none rains indoors).</summary>
         public bool EyeOutOnDeck { get; set; }
 
-        /// <summary>The bits of wreckage on her decks — a collapse's planks and its falling wreckage, loose gear sliding —, under what follows her pose; null for none.</summary>
-        public DeckDebris? Debris { get; set; }
+        /// <summary>
+        /// The bits of wreckage on her decks — a collapse's planks and its falling wreckage,
+        /// loose gear sliding —, by piece of her (Schedule.PieceCount), each under what follows
+        /// that piece's pose and on its own decks (the Godot game's FxPieces.debris_on): the
+        /// first is the whole ship's. Empty for none.
+        /// </summary>
+        public DeckDebris[] Debris { get; set; } = System.Array.Empty<DeckDebris>();
 
         /// <summary>A collapse rains planks before the eye only when it is this near, in metres (the Godot game's RAIN_SEEN).</summary>
         public const float RainSeen = 30f;
@@ -125,7 +130,8 @@ namespace SinkingShip.Game
             foreach (FxCue cue in _cues)
             {
                 // Each on the piece of her it is on, as that piece is drawn.
-                ship = pieces?.Invoke(FxPieces.Of(cue, pose, _schedule, seats)) ?? hull;
+                int piece = FxPieces.Of(cue, pose, _schedule, seats);
+                ship = pieces?.Invoke(piece) ?? hull;
 
                 // Nobody sees their own splash: the eyes are in it.
                 if (cue.Seat >= 0 && cue.Seat == eyeSeat)
@@ -156,7 +162,7 @@ namespace SinkingShip.Game
 
                 if (cue.What == FxCue.Kind.Planks || cue.What == FxCue.Kind.Slide || cue.What == FxCue.Kind.Chunks)
                 {
-                    OnDecks(cue, ship);
+                    OnDecks(cue, ship, piece);
                     continue;
                 }
 
@@ -179,17 +185,19 @@ namespace SinkingShip.Game
         /// <summary>
         /// A cue played on her decks (DeckDebris): a collapse's planks raining round it and before
         /// the eye when it is near enough; its wreckage falling; loose gear sliding down the deck
-        /// the eye stands on. The eye goes into her ship space as the debris hangs.
+        /// the eye stands on — each on the piece of her it is on, with that piece's debris. The
+        /// eye goes into her ship space as that debris hangs.
         /// </summary>
-        private void OnDecks(FxCue cue, Transform ship)
+        private void OnDecks(FxCue cue, Transform ship, int piece)
         {
-            if (Debris == null)
+            if (piece < 0 || piece >= Debris.Length)
             {
                 return;
             }
 
-            Debris.Fallen(_schedule.PoseAt(cue.Tick).Collapsed);
-            Transform space = Debris.transform;
+            DeckDebris debris = Debris[piece];
+            debris.Fallen(_schedule.PoseAt(cue.Tick).Collapsed);
+            Transform space = debris.transform;
             Vec3? eye = null;
             Vec2 looking = new Vec2(1.0, 0.0);
             if (_eye != null)
@@ -204,10 +212,10 @@ namespace SinkingShip.Game
             {
                 case FxCue.Kind.Planks:
                     bool near = eye != null && Vector3.Distance(ship.TransformPoint(Axes.Point(cue.Position)), _eye!.position) < RainSeen;
-                    Debris.RainFrom(cue.Position, cue.Radius, near ? eye : null, looking);
+                    debris.RainFrom(cue.Position, cue.Radius, near ? eye : null, looking);
                     break;
                 case FxCue.Kind.Chunks:
-                    Debris.Fall(cue.Position, cue.End, cue.Radius);
+                    debris.Fall(cue.Position, cue.End, cue.Radius);
                     break;
                 case FxCue.Kind.Slide:
                     if (eye is Vec3 seen)
@@ -217,7 +225,7 @@ namespace SinkingShip.Game
                         double feet = seen.Y - MatchView.EyeHeight;
                         if (deck.HasPoint(new Vec2(seen.X, seen.Z)) && System.Math.Abs(feet - cue.Position.Y) < OnDeck)
                         {
-                            Debris.Slide(deck, cue.Position.Y, new Vec2(cue.Toward.X, cue.Toward.Z), seen, looking);
+                            debris.Slide(deck, cue.Position.Y, new Vec2(cue.Toward.X, cue.Toward.Z), seen, looking);
                         }
                     }
 
@@ -259,7 +267,11 @@ namespace SinkingShip.Game
             {
                 _fx.Advance((float)by);
                 Wreckage?.Advance((float)by);
-                Debris?.Advance((float)by);
+                foreach (DeckDebris debris in Debris)
+                {
+                    debris.Advance((float)by);
+                }
+
                 _at = seconds;
             }
 
@@ -272,7 +284,11 @@ namespace SinkingShip.Game
             _gash.Reset();
             _fx.Clear();
             Wreckage?.Clear();
-            Debris?.Clear();
+            foreach (DeckDebris debris in Debris)
+            {
+                debris.Clear();
+            }
+
             Wetness?.Clear();
             Rents?.Clear();
 
