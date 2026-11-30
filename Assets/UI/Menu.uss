@@ -423,6 +423,22 @@
 
 .replay-words {
     flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    overflow: hidden;
+}
+
+/* Each row's buttons the same width and never squeezed, so they line up down the list. */
+.replay-row > .button {
+    flex-grow: 0;
+    flex-shrink: 0;
+    width: 96px;
+}
+
+.replay-words > Label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .replay-head {
