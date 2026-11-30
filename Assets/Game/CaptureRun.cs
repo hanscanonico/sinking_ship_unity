@@ -40,6 +40,10 @@ namespace SinkingShip.Game
         public const double EarlySeconds = 2.0;
         public const double LateSeconds = 150.0;
 
+        /// <summary>The shot taken with water on the lens (LensDrops), and how long after surfacing it is held.</summary>
+        public const string WetLensShot = "110_";
+        public const float WetLensSeconds = 0.5f;
+
         /// <summary>The shot out of a seat's own eyes, the match playing, and how many frames of it are timed.</summary>
         public const string SeatShot = "09_out_of_a_seat";
         public const int TimedFrames = 600;
@@ -262,6 +266,7 @@ namespace SinkingShip.Game
             new Shot("93_own_arms_braced_in_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -4.0),
             new Shot("94_own_arms_spread", false, 5, 0.0, 6.0),
             new Shot("95_own_arms_swimming", false, new Vec3(3.0, -4.7, 13.0), 0.0, -4.0),
+            new Shot("110_water_running_off_the_lens", false, 7, 0.0, 0.0),
             new Shot("62_first_water_in_her_lower_hold", true, new Vec3(7.0, -5.4, -1.5), 60.0, -25.0, 22.0),
             new Shot("33_a_watertight_door_closing", true, new Vec3(-5.6, -2.6, 0.0), 0.0, 0.0, 26.0),
             new Shot("34_a_watertight_door_closing_from_forward", true, new Vec3(-1.2, -2.6, 0.1), 180.0, 0.0, 27.0),
@@ -526,6 +531,12 @@ namespace SinkingShip.Game
 
                 view.Staged = shot.People != null ? Stood(shot.People, runner) : null;
                 view.StagedArms = ArmsOf(shot.Name);
+                if (shot.Name.StartsWith(WetLensShot, StringComparison.Ordinal))
+                {
+                    // A still shot has no surfacing: the lens is held as it is a moment after one.
+                    view.Lens?.HoldWet(WetLensSeconds);
+                }
+
                 yield return new WaitForSecondsRealtime(SettleSeconds);
 
                 ScreenCapture.CaptureScreenshot(Path.Combine(folder, shot.Name + ".png"));
@@ -537,6 +548,10 @@ namespace SinkingShip.Game
                 told.Append(Told(shot.Name, runner));
                 view.Staged = null;
                 view.StagedArms = null;
+                if (shot.Name.StartsWith(WetLensShot, StringComparison.Ordinal))
+                {
+                    view.Lens?.Release();
+                }
             }
 
             File.WriteAllText(Path.Combine(folder, "captures.txt"), told.ToString(), new UTF8Encoding(false));
