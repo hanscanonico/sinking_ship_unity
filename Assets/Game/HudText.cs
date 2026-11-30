@@ -20,8 +20,11 @@ namespace SinkingShip.Game
         /// <summary>How long the keys' hints stay up once the countdown is over, in seconds.</summary>
         public const double HintSeconds = 6.0;
 
-        /// <summary>The seat the local player plays (MatchLoop.LocalSeat).</summary>
-        public const int LocalSeat = 0;
+        /// <summary>The seat the local player plays (MatchLoop.LocalSeat): 0 offline, the server's seat online.</summary>
+        public static int LocalSeat { get; set; }
+
+        /// <summary>Every seat's name, where a match names them (online: the room's players); null for You and the bots.</summary>
+        public static string[]? Names { get; set; }
 
         /// <summary>The keys that move the view to the seat before and after (LocalInputSource.CyclePressed), as bound (KeyBindings.Local).</summary>
         public static string BeforeKey => KeyBindings.Local.Word("spectate_previous");
@@ -158,6 +161,11 @@ namespace SinkingShip.Game
         /// <summary>A seat's name: You on the local seat, and Bot 1 on, by seat, for the bots after it.</summary>
         public static string SeatName(int seat)
         {
+            if (Names != null && seat >= 0 && seat < Names.Length)
+            {
+                return Names[seat];
+            }
+
             return seat == LocalSeat ? Language.T("You") : Language.F("Bot %d", seat);
         }
 

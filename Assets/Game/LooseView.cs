@@ -78,13 +78,13 @@ namespace SinkingShip.Game
 
         private void LateUpdate()
         {
-            MatchRunner? runner = loop.Runner;
-            if (runner == null || view.Ship == null)
+            MatchSim? sim = loop.Sim;
+            if (sim == null || view.Ship == null)
             {
                 return;
             }
 
-            MatchConfig config = runner.Sim.Config;
+            MatchConfig config = sim.Config;
             if (!_made)
             {
                 Make(config);

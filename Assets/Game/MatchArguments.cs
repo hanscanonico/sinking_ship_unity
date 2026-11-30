@@ -10,6 +10,7 @@ namespace SinkingShip.Game
     ///   --bonuses[=0]  --scenario=NAME  --watch  --data=FOLDER  --capture=FOLDER  --late=SECONDS
     ///   --observer  --observer-side=starboard|port  --replay=PATH  --language=en|fr|es
     ///   --settings=sound|controls|keys|graphics
+    ///   --connect=ws://HOST:PORT  --create | --room=CODE  --name=NAME
     /// The match choices are `make match`'s (sim/Match/MatchArgs), each one not given left to
     /// who asks; --watch seats a bot where the player would sit; --data is the Data folder the
     /// match plays from; --capture runs the capture sweep into a folder and quits (CaptureRun),
@@ -17,7 +18,9 @@ namespace SinkingShip.Game
     /// QA in place of the eyes (ObserverCamera, D14), watching from her starboard side, or from
     /// her port side with --observer-side=port; --language speaks that language this run, over
     /// the one saved in the settings and the system's (Language.Chosen), saving nothing;
-    /// --settings opens the menu's settings screen on that page (SettingsMenu), to see it.
+    /// --settings opens the menu's settings screen on that page (SettingsMenu), to see it;
+    /// --connect plays online on that server (OnlineLink), creating a room or joining one by
+    /// its code, under --name or the one remembered.
     /// Anything else is Unity's, and passed over.
     /// </summary>
     public sealed class MatchArguments
@@ -45,6 +48,14 @@ namespace SinkingShip.Game
 
         /// <summary>The beginnings of the names of the only shots a capture takes, by commas; empty for every one.</summary>
         public string Shots = "";
+
+        /// <summary>The server to play online on (--connect=ws://HOST:PORT); empty to play here.</summary>
+        public string Connect = "";
+
+        /// <summary>Online: create a room (--create), or join the one of this code (--room=CODE), as this name (--name=NAME).</summary>
+        public bool CreateRoom;
+        public string Room = "";
+        public string Name = "";
 
         /// <summary>Whether every seat is drawn as the capsule of its body and no person: to time what the people cost.</summary>
         public bool Capsules;
@@ -124,6 +135,18 @@ namespace SinkingShip.Game
                         break;
                     case "--play":
                         parsed.Play = value;
+                        break;
+                    case "--connect":
+                        parsed.Connect = value;
+                        break;
+                    case "--create":
+                        parsed.CreateRoom = value != "0";
+                        break;
+                    case "--room":
+                        parsed.Room = value;
+                        break;
+                    case "--name":
+                        parsed.Name = value;
                         break;
                     case "--late":
                         double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed.Late);

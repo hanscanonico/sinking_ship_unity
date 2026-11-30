@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using SinkingShip.Core;
 using SinkingShip.Core.Ai;
+using SinkingShip.Core.Net;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -16,6 +17,10 @@ namespace SinkingShip.Game
     /// Behind it the match data's ship as MatchLoop holds her, MatchLoop.MenuSeconds into
     /// her sinking, seen from a camera drifting slowly about her quarter, framed to the right
     /// of the plate. Shown only while the loop is InMenu.
+    ///
+    /// Online opens the Online screen (OnlineMenu) where the plate stands; while a session
+    /// holds a room the room shows there instead (RoomScreen), and once the session is over
+    /// the Online screen again, saying why.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public sealed class MainMenu : MonoBehaviour
@@ -59,6 +64,9 @@ namespace SinkingShip.Game
 
         private bool _bakingShown;
         private ReplaysMenu? _replays;
+        private OnlineMenu? _online;
+        private RoomScreen? _room;
+        private VisualElement? _plate;
         private UiWords? _words;
         private Fleet? _fleet;
         private readonly List<string> _shipNames = new List<string>();
@@ -69,7 +77,7 @@ namespace SinkingShip.Game
         private void OnEnable()
         {
             _root = GetComponent<UIDocument>().rootVisualElement.Q<VisualElement>("menu");
-            if (!loop.InMenu || loop.Rules == null || loop.Runner == null)
+            if (!loop.InMenu || loop.Rules == null || loop.Sim == null)
             {
                 _root.AddToClassList("hidden");
                 enabled = false;
@@ -124,6 +132,17 @@ namespace SinkingShip.Game
                     replays.Focus();
                 });
             };
+            _plate = plate;
+            _room = new RoomScreen(_root);
+            string dataRoot = loop.Rules.DataRoot;
+            if (System.IO.File.Exists(System.IO.Path.Combine(dataRoot, ServerRules.RulesPath)))
+            {
+                _online = new OnlineMenu(_root, ServerRules.LoadDefault(dataRoot), loop.Rules, NetRules.LoadDefault(dataRoot), OnlineSettings.Path());
+            }
+
+            Button online = _root.Q<Button>("onlineOpen");
+            online.SetEnabled(_online != null);
+            online.clicked += () => OpenOnline("", "");
             _custom.clicked += () => ShowCustom(_customChoices.ClassListContains("hidden"));
             _ship.RegisterValueChangedCallback(_ => OfferSeats(PickedSeats()));
             _seed.RegisterValueChangedCallback(typed =>
@@ -135,10 +154,90 @@ namespace SinkingShip.Game
                 }
             });
 
-            Offer(loop.Rules, loop.Runner.Sim.Config);
-            Frame(loop.Runner.Sim.Config.Ship);
+            Offer(loop.Rules, loop.Sim.Config);
+            Frame(loop.Sim.Config.Ship);
             _root.RemoveFromClassList("hidden");
             _root.Q<Button>("play").Focus();
+            if (OnlineMenu.Launch != null && _online != null)
+            {
+                OnlineLink launched = OnlineMenu.Launch;
+                OnlineMenu.Launch = null;
+                OpenOnline("", "");
+                _online.TakeLink(launched);
+            }
+        }
+
+        /// <summary>The Online screen where the plate stands, saying a note and offering a room to rejoin; Back brings the plate again.</summary>
+        private void OpenOnline(string note, string rejoin)
+        {
+            if (_online == null || _plate == null)
+            {
+                return;
+            }
+
+            _room?.Hide();
+            _plate.AddToClassList("hidden");
+            _online.Open(
+                () =>
+                {
+                    _plate.RemoveFromClassList("hidden");
+                    _root?.Q<Button>("onlineOpen").Focus();
+                },
+                note,
+                rejoin);
+        }
+
+        /// <summary>The session's state where the plate stands: its room, its connecting, or its end and why.</summary>
+        private void ShowSession()
+        {
+            OnlineSession? session = OnlineSession.Current;
+            if (_online == null || _room == null || _plate == null)
+            {
+                return;
+            }
+
+            if (session == null)
+            {
+                if (_room.Up)
+                {
+                    _room.Hide();
+                    OpenOnline("", "");
+                }
+
+                if (_online.Up && LocalInputSource.BackPressed())
+                {
+                    _online.Close();
+                }
+
+                return;
+            }
+
+            if (session.Ended)
+            {
+                string note = session.EndNote;
+                string rejoin = session.Rejoin;
+                OnlineSession.Forget();
+                OpenOnline(note, rejoin);
+                return;
+            }
+
+            _plate.AddToClassList("hidden");
+            if (session.Roster != null)
+            {
+                _online.Hide();
+                _room.Show(session, OnlineMenu.Now());
+                if (LocalInputSource.BackPressed())
+                {
+                    session.Leave();
+                }
+
+                return;
+            }
+
+            if (!_online.Up)
+            {
+                _online.ShowConnecting();
+            }
         }
 
         private void OnDisable()
@@ -163,6 +262,7 @@ namespace SinkingShip.Game
             _tier.choices = _tierNames.ConvertAll(MenuText.Shown);
             _tier.SetValueWithoutNotify(tier >= 0 && tier < _tier.choices.Count ? _tier.choices[tier] : string.Empty);
             _replays?.Reword();
+            _online?.Reword();
         }
 
         /// <summary>Offers the fleet's ships, the tiers and the rest, each chosen as the loop's choices have it.</summary>
@@ -287,9 +387,11 @@ namespace SinkingShip.Game
                 _replays.Close();
             }
 
-            MatchRunner? runner = loop.Runner;
+            ShowSession();
+
+            MatchSim? sim = loop.Sim;
             Camera? camera = Camera.main;
-            if (runner == null || camera == null)
+            if (sim == null || camera == null)
             {
                 return;
             }
@@ -303,7 +405,7 @@ namespace SinkingShip.Game
             float room = (1f - Panel) * Fill;
             double distance = _length * 0.5 * Math.Abs(Math.Sin(bearing)) / (room * halfWide) + (_length * 0.25);
 
-            ShipPose pose = runner.Sim.Schedule.PoseAt(runner.Tick());
+            ShipPose pose = sim.Schedule.PoseAt(loop.Tick());
             Vec3 middle = pose.Transform * _middle;
             Vec3 eye = new Vec3(middle.X + (distance * Math.Cos(bearing)), height, middle.Z + (distance * Math.Sin(bearing)));
             Vec3 toward = new Vec3(middle.X - eye.X, middle.Y + AimUp - eye.Y, middle.Z - eye.Z);

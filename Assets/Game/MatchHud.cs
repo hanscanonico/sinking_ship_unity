@@ -92,7 +92,7 @@ namespace SinkingShip.Game
         private SeatMarks? _marks;
         private ReplayPlate? _replay;
         private KnockoutFeed? _feed;
-        private MatchRunner? _fed;
+        private MatchSim? _fed;
         private RoomIndex? _rooms;
         private int _shownTick = -1;
         private double _heelDeg;
@@ -173,16 +173,16 @@ namespace SinkingShip.Game
         /// <summary>A stepped tick's events into the knockout feed: set up again for each new match.</summary>
         private void Feed(Dictionary<string, object> previous, Dictionary<string, object> current, List<SimEvent> events)
         {
-            MatchRunner? runner = loop.Runner;
-            if (_feed == null || runner == null)
+            MatchSim? sim = loop.Sim;
+            if (_feed == null || sim == null)
             {
                 return;
             }
 
-            if (runner != _fed)
+            if (sim != _fed)
             {
-                _fed = runner;
-                _feed.Setup(runner.Sim, loop.LocalSeat);
+                _fed = sim;
+                _feed.Setup(sim, loop.LocalSeat);
             }
 
             _feed.Add(current, events);
@@ -195,13 +195,13 @@ namespace SinkingShip.Game
                 return;
             }
 
-            MatchRunner? runner = loop.Runner;
+            MatchSim? sim = loop.Sim;
             Dictionary<string, object> snapshot = loop.Current;
             // A replay keeps its plate up to its last tick, the match's end among them.
-            bool shown = runner != null && snapshot.Count != 0 && view.Station == null
+            bool shown = sim != null && snapshot.Count != 0 && view.Station == null
                 && (loop.Replay != null || (MatchState.MatchPhase)(int)snapshot["phase"] != MatchState.MatchPhase.Ended);
             Show(_root, shown);
-            if (!shown || runner == null)
+            if (!shown || sim == null)
             {
                 return;
             }
@@ -210,7 +210,7 @@ namespace SinkingShip.Game
             _feed?.Tick(Time.deltaTime);
 
             // The marks move with the eye, frame by frame; the rest is the tick's.
-            _marks!.Show(loop, view, runner, Camera.main);
+            _marks!.Show(loop, view, sim, Camera.main);
             int tick = (int)snapshot["tick"];
             if (tick == _shownTick)
             {
@@ -218,7 +218,7 @@ namespace SinkingShip.Game
             }
 
             _shownTick = tick;
-            MatchConfig config = runner.Sim.Config;
+            MatchConfig config = sim.Config;
             List<Dictionary<string, object>> seats = (List<Dictionary<string, object>>)snapshot["seats"];
             int local = loop.LocalSeat;
             _seatsLeft!.text = HudText.SeatsLeft(seats);
@@ -252,7 +252,7 @@ namespace SinkingShip.Game
             Show(_spectating, line.Length != 0 && view.Viewed >= 0);
             _spectating.EnableInClassList("over-replay", loop.Replay != null);
 
-            SinkSchedule schedule = runner.Sim.Schedule;
+            SinkSchedule schedule = sim.Schedule;
             ShipPose pose = schedule.PoseAt(tick);
             ShowDials(pose, config.Rules);
             ShowPhase(schedule, tick);
@@ -264,7 +264,7 @@ namespace SinkingShip.Game
             Show(_readouts!, seeing);
             if (seeing)
             {
-                ShowSeat(runner, snapshot, seats[eyes], pose, config.Rules);
+                ShowSeat(sim, snapshot, seats[eyes], pose, config.Rules);
             }
 
             ShowVeil(seeing ? seats[eyes] : null, config.Rules);
@@ -325,7 +325,7 @@ namespace SinkingShip.Game
 
         /// <summary>The seat looked out of: whether a shove now would land, its height over the sea, its stamina and warmth.</summary>
         private void ShowSeat(
-            MatchRunner runner, Dictionary<string, object> snapshot, Dictionary<string, object> seat, ShipPose pose, BrawlRules rules)
+            MatchSim sim, Dictionary<string, object> snapshot, Dictionary<string, object> seat, ShipPose pose, BrawlRules rules)
         {
             int piece = (int)seat["piece"];
             ShipPose own = pose.OfPiece(piece);
@@ -333,7 +333,7 @@ namespace SinkingShip.Game
 
             // Whether a shove would land is the whole ship's Surfaces' question: asked while she is whole and the seat on her decks.
             bool whole = PoseParts.Whole(pose) && MatchState.UpOf(snapshot, seat) == (int)Faces.Up.Deck;
-            bool lit = whole && ShoveResolver.WouldHit(snapshot, (int)seat["seat"], rules, runner.Sim.Surfaces);
+            bool lit = whole && ShoveResolver.WouldHit(snapshot, (int)seat["seat"], rules, sim.Surfaces);
             if (lit != _lit)
             {
                 _lit = lit;
@@ -342,7 +342,7 @@ namespace SinkingShip.Game
 
             double above = own.WorldHeight(feet);
             bool swimming = (PlayerState.PlayerBody)(int)seat["state"] == PlayerState.PlayerBody.Swimming;
-            ShowPlace(runner.Sim.Config, snapshot, seat, swimming);
+            ShowPlace(sim.Config, snapshot, seat, swimming);
             _height!.text = swimming ? DialText.Swimming(own.CellAt(feet) != CellMap.None) : DialText.Height(above);
             _height.EnableInClassList("low", above < LowOverSea);
 
@@ -352,7 +352,7 @@ namespace SinkingShip.Game
             double warmth = Math.Max(0.0, Math.Min(1.0, (double)seat["cold"] / rules.ColdMeter));
             _warmth!.style.width = Length.Percent((float)(warmth * 100.0));
             _warmth.EnableInClassList("freezing", warmth < ColdLow);
-            ShowBonuses(runner.Sim.Config.BonusRules, snapshot, (int)seat["seat"]);
+            ShowBonuses(sim.Config.BonusRules, snapshot, (int)seat["seat"]);
         }
 
         /// <summary>

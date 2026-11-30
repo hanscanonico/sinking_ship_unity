@@ -3,6 +3,7 @@
   "rootNamespace": "SinkingShip.Game",
   "references": [
     "SinkingShip.Core",
+    "SinkingShip.Socket",
     "Unity.InputSystem",
     "Unity.Mathematics",
     "Unity.RenderPipelines.Core.Runtime",

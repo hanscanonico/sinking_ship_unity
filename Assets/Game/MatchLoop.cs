@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using SinkingShip.Core;
 using SinkingShip.Core.Ai;
+using SinkingShip.Core.Net;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -19,6 +20,12 @@ namespace SinkingShip.Game
     /// (MainMenu): the match data's ship jumped to MenuSeconds into her sinking (MatchJump),
     /// held there, every seat a bot's, for the menu to stand over; Play loads the scene
     /// again on the menu's choices. An offline match stands still while paused (PauseMenu).
+    ///
+    /// Online (OnlineSession), the scene is loaded anew on each match the server begins: its
+    /// RemoteMatch is stepped at the same 30 Hz in place of the runner, its view the snapshots,
+    /// and nothing pauses it; the session is polled every frame, whatever the scene shows, and
+    /// once it ends the scene goes back to the menu, which says why. Every presenter asks the
+    /// loop, never the runner, for the match's sim, tick and end (Sim, Tick, Over).
     /// </summary>
     [DefaultExecutionOrder(-50)]
     public sealed class MatchLoop : MonoBehaviour
@@ -72,6 +79,26 @@ namespace SinkingShip.Game
         public MatchRunner? Runner => Replay != null ? Replay.Runner() : _runner;
 
         private MatchRunner? _runner;
+
+        /// <summary>The match played on a server; null offline.</summary>
+        public RemoteMatch? Online { get; private set; }
+
+        /// <summary>The match's sim, whoever steps it: the runner's, a replay's, or the online client's.</summary>
+        public MatchSim? Sim => Online != null ? Online.Client.Sim : Runner?.Sim;
+
+        /// <summary>The tick the match shows: the runner's, or the online view's.</summary>
+        public int Tick()
+        {
+            if (Online != null)
+            {
+                return Current.Count == 0 ? 0 : (int)Current["tick"];
+            }
+
+            return Runner?.Tick() ?? 0;
+        }
+
+        /// <summary>Whether the match has ended: the runner's verdict, or the server's as the view has reached it.</summary>
+        public bool Over => Online != null ? Online.Client.IsOver() : Runner != null && Runner.IsOver();
 
         /// <summary>The played match's bots deciding a beat ahead; null before one is made.</summary>
         private BotsAhead? _ahead;
@@ -223,6 +250,23 @@ namespace SinkingShip.Game
 
             _played = true;
             _pendingReplay = null;
+            HudText.LocalSeat = 0;
+            HudText.Names = null;
+            StartLaunchSession();
+            OnlineSession? online = OnlineSession.Current;
+            OnlineSession.Begun? begun = _toMenu ? null : online?.TakeBegun();
+            if (begun != null)
+            {
+                PlayOnline(online!, begun);
+                return;
+            }
+
+            if (online != null)
+            {
+                // A session's room, or its end, is shown on the menu.
+                online.Playing = false;
+                _toMenu = true;
+            }
             InMenu = _toMenu || (replay == null && _pending == null && menuFirst && !NamesAMatch(Arguments));
             _toMenu = false;
             MatchChoices chosen = Chosen();
@@ -324,7 +368,7 @@ namespace SinkingShip.Game
             _ahead = ahead;
             _runner = new MatchRunner(sim, sources);
             Stats = InMenu ? null : new MatchStats(config.Seats, config.CountdownTicks);
-            Current = Runner.Snapshot;
+            Current = _runner.Snapshot;
             Previous = Current;
             _localUp = LocalUp();
             if (InMenu)
@@ -343,6 +387,24 @@ namespace SinkingShip.Game
 
         private void Update()
         {
+            OnlineSession? online = OnlineSession.Current;
+            if (online != null && !_leaving && (online.MatchWaiting || (online.Ended && !InMenu)))
+            {
+                // A match begun is played on a scene of its own; a session over goes back to the menu, which says why.
+                _toMenu = online.Ended;
+                Reload();
+                return;
+            }
+
+            if (Online != null)
+            {
+                Look();
+                PlayOnlineFrame();
+                online?.Poll();
+                return;
+            }
+
+            online?.Poll();
             if (_baking != null && _baking.IsCompleted)
             {
                 if (_baking.IsFaulted)
@@ -429,6 +491,13 @@ namespace SinkingShip.Game
         /// </summary>
         public void Rematch()
         {
+            if (Online != null)
+            {
+                // Online, the next match is the room's: back to it, to wait for its host.
+                BackToRoom();
+                return;
+            }
+
             if (Baking)
             {
                 return;
@@ -512,11 +581,109 @@ namespace SinkingShip.Game
             return new Baked(choices, rules, config, made);
         }
 
-        /// <summary>Leaves the match for the menu.</summary>
+        /// <summary>Leaves the match for the menu; online, leaves the room too, for the Online screen.</summary>
         public void ToMenu()
         {
+            OnlineSession.Current?.Leave();
             _toMenu = true;
             Reload();
+        }
+
+        /// <summary>From an online match's results back to its room, to wait for its host's next start.</summary>
+        public void BackToRoom()
+        {
+            OnlineSession? online = OnlineSession.Current;
+            if (online != null)
+            {
+                online.Playing = false;
+                online.JustEnded = true;
+            }
+
+            _toMenu = true;
+            Reload();
+        }
+
+        /// <summary>Whether the command line's online link has been taken up: on the first load only.</summary>
+        private static bool _launched;
+
+        /// <summary>The link the command line asks for (--connect), handed to the menu on the first load only: it plays it.</summary>
+        private void StartLaunchSession()
+        {
+            if (_launched || Arguments.Connect.Length == 0)
+            {
+                return;
+            }
+
+            _launched = true;
+            string dataRoot = Arguments.Data.Length != 0 ? Arguments.Data : DataRoot();
+            if (File.Exists(Path.Combine(dataRoot, ServerRules.RulesPath)))
+            {
+                OnlineMenu.Launch = OnlineLink.FromArgs(Arguments, ServerRules.LoadDefault(dataRoot));
+            }
+        }
+
+        /// <summary>
+        /// Plays a match the server began: its RemoteMatch stepped here, this player's seat
+        /// theirs (or none, to watch), every seat named as the room lists its players.
+        /// </summary>
+        private void PlayOnline(OnlineSession online, OnlineSession.Begun begun)
+        {
+            string dataRoot = Arguments.Data.Length != 0 ? Arguments.Data : DataRoot();
+            Rules = MatchRules.Load(dataRoot);
+            MatchConfig config = begun.Config;
+            Online = begun.Match;
+            Local = begun.Local;
+            LocalSeat = begun.Seat;
+            HudText.LocalSeat = begun.Seat;
+            HudText.Names = begun.Names;
+            online.Playing = true;
+            online.JustEnded = false;
+            InMenu = false;
+            Session = null;
+            _session?.Reset();
+            ShapeWarmer.Warm(Online.Client.Sim);
+            Stats = new MatchStats(config.Seats, config.CountdownTicks);
+            Current = Online.Client.View();
+            Previous = Current;
+            _localUp = LocalUp();
+            Debug.Log("online: " + Fleet.NameOf(config.Ship) + " · seed " + config.MatchSeed + " · " + config.Seats + " seats · seat " + begun.Seat);
+        }
+
+        /// <summary>
+        /// The online match on by the frame's beats, at 30 Hz on the accumulator as offline.
+        /// Nothing pauses or holds it — not the pause, not a play driver thinking (Hold) —, as
+        /// the server's match goes on whatever this game does.
+        /// </summary>
+        private void PlayOnlineFrame()
+        {
+            _accumulator += Time.deltaTime;
+            int steps = 0;
+            _watch.Restart();
+            while (_accumulator >= Ticks.SecondsPerTick && steps < MaxStepsPerFrame)
+            {
+                _accumulator -= Ticks.SecondsPerTick;
+                steps++;
+                Previous = Current;
+                List<SimEvent> events = Online!.Step();
+                Stats!.Add(events);
+                Current = Online.Client.View();
+                Stepped?.Invoke(Previous, Current, events);
+                int up = LocalUp();
+                if (Local != null && up != _localUp)
+                {
+                    Local.TurnFace(_localUp, up);
+                }
+
+                _localUp = up;
+            }
+
+            SteppedMs = steps == 0 ? 0f : (float)_watch.Elapsed.TotalMilliseconds;
+            if (steps == MaxStepsPerFrame)
+            {
+                _accumulator = Math.Min(_accumulator, Ticks.SecondsPerTick);
+            }
+
+            Alpha = Mathf.Clamp01((float)(_accumulator / Ticks.SecondsPerTick));
         }
 
         /// <summary>Whether the command line names a match to open on, rather than the menu.</summary>
@@ -718,6 +885,7 @@ namespace SinkingShip.Game
 
         private void OnApplicationQuit()
         {
+            OnlineSession.Forget();
             _ahead?.Finish();
             RecordReplay();
         }
@@ -788,7 +956,7 @@ namespace SinkingShip.Game
             }
 
             // Once the match is over the pointer is the results': free, and no click takes it.
-            if (Runner != null && Runner.IsOver())
+            if (Over)
             {
                 Paused = false;
                 Cursor.lockState = CursorLockMode.None;
