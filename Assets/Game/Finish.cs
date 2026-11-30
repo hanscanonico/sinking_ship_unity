@@ -80,5 +80,8 @@ namespace SinkingShip.Game
 
         /// <summary>Navy wool serge: a coat, a folded berth's blanket.</summary>
         Serge,
+
+        /// <summary>A sign's letters in ink, cut out of the baked picture of their glyphs (SignFont).</summary>
+        Letters,
     }
 }

@@ -479,6 +479,7 @@ namespace SinkingShip.Game.Editor
                 Paint("Lane", new Color(0.78f, 0.64f, 0.06f), 0.35f),
                 Metal("Mirror", new Color(0.9f, 0.9f, 0.88f), 0.96f),
                 Surface("Serge", "tweed", 0.25f, new Color(0.16f, 0.19f, 0.3f), 0.7f, 0f),
+                SignAuthoring.Letters(kit.Letters, out SignFont letters),
             };
             SerializedObject fields = new SerializedObject(kit);
             SerializedProperty list = fields.FindProperty("meshes");
@@ -490,6 +491,7 @@ namespace SinkingShip.Game.Editor
 
             Fill(fields.FindProperty("finishes"), finishes);
             fields.FindProperty("excluder").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>(ExcluderMaterial);
+            fields.FindProperty("letters").objectReferenceValue = letters;
             fields.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(kit);
             return kit;

@@ -531,7 +531,13 @@ transcripts (who goes out, when, where), not on hashes.
   LinerBerths: a berth slung on chains over a head's height, a stateroom's upper berths on
   their posts, a berth folded flat, a washstand, a locker, a coat, a picture, a luggage rack
   and curtains at the windows, each flat on a stretch of wall nothing stands before, no door's
-  leaf among it). A model is never
+  leaf among it), and `CorridorFittings` (her passages and first-class corridors, by the
+  Godot game's RoomDressing._passage, Handrail and signs: a teak handrail on brass brackets
+  at a hand's height along each long wall, up its stairs and broken at each door's leaf, a
+  lifebelt, fire buckets over a head's height, and over each doorway out of one an enamel
+  plate naming the room beyond in the player's language, lettered from `SignFont`, the
+  glyphs of Playfair Display `make scene` bakes into `Assets/Art/Signs`: a quad a letter,
+  gathered with the rest in the `Letters` finish). A model is never
   read for the match, and nothing is placed where her data has nothing to carry it.
   Her hung lifeboats are the one fitting that moves (`HungBoats`, the Godot game's
   lifeboat runs): a run of boats beside each open, unrailed long edge of a deck standing a
