@@ -270,6 +270,7 @@ namespace SinkingShip.Game
             public ShipLamps? Lamps;
             public InnerWater? Water;
             public InnerPours? Pours;
+            public BrokenGlass? Glass;
             public CellMap? Cells;
 
             /// <summary>Halfway along it, in ship space: where the foam under her lies while it is the first piece standing.</summary>
@@ -289,6 +290,11 @@ namespace SinkingShip.Game
         private Renderer[] _bodies = Array.Empty<Renderer>();
         private Material[] _waters = Array.Empty<Material>();
         private float _within;
+
+        /// <summary>The moment of the match last drawn, and how far on from it this frame's is, in seconds: what her bursts of air age by (InnerPours).</summary>
+        private double _pouredAt;
+        private float _poured;
+        private const double MostPoured = 0.1;
 
         /// <summary>The look under a cell's water (EyeWater), and the light the eye lends a room gone dark (EyeFill).</summary>
         private EyeWater? _eyeWater;
@@ -479,6 +485,42 @@ namespace SinkingShip.Game
             return sea.SeaDensity > 0.0 && sea.Gravity > 0.0 ? sea.AirPressure / (sea.SeaDensity * sea.Gravity) : 10.0;
         }
 
+        /// <summary>Every pane of hers that can break shown broken, whatever the pose has (BrokenGlass.Staged): CaptureRun's pictures of them.</summary>
+        public bool StagedGlass
+        {
+            set
+            {
+                foreach (Piece piece in _pieces)
+                {
+                    if (piece.Glass != null)
+                    {
+                        piece.Glass.Staged = value;
+                    }
+                }
+            }
+        }
+
+        /// <summary>How many of her panes that can break are shown broken now, and how many there are (BrokenGlass), and whether a pocket's light is lit: what a capture says of itself.</summary>
+        public string GlassAndPockets()
+        {
+            int broken = 0;
+            int panes = 0;
+            bool lit = false;
+            foreach (Piece piece in _pieces)
+            {
+                if (!piece.Holder.gameObject.activeSelf)
+                {
+                    continue;
+                }
+
+                broken += piece.Glass?.Broken ?? 0;
+                panes += piece.Glass?.Count ?? 0;
+                lit |= piece.Pours != null && piece.Pours.PocketLit;
+            }
+
+            return broken + " of " + panes + " panes broken" + (lit ? ", a pocket lit from under its water" : string.Empty);
+        }
+
         /// <summary>How many sheets of water pouring through her openings are drawn now, every piece's (InnerPours): what a capture says of itself.</summary>
         public int PoursShown()
         {
@@ -576,7 +618,7 @@ namespace SinkingShip.Game
                         failing = AirVents.Kept(failing, layout.Structure, span);
                     }
 
-                    piece.Pours = new InnerPours(new PourPlan(layout.Structure, passages, failing), holder, pour);
+                    piece.Pours = new InnerPours(new PourPlan(layout.Structure, passages, failing, layout), holder, pour, new PocketPlan(layout.Structure, passages, failing));
                 }
 
                 piece.Middle = Weather(layout.Structure, holder);
@@ -588,6 +630,7 @@ namespace SinkingShip.Game
             {
                 ShipFittings.Dress(fittings);
                 fittings.Into(holder);
+                piece.Glass = new BrokenGlass(fittings.Aparts);
                 if (index == 0)
                 {
                     Debug.Log(fittings.Told());
@@ -626,6 +669,12 @@ namespace SinkingShip.Game
             bool lampsDue = _lampsTick != (int)current["tick"];
             _lampsTick = (int)current["tick"];
             bool railingsDue = Gone(current, now);
+
+            // The bursts of air on her water break in the match's time, not the frame's: still while
+            // it is paused or held, and never more than a frame's worth at a jump (a replay sought).
+            double drawnAt = ((int)previous["tick"] + (((int)current["tick"] - (int)previous["tick"]) * (double)alpha)) / Ticks.Rate;
+            _poured = (float)Math.Max(0.0, Math.Min(drawnAt - _pouredAt, MostPoured));
+            _pouredAt = drawnAt;
             List<Vec2>? spans = _standing.Length > 1 ? sim.Pieces.Walked(_standing) : null;
             foreach (Piece piece in _pieces)
             {
@@ -661,7 +710,7 @@ namespace SinkingShip.Game
                     // At the moment drawn, so each cell's water sloshes as she turns (CellSlosh).
                     double moment = ((int)previous["tick"] + (((int)current["tick"] - (int)previous["tick"]) * (double)alpha)) / Ticks.Rate;
                     piece.Water.Show(levels, pieceAt, pieceTurn, pieceNow, pieceThen, alpha, moment);
-                    piece.Pours?.Show(levels, pieceThen, pieceNow, pieceAt, pieceTurn, Time.deltaTime);
+                    piece.Pours?.Show(levels, pieceThen, pieceNow, pieceAt, pieceTurn, _poured);
                 }
 
                 // Its crates: those over its stretch, while she is in pieces. Made again only
@@ -694,7 +743,14 @@ namespace SinkingShip.Game
                     piece.Lamps.Show(pieceNow, (int)current["tick"] / (double)Ticks.Rate);
                 }
 
-                piece.Lamps?.Shade(Axes.ToSim(piece.Holder.InverseTransformPoint(eyes.transform.position)));
+                if (lampsDue)
+                {
+                    piece.Glass?.Show(pieceNow);
+                }
+
+                Vec3 eyeOnPiece = Axes.ToSim(piece.Holder.InverseTransformPoint(eyes.transform.position));
+                piece.Lamps?.Shade(eyeOnPiece);
+                piece.Pours?.LightPocket(eyeOnPiece);
             }
 
             _kick.Strength = Station == null ? GameSettings.Current.viewKick : 0f;

@@ -34,6 +34,8 @@ FINISHES = {
     "Baize": dict(color=(0.05, 0.20, 0.09), metallic=0.0, roughness=0.95),
     "Upholstery": dict(color=(0.32, 0.05, 0.06), metallic=0.0, roughness=0.75),
     "Leather": dict(color=(0.17, 0.08, 0.04), metallic=0.0, roughness=0.45),
+    "Bore": dict(color=(0.004, 0.004, 0.005), metallic=0.0, roughness=0.9),
+    "Shard": dict(color=(0.62, 0.78, 0.72), metallic=0.0, roughness=0.04, transmission=0.6),
 }
 
 

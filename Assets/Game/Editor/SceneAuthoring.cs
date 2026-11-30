@@ -119,6 +119,7 @@ namespace SinkingShip.Game.Editor
                 Water("InnerWaterShallow", new Color(0.05f, 0.11f, 0.10f, 0.42f), 0.45f),
                 Water("InnerWater", new Color(0.02f, 0.06f, 0.06f, 0.86f), 0.65f),
                 Froth(),
+                Glowing(Water("InnerWaterPocket", new Color(0.03f, 0.08f, 0.08f, 0.8f), 0.55f)),
             };
             Material globe = Paint("Globe", new Color(0.9f, 0.88f, 0.8f), 0.8f);
             Material rust = Rust();
@@ -459,6 +460,8 @@ namespace SinkingShip.Game.Editor
                 Surface("Baize", "canvas", 0.4f, new Color(0.13f, 0.36f, 0.17f), 0.5f, 0f),
                 Surface("Upholstery", "tweed", 0.25f, new Color(0.42f, 0.07f, 0.08f), 0.7f, 0f),
                 Surface("Leather", "canvas", 0.8f, new Color(0.36f, 0.19f, 0.11f), 0.25f, 0.4f),
+                Paint("Bore", new Color(0.006f, 0.007f, 0.008f), 0.1f),
+                Glass("Shard", new Color(0.66f, 0.84f, 0.78f, 0.62f)),
             };
             SerializedObject fields = new SerializedObject(kit);
             SerializedProperty list = fields.FindProperty("meshes");
@@ -650,6 +653,21 @@ namespace SinkingShip.Game.Editor
             EditorUtility.SetDirty(material);
             return material;
         }
+
+        /// <summary>
+        /// A cell's water under a pocket of air (InnerWater.PocketPaint): giving off the sea's
+        /// shallow light coming up through it (the Godot game's POCKET_GLOW), a few nits.
+        /// </summary>
+        private static Material Glowing(Material water)
+        {
+            water.SetColor("_EmissiveColor", new Color(0.42f, 0.78f, 0.82f) * PocketNits);
+            HDMaterial.ValidateMaterial(water);
+            EditorUtility.SetDirty(water);
+            return water;
+        }
+
+        /// <summary>How bright the water under a pocket glows, in nits.</summary>
+        private const float PocketNits = 1.5f;
 
         /// <summary>
         /// The lip of white water at a front of her first water running across a floor
