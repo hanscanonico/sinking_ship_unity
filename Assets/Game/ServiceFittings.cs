@@ -96,6 +96,9 @@ namespace SinkingShip.Game
         /// <summary>A bay of wall bars, how many at most; a pigeonhole bay's width; a mail sack's spacing and top.</summary>
         public const double BarBay = 0.62;
         public const int BarBays = 4;
+
+        /// <summary>How far wall bars keep off a pane's edge (LinerService._wall_bars' own margin).</summary>
+        public const double BarGlass = 0.03;
         public const double HoleBay = 0.98;
         public const double SackSpacing = 0.55;
         public const double SackTop = 0.46;
@@ -216,6 +219,9 @@ namespace SinkingShip.Game
             private readonly IList<Rect2>? _leaves;
             private readonly IList<double>? _leavesAt;
             private readonly RoomWalls _walls;
+
+            /// <summary>No panes: the wheel stands before its forward windows, as a helmsman does (HelmDressing).</summary>
+            private static readonly List<CabinFittings.Pane> NoGlass = new List<CabinFittings.Pane>();
             private readonly Dictionary<ShipRoom, List<CabinFittings.Pane>> _glass = new Dictionary<ShipRoom, List<CabinFittings.Pane>>();
 
             public Work(ShipLayout layout, Func<Vector3, bool>? indoors, IList<Rect2>? leaves, IList<double>? leavesAt)
@@ -609,20 +615,26 @@ namespace SinkingShip.Game
                 {
                     if (wall.Side == bars)
                     {
+                        // Bay after bay along each stretch clear of its glass (LinerService._wall_bars), the nearest its middle hung.
                         List<double> spots = new List<double>();
-                        for (double at = wall.From + (BarBay * 0.5) + 0.05; at <= wall.To - (BarBay * 0.5) - 0.05; at += BarBay)
+                        double half = BarBay * 0.5;
+                        for (double at = wall.From + half; at <= wall.To - half + 1e-9;)
                         {
-                            spots.Add(at);
+                            if (HeadOver(wall, at) > 2.36 && Clear(wall, at - half, at + half, 0.0, 2.28, glass, BarGlass))
+                            {
+                                spots.Add(at);
+                                at += BarBay + 0.02;
+                            }
+                            else
+                            {
+                                at += 0.05;
+                            }
                         }
 
                         spots.Sort((a, b) => Math.Abs(a - wall.Middle).CompareTo(Math.Abs(b - wall.Middle)));
-                        int hung = 0;
-                        foreach (double at in spots)
+                        for (int index = 0; index < Math.Min(BarBays, spots.Count); index++)
                         {
-                            if (hung < BarBays && HeadOver(wall, at) > 2.36 && WallPart(WallBars, wall, at, 0.0, BarBay * 0.5, 0.0, 2.28, glass))
-                            {
-                                hung++;
-                            }
+                            Put(WallBars, room, wall.At(spots[index], 0.0), wall.Right, wall.Normal, Vector3.one, false);
                         }
                     }
                     else if (wall.Side == (bars + 2) % 4)
@@ -703,15 +715,33 @@ namespace SinkingShip.Game
                 }
             }
 
-            /// <summary>A wheelhouse (HelmDressing): the wheel on its forward wall under a clock, voice pipes beside it; a chart over its case on its after wall.</summary>
+            /// <summary>A wheelhouse (HelmDressing): the wheel at the middle of its forward wall, under its windows if it has them, a clock over it, voice pipes beside it; a chart over its case on its after wall.</summary>
             private void Helm(ShipRoom room, List<CabinFittings.Pane> glass)
             {
                 foreach (RoomWalls.Wall wall in _walls.Of(room))
                 {
-                    if (wall.Side == 1 && WallPart(Wheel, wall, wall.Middle, 0.0, WheelHalf, 0.0, WheelTop, glass))
+                    if (wall.Side == 1)
                     {
-                        WallPart(PublicFittings.Clock, wall, wall.Middle, 1.75, PublicFittings.ClockRadius, 1.55, 1.95, glass);
-                        foreach (double beside in new[] { wall.Middle - WheelHalf - 0.12, wall.Middle + WheelHalf + 0.12 })
+                        // At its middle, else as near it as it stands clear: not over a stair's head.
+                        double wheel = double.NaN;
+                        for (double off = 0.0; off <= (wall.Length * 0.5) - WheelHalf + 1e-9 && double.IsNaN(wheel); off += 0.05)
+                        {
+                            foreach (double at in new[] { wall.Middle - off, wall.Middle + off })
+                            {
+                                if (double.IsNaN(wheel) && WallPart(Wheel, wall, at, 0.0, WheelHalf, 0.0, WheelTop, NoGlass))
+                                {
+                                    wheel = at;
+                                }
+                            }
+                        }
+
+                        if (double.IsNaN(wheel))
+                        {
+                            continue;
+                        }
+
+                        WallPart(PublicFittings.Clock, wall, wheel, 1.75, PublicFittings.ClockRadius, 1.55, 1.95, glass);
+                        foreach (double beside in new[] { wheel - WheelHalf - 0.12, wheel + WheelHalf + 0.12 })
                         {
                             double head = HeadOver(wall, beside);
                             if (!double.IsNaN(head) && head > PipeMouth + 0.2 && Clear(wall, beside - 0.06, beside + 0.06, PipeMouth - 0.1, head - 0.05, glass))
@@ -781,11 +811,11 @@ namespace SinkingShip.Game
             }
 
             /// <summary>Whether nothing stands before a stretch of a wall from one height over its floor to another — no blocker, no stair, no door's leaf — and no pane is within reach of it.</summary>
-            private bool Clear(RoomWalls.Wall wall, double a, double b, double low, double high, List<CabinFittings.Pane> glass)
+            private bool Clear(RoomWalls.Wall wall, double a, double b, double low, double high, List<CabinFittings.Pane> glass, double margin = PublicFittings.GlassClear)
             {
                 foreach (CabinFittings.Pane pane in glass)
                 {
-                    double reach = (pane.Wide * 0.5) + PublicFittings.GlassClear;
+                    double reach = (pane.Wide * 0.5) + margin;
                     if (pane.Side == wall.Side && b > pane.Along - reach && a < pane.Along + reach
                         && pane.Centre.Y - (pane.High * 0.5) - PublicFittings.GlassClear < wall.Floor + high && pane.Centre.Y + (pane.High * 0.5) + PublicFittings.GlassClear > wall.Floor + low)
                     {
@@ -838,7 +868,7 @@ namespace SinkingShip.Game
                 return _walls.Ceiling(room, at.X, at.Y) - room.FloorHeight;
             }
 
-            /// <summary>How high over its floor a room is roofed a step in from a wall at a point along it, under its deck's thickness; NaN where nothing roofs it.</summary>
+            /// <summary>How high over its floor a room is roofed a step in from a wall at a point along it, to its deck's underside; NaN where nothing roofs it.</summary>
             private double HeadOver(RoomWalls.Wall wall, double along)
             {
                 Vec2 inside = wall.OnPlan(along, wall.Half + 0.3);
@@ -848,7 +878,16 @@ namespace SinkingShip.Game
                     return double.NaN;
                 }
 
-                return ceiling - ShipDrawing.DeckThickness - wall.Floor;
+                // A deck's underside is its thickness under it; a slab's is its bottom.
+                foreach (ShipPlatform deck in _layout.Platforms)
+                {
+                    if (Math.Abs(deck.Height - ceiling) < 1e-6 && deck.Contains(inside.X, inside.Y))
+                    {
+                        return ceiling - ShipDrawing.DeckThickness - wall.Floor;
+                    }
+                }
+
+                return ceiling - wall.Floor;
             }
 
             /// <summary>Whether what stands beyond a wall, at a body's middle, is outdoors: her side.</summary>
