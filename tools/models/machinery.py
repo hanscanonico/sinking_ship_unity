@@ -194,10 +194,10 @@ def aux_machine(at):
     bright.append(move(cylinder(0.31, 0.03, 28, "X", 0.005), (-0.16, 0.0, 0.5)))
     bright.append(move(cylinder(0.06, 0.12, 12, "X"), (-0.06, 0.0, 0.5)))
     # The pump barrel, flanged at its foot and its head, its pipe up to the top.
-    iron.append(cylinder(0.22, 0.95, 24, "Z", 0.01, 0.12))
+    iron.append(cylinder(0.19, 0.95, 24, "Z", 0.01, 0.12))
     move(iron[-1], (0.25, 0.0, 0.0))
     for z in (0.12, 1.02):
-        bright.append(move(cylinder(0.27, 0.05, 24, "Z", 0.008, z), (0.25, 0.0, 0.0)))
+        bright.append(move(cylinder(0.24, 0.05, 24, "Z", 0.008, z), (0.25, 0.0, 0.0)))
     iron.append(move(cylinder(0.08, h - 1.07, 12, "Z", 0.0, 1.07), (0.25, 0.0, 0.0)))
     bright.append(move(cylinder(0.13, 0.04, 16, "Z", 0.006, h - 0.04), (0.25, 0.0, 0.0)))
     iron.append(move(cylinder(0.07, 0.3, 12, "-Y"), (0.25, -0.2, 0.45)))
