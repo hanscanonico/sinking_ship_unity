@@ -641,11 +641,12 @@ namespace SinkingShip.Game
             {
                 Rect2 area = engine.Blocker.Area;
                 Vec2 middle = area.GetCenter();
-                double reach = 1.2 + (0.5 * Math.Min(area.Size.X, area.Size.Y));
+                double reach = 0.5 * Math.Sqrt((area.Size.X * area.Size.X) + (area.Size.Y * area.Size.Y));
+                double height = engine.Blocker.Top - engine.Blocker.Bottom;
                 bool done = false;
-                foreach (double off in new[] { reach + 1.5, reach + 0.6, reach + 3.0 })
+                foreach (double off in new[] { reach + (0.6 * height), reach + 3.0, reach + 1.5, reach + 0.6 })
                 {
-                    foreach (Vec2 way in new[] { new Vec2(-0.7, -1.0), new Vec2(-0.7, 1.0), new Vec2(0.7, -1.0), new Vec2(0.7, 1.0), new Vec2(0.0, -1.0), new Vec2(0.0, 1.0), new Vec2(-1.0, 0.0) })
+                    foreach (Vec2 way in new[] { new Vec2(-0.7, -1.0), new Vec2(-0.7, 1.0), new Vec2(0.7, -1.0), new Vec2(0.7, 1.0), new Vec2(0.0, -1.0), new Vec2(0.0, 1.0), new Vec2(-1.0, 0.0), new Vec2(1.0, 0.0) })
                     {
                         Vec2 spot = middle + (way.Normalized() * off);
                         if (!done && Clear(engineRoom, spot))
