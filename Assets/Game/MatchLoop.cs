@@ -661,6 +661,11 @@ namespace SinkingShip.Game
             {
                 // The settings screen has the keys while it is up; the match stays paused under it.
             }
+            else if (MatchResults.OutHasKeys)
+            {
+                // The out plate has the pointer and Escape while it stands; the match plays on.
+                Cursor.lockState = CursorLockMode.None;
+            }
             else if (LocalInputSource.PausePressed())
             {
                 Paused = !Paused;

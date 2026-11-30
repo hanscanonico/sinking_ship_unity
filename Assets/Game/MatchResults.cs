@@ -29,6 +29,29 @@ namespace SinkingShip.Game
         private Button? _quit;
         private Button? _menu;
         private Button? _watchReplay;
+
+        /// <summary>
+        /// The plate the eyes' seat gets the moment it goes out, the match going on (the Godot
+        /// game's OutPlate): the title the results will give it, over Watch, Rematch and Menu,
+        /// on a small plate with no scrim — the world plays on behind it. Shown once a match,
+        /// never for a watcher's match or a replay; the match ending under it, it gives way to
+        /// the results. While it stands the pointer is its, and Escape watches on rather than
+        /// pausing (MatchLoop).
+        /// </summary>
+        private VisualElement? _out;
+        private Button? _outWatch;
+        private Button? _outRematch;
+        private Button? _outMenu;
+        private bool _outOffered;
+        private float _outAt;
+
+        /// <summary>Whether the out plate stands: the pointer is its, and Escape is its Watch.</summary>
+        public static bool OutUp { get; private set; }
+
+        /// <summary>Whether the out plate has the keys this frame: it stands, or a press this frame closed it, which must not pause the match too.</summary>
+        public static bool OutHasKeys => OutUp || _outClosedFrame == Time.frameCount;
+
+        private static int _outClosedFrame = -1;
         private bool _shown;
         private float _shownAt;
         private UiWords? _words;
@@ -41,6 +64,14 @@ namespace SinkingShip.Game
             _quit = root.Q<Button>("quit");
             _menu = root.Q<Button>("menu");
             _watchReplay = root.Q<Button>("watchReplay");
+            _out = root.Q<VisualElement>("out");
+            _outWatch = root.Q<Button>("outWatch");
+            _outRematch = root.Q<Button>("outRematch");
+            _outMenu = root.Q<Button>("outMenu");
+            _outWatch.clicked += CloseOut;
+            _outRematch.clicked += () => LeaveOut(true);
+            _outMenu.clicked += () => LeaveOut(false);
+            OutUp = false;
             _watchReplay.clicked += WatchReplay;
             _again.clicked += Again;
             _menu.clicked += Menu;
@@ -63,6 +94,7 @@ namespace SinkingShip.Game
         private void OnDisable()
         {
             Language.Changed -= Reword;
+            OutUp = false;
             if (_again != null && _quit != null)
             {
                 _again.clicked -= Again;
@@ -79,6 +111,7 @@ namespace SinkingShip.Game
 
             MatchRunner? runner = loop.Runner;
             MatchStats? stats = loop.Stats;
+            Offer(runner, stats);
             if (!_shown)
             {
                 if (runner == null || stats == null || !stats.Ended || !runner.IsOver() || loop.Replay != null
@@ -108,6 +141,90 @@ namespace SinkingShip.Game
             else if (LocalInputSource.QuitPressed())
             {
                 Quit();
+            }
+        }
+
+        /// <summary>Whether a match's stats say a seat has its result while the match goes on: out, its place fixed, and the match not ended. Never for no seat (-1).</summary>
+        public static bool OutDue(MatchStats? stats, int seat)
+        {
+            return stats != null && !stats.Ended && seat >= 0 && seat < stats.Seats.Count && stats.Seats[seat].Place > 0;
+        }
+
+        /// <summary>The out plate put up the once a match its seat goes out, taken away as the match ends; its presses heard while it stands.</summary>
+        private void Offer(MatchRunner? runner, MatchStats? stats)
+        {
+            if (_out == null)
+            {
+                return;
+            }
+
+            bool due = runner != null && OutDue(stats, loop.LocalSeat) && loop.Replay == null && !loop.InMenu
+                && loop.Arguments.Capture.Length == 0 && view.Station == null;
+            if (!due)
+            {
+                if (OutUp)
+                {
+                    CloseOut();
+                }
+
+                return;
+            }
+
+            if (!_outOffered)
+            {
+                _outOffered = true;
+                bool survival = runner!.Sim.Config.Goal == MatchRules.MatchGoal.Survival;
+                _out.Q<Label>("outTitle").text = ResultsText.Title(stats!, loop.LocalSeat, survival);
+                _out.RemoveFromClassList("hidden");
+                OutUp = true;
+                _outAt = Time.unscaledTime;
+                UnityEngine.Cursor.lockState = CursorLockMode.None;
+            }
+
+            if (!OutUp)
+            {
+                return;
+            }
+
+            // A press inside the guard is taken and does nothing: the jump or the shove mashed
+            // going over the side must not close it unseen.
+            bool ready = Time.unscaledTime - _outAt >= PressGuard;
+            _outWatch!.SetEnabled(ready);
+            _outRematch!.SetEnabled(ready);
+            _outMenu!.SetEnabled(ready);
+            if (ready && LocalInputSource.PausePressed())
+            {
+                CloseOut();
+            }
+            else if (ready && LocalInputSource.AgainPressed())
+            {
+                LeaveOut(true);
+            }
+        }
+
+        /// <summary>The out plate closed, to watch on.</summary>
+        private void CloseOut()
+        {
+            _out?.AddToClassList("hidden");
+            if (OutUp)
+            {
+                _outClosedFrame = Time.frameCount;
+            }
+
+            OutUp = false;
+        }
+
+        /// <summary>The out plate closed for good: a rematch, or the menu.</summary>
+        private void LeaveOut(bool rematch)
+        {
+            CloseOut();
+            if (rematch)
+            {
+                loop.Rematch();
+            }
+            else
+            {
+                loop.ToMenu();
             }
         }
 

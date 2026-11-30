@@ -319,6 +319,44 @@
     width: 240px;
 }
 
+/* The Keys page: two actions to a row, each its name and the key it answers to (the Godot game's KeyRows). */
+.key-rows {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.key-cell {
+    width: 50%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 36px;
+    padding-right: 18px;
+}
+
+.settings-plate .key-cell .choice-name {
+    width: auto;
+    flex-shrink: 1;
+}
+
+.key-button {
+    flex-grow: 0;
+    width: 150px;
+    font-size: 17px;
+    padding: 4px 10px;
+    margin: 2px 0;
+}
+
+.key-waiting {
+    color: rgb(255, 230, 170);
+    border-color: rgb(222, 196, 130);
+}
+
+.reset-keys {
+    align-self: center;
+    margin-top: 12px;
+}
+
 /* The language, under every page: the Godot game's foot. */
 .settings-foot {
     margin-top: 10px;

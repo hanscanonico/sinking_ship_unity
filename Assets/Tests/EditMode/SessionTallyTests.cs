@@ -127,6 +127,21 @@ namespace SinkingShip.Tests
             Assert.That(tally.Matches, Is.EqualTo(1), "a match of other seats counted is a new session too");
         }
 
+        /// <summary>The out plate (MatchResults.OutDue): for the seat played, once it is out and only while the match goes on.</summary>
+        [Test]
+        public void TheOutPlateIsDueOnceTheSeatIsOutAndTheMatchGoesOn()
+        {
+            MatchStats stats = new MatchStats(4, 0);
+            Assert.That(MatchResults.OutDue(stats, 0), Is.False, "still in");
+            stats.Add(new List<SimEvent> { SimEvent.SeatOut(90, 0, 4, PlayerState.Cause.Cold, -1) });
+            Assert.That(MatchResults.OutDue(stats, 0), Is.True, "out, the match going on");
+            Assert.That(MatchResults.OutDue(stats, 1), Is.False, "another seat still in");
+            Assert.That(MatchResults.OutDue(stats, -1), Is.False, "nobody played: a watcher's match");
+            Assert.That(MatchResults.OutDue(null, 0), Is.False);
+            stats.Add(new List<SimEvent> { SimEvent.SeatOut(95, 2, 3, PlayerState.Cause.Cold, -1), SimEvent.SeatOut(97, 3, 2, PlayerState.Cause.Cold, -1), SimEvent.MatchEnded(120, 1) });
+            Assert.That(MatchResults.OutDue(stats, 0), Is.False, "the match over: the results' turn");
+        }
+
         private static int[] Row(SessionPoints points, int seats)
         {
             int[] row = new int[seats];

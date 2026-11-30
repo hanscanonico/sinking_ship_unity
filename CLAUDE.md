@@ -116,7 +116,12 @@ Display): the game opens on the menu over the data's ship held `MatchLoop.MenuSe
 her sinking, and Escape pauses an offline match; `SettingsMenu`, from either, keeps the
 player's `GameSettings` (volumes, mouse sensitivity, invert Y, field of view, window mode,
 VSync) in `settings.json` under the player's data folder — none of it the sim's, and a
-capture keeps its own field of view; and `CreditsMenu` reads `Assets/Art/SOURCES.md`, carried
+capture keeps its own field of view — and on its Keys page the player's `KeyBindings` (the
+Godot game's: one key or mouse button for each action of play and of spectating, heading
+the action's keys in place of the game's first of its kind, a pad's never touched, a bind
+that would leave a switch of view on a replay's key refused) in `key_bindings.json` beside
+it, plain JSON of at most 4096 bytes, every entry checked as it is read; `LocalInputSource`
+reads each action by the keys bound to it, and the hints name them as bound; and `CreditsMenu` reads `Assets/Art/SOURCES.md`, carried
 into the build, as the credits (`CreditsText`).
 Every word of it is said in English, French or Spanish, as the Godot game's `Language` says
 it: `Language` looks each text up by its English in `Data/locale` — the Godot game's
@@ -246,7 +251,10 @@ button braces, G grabs; once you are out — or all match long under `--watch` �
 d-pad) switch whose eyes you watch through, C (North) flies the free camera instead (WASD
 along the look, Space up, Shift down, the mouse to turn; C again back to the eyes) and V
 (the right stick pressed) has it follow the seat watched or let go; and on the results R
-(Start) plays again and Q quits; a pad works too. `--observer` (`--observer-side=port`)
+(Start) plays again and Q quits; a pad works too. Every key of play and of spectating
+named here is the default and can be rebound on the settings' Keys page (click a row, press
+the key or mouse button, Escape to leave it as it was); `--settings=keys` (or `sound`,
+`controls`, `graphics`) opens the settings on that page over the menu, to see it. `--observer` (`--observer-side=port`)
 watches the whole match from the observer camera, a QA tool high off her starboard (port)
 beam that follows the seat watched, the wheel bringing it in (`ViewCameras`).
 

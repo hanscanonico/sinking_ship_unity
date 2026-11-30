@@ -21,4 +21,16 @@
             <ui:Label name="hint" class="hint" text="R or Start — play again   ·   Q — quit" />
         </ui:VisualElement>
     </ui:VisualElement>
+    <ui:VisualElement name="out" class="out-holder hidden" picking-mode="Ignore">
+        <ui:VisualElement class="plate out-plate">
+            <ui:Label name="outTitle" class="title out-title" />
+            <ui:Label text="The match goes on" class="fate" />
+            <ui:Label name="outHint" class="hint" text="Esc — watch   ·   R — rematch" />
+            <ui:VisualElement class="buttons">
+                <ui:Button name="outWatch" text="Watch" class="button" />
+                <ui:Button name="outRematch" text="Rematch" class="button" />
+                <ui:Button name="outMenu" text="Menu" class="button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
 </ui:UXML>

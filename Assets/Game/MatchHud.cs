@@ -36,9 +36,6 @@ namespace SinkingShip.Game
         /// <summary>Under so many metres over the sea, the height readout warns.</summary>
         public const double LowOverSea = 1.0;
 
-        /// <summary>The key a lurch's chip names to brace on (LocalInputSource).</summary>
-        public const string BraceKey = "Shift";
-
         private static readonly Color Ink = new Color(0.06f, 0.09f, 0.13f, 0.9f);
         private static readonly Color Text = Color.white;
         private static readonly Color Steep = new Color(1f, 0.72f, 0.2f);
@@ -300,7 +297,7 @@ namespace SinkingShip.Game
             List<string> chips = new List<string>();
             if (pose.LurchWarning != 0.0)
             {
-                chips.Add(DialText.Lurch(pose.LurchWarning, prompted ? Language.Key(BraceKey) : string.Empty));
+                chips.Add(DialText.Lurch(pose.LurchWarning, prompted ? KeyBindings.Local.Word("brace") : string.Empty));
             }
 
             foreach (string going in pose.Collapsing)

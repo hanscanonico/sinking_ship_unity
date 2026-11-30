@@ -61,3 +61,7 @@ msgstr "principio, fin"
 
 msgid "seat"
 msgstr "jugador"
+
+# The plate a seat gets as it goes out, the match going on (OutPlate)
+msgid "Esc — watch   ·   R — rematch"
+msgstr "Esc — mirar   ·   R — revancha"
