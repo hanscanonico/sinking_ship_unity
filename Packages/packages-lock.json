@@ -6,6 +6,14 @@
       "source": "embedded",
       "dependencies": {}
     },
+    "com.sinkingship.socket": {
+      "version": "file:com.sinkingship.socket",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.sinkingship.core": "0.1.0"
+      }
+    },
     "com.unity.burst": {
       "version": "2.0.0",
       "depth": 2,

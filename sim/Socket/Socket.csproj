@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The wire between processes lives in its own Unity package, beside the sim and not in
+       it: a socket reads a clock and runs on threads, which the sim may not. This project
+       builds the same files with no Unity, at the language version Unity's compiler uses. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <AssemblyName>SinkingShip.Socket</AssemblyName>
+    <RootNamespace>SinkingShip.Socket</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../Packages/com.sinkingship.socket/Runtime/**/*.cs" LinkBase="Runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Core/Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -82,9 +82,13 @@ and `ContactWatch`), `LoopbackMatch` (a `PlayedMatch`), the `NetRules` and `Serv
 of `Data/net` and the `TimelineStream` a server sends the sinking by; and the rooms over
 it (`RoomServer` with its `Room`s, `RoomCodec` and `RoomRoster`, `RoomClient` with the
 `RemoteMatch` it hands a scene and its `ClientSeat`, and the `Draws` codes and seeds come
-from, `SeededDraws`). Every Godot test of `net/` is ported. Nothing in the game plays over
-it yet.
-Not ported: the WebSocket transport, which is the engine's; and the bulk of the bodies'
+from, `SeededDraws`). Every Godot test of `net/` is ported. And the wire between
+processes beside the sim, not in it: `WebSocketTransport`, in its own package
+`Packages/com.sinkingship.socket` (asmdef `SinkingShip.Socket`, engine-free, built as
+`sim/Socket/Socket.csproj`), since a socket runs on threads and the sim may not; its tests
+play over this machine's loopback, RoomServer's rooms among them. Nothing in the game plays
+over it yet.
+Not ported: the bulk of the bodies'
 Godot tests that play a `MatchSim` (`docs/porting.md` lists what is ported and what waits).
 `Data/` holds every `data/**/*.tres` of the Godot game as JSON (and its `locale/fr.po` and
 `es.po` as they are, in `Data/locale`, beside this port's own words), and
