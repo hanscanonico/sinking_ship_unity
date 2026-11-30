@@ -109,7 +109,12 @@ Font License 1.1, which lets it be bundled with the game; its licence is beside 
 
 | File | Source | Author | Licence | Used on |
 | --- | --- | --- | --- | --- |
-| `Assets/UI/Fonts/playfair_display.ttf` | [Playfair Display](https://github.com/clauseggers/Playfair-Display), copied from the Godot game's `assets/fonts` | The Playfair Display Project Authors | OFL 1.1 (`Assets/UI/Fonts/OFL.txt`) | The menu and the pause: the wordmark, the plate, the buttons |
+| `Assets/UI/Fonts/playfair_display.ttf` | [Playfair Display](https://github.com/clauseggers/Playfair-Display), copied from the Godot game's `assets/fonts` | The Playfair Display Project Authors | OFL 1.1 (`Assets/UI/Fonts/OFL.txt`) | The menu and the pause: the wordmark, the plate, the buttons; and her door signs' letters |
+
+`Assets/Art/Signs/letters.png` is no scan: the glyphs of Playfair Display a room's name may
+need in English, French or Spanish, rasterised by the editor's font renderer and packed apart
+by `Assets/Game/Editor/SignAuthoring.cs` (`make scene`), with `SignFont.asset` saying where
+each is; the font's OFL licence covers it as it covers the font.
 
 ## Models
 
@@ -138,6 +143,7 @@ drawn in a material of the game's (`Finish`), the scanned sets above among them.
 | `machinery` | `engine_bay` (a cylinder's bay of an inverted triple-expansion engine: crankcase, columns, bright rod and crosshead, the cylinder in teak lagging), `engine_controls` (gauge board, starting wheel, reversing lever), `aux_machine` (a pump and its motor), `condenser`, `boiler_shell` (a double-ended Scotch boiler on its saddles), `boiler_front` (three furnaces glowing through their doors and ashpits, smoke box doors, gauge glasses), `boiler_uptake`, `side_pipe`, `pipe_flange`, `pipe_bracket`, `gauge_board`, `fire_buckets`, `coal_face`, `stoking_tools` | 2026-11-30 | `MachineryFittings`: every machinery box `Machinery` finds in an engine room, a stokehold or a boiler room, filling it, a boiler set in a stokehold's forward bulkhead, and what hangs on those rooms' walls |
 | `holds` | `hold_frame`, `hold_stringer` (angle bars up and along a hull side), `cargo_rack` (a board on knees stowed with sacks and a lashed crate under a net), `shaft_run`, `plummer_block`, `shaft_coupling` (her propeller shaft between its guards), `steering_engine` (casing, twin cylinders, handwheel, the rudder's head and quadrant), `chain_bin` (a plated bin, its cable down its face), `tank_body`, `lane_line`, `lashing_point`, `stiffener`, `hose_box`, `notice_smoking`, `notice_at_sea` (enamel plates lettered in a stroke alphabet drawn in the script, no font) | 2026-11-30 | `HoldFittings` (a hold's and a lower space's hull sides), `LowerFittings` (the boxes of her shaft tunnel, steering gear, chain locker and tanks, filling them), `VehicleFittings` (a ferry's vehicle deck) |
 | `cabins` | `washstand` (a tip-up lavatory cabinet under its marble top, a mirror over it, a towel on a brass rail), `locker` (a two-door wardrobe, louvred), `curtains` (drawn back under a brass rod), `coat` (a greatcoat on a hook), `luggage_rack` (a suitcase and a rolled blanket on a shelf over a head's height), `picture` (a seascape), `folded_berth` (a berth folded flat against its wall), `berth_chain`, `berth_post` | 2026-11-30 | `CabinFittings`: the walls of her cabins, deckhouse cabins, staterooms and blocks of berths — a berth slung over a head's height, an upper berth on its posts, a berth folded flat, the fittings flat on the walls, curtains at the glass |
+| `corridors` | `handrail` (a moulded teak rail), `handrail_bracket` (a brass bracket off its rose), `sign_plate` (white enamel in a brass rim), `lifebelt` (red with four white bands, its grab line) | 2026-11-30 | `CorridorFittings`: her passages' and first-class corridors' handrails, up their stairs, a lifebelt, and a plate over each doorway out of one naming the room beyond |
 | `icebergs` | `berg_tabular`, `berg_drydock`, `berg_wedge` (a berg 10 m over the sea and 21 m under, its spur toward her), `growler_a`, `growler_b`, `growler_c` — the Godot game's own models of them, made in Blender for it, read from its `.blend` files | 2026-11-29 | `Iceberg`: the berg of her hit, picked and scaled by the seed (`IcebergPlanner`), off her struck side, along her gash and astern |
 
 ## People
