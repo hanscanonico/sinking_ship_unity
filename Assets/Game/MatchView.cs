@@ -350,9 +350,11 @@ namespace SinkingShip.Game
             {
                 ShipLayout part = index == 0 ? layout : loop.Sim.Pieces.Layout(index);
                 DrawnApart? apart = DrawnApart.Of(part, loop.Sim.Schedule);
-                HashSet<ShipBlocker>? furnished = FurnitureFittings.Has(kit) ? FurnitureFittings.Furnished(part) : null;
+                bool furniture = FurnitureFittings.Has(kit);
+                bool gear = GearFittings.Has(kit);
+                bool decks = DeckFittings.Has(kit);
                 layouts.Add(part);
-                bodies.Add(Task.Run(() => Bodywork.Of(part, apart, stairs, boats, vents, furnished)));
+                bodies.Add(Task.Run(() => Bodywork.Of(part, apart, stairs, boats, vents, Furnished(part, furniture, gear, decks))));
             }
 
             for (int index = 0; index < count; index++)
@@ -1308,6 +1310,28 @@ namespace SinkingShip.Game
             Transform from = _pieces[_eyePiece < _pieces.Count ? _eyePiece : 0].Holder;
             EyeInShip = Axes.ToSim(Quaternion.Inverse(from.rotation) * (eye - from.position));
             return eye;
+        }
+
+        /// <summary>The boxes of a layout its models draw, which her body leaves out: her rooms' furniture, her gear, what stands on her open decks.</summary>
+        private static HashSet<ShipBlocker>? Furnished(ShipLayout layout, bool furniture, bool gear, bool decks)
+        {
+            if (!furniture && !gear && !decks)
+            {
+                return null;
+            }
+
+            HashSet<ShipBlocker> found = furniture ? FurnitureFittings.Furnished(layout) : new HashSet<ShipBlocker>();
+            if (gear)
+            {
+                GearFittings.Drawn(layout, found);
+            }
+
+            if (decks)
+            {
+                DeckFittings.Drawn(layout, found);
+            }
+
+            return found;
         }
 
         private static MeshRenderer Draw(Transform holder, string named, Mesh mesh, Material[] materials, uint layers)
