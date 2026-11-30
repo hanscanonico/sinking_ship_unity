@@ -161,7 +161,10 @@ bonuses aboard are drawn (`LooseView`), her door leaves, falling funnels and col
 decks (`StructureView`) — a deck giving way throwing up a cloud, its planks raining on the
 open decks round it and before the eye and its wreckage falling, and a lurch or the plunge
 sliding loose gear down the deck the eye stands on (`CollapsePlanner`, `DeckDebris`) —, and a hull that parts piece by piece, each from its own cut layout
-and pose, open at its torn ends (`MatchView`, `HullShape`), and a cell's first water only as
+and pose, open at its torn ends (`MatchView`, `HullShape`) — the sea's waterlines, spray and
+splashes, her machinery's steam, what gives way and her soaked decks then on each piece as
+it stands, a deck across the cut on both, and her lifebuoys and bonuses on the piece each
+lies along (`FxPieces`) —, and a cell's first water only as
 far across its floor as its fronts have run, a lip of froth at each (`InnerWater`,
 `FrontMask`), and water pouring through an opening wherever one side's stands higher —
 a sheet falling and arcing out of a door, over a wall, down a hatch, a jet through a
