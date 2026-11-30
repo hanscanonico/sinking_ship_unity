@@ -869,7 +869,7 @@ namespace SinkingShip.Game
 
             foreach ((string name, string room) in new[]
             {
-                ("700_her_first_class_dining_saloon", "first-class dining saloon"), ("701_her_first_class_lounge", "first-class lounge"),
+                ("701_her_first_class_lounge", "first-class lounge"),
                 ("702_her_first_class_smoking_room", "first-class smoking room"), ("706_her_verandah_cafe", "verandah café"),
                 ("707_a_second_class_dining_saloon", "second-class dining saloon"),
             })
@@ -895,6 +895,7 @@ namespace SinkingShip.Game
 
             foreach ((string name, string part, string room, double height) in new[]
             {
+                ("700_her_first_class_dining_saloons_pilasters", PublicFittings.Capital, "first-class dining saloon", 1.8),
                 ("703_the_reading_rooms_bookcases", PublicFittings.Bookcase, "reading", 1.4),
                 ("704_a_landings_clock_panel", PublicFittings.ClockPanel, "grand staircase", 1.6),
                 ("705_a_landings_chandelier", PublicFittings.Chandelier, "grand staircase", double.NaN),
@@ -928,6 +929,19 @@ namespace SinkingShip.Game
             {
                 Vec2 spot = new Vec2(at.X, at.Z) + (ahead * off);
                 if (!room.Area.Grow(-0.3).HasPoint(spot) || !walls.Clear(new Rect2(spot, Vec2.Zero).Grow(0.3), room.FloorHeight + 0.05, room.FloorHeight + 1.9))
+                {
+                    continue;
+                }
+
+                // Nothing stands between the eye and the part at the eye's height: no wall of a casing, no stair's.
+                bool seen = true;
+                for (double along = 0.4; along < off - 0.2 && seen; along += 0.2)
+                {
+                    Vec2 between = new Vec2(at.X, at.Z) + (ahead * along);
+                    seen = walls.Clear(new Rect2(between, Vec2.Zero).Grow(0.05), room.FloorHeight + 1.3, room.FloorHeight + 1.7);
+                }
+
+                if (!seen)
                 {
                     continue;
                 }
