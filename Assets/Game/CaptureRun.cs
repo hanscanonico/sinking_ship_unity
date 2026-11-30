@@ -658,7 +658,91 @@ namespace SinkingShip.Game
             Decked(layout, placed);
             Machined(layout, placed);
             Lowered(layout, placed);
+            Cabined(layout, placed);
             return placed;
+        }
+
+        /// <summary>
+        /// Shots of the rooms people sleep in (CabinFittings), where she has any: the first cabin
+        /// below her main deck, the first too narrow for furniture, a first-class stateroom, a
+        /// third-class room with its upper berths and the block with the most berths; each from the
+        /// clear spot of its floor furthest from its middle, looking across it.
+        /// </summary>
+        private static void Cabined(ShipLayout layout, List<Shot> placed)
+        {
+            RoomWalls walls = new RoomWalls(layout);
+            RoomKind[] kinds = walls.Kinds;
+
+            // How many berths each room has slung, folded or stood: a room that took none is no cabin to shoot.
+            Dictionary<ShipRoom, int> berths = new Dictionary<ShipRoom, int>();
+            foreach (CabinFittings.Placed part in CabinFittings.Placements(layout, ShipDrawing.Indoors(layout)))
+            {
+                if (part.Part == FurnitureFittings.Berth || part.Part == CabinFittings.Folded)
+                {
+                    berths[part.Room] = (berths.TryGetValue(part.Room, out int count) ? count : 0) + 1;
+                }
+            }
+
+            int most = -1;
+            for (int index = 0; index < kinds.Length; index++)
+            {
+                if (kinds[index] == RoomKind.Berths && berths.TryGetValue(layout.Rooms[index], out int count)
+                    && (most == -1 || count > berths[layout.Rooms[most]]))
+                {
+                    most = index;
+                }
+            }
+
+            (string Name, Func<int, bool> Wanted)[] wanted =
+            {
+                ("400_a_cabin", index => kinds[index] == RoomKind.Steerage && berths.ContainsKey(layout.Rooms[index])),
+                ("401_a_deckhouse_cabin", index => kinds[index] == RoomKind.Cuddy && berths.ContainsKey(layout.Rooms[index])),
+                ("402_a_first_class_stateroom", index => kinds[index] == RoomKind.Cabin && layout.Rooms[index].Name.StartsWith("three-berth first-class stateroom")
+                    && CabinFittings.Berths(walls, layout.Rooms[index], CabinFittings.UpperBottom).Count > 0),
+                ("403_a_third_class_room", index => kinds[index] == RoomKind.Cabin && layout.Rooms[index].Name.Contains("third-class room")
+                    && CabinFittings.Berths(walls, layout.Rooms[index], CabinFittings.UpperBottom).Count > 1),
+                ("404_a_block_of_berths", index => index == most),
+            };
+            foreach ((string name, Func<int, bool> want) in wanted)
+            {
+                for (int index = 0; index < layout.Rooms.Count; index++)
+                {
+                    if (want(index) && AcrossRoom(walls, layout.Rooms[index], name, placed))
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+
+        /// <summary>A shot across a room from the clear spot of its floor furthest from its middle, looking a little past its middle; false where it has none.</summary>
+        private static bool AcrossRoom(RoomWalls walls, ShipRoom room, string name, List<Shot> placed)
+        {
+            Rect2 area = room.Area;
+            Vec2 middle = area.GetCenter();
+            Vec2? best = null;
+            for (double x = area.Position.X + 0.35; x <= area.End.X - 0.35; x += 0.1)
+            {
+                for (double z = area.Position.Y + 0.35; z <= area.End.Y - 0.35; z += 0.1)
+                {
+                    Vec2 spot = new Vec2(x, z);
+                    if ((best == null || spot.DistanceTo(middle) > best.Value.DistanceTo(middle))
+                        && walls.Clear(new Rect2(spot, Vec2.Zero).Grow(0.3), room.FloorHeight + 0.05, room.FloorHeight + 1.9))
+                    {
+                        best = spot;
+                    }
+                }
+            }
+
+            if (best == null || best.Value.DistanceTo(middle) < 0.4)
+            {
+                return false;
+            }
+
+            Vec3 feet = new Vec3(best.Value.X, room.FloorHeight, best.Value.Y);
+            Vec3 at = new Vec3(middle.X, room.FloorHeight, middle.Y);
+            placed.Add(new Shot(name, false, feet, Yaw(at - feet), 4.0));
+            return true;
         }
 
         /// <summary>
