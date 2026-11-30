@@ -560,7 +560,45 @@ namespace SinkingShip.Game
             }
 
             Furnished(layout, placed);
+            Decked(layout, placed);
             return placed;
+        }
+
+        /// <summary>
+        /// Shots of what stands on her open decks (DeckFurniture) and of her gear
+        /// (GearFittings), where she has any: the first of each kind, from a few metres off its
+        /// corner toward her centre line, looking down at it.
+        /// </summary>
+        private static void Decked(ShipLayout layout, List<Shot> placed)
+        {
+            void Look(string name, ShipBlocker blocker, double off)
+            {
+                Vec2 middle = blocker.Shape == ShipBlocker.BlockerShape.Box ? blocker.Area.GetCenter() : blocker.Centre;
+                double inboard = middle.Y > 0.0 ? -1.0 : 1.0;
+                Vec3 feet = new Vec3(middle.X - off, blocker.Bottom, middle.Y + (inboard * off * 0.8));
+                Vec3 at = new Vec3(middle.X, blocker.Bottom, middle.Y);
+                placed.Add(new Shot(name, false, feet, Yaw(at - feet), -22.0));
+            }
+
+            HashSet<DeckFurniture.Piece> seen = new HashSet<DeckFurniture.Piece>();
+            foreach (DeckFurniture.Found found in DeckFurniture.Of(layout))
+            {
+                if (seen.Add(found.Piece))
+                {
+                    Vec2 size = found.Blocker.Area.Size;
+                    Look("14" + (int)found.Piece + "_a_" + found.Piece.ToString().ToLowerInvariant() + "_on_deck", found.Blocker, 2.0 + (0.4 * Math.Max(size.X, size.Y)));
+                }
+            }
+
+            string[] kinds = { "capstan", "electric crane house", "steam windlass", "cable holder", "electric winch", "wheel stand", "steam winch" };
+            for (int index = 0; index < kinds.Length; index++)
+            {
+                ShipBlocker? gear = layout.Blockers.Find(blocker => blocker.Name == kinds[index]);
+                if (gear != null)
+                {
+                    Look("15" + index + "_her_" + kinds[index].Replace(' ', '_'), gear, kinds[index] == "electric crane house" ? 7.0 : 4.0);
+                }
+            }
         }
 
         /// <summary>
