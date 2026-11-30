@@ -53,13 +53,25 @@ namespace SinkingShip.Game
             public readonly bool Globe;
             public readonly bool Fitted;
 
-            public Hung(Vec3 light, Vec3 mount, Vec3 outward, bool globe, bool fitted)
+            /// <summary>How many filament lamps it carries — a great room's electrolier more than one —, and how far it must light: 0 for a lamp's own reach (ShipLamps.Reaching).</summary>
+            public readonly int Bulbs;
+            public readonly double Reach;
+
+            public Hung(Vec3 light, Vec3 mount, Vec3 outward, bool globe, bool fitted, int bulbs = 1, double reach = 0.0)
             {
                 Light = light;
                 Mount = mount;
                 Out = outward;
                 Globe = globe;
                 Fitted = fitted;
+                Bulbs = bulbs;
+                Reach = reach;
+            }
+
+            /// <summary>The same lamp with so many bulbs, lighting so far.</summary>
+            public Hung Carrying(int bulbs, double reach)
+            {
+                return new Hung(Light, Mount, Out, Globe, Fitted, bulbs, reach);
             }
 
             /// <summary>The radius of what glows.</summary>
@@ -82,6 +94,63 @@ namespace SinkingShip.Game
             new Vec2(0.0, 0.45), new Vec2(0.0, -0.45), new Vec2(0.45, 0.0), new Vec2(-0.45, 0.0),
             new Vec2(0.45, 0.45), new Vec2(-0.45, 0.45), new Vec2(0.45, -0.45), new Vec2(-0.45, -0.45),
         };
+
+        /// <summary>
+        /// A great room — a dining saloon, a public room, a saloon, a landing, an engine room or a
+        /// stokehold (Great) — is lit as a cabin is: each of its lamps an electrolier of as many
+        /// bulbs as give the floor of its square Lighting lumens to the square metre, a cabin's
+        /// one lamp over a cabin's floor; and reaching Margin times as far as the far corner of
+        /// its square, as HDRP's light falls away to nothing at its range — at a lamp's own
+        /// reach a saloon stood near black between its lamps (the Godot game's PendantGrid). A
+        /// lamp hung higher than ShipLamps.Height carries as many more again as the square of how
+        /// much higher it is, so the floor under a boiler room's deckhead is lit as a cabin's.
+        /// Never more than MostBulbs, nor further than ReachMost.
+        /// </summary>
+        public const double Lighting = 90.0;
+        public const int MostBulbs = 16;
+        public const double Margin = 1.4;
+        public const double ReachMost = 12.0;
+
+        /// <summary>Whether a room of a kind is a great room, lit by electroliers.</summary>
+        public static bool Great(RoomKind kind)
+        {
+            return kind == RoomKind.Dining || kind == RoomKind.Public || kind == RoomKind.Saloon || kind == RoomKind.Staircase
+                || kind == RoomKind.Engine || kind == RoomKind.Boiler;
+        }
+
+        /// <summary>How many bulbs a great room's lamp carries over a square of its floor so large, hung so high over it.</summary>
+        public static int Bulbs(Vec2 square, double drop)
+        {
+            double over = Math.Max(1.0, drop / ShipLamps.Height);
+            double bulbs = square.X * square.Y * Lighting / ShipLamps.Lumens * over * over;
+            return Math.Max(1, Math.Min(MostBulbs, (int)Math.Round(bulbs)));
+        }
+
+        /// <summary>How far a great room's lamp must light, hung so high over the middle of a square of its floor so large.</summary>
+        public static double Reaching(Vec2 square, double drop)
+        {
+            double far = Math.Sqrt((square.X * square.X * 0.25) + (square.Y * square.Y * 0.25) + (drop * drop));
+            return Math.Max(ShipLamps.Range, Math.Min(ReachMost, far * Margin));
+        }
+
+        /// <summary>Every lamp of a room of a kind (All), a great room's each an electrolier lighting its square (Great).</summary>
+        public static List<Hung> All(ShipLayout layout, ShipRoom room, CellMap? cells, RoomKind kind)
+        {
+            List<Hung> lamps = All(layout, room, cells);
+            if (!Great(kind))
+            {
+                return lamps;
+            }
+
+            Vec2 square = new Vec2(room.Area.Size.X / Along(room.Area.Size.X), room.Area.Size.Y / Along(room.Area.Size.Y));
+            for (int index = 0; index < lamps.Count; index++)
+            {
+                double drop = lamps[index].Light.Y - room.FloorHeight;
+                lamps[index] = lamps[index].Carrying(Bulbs(square, drop), Reaching(square, drop));
+            }
+
+            return lamps;
+        }
 
         /// <summary>How many lamps a room has along a side of it so long.</summary>
         public static int Along(double length)

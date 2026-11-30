@@ -453,7 +453,10 @@ transcripts (who goes out, when, where), not on hashes.
 - **A face that looks into one of her cells is indoors**: `MeshBuilder` sorts it into a
   second mesh on the rendering layer `MatchView.Inside`, which the sky does not light (the
   volume profile's indirect lighting controller) and her lamps do — `ShipLamps`, as the
-  pose has each room lit, shadowed near the eye, its hanging globes swinging as one as she
+  pose has each room lit, shadowed near the eye, a great room's lamps electroliers of as
+  many bulbs as light the square each hangs over as a cabin's one lights a cabin — its globe
+  one bulb's light, the rest a shaded spot thrown down onto its floor — reaching past its
+  corners (`LampPlaces.Great`), its hanging globes swinging as one as she
   turns, heels or lurches (`LampSwing`: one damped pendulum a piece, read off her drawn
   pose; `CaptureRun`'s shots 149 to 151) —, gives it the lining of the room it
   looks into (`ShipDrawing.Line` over `RoomLining`: each room's `RoomKind` by the Godot

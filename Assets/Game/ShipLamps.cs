@@ -17,7 +17,10 @@ namespace SinkingShip.Game
     /// nothing in the open air. Each hangs in its fitting where her layout has something to
     /// hang it from (LampPlaces) — the fitting's model set down by the Fittings given, and
     /// what glows of it, the globe or the bulb, as bright as the lamp is —; with no Fittings
-    /// it is a small sphere that glows.
+    /// it is a small sphere that glows. A great room's lamp is an electrolier of so many bulbs
+    /// (LampPlaces.Great): a third of them its globes, lighting every way (Upward), the rest
+    /// shaded and thrown down onto the floor of its square, Spread wide — so its deckhead is
+    /// not lit as by a score of cabins' lamps — each reaching past the square's far corner.
     /// </summary>
     public sealed class ShipLamps
     {
@@ -61,6 +64,20 @@ namespace SinkingShip.Game
         /// </summary>
         public const float ShadowTurn = 0.5f;
 
+        /// <summary>How wide an electrolier's shaded bulbs throw their light down, in degrees across, and how far their shadow is held off what it falls on.</summary>
+        public const float Spread = 150f;
+        public const float ShadedBias = 1.5f;
+
+        /// <summary>
+        /// How many of an electrolier's bulbs light every way, its globes, the third of them:
+        /// the rest are shaded down onto its floor. All of them down leaves its deckhead dark, and
+        /// an eye that meters a room by what it sees opens up until the floor is white.
+        /// </summary>
+        public static int Upward(int bulbs)
+        {
+            return System.Math.Max(1, (int)System.Math.Round(bulbs / 3.0));
+        }
+
         /// <summary>How high over its room's floor a lamp hangs.</summary>
         public const double Height = 2.12;
 
@@ -70,6 +87,10 @@ namespace SinkingShip.Game
         private readonly List<Light> _lamps = new List<Light>();
         private readonly List<Renderer?> _globes = new List<Renderer?>();
         private readonly List<float> _widths = new List<float>();
+        private readonly List<int> _bulbs = new List<int>();
+
+        /// <summary>Per lamp, its electrolier's shaded downlight, or null for a lamp of one bulb.</summary>
+        private readonly List<Light?> _downs = new List<Light?>();
         private readonly List<Vec3> _places = new List<Vec3>();
         private readonly List<(double Far, int Lamp)> _near = new List<(double Far, int Lamp)>();
         private readonly HashSet<int> _shadowed = new HashSet<int>();
@@ -91,14 +112,16 @@ namespace SinkingShip.Game
         {
             Mesh sphere = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
             CellMap? cells = layout.Structure != null ? new CellMap(layout.Structure) : null;
-            foreach (ShipRoom room in layout.Rooms)
+            RoomKind[] kinds = RoomKinds.Of(layout);
+            for (int index = 0; index < layout.Rooms.Count; index++)
             {
+                ShipRoom room = layout.Rooms[index];
                 if (room.CrawlSpace)
                 {
                     continue;
                 }
 
-                List<LampPlaces.Hung> hung = LampPlaces.All(layout, room, cells);
+                List<LampPlaces.Hung> hung = LampPlaces.All(layout, room, cells, kinds[index]);
                 foreach (LampPlaces.Hung one in hung)
                 {
                     // With no fittings, a lamp hangs Height over the floor: over the middle where it is the room's only one.
@@ -121,29 +144,32 @@ namespace SinkingShip.Game
             GameObject made = new GameObject("Lamp · " + room.Name);
             made.transform.SetParent(ship, false);
             made.transform.localPosition = Axes.Point(place);
-            Light lamp = made.AddComponent<Light>();
-            HDAdditionalLightData data = made.AddComponent<HDAdditionalLightData>();
-            lamp.type = LightType.Point;
-            lamp.lightUnit = LightUnit.Lumen;
-            lamp.range = Reaching(place.Y - room.FloorHeight);
-            lamp.useColorTemperature = true;
-            lamp.shadows = LightShadows.None;
-            lamp.shapeRadius = Globe * 0.5f;
-            data.SetShadowResolutionOverride(true);
-            data.SetShadowResolution(ShadowPixels);
-            data.shadowNearPlane = Globe;
-            data.shadowFadeDistance = ShadowReach;
-            data.shadowUpdateMode = ShadowUpdateMode.OnDemand;
-            data.onDemandShadowRenderOnPlacement = true;
-            data.alwaysDrawDynamicShadows = true;
-            data.updateUponLightMovement = true;
-            data.cachedShadowTranslationUpdateThreshold = float.MaxValue;
-            data.cachedShadowAngleUpdateThreshold = ShadowTurn;
-            data.fadeDistance = Reach;
-            data.affectsVolumetric = false;
-            data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
+            float range = Mathf.Max(Reaching(place.Y - room.FloorHeight), (float)hung.Reach);
+            Light lamp = Lit(made, LightType.Point, range);
             _lamps.Add(lamp);
             _places.Add(place);
+            _bulbs.Add(hung.Bulbs);
+
+            // An electrolier's shaded bulbs: thrown down onto the floor of its square, Spread
+            // wide, rather than all onto the deckhead it hangs under.
+            Light? down = null;
+            if (hung.Bulbs > Upward(hung.Bulbs))
+            {
+                GameObject shaded = new GameObject("Electrolier");
+                shaded.transform.SetParent(made.transform, false);
+                shaded.transform.localRotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
+                down = Lit(shaded, LightType.Spot, range);
+                down.spotAngle = Spread;
+                down.innerSpotAngle = Spread * 0.5f;
+                HDAdditionalLightData spot = shaded.GetComponent<HDAdditionalLightData>();
+                spot.enableSpotReflector = true;
+
+                // A wide cone's shadow lies at a slant across her walls: held off them, or it stripes them.
+                spot.normalBias = ShadedBias;
+                spot.slopeBias = ShadedBias;
+            }
+
+            _downs.Add(down);
             if (fittings != null)
             {
                 // Its fitting, and what glows of it: as wide as the model's globe or bulb. A globe
@@ -186,6 +212,33 @@ namespace SinkingShip.Game
             MeshRenderer kept = unsea.GetComponent<MeshRenderer>();
             kept.sharedMaterial = excluder;
             kept.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        /// <summary>A lamp's light of a type on a node, reaching so far: in lumens at a filament's colour, lighting only what is inside her; its shadow kept, and cast only near the eye (Shade).</summary>
+        private static Light Lit(GameObject made, LightType type, float range)
+        {
+            Light lamp = made.AddComponent<Light>();
+            HDAdditionalLightData data = made.AddComponent<HDAdditionalLightData>();
+            lamp.type = type;
+            lamp.lightUnit = LightUnit.Lumen;
+            lamp.range = range;
+            lamp.useColorTemperature = true;
+            lamp.shadows = LightShadows.None;
+            lamp.shapeRadius = Globe * 0.5f;
+            data.SetShadowResolutionOverride(true);
+            data.SetShadowResolution(ShadowPixels);
+            data.shadowNearPlane = Globe;
+            data.shadowFadeDistance = ShadowReach;
+            data.shadowUpdateMode = ShadowUpdateMode.OnDemand;
+            data.onDemandShadowRenderOnPlacement = true;
+            data.alwaysDrawDynamicShadows = true;
+            data.updateUponLightMovement = true;
+            data.cachedShadowTranslationUpdateThreshold = float.MaxValue;
+            data.cachedShadowAngleUpdateThreshold = ShadowTurn;
+            data.fadeDistance = Reach;
+            data.affectsVolumetric = false;
+            data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
+            return lamp;
         }
 
         /// <summary>How many globes hang to swing.</summary>
@@ -282,6 +335,13 @@ namespace SinkingShip.Game
                 {
                     _lamps[index].shadows = wanted;
                 }
+
+                // An electrolier's downlight is shadowed with its globe: one face of the atlas more.
+                Light? down = _downs[index];
+                if (down != null && down.shadows != wanted)
+                {
+                    down.shadows = wanted;
+                }
             }
         }
 
@@ -365,12 +425,22 @@ namespace SinkingShip.Game
                 Light lamp = _lamps[index];
                 float lumens = lit == ShipPower.Power.Emergency ? EmergencyLumens : Lumens;
                 lamp.enabled = lit != ShipPower.Power.Dark;
-                lamp.intensity = lumens;
+
+                lamp.intensity = lit == ShipPower.Power.Emergency ? lumens : lumens * Upward(_bulbs[index]);
+
+                // An electrolier's shaded bulbs burn on her generator alone.
+                Light? down = _downs[index];
+                if (down != null)
+                {
+                    down.enabled = lit == ShipPower.Power.Main;
+                    down.intensity = Lumens * (_bulbs[index] - Upward(_bulbs[index]));
+                    down.colorTemperature = Kelvin;
+                }
                 lamp.colorTemperature = Kelvin;
                 lamp.color = lit == ShipPower.Power.Emergency ? Emergency : Color.white;
 
                 // A globe that sends so many lumens every way is this bright to look at: its
-                // candelas over the disc it shows, in nits.
+                // candelas over the disc it shows, in nits — an electrolier's each as bright as one.
                 float nits = lit == ShipPower.Power.Dark
                     ? 0f
                     : lumens / (4f * Mathf.PI) / (Mathf.PI * _widths[index] * _widths[index] * 0.25f);

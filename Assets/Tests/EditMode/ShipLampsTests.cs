@@ -71,5 +71,19 @@ namespace SinkingShip.Tests
                 UnityEngine.Object.DestroyImmediate(holder);
             }
         }
+
+        /// <summary>An electrolier's globes carry a third of its bulbs, lighting its deckhead and walls; the rest are shaded down onto its floor; a cabin's lamp is its one globe.</summary>
+        [Test]
+        public void AnElectroliersBulbsAreSharedBetweenItsGlobesAndItsShades()
+        {
+            Assert.That(ShipLamps.Upward(1), Is.EqualTo(1), "a cabin's lamp, all globe");
+            for (int bulbs = 2; bulbs <= LampPlaces.MostBulbs; bulbs++)
+            {
+                int up = ShipLamps.Upward(bulbs);
+                Assert.That(up, Is.GreaterThanOrEqualTo(1), bulbs + " bulbs");
+                Assert.That(up, Is.LessThanOrEqualTo((bulbs + 1) / 2), bulbs + " bulbs: most shaded down");
+                Assert.That(up, Is.GreaterThanOrEqualTo(bulbs / 4), bulbs + " bulbs: its deckhead not left dark");
+            }
+        }
     }
 }

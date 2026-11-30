@@ -435,6 +435,11 @@ namespace SinkingShip.Game
             new Shot("146_her_galley", false, new Vec3(-48.7, -3.1875, -6.2), 40.0, -10.0, 3.0),
             new Shot("147_a_deck_corridor", false, new Vec3(-64.2, 0.0, -7.7), 0.0, -4.0, 3.0),
             new Shot("148_her_grand_staircase_on_d_deck", false, new Vec3(31.0, -3.1875, -5.0), 40.0, 0.0, 3.0),
+
+            // Her great rooms lit by their electroliers (LampPlaces.Great), early
+            // (make capture SHIP=titanic SHOTS=510,511): down her dining saloon, across her lounge.
+            new Shot("510_down_her_dining_saloon", false, new Vec3(-15.5, -3.1875, -4.0), 5.0, -6.0, 3.0),
+            new Shot("511_across_her_first_class_lounge", false, new Vec3(-13.5, 5.5, -7.8), 25.0, -6.0, 3.0),
         };
 
         /// <summary>
