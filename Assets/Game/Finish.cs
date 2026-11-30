@@ -74,5 +74,11 @@ namespace SinkingShip.Game
 
         /// <summary>Yellow deck paint: a vehicle deck's lane lines.</summary>
         Lane,
+
+        /// <summary>Silvered glass: a washstand's mirror.</summary>
+        Mirror,
+
+        /// <summary>Navy wool serge: a coat, a folded berth's blanket.</summary>
+        Serge,
     }
 }

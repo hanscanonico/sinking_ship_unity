@@ -523,9 +523,15 @@ transcripts (who goes out, when, where), not on hashes.
   (a hold's frames, stringers and racks of stowed cargo over a head's height up its hull
   sides, a lower space's frames; the Godot game's CargoHold and LowerSpaces), `LowerFittings`
   (her shaft on its plummer blocks, her steering engine and quadrant, her chain lockers' bins,
-  a tank, each filling its box) and `VehicleFittings` (a car deck's lane lines broken round
+  a tank, each filling its box), `VehicleFittings` (a car deck's lane lines broken round
   its stairs, lashing points, stiffeners, hose boxes and its notices, the Godot game's
-  VehicleDeck). A model is never
+  VehicleDeck) and
+  `CabinFittings` (the walls of the rooms people sleep in, read as `RoomWalls` — the Godot
+  game's wall runs, their doorways and the room beyond each —, by its CabinDressing and
+  LinerBerths: a berth slung on chains over a head's height, a stateroom's upper berths on
+  their posts, a berth folded flat, a washstand, a locker, a coat, a picture, a luggage rack
+  and curtains at the windows, each flat on a stretch of wall nothing stands before, no door's
+  leaf among it). A model is never
   read for the match, and nothing is placed where her data has nothing to carry it.
   Her hung lifeboats are the one fitting that moves (`HungBoats`, the Godot game's
   lifeboat runs): a run of boats beside each open, unrailed long edge of a deck standing a

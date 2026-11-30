@@ -1343,6 +1343,11 @@ namespace SinkingShip.Game
             }
 
             HashSet<ShipBlocker> found = furniture ? FurnitureFittings.Furnished(layout) : new HashSet<ShipBlocker>();
+            if (furniture)
+            {
+                CabinFittings.Drawn(layout, found);
+            }
+
             if (gear)
             {
                 GearFittings.Drawn(layout, found);
