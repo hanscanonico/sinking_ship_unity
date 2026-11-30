@@ -279,6 +279,10 @@ namespace SinkingShip.Game
         private EyeWater? _eyeWater;
         private EyeFill? _eyeFill;
 
+        /// <summary>Whether the eye is under its cell's water, and how much of its light the eye's fill lends now: what a capture says of itself.</summary>
+        public bool EyeUnderCellWater => _eyeWater?.Under ?? false;
+        public float EyeFillShare => _eyeFill?.Shown ?? 0f;
+
         /// <summary>The piece of her the eyes look from, which EyeInShip is in the space of.</summary>
         private int _eyePiece;
 

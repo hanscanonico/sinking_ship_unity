@@ -1041,6 +1041,9 @@ namespace SinkingShip.Game
             line.Append("    water over the middle of the floor of: ");
             line.Append(wet.Count != 0 ? string.Join(", ", wet) : "no cell").Append((char)10);
             line.Append("    sheets of water pouring through her openings, with their froth: ").Append(view.PoursShown().ToString(plain)).Append((char)10);
+            line.Append("    the eye: ").Append(view.EyeUnderCellWater ? "under its cell's water" : "not under a cell's water");
+            line.Append(", lit by ").Append(((ShipPower.Power)pose.LitAt(eye)).ToString().ToLowerInvariant());
+            line.Append(", its fill at ").Append(view.EyeFillShare.ToString("F2", plain)).Append((char)10);
             List<string> doors = new List<string>();
             foreach (KeyValuePair<string, double> door in pose.DoorsShut)
             {

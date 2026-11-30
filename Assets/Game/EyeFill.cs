@@ -20,7 +20,7 @@ namespace SinkingShip.Game
     public sealed class EyeFill
     {
         /// <summary>How bright the fill is at its fullest, in lumens, and how far it reaches.</summary>
-        public const float Lumens = 150f;
+        public const float Lumens = 200f;
         public const float Range = 6.5f;
 
         /// <summary>Its share on her emergency power, whose dim red lamps still light the room some.</summary>
