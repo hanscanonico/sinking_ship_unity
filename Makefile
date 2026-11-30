@@ -17,9 +17,9 @@ UNITY ?= $(shell test -f "$(HUB_UNITY)" && echo "$(HUB_UNITY)")
 .PHONY: match test test-quick test-long test-bots test-matches test-brains test-stairs test-walks test-slow format format-check check verify import export-data export-fixtures goldens
 
 # One match, headless, as the Godot game's `make match` transcript, every seat a bot of the
-# match's tier. SEED=, SHIP=, SEATS=, SCENARIO=, HIT=, FAST=1, GOAL=, BONUSES=0, SECONDS=, STOP=, TRACE=.
+# match's tier. SEED=, SHIP=, SEATS=, SCENARIO=, HIT=, FAST=1, GOAL=, BONUSES=0, SECONDS=, STOP=, TRACE=, WARM=1 her shapes built ahead as the game builds them.
 match:
-	@"$(DOTNET)" run --project sim/Match -c $(CONFIG) -v q -- --data=Data --fixtures=sim/Core.Tests/Fixtures 		$(if $(SEED),--seed=$(SEED)) $(if $(SHIP),--ship=$(SHIP)) $(if $(SEATS),--seats=$(SEATS)) 		$(if $(SCENARIO),--scenario=$(SCENARIO)) $(if $(HIT),--hit=$(HIT)) $(if $(FAST),--fast) 		$(if $(GOAL),--goal=$(GOAL)) $(if $(BONUSES),--bonuses=$(BONUSES)) 		$(if $(SECONDS),--seconds=$(SECONDS)) $(if $(STOP),--stop=$(STOP)) $(if $(TRACE),--trace=$(TRACE))
+	@"$(DOTNET)" run --project sim/Match -c $(CONFIG) -v q -- --data=Data --fixtures=sim/Core.Tests/Fixtures 		$(if $(SEED),--seed=$(SEED)) $(if $(SHIP),--ship=$(SHIP)) $(if $(SEATS),--seats=$(SEATS)) 		$(if $(SCENARIO),--scenario=$(SCENARIO)) $(if $(HIT),--hit=$(HIT)) $(if $(FAST),--fast) 		$(if $(GOAL),--goal=$(GOAL)) $(if $(BONUSES),--bonuses=$(BONUSES)) 		$(if $(SECONDS),--seconds=$(SECONDS)) $(if $(STOP),--stop=$(STOP)) $(if $(TRACE),--trace=$(TRACE)) $(if $(WARM),--warm)
 
 # TIMES=1 prints every test with the time it took, as CI does: what to split a job by.
 LOGGER := $(if $(TIMES),--logger "console;verbosity=normal")

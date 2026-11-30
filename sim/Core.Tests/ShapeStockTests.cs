@@ -152,6 +152,46 @@ namespace SinkingShip.Core.Tests
             }
         }
 
+        /// <summary>A match whose shapes a ShapeWarmer built ahead is the match played without: digest for digest past her parting, with her pieces' shapes and the bots' floors waiting in the stock before she parts.</summary>
+        [Test]
+        [Category("Matches")]
+        public void AWarmedMatchPlaysAsAColdOne()
+        {
+            MatchRunner Runner(bool warm)
+            {
+                MatchConfig config = Sims.Breaking(4, null);
+                MatchSim sim = MatchSim.Create(config);
+                if (warm)
+                {
+                    Assert.That(ShapeWarmer.Warm(sim), Is.GreaterThan(0), "shapes built ahead");
+                    Assert.That(config.Shapes().Has(ShapeStock.Key("walk", 1, (int)Faces.Up.Deck, new double[0])), Is.True, "the bots' floors of her second piece, waiting");
+                }
+
+                BotProfile profile = BotProfile.ForTier(config.DataRoot, config.BotTier)!;
+                return new MatchRunner(sim, BotInputSource.Fill(config, profile));
+            }
+
+            MatchRunner cold = Runner(false);
+            MatchRunner warmed = Runner(true);
+            int until = TestData.AfterParting(cold.Sim.Schedule, 5.0);
+            while (cold.Tick() < until && !cold.Sim.IsOver())
+            {
+                cold.Step();
+                warmed.Step();
+                Assert.That(warmed.Digest.Hex(), Is.EqualTo(cold.Digest.Hex()), "tick " + cold.Tick());
+            }
+
+            Assert.That(cold.Tick(), Is.GreaterThanOrEqualTo(until), "played past her parting");
+        }
+
+        /// <summary>Asked to stop, a warmer stops before its next shape.</summary>
+        [Test]
+        public void AWarmerStopsWhenAsked()
+        {
+            MatchSim sim = MatchSim.Create(Sims.Breaking(1, null));
+            Assert.That(ShapeWarmer.Warm(sim, () => true), Is.EqualTo(0));
+        }
+
         [Test]
         [Category("Bots")]
         public void BotsTakeTheFloorsAWarmerBuiltAhead()

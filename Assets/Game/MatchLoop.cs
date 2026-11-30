@@ -306,7 +306,7 @@ namespace SinkingShip.Game
 
             MatchSim sim = InMenu
                 ? MatchSim.FromSnapshot(MatchJump.Snapshot(config, Ticks.FromSeconds(MenuSeconds)), config)
-                : baked != null && baked.Config == config ? baked.Sim : MatchSim.Create(config);
+                : baked != null && baked.Config == config ? baked.Sim : Warmed(MatchSim.Create(config));
             bool played = config.Humans > 0;
             List<InputSource> sources = new List<InputSource>();
             if (played)
@@ -464,6 +464,17 @@ namespace SinkingShip.Game
             _baking = System.Threading.Tasks.Task.Run(() => Bake(choices, dataRoot));
         }
 
+        /// <summary>A match made here, on the loading frame, its shapes built ahead before anything reads it (ShapeWarmer); one the menu shows is not played into her parting, and is left cold.</summary>
+        private MatchSim Warmed(MatchSim sim)
+        {
+            if (!InMenu)
+            {
+                ShapeWarmer.Warm(sim);
+            }
+
+            return sim;
+        }
+
         /// <summary>The match the worker makes for choices, as the loop takes it: for its tests.</summary>
         public static MatchSim? MadeAhead(MatchChoices choices, string dataRoot)
         {
@@ -495,7 +506,10 @@ namespace SinkingShip.Game
                 return null;
             }
 
-            return new Baked(choices, rules, config, MatchSim.Create(config));
+            // Her shapes built ahead on this worker, before anything else reads the match (ShapeWarmer): no tick of hers builds them as she parts or rolls.
+            MatchSim made = MatchSim.Create(config);
+            ShapeWarmer.Warm(made);
+            return new Baked(choices, rules, config, made);
         }
 
         /// <summary>Leaves the match for the menu.</summary>
