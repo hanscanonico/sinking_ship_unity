@@ -77,7 +77,7 @@ namespace SinkingShip.Game
                 }
 
                 ShipRoom room = layout.Rooms[index];
-                ShipPaint paint = linings.OfRoom(index, cells).Overhead;
+                ShipPaint paint = DeckheadBeams.Paint(linings.OfRoom(index, cells).Overhead);
                 ShipLayout near = neighbourhood.Near(room.Area, 1.0);
                 foreach (RoomSides.Side side in RoomSides.Of(near, room, indoors))
                 {
@@ -86,7 +86,7 @@ namespace SinkingShip.Game
                         continue;
                     }
 
-                    Along(near, side, apart, (from, to, under) =>
+                    Along(near, side, apart, point => !DeckheadBeams.Between(near, room, point.X, point.Z, point.Y + Drop + 0.05 + ShipDrawing.DeckThickness), (from, to, under) =>
                     {
                         double up = under - room.FloorHeight;
                         runs.Add(new Run(side.At(from, up), side.At(to, up), -side.Outward, paint, index));
@@ -97,8 +97,8 @@ namespace SinkingShip.Game
             return runs;
         }
 
-        /// <summary>The stretches of a side under one deckhead with a wall behind them up to it, each with that deckhead's underside.</summary>
-        private static void Along(ShipLayout layout, RoomSides.Side side, DrawnApart? apart, Action<double, double, double> found)
+        /// <summary>The stretches of a side under one deckhead of its own room's with a wall behind them up to it, each with that deckhead's underside.</summary>
+        private static void Along(ShipLayout layout, RoomSides.Side side, DrawnApart? apart, Func<Vec3, bool> mine, Action<double, double, double> found)
         {
             ShipRoom room = side.Room;
             int count = Math.Max(1, (int)Math.Ceiling(side.Length / Step));
@@ -113,7 +113,8 @@ namespace SinkingShip.Game
                 {
                     Vec3 at = side.At(along, 0.0, 0.05);
                     ShipPlatform? over = DeckheadBeams.Over(layout, new Vec2(at.X, at.Z), room.FloorHeight);
-                    if (over != null && !over.Slab && (apart == null || !apart.Platforms.Contains(over)))
+                    if (over != null && !over.Slab && (apart == null || !apart.Platforms.Contains(over))
+                        && mine(new Vec3(at.X, over.Height - ShipDrawing.DeckThickness - Drop - 0.05, at.Z)))
                     {
                         under = over.Height - ShipDrawing.DeckThickness;
                         double top = under - room.FloorHeight;

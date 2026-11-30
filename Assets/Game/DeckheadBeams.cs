@@ -13,7 +13,7 @@ namespace SinkingShip.Game
     /// tanks, shaft tunnel, steering gear and chain locker at every other frame, a metre apart
     /// elsewhere, as the Godot game lays them — from side to side of the room, under the deck
     /// that is its deckhead. Each in the room's own: riveted steel of a web and a flange in her
-    /// machinery's spaces, her crew's and her plain cabins', painted as their deckhead is;
+    /// machinery's spaces, her crew's and her plain cabins', painted as their deckhead is (Paint);
     /// squared timber in a hold; boxed in and painted as the ceiling in her fine rooms — a
     /// dining saloon, a public room, a landing, a first-class corridor —; none in a squash
     /// court. Machinery.Beams deep under the deck's top, as her machinery keeps clear of
@@ -89,6 +89,15 @@ namespace SinkingShip.Game
                 default:
                     return Make.Steel;
             }
+        }
+
+        /// <summary>
+        /// A beam's paint, by its deckhead's: the same plate or timber, but white paint for a
+        /// deckhead of matchboard, whose boards would stand on end up a beam's sides.
+        /// </summary>
+        public static ShipPaint Paint(ShipPaint overhead)
+        {
+            return overhead == ShipPaint.CabinWall || overhead == ShipPaint.Pine ? ShipPaint.Ceiling : overhead;
         }
 
         /// <summary>The width of a beam made so.</summary>
@@ -188,7 +197,7 @@ namespace SinkingShip.Game
                 }
 
                 ShipRoom room = layout.Rooms[index];
-                ShipPaint paint = linings.OfRoom(index, cells).Overhead;
+                ShipPaint paint = Paint(linings.OfRoom(index, cells).Overhead);
                 double half = Width(make) * 0.5;
                 ShipLayout local = neighbourhood.Near(room.Area, 1.0);
                 List<Vec3> lamps = new List<Vec3>();
@@ -240,6 +249,13 @@ namespace SinkingShip.Game
                     {
                         double z = area.Position.Y + ((sample + 0.5) * gap);
                         double deck = sample == samples ? double.NaN : DeckOver(over, apart, x, half, z);
+
+                        // Its own deckhead: no room of hers between, as a cabin over a hold whose deck has a gap.
+                        if (!double.IsNaN(deck) && Between(local, room, x, z, deck))
+                        {
+                            deck = double.NaN;
+                        }
+
                         if (!double.IsNaN(start) && !(deck == height))
                         {
                             double from = Math.Max(area.Position.Y, start - (gap * 0.5));
@@ -247,7 +263,10 @@ namespace SinkingShip.Game
                             Rect2 beam = new Rect2(x - half, from, half * 2.0, to - from);
                             double top = height - ShipDrawing.DeckThickness;
                             double bottom = height - Machinery.Beams;
-                            if (to - from >= Shortest && Underfoot(near, beam, bottom) + RoomSides.Headroom <= bottom && !NearALamp(lamps, beam, top))
+                            if (to - from >= Shortest
+                                && Underfoot(near, beam, bottom) + RoomSides.Headroom <= bottom
+                                && !NearALamp(lamps, beam, top)
+                                && !AlongAWall(local, beam, bottom))
                             {
                                 beams.Add(new Beam(beam, top, bottom, make, paint, index));
                             }
@@ -269,6 +288,35 @@ namespace SinkingShip.Game
 
         /// <summary>How far apart across a room the deck over a beam is looked at.</summary>
         public const double Step = 0.1;
+
+        /// <summary>A beam keeps this far off a wall that runs beside it, and runs beside one when they share this much of their length.</summary>
+        public const double WallClear = 0.03;
+        public const double Beside = 0.3;
+
+        /// <summary>
+        /// Whether a beam would stand in or against a wall of hers that runs beside it under the
+        /// deck — a bulkhead on the frame it stands on —, where their faces would fight; a wall
+        /// it only meets end on is no matter.
+        /// </summary>
+        private static bool AlongAWall(ShipLayout near, Rect2 beam, double bottom)
+        {
+            Rect2 grown = beam.Grow(WallClear);
+            foreach (ShipBlocker blocker in near.Blockers)
+            {
+                if (blocker.Shape != ShipBlocker.BlockerShape.Box || blocker.Top < bottom || blocker.Bottom > bottom)
+                {
+                    continue;
+                }
+
+                Rect2 both = Overlap(grown, blocker.Area);
+                if (both.Size.X > 0.0 && both.Size.Y > Beside)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         /// <summary>
         /// The height of the lowest of some decks over a line across her at x and z, the whole of
@@ -298,6 +346,21 @@ namespace SinkingShip.Game
             }
 
             return found;
+        }
+
+        /// <summary>Whether another room of hers stands over a point of a room's floor and under a deck over it: its floor between them.</summary>
+        public static bool Between(ShipLayout near, ShipRoom room, double x, double z, double deck)
+        {
+            foreach (ShipRoom other in near.Rooms)
+            {
+                if (other != room && other.FloorHeight > room.FloorHeight + 0.5 && other.FloorHeight < deck - RoomLining.LeastHead
+                    && other.Area.HasPoint(new Vec2(x, z)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool NearALamp(List<Vec3> lamps, Rect2 area, double top)
