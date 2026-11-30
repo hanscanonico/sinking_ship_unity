@@ -315,6 +315,13 @@
     margin: 0 12px;
 }
 
+.quality-hint {
+    margin: 0 0 8px 0;
+    font-size: 15px;
+    white-space: normal;
+    opacity: 0.8;
+}
+
 .setting-value {
     width: 64px;
     -unity-text-align: middle-right;

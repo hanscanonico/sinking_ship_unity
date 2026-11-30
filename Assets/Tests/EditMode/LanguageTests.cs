@@ -242,6 +242,12 @@ namespace SinkingShip.Tests
                 asked.Add(new KeyValuePair<string, string>("", KeyBindings.Titles[action]));
             }
 
+            foreach (GraphicsQuality.Row row in GraphicsQuality.Rows)
+            {
+                asked.Add(new KeyValuePair<string, string>("", row.Name));
+                asked.Add(new KeyValuePair<string, string>("", row.Summary));
+            }
+
             foreach (string action in KeyBindings.Actions)
             {
                 foreach (KeyInput key in KeyBindings.DefaultsOf(action))

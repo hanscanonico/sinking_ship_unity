@@ -25,6 +25,7 @@
                 <ui:VisualElement name="feed" class="feed" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
+        <ui:Label name="fps" class="fps hidden" picking-mode="Ignore" />
         <ui:VisualElement name="marks" class="marks" picking-mode="Ignore" />
         <ui:VisualElement name="chips" class="chips" picking-mode="Ignore" />
         <ui:Label name="prompt" class="prompt hidden" picking-mode="Ignore" />
