@@ -46,6 +46,9 @@ namespace SinkingShip.Game
 
         public WetDecks? Wet { get; set; }
 
+        /// <summary>The scuffs bracing bodies leave on her decks, cleared as a replay is sought; null for none.</summary>
+        public BrawlMarks? Marks { get; set; }
+
         /// <summary>Plans a step's cues from its events and plays them on her as drawn at a transform.</summary>
         public void Step(Dictionary<string, object> previous, Dictionary<string, object> current, IReadOnlyList<SimEvent> events, Transform? ship, int eyeSeat = -1)
         {
@@ -151,6 +154,7 @@ namespace SinkingShip.Game
             _fx.Clear();
             Wreckage?.Clear();
             Wetness?.Clear();
+            Marks?.Clear();
         }
     }
 }
