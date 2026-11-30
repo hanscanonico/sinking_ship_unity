@@ -186,15 +186,18 @@ namespace SinkingShip.Game
         /// GritClear, so none is ever a blot before it.
         /// </summary>
         public const float DriftBehind = 1f;
-        public const float DriftOver = 2.4f;
+        public const float DriftOver = 1.8f;
         public static readonly Vector3 DriftBox = new Vector3(1f, 0.4f, 3f);
         public const float DriftSeconds = 2.5f;
-        public const float DriftRate = 16f;
+        public const float DriftRate = 30f;
         public const float DriftLife = 2.6f;
         public static readonly Vector2 DriftSpeed = new Vector2(2.5f, 4.5f);
         public const float DriftFall = 1.2f;
-        public const float GritSpeck = 0.09f;
+        public const float GritSpeck = 0.2f;
         public const float GritClear = 3f;
+
+        /// <summary>The grit's colour: splintered wood and soot, darker than a landing's dust, so it reads against the sky.</summary>
+        public static readonly Color GritColour = new Color(0.32f, 0.26f, 0.2f, 0.9f);
 
         /// <summary>
         /// Runnels of water streaming down the planks before the eye as she lurches and plunges
@@ -202,12 +205,15 @@ namespace SinkingShip.Game
         /// on the planks, from the first RunnelStart of the run, RunnelHalf either side of its
         /// line, down the rest of it within a streak's RunnelLife, for as long as told.
         /// </summary>
-        public static readonly Vector2 Runnel = new Vector2(0.12f, 0.6f);
-        public const float RunnelRate = 23f;
+        public static readonly Vector2 Runnel = new Vector2(0.18f, 0.9f);
+        public const float RunnelRate = 40f;
         public const float RunnelLife = 1.4f;
         public const float RunnelStart = 0.25f;
         public const float RunnelHalf = 0.25f;
-        public const float RunnelOpacity = 0.55f;
+        public const float RunnelOpacity = 0.8f;
+
+        /// <summary>A runnel's colour: grey-white water sheeting over dark planks, in the spray's soft streak, not glowing.</summary>
+        public static readonly Color RunnelColour = new Color(0.86f, 0.9f, 0.93f, RunnelOpacity);
 
         private ParticleSystem _drift = null!;
         private Vector3 _driftEye;
@@ -221,6 +227,7 @@ namespace SinkingShip.Game
         private float _runnelLength;
         private float _runnelLeft;
         private float _runnelOwed;
+        private Transform? _runnelOn;
         private ParticleSystem.Particle[] _specks = new ParticleSystem.Particle[64];
 
         /// <summary>The water, the streams and the churn thrown inside her (FxCue.Inside): copies with no glow, lit by her lamps alone.</summary>
@@ -355,7 +362,7 @@ namespace SinkingShip.Game
             ParticleSystemRenderer rained = fx._rain.GetComponent<ParticleSystemRenderer>();
             rained.velocityScale = RainStreak;
             rained.lengthScale = 1f;
-            fx._drift = Tinted(made.transform, "Drift", spray, DustColour, 128);
+            fx._drift = Tinted(made.transform, "Drift", spray, GritColour, 128);
             ParticleSystem.ForceOverLifetimeModule blown = fx._drift.forceOverLifetime;
             blown.enabled = true;
             blown.space = ParticleSystemSimulationSpace.World;
@@ -366,7 +373,7 @@ namespace SinkingShip.Game
             ParticleSystem.LimitVelocityOverLifetimeModule damped = fx._drift.limitVelocityOverLifetime;
             damped.dampen = 0.05f;
             damped.limit = 1.5f;
-            fx._runnel = Streaming(made.transform, drops);
+            fx._runnel = Streaming(made.transform, spray);
             fx._waterIn = Unglowing(fx._water, "Water inside");
             fx._streamIn = Unglowing(fx._stream, "Stream inside");
             fx._churnIn = Unglowing(fx._churn, "Churn inside");
@@ -883,10 +890,22 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// Water streaming down a deck from a point of the world so many metres along a way down
-        /// it (world, unit, in the deck's plane), whose up is the planks', for so many seconds more.
+        /// it (world, unit, in the deck's plane), whose up is the planks', for so many seconds more —
+        /// streaming in the space of what the deck hangs under, given one, so they run on the planks
+        /// however she moves as they go (the Godot game's left them in the world, where a deck
+        /// heaving up in the plunge swallowed them).
         /// </summary>
-        public void Runnels(Vector3 start, Vector3 downhill, Vector3 planks, float length, float seconds)
+        public void Runnels(Vector3 start, Vector3 downhill, Vector3 planks, float length, float seconds, Transform? on = null)
         {
+            if (on != _runnelOn)
+            {
+                _runnel.Clear();
+                _runnelOn = on;
+                ParticleSystem.MainModule main = _runnel.main;
+                main.simulationSpace = on != null ? ParticleSystemSimulationSpace.Custom : ParticleSystemSimulationSpace.World;
+                main.customSimulationSpace = on;
+            }
+
             _runnelStart = start;
             _runnelUp = planks.normalized;
             _runnelDown = (downhill - (_runnelUp * Vector3.Dot(downhill, _runnelUp))).normalized;
@@ -912,32 +931,29 @@ namespace SinkingShip.Game
             // Down the rest of the run within a streak's life, and no further.
             float speed = (_runnelLength - spring) / RunnelLife;
             Vector3 across = Vector3.Cross(_runnelUp, _runnelDown).normalized;
-            Vector3 lying = Quaternion.LookRotation(-_runnelUp, _runnelDown).eulerAngles;
             ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
             for (; _runnelOwed >= 1f; _runnelOwed -= 1f)
             {
-                grain.position = _runnelStart + (_runnelDown * (spring * Next())) + (across * (((Next() * 2f) - 1f) * RunnelHalf));
+                Vector3 at = _runnelStart + (_runnelDown * (spring * Next())) + (across * (((Next() * 2f) - 1f) * RunnelHalf));
                 Vector3 way = Spread(_runnelDown, 6f);
-                way = (way - (_runnelUp * Vector3.Dot(way, _runnelUp))).normalized;
-                grain.velocity = way * (speed * Mathf.Lerp(0.6f, 1f, Next()));
-                grain.rotation3D = lying;
-                float grown = Mathf.Lerp(0.6f, 1f, Next());
-                grain.startSize3D = new Vector3(Runnel.x * grown, Runnel.y * grown, 1f);
+                way = (way - (_runnelUp * Vector3.Dot(way, _runnelUp))).normalized * (speed * Mathf.Lerp(0.6f, 1f, Next()));
+                grain.position = _runnelOn != null ? _runnelOn.InverseTransformPoint(at) : at;
+                grain.velocity = _runnelOn != null ? _runnelOn.InverseTransformDirection(way) : way;
+                grain.startSize = Runnel.x * Mathf.Lerp(0.6f, 1f, Next());
                 grain.startLifetime = RunnelLife;
                 _runnel.Emit(grain, 1);
             }
         }
 
-        /// <summary>The runnels' system: wet streaks lying flat on the planks in the world, each turned as it is emitted.</summary>
-        private static ParticleSystem Streaming(Transform parent, Material drops)
+        /// <summary>The runnels' system: streaks of the spray's picture drawn out Runnel's length along the way they run, so they lie along the planks (the drops' clear water does not show on planks).</summary>
+        private static ParticleSystem Streaming(Transform parent, Material spray)
         {
-            ParticleSystem system = System(parent, "Runnels", drops, RunnelOpacity, 256, ParticleSystemRenderMode.Mesh);
-            ParticleSystem.MainModule main = system.main;
-            main.startRotation3D = true;
-            main.startSize3D = true;
+            ParticleSystem system = System(parent, "Runnels", spray, RunnelOpacity, 256, ParticleSystemRenderMode.Stretch);
             ParticleSystemRenderer drawn = system.GetComponent<ParticleSystemRenderer>();
-            drawn.mesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
-            drawn.alignment = ParticleSystemRenderSpace.World;
+            drawn.sharedMaterial.SetColor("_BaseColor", RunnelColour);
+            drawn.sharedMaterial.SetColor("_EmissiveColor", Color.black);
+            drawn.velocityScale = 0f;
+            drawn.lengthScale = Runnel.y / Runnel.x;
             Faded(system);
             return system;
         }

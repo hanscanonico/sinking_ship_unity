@@ -74,7 +74,7 @@ namespace SinkingShip.Tests
             Assert.That(GashFx.SpeckShare(GashFx.GritClear + 1f, 0u), Is.EqualTo(0.6f).Within(0.001f));
         }
 
-        /// <summary>Runnels lie on the planks of a heeled deck and stream down it, for as long as told and no longer.</summary>
+        /// <summary>Runnels run on the planks of a heeled deck and stream down it, for as long as told and no longer.</summary>
         [Test]
         public void RunnelsStreamDownThePlanks()
         {
@@ -93,8 +93,6 @@ namespace SinkingShip.Tests
                 Assert.That(Mathf.Abs(Vector3.Dot(grain.velocity, up)), Is.LessThan(0.01f), "along them");
                 Assert.That(Vector3.Dot(grain.velocity, downhill), Is.GreaterThan(0f), "down them");
                 Assert.That(Vector3.Dot(grain.position - start, downhill), Is.LessThan(3.05f), "no further than the run");
-                Vector3 lying = Quaternion.Euler(grain.rotation3D) * Vector3.back;
-                Assert.That(Vector3.Dot(lying, up), Is.GreaterThan(0.99f), "lying flat, facing up off the planks");
             }
 
             _fx.Advance(1f);
@@ -105,6 +103,27 @@ namespace SinkingShip.Tests
             _fx.Advance(0.5f);
             _fx.Clear();
             Assert.That(_fx.Grains, Is.EqualTo(0), "cleared as a replay is sought");
+        }
+
+        /// <summary>Runnels told the deck's node stream in its space: however she heaves as they run, they stay on her planks.</summary>
+        [Test]
+        public void RunnelsKeepToTheirDeckAsSheMoves()
+        {
+            Transform deck = new GameObject("deck").transform;
+            deck.SetParent(_ship.transform, false);
+            deck.SetPositionAndRotation(new Vector3(0f, 3f, 0f), Quaternion.AngleAxis(20f, Vector3.forward));
+            _fx.Runnels(deck.TransformPoint(new Vector3(0f, 0.02f, 0f)), deck.forward, deck.up, 3f, 1f, deck);
+            _fx.Advance(0.5f);
+            ParticleSystem.MainModule main = _fx.transform.Find("Runnels").GetComponent<ParticleSystem>().main;
+            Assert.That(main.simulationSpace, Is.EqualTo(ParticleSystemSimulationSpace.Custom), "in her space");
+            Assert.That(main.customSimulationSpace, Is.SameAs(deck), "the deck's");
+            ParticleSystem.Particle[] grains = Grains("Runnels");
+            Assert.That(grains.Length, Is.GreaterThan(5), "streaming");
+            foreach (ParticleSystem.Particle grain in grains)
+            {
+                Assert.That(grain.position.y, Is.EqualTo(0.02f).Within(0.01f), "on her planks");
+                Assert.That(grain.velocity.z, Is.GreaterThan(0f), "down them");
+            }
         }
     }
 }

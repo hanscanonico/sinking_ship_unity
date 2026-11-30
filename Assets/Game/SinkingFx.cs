@@ -262,7 +262,7 @@ namespace SinkingShip.Game
 
             Vector3 start = space.TransformPoint(Axes.Point(run.X, height + RunnelLift, run.Y));
             Vector3 way = space.TransformDirection(Axes.Point(downhill.X, 0.0, downhill.Y)).normalized;
-            _fx.Runnels(start, way, space.up, (float)run.Z, RunnelHold);
+            _fx.Runnels(start, way, space.up, (float)run.Z, RunnelHold, space);
         }
 
         /// <summary>The match's time its grains have flown to, in seconds, or below nothing before the first.</summary>

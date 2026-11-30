@@ -204,10 +204,9 @@ namespace SinkingShip.Game
             new Shot("312_her_starboard_boats_swung_out", new Vec3(-1.5, 5.0, 12.0), -95.0, -10.0, 361.0),
             // Round the eye (GashFx's Drift and Runnels): her bridge giving way behind the eye at
             // 5:19.8 blows its grit on past it (make capture SEED=2 SHOTS=320); and in her plunge
-            // at 7:02.2 water streams down her poop's and her main deck's planks before it (SHOTS=321,322).
-            new Shot("320_grit_blowing_past_from_behind", false, new Vec3(2.4, 2.5, 0.6), 0.0, 6.0, 321.0),
-            new Shot("321_runnels_down_her_poop", false, new Vec3(-19.4, 1.2, 2.6), 0.0, -38.0, 423.5),
-            new Shot("322_runnels_down_her_main_deck", false, new Vec3(-13.5, 0.0, 4.45), 0.0, -30.0, 425.0),
+            // at 7:02.2 water streams down her poop's planks before it (SHOTS=321).
+            new Shot("320_grit_blowing_past_from_behind", false, new Vec3(2.4, 2.5, 0.6), 0.0, 14.0, 321.5),
+            new Shot("321_runnels_down_her_poop", false, new Vec3(-19.5, 1.2, -3.6), 80.0, -45.0, 423.5),
             new Shot("87_her_bow_awash", true, new Vec3(36.0, 2.4, 24.0), -3.0),
             new Shot("78_under_the_water_in_her_hold", false, new Vec3(7.0, -5.3125, -2.2), 60.0, 10.0, 150.0),
             new Shot("79_her_decks_soaked", true, new Vec3(12.6, 1.8, 0.5), 0.0, -32.0),
