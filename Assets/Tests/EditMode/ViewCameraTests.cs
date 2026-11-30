@@ -230,13 +230,13 @@ namespace SinkingShip.Tests
         {
             Assert.That(
                 HudText.Spectating(PlayerState.Cause.Cold, 5, 8, 3, false, false, false, false),
-                Is.EqualTo("Overboard — 5th of 8   ·   through Bot 3's eyes\nQ / E to switch   ·   C free camera"));
+                Is.EqualTo("Overboard — 5th of 8   ·   through Bot 3's eyes\nQ / E to switch   ·   C free camera\nB ghost"));
             Assert.That(
                 HudText.Spectating(PlayerState.Cause.Cold, 5, 8, 3, false, false, true, false),
-                Is.EqualTo("Overboard — 5th of 8   ·   free camera\nQ / E to switch   ·   C eyes\nV follow"));
+                Is.EqualTo("Overboard — 5th of 8   ·   free camera\nQ / E to switch   ·   C eyes\nV follow   ·   B ghost"));
             Assert.That(
                 HudText.Spectating(PlayerState.Cause.WithHer, 5, 8, 3, false, false, true, true),
-                Does.EndWith("\nV let go"));
+                Does.EndWith("\nV let go   ·   B ghost"));
             Assert.That(
                 HudText.Spectating(PlayerState.Cause.Cold, 5, 8, 0, false, true, false, false),
                 Is.EqualTo("Overboard — 5th of 8   ·   watching you\nQ / E to switch"), "no free camera from the observer's");
@@ -252,11 +252,49 @@ namespace SinkingShip.Tests
                 "no free camera from the observer's");
             Assert.That(
                 HudText.Watching(0, false, false),
-                Is.EqualTo("Watching   ·   through Bot 1's eyes\nQ / E to switch   ·   C free camera"));
+                Is.EqualTo("Watching   ·   through Bot 1's eyes\nQ / E to switch   ·   C free camera\nB ghost"));
             Assert.That(
                 HudText.Watching(2, true, false),
-                Is.EqualTo("Watching   ·   free camera\nQ / E to switch   ·   C eyes\nV follow"));
+                Is.EqualTo("Watching   ·   free camera\nQ / E to switch   ·   C eyes\nV follow   ·   B ghost"));
             Assert.That(HudText.Watching(2, true, true), Does.StartWith("Watching   ·   following Bot 3\n"));
+        }
+
+        /// <summary>The ghost's key ends the line, into it or back to the eyes from it, which the line then names (the Godot game's test_hud).</summary>
+        [Test]
+        public void TheLineSaysHowIntoTheGhostAndBack()
+        {
+            Assert.That(
+                HudText.Spectating(PlayerState.Cause.Cold, 3, 8, 3, false, false, false, false, true),
+                Is.EqualTo("Overboard — 3rd of 8   ·   ghost\nQ / E to switch   ·   C free camera\nB eyes"));
+            Assert.That(
+                HudText.Watching(2, false, false, false, true),
+                Is.EqualTo("Watching   ·   ghost\nQ / E to switch   ·   C free camera\nB eyes"));
+            Assert.That(HudText.Watching(1, false, false, true, true), Does.Not.Contain("B "), "no ghost from the observer's");
+        }
+
+        /// <summary>The ghost is offered whenever the free camera is, and opens the free camera where nothing of her is under the seat watched.</summary>
+        [Test]
+        public void TheGhostStandsAtTheSeatWatchedOrTheFreeCameraOpens()
+        {
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(UnityEngine.Application.dataPath, "..", "Data"));
+            MatchConfig config = new MatchChoices { Ship = "trawler" }.WithSeed("7").Config(MatchRules.Load(root))!;
+            MatchSim sim = MatchSim.Create(config);
+            ViewCameras cameras = new ViewCameras(config, false, ObserverCamera.Beam.Starboard, true);
+            Dictionary<string, object> snapshot = sim.Snapshot();
+            Vec3 ahead = new Vec3(1.0, 0.0, 0.0);
+            cameras.ToggleGhost(snapshot, -1, 2, Vec3.Zero, ahead);
+            Assert.That(cameras.Walking, Is.True, "on her deck where seat 2 stands");
+            Assert.That(cameras.Free.Active, Is.False);
+            Vec3 seat = sim.State.Seats[2].Pos;
+            Assert.That(cameras.Ghost.Body!.Pos.X, Is.EqualTo(seat.X).Within(1e-9));
+            Assert.That(cameras.Ghost.Body.Pos.Z, Is.EqualTo(seat.Z).Within(1e-9));
+            cameras.ToggleGhost(snapshot, -1, 2, Vec3.Zero, ahead);
+            Assert.That(cameras.Walking, Is.False, "and back to the eyes");
+
+            sim.State.Seats[2].Pos = new Vec3(0.0, 0.0, 200.0);
+            cameras.ToggleGhost(sim.Snapshot(), -1, 2, Vec3.Zero, ahead);
+            Assert.That(cameras.Walking, Is.False, "nothing of her under a seat far out in the sea");
+            Assert.That(cameras.Free.Active, Is.True, "so the free camera");
         }
     }
 }

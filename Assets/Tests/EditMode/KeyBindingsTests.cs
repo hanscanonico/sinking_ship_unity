@@ -141,6 +141,9 @@ namespace SinkingShip.Tests
             Assert.That(keys.Bind("spectate_follow", Typed(Key.X)));
             Assert.That(keys.KeysOf("spectate_follow"), Is.EqualTo(new[] { Typed(Key.X) }), "V no longer follows");
             Assert.That(keys.KeysOf("spectate_previous"), Is.EqualTo(new[] { Typed(Key.Z) }));
+            Assert.That(keys.KeysOf("spectate_ghost"), Is.EqualTo(new[] { Typed(Key.B) }), "B into the ghost, as the Godot game's project has it");
+            Assert.That(keys.Bind("spectate_ghost", Typed(Key.N)));
+            Assert.That(keys.KeysOf("spectate_ghost"), Is.EqualTo(new[] { Typed(Key.N) }), "B no longer walks the ghost");
         }
 
         /// <summary>A replay hears its own keys and Escape before the switches of view: one left on a replay's key could never be used.</summary>
@@ -153,6 +156,7 @@ namespace SinkingShip.Tests
             Assert.That(keys.Bind("spectate_next", Typed(Key.Space)), Is.False, "the replay's pause");
             Assert.That(keys.Bind("spectate_free", Typed(Key.Minus)), Is.False, "the free camera's in replays");
             Assert.That(keys.Bind("spectate_follow", Typed(Key.Home)), Is.False, "and its follow");
+            Assert.That(keys.Bind("spectate_ghost", Typed(Key.End)), Is.False, "nor the ghost's");
             Assert.That(keys.Bind("spectate_previous", Typed(Key.Escape)), Is.False, "Escape leaves the replay");
             Assert.That(keys.Chosen, Is.Empty, "nothing moved");
             Assert.That(keys.ClashesInReplays("spectate_previous", Typed(Key.LeftArrow)));
@@ -248,7 +252,7 @@ namespace SinkingShip.Tests
             Assert.That(keys.Bind("jump", Typed(Key.None)), Is.False, "no key");
             Assert.That(keys.Bind("jump", Typed((Key)111)), Is.False, "the Input System's pseudo-key");
             Assert.That(keys.Bind("replay_pause", Typed(Key.P)), Is.False, "not an action of play");
-            Assert.That(keys.Bind("spectate_ghost", Typed(Key.B)), Is.False, "no ghost here yet");
+            Assert.That(keys.Bind("spectate_ghost", Typed(Key.None)), Is.False, "the ghost's neither");
             Assert.That(keys.Chosen, Is.Empty);
         }
 

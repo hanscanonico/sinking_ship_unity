@@ -248,8 +248,12 @@ Replays, the results' Watch replay or `--replay=PATH`, with a plate of controls
 and gives it back; WASD or the arrows walk, Space jumps, F or the left button shoves, Shift or the right
 button braces, G grabs; once you are out — or all match long under `--watch` — Q / E (the
 d-pad) switch whose eyes you watch through, C (North) flies the free camera instead (WASD
-along the look, Space up, Shift down, the mouse to turn; C again back to the eyes) and V
-(the right stick pressed) has it follow the seat watched or let go; and on the results R
+along the look, Space up, Shift down, the mouse to turn; C again back to the eyes), V
+(the right stick pressed) has it follow the seat watched or let go, and B (the left stick
+pressed) walks her decks as the ghost (`GhostWalk`: where you went out while that spot is
+still on her, else at the seat watched; WASD, Space and the mouse as a seat's; B again back
+to the eyes; walked off her, the free camera) — the free camera and the ghost in a replay
+too, where they take the pointer; and on the results R
 (Start) plays again and Q quits; a pad works too. Every key of play and of spectating
 named here is the default and can be rebound on the settings' Keys page (click a row, press
 the key or mouse button, Escape to leave it as it was); `--settings=keys` (or `sound`,
@@ -363,7 +367,10 @@ transcripts (who goes out, when, where), not on hashes.
   frame its piece stands in (`Faces.Up`), and the camera is a seat's eyes, 1.6 m over its
   feet along the world's up with the horizon level — or, detached, where `ViewCameras` has
   it: the free camera or the observer's, each kept in the world on the sim's axes
-  (`FreeCamera`, `ObserverCamera`). No collider, no `Rigidbody`, no
+  (`FreeCamera`, `ObserverCamera`) — or the ghost's eyes (`GhostWalk`), a body of its own
+  in a match of one on Surfaces of its own, moved by the sim's `Movement` with `Ghost` set
+  (no water, slide, shove or damage), stepped at 30 Hz by the frames it is walked through
+  and never in a snapshot, a digest or a replay. No collider, no `Rigidbody`, no
   raycast: a spatial question is `Surfaces`' or the pose's.
 - **`Axes` is the one place the sim's axes become Unity's.** The sim is right-handed (x to
   her bow, y up, z to starboard) and Unity left-handed, so the sim's x and z change places:

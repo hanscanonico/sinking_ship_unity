@@ -31,6 +31,9 @@ namespace SinkingShip.Game
         public static string FreeKey => KeyBindings.Local.Word("spectate_free");
         public static string FollowKey => KeyBindings.Local.Word("spectate_follow");
 
+        /// <summary>The key into the ghost and back (LocalInputSource.GhostPressed), as bound.</summary>
+        public static string GhostKey => KeyBindings.Local.Word("spectate_ghost");
+
         /// <summary>The key Grab is pressed with, as bound.</summary>
         public static string GrabKey => KeyBindings.Local.Word("grab");
 
@@ -190,17 +193,26 @@ namespace SinkingShip.Game
             return FollowKey + " " + Language.T(following ? "let go" : "follow");
         }
 
+        /// <summary>Whose view it names from the ghost (GhostWalk): nobody's.</summary>
+        public static string GhostView() => Language.T("ghost");
+
+        /// <summary>What the ghost's key does: into the ghost, or back to the eyes while the view is the ghost's.</summary>
+        public static string Ghost(bool ghost)
+        {
+            return GhostKey + " " + Language.T(ghost ? "eyes" : "ghost");
+        }
+
         /// <summary>
         /// The spectating line with the detached views (the Godot game's spectating_text): as
-        /// Spectating, the view named the free camera's while it is, or the observer's; the
-        /// switch line ends on the key into the free camera — or back to the eyes from it —
-        /// unless the observer's is the view, and from the free camera a last line says what
-        /// the follow key does.
+        /// Spectating, the view named the free camera's or the ghost's while it is, or the
+        /// observer's; the switch line ends on the key into the free camera — or back to the
+        /// eyes from it — unless the observer's is the view, and a last line says, from the free
+        /// camera, what the follow key does and, but from the observer's, what the ghost's does.
         /// </summary>
         public static string Spectating(
-            PlayerState.Cause cause, int place, int seats, int eyes, bool aboard, bool observer, bool free, bool following)
+            PlayerState.Cause cause, int place, int seats, int eyes, bool aboard, bool observer, bool free, bool following, bool ghost = false)
         {
-            string whose = free ? FreeView() : observer ? Observing(eyes) : WhoseView(eyes);
+            string whose = free ? FreeView() : ghost ? GhostView() : observer ? Observing(eyes) : WhoseView(eyes);
             string text = Language.F(
                 "%s — %s of %d   ·   %s\n%s / %s to switch", OutWord(cause, aboard), Ordinal(place), seats, whose, BeforeKey, AfterKey);
             if (!observer)
@@ -208,17 +220,18 @@ namespace SinkingShip.Game
                 text += "   ·   " + FreeKey + " " + (free ? Language.T("eyes") : FreeView());
             }
 
-            return free ? text + "\n" + Follow(following) : text;
+            return text + LastLine(free, following, !observer, ghost);
         }
 
         /// <summary>
         /// The watcher's line while the match goes on (the Godot game's watching_text): whose
-        /// eyes the view is in — the free camera's, or following a seat from it —, what
-        /// switches the view and the key into the free camera or back, and from it what the
-        /// follow key does. The seat is named as the results name it for a watcher. From the
-        /// observer's (--observer) it names the seat the rig watches, and offers no free camera.
+        /// eyes the view is in — the free camera's, following a seat from it, or the ghost's —,
+        /// what switches the view and the key into the free camera or back, and last what the
+        /// follow key does from the free camera and what the ghost's key does. The seat is
+        /// named as the results name it for a watcher. From the observer's (--observer) it
+        /// names the seat the rig watches, and offers neither the free camera nor the ghost.
         /// </summary>
-        public static string Watching(int seat, bool free, bool following, bool observer = false)
+        public static string Watching(int seat, bool free, bool following, bool observer = false, bool ghost = false)
         {
             string named = ResultsText.SeatName(seat, true);
             if (observer)
@@ -226,10 +239,32 @@ namespace SinkingShip.Game
                 return Language.F("Watching   ·   %s\n%s / %s to switch", Language.F("watching %s", named), BeforeKey, AfterKey);
             }
 
-            string whose = free ? (following ? Language.F("following %s", named) : FreeView()) : Language.F("through %s's eyes", named);
+            string whose = free ? (following ? Language.F("following %s", named) : FreeView())
+                : ghost ? GhostView() : Language.F("through %s's eyes", named);
             string text = Language.F(
                 "Watching   ·   %s\n%s / %s to switch   ·   %s %s", whose, BeforeKey, AfterKey, FreeKey, free ? Language.T("eyes") : FreeView());
-            return free ? text + "\n" + Follow(following) : text;
+            return text + LastLine(free, following, true, ghost);
+        }
+
+        /// <summary>
+        /// The spectating and the watcher's lines' last (the Godot game's _last_line): from the
+        /// free camera what the follow key does, and where the ghost is offered what its key
+        /// does; empty for neither, else on a line of its own.
+        /// </summary>
+        private static string LastLine(bool free, bool following, bool offered, bool ghost)
+        {
+            List<string> keys = new List<string>();
+            if (free)
+            {
+                keys.Add(Follow(following));
+            }
+
+            if (offered)
+            {
+                keys.Add(Ghost(ghost));
+            }
+
+            return keys.Count == 0 ? string.Empty : "\n" + string.Join("   ·   ", keys);
         }
 
         /// <summary>

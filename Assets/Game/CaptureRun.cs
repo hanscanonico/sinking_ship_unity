@@ -44,6 +44,14 @@ namespace SinkingShip.Game
         public const string SeatShot = "09_out_of_a_seat";
         public const int TimedFrames = 600;
 
+        /// <summary>
+        /// The shots from the ghost (GhostWalk): it is stood at the shot's place, walked
+        /// GhostTicks along the shot's yaw by the sim's Movement as the ghost's keys would walk
+        /// it, and the picture drawn from its own eyes (MatchView), as a seat out sees it.
+        /// </summary>
+        public const string GhostShot = "103_the_ghost_on_her_deck";
+        public const int GhostTicks = 45;
+
         /// <summary>A frame longer than this is counted as slow, and looked into: was it the sim's step?</summary>
         public const float SlowMs = 20f;
 
@@ -259,6 +267,7 @@ namespace SinkingShip.Game
             new Shot("93_own_arms_braced_in_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -4.0),
             new Shot("94_own_arms_spread", false, 5, 0.0, 6.0),
             new Shot("95_own_arms_swimming", false, new Vec3(3.0, -4.7, 13.0), 0.0, -4.0),
+            new Shot(GhostShot, false, 7, 180.0, -6.0),
             new Shot("62_first_water_in_her_lower_hold", true, new Vec3(7.0, -5.4, -1.5), 60.0, -25.0, 22.0),
             new Shot("33_a_watertight_door_closing", true, new Vec3(-5.6, -2.6, 0.0), 0.0, 0.0, 26.0),
             new Shot("34_a_watertight_door_closing_from_forward", true, new Vec3(-1.2, -2.6, 0.1), 180.0, 0.0, 27.0),
@@ -278,6 +287,7 @@ namespace SinkingShip.Game
                 }),
             new Shot("23_water_in_her_hold", true, new Vec3(5.0, -2.6, -2.8), 25.0, -12.0),
             new Shot("24_listing_off_her_starboard_quarter", true, new Vec3(-34.0, 3.0, 20.0), 0.0),
+            new Shot("104_the_ghost_on_her_listing_deck", true, 7, 180.0, -6.0),
 
             // Last, as it is the latest: the match only goes on.
             new Shot("63_first_water_in_her_saloon", true, new Vec3(0.5, 0.0, -2.5), 68.0, -35.0, 362.0),
@@ -472,6 +482,12 @@ namespace SinkingShip.Game
                     yield return null;
                 }
 
+                bool ghost = shot.Name.StartsWith("103_", StringComparison.Ordinal) || shot.Name.StartsWith("104_", StringComparison.Ordinal);
+                if (ghost)
+                {
+                    Walked(shot, view.Station!.Value, told);
+                }
+
                 view.Staged = shot.People != null ? Stood(shot.People, runner) : null;
                 view.StagedArms = ArmsOf(shot.Name);
                 yield return new WaitForSecondsRealtime(SettleSeconds);
@@ -485,11 +501,55 @@ namespace SinkingShip.Game
                 told.Append(Told(shot.Name, runner));
                 view.Staged = null;
                 view.StagedArms = null;
+                view.Cameras?.Ghost.Leave();
             }
 
             File.WriteAllText(Path.Combine(folder, "captures.txt"), told.ToString(), new UTF8Encoding(false));
             Debug.Log("capture: " + (taken + (played ? 1 : 0)) + " shots in " + folder);
             Application.Quit(0);
+        }
+
+        /// <summary>
+        /// The ghost stood at a shot's feet on her, walked GhostTicks along its yaw on the
+        /// snapshot drawn, and turned to its yaw and pitch: the view is its own until the shot is
+        /// taken (MatchView). Where it got to is told; a ghost that could not stand leaves the
+        /// station's view.
+        /// </summary>
+        private void Walked(Shot shot, Vec3 feet, StringBuilder told)
+        {
+            if (view.Cameras == null)
+            {
+                return;
+            }
+
+            GhostWalk walk = view.Cameras.Ghost;
+            Dictionary<string, object> snapshot = loop.Current;
+            double yaw = SimMath.DegToRad(shot.YawDeg);
+            Vec3 ahead = Axes.Ahead(yaw);
+            if (!walk.Start(snapshot, feet, 0, ahead))
+            {
+                told.Append(shot.Name + ": the ghost found nothing of her to stand on").Append((char)10);
+                return;
+            }
+
+            int look = InputFrame.QuantizeYaw(yaw);
+            for (int tick = 0; tick < GhostTicks; tick++)
+            {
+                if (!walk.Walk(snapshot, new InputFrame(0, tick, InputFrame.Quantize(new Vec2(ahead.X, ahead.Z)), 0, look)))
+                {
+                    told.Append(shot.Name + ": the ghost walked off her").Append((char)10);
+                    return;
+                }
+            }
+
+            walk.Look.Yaw = yaw;
+            walk.Look.Pitch = SimMath.DegToRad(shot.PitchDeg);
+            Vec3 at = walk.Body!.Pos;
+            told.Append(string.Format(
+                CultureInfo.InvariantCulture,
+                "{0}: the ghost walked {1} ticks to ({2:F2}, {3:F2}, {4:F2}) piece {5} surface {6}, {7}",
+                shot.Name, GhostTicks, at.X, at.Y, at.Z, walk.Piece, walk.Body.Surface, walk.Body.Body)).Append((char)10);
+            view.Station = null;
         }
 
         /// <summary>

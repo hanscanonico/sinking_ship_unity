@@ -752,11 +752,19 @@ namespace SinkingShip.Game
             bool detached = false;
             if (Station == null && Cameras != null && loop.Arguments.Capture.Length == 0)
             {
-                Cameras.Press(current, loop.LocalSeat, LocalInputSource.CyclePressed(), viewedFeet + new Vec3(0.0, EyeHeight, 0.0), Axes.ToSim(eyes.transform.forward));
+                Cameras.Press(current, loop.LocalSeat, viewed, LocalInputSource.CyclePressed(), viewedFeet + new Vec3(0.0, EyeHeight, 0.0), Axes.ToSim(eyes.transform.forward));
                 detached = Cameras.Detached;
+                if (loop.Replay != null)
+                {
+                    // A replay's free camera and ghost have the pointer, as the Godot game's
+                    // PointerCapture gives it them; its eyes leave it free for the plate.
+                    Cursor.lockState = detached || Cameras.Walking ? CursorLockMode.Locked : CursorLockMode.None;
+                }
             }
 
-            int eyeSeat = detached ? -1 : viewed;
+            // The ghost walks her decks from its own eyes (GhostWalk): no seat's, so every seat is drawn.
+            bool walking = Station == null && Cameras != null && Cameras.Walking;
+            int eyeSeat = detached || walking ? -1 : viewed;
             Viewed = viewed;
             Detached = detached;
             EyeSeatShown = eyeSeat;
@@ -839,6 +847,24 @@ namespace SinkingShip.Game
                 Staged ?? (IReadOnlyList<SeatFigures.Staged>)Array.Empty<SeatFigures.Staged>(),
                 point => _cells != null && _cells.CellAt(point) != CellMap.None,
                 (float)rules.SwimDepth);
+
+            // The ghost's eyes stand over its feet on its piece as drawn now, held off the walls as
+            // a seat's are; walked off her, the view is the free camera's from here on.
+            bool looking = !loop.Paused && Cursor.lockState == CursorLockMode.Locked;
+            if (walking && !Cameras!.Walk(current, looking, Time.deltaTime, Axes.ToSim(eye), Axes.ToSim(eyes.transform.forward)))
+            {
+                walking = false;
+                detached = Cameras.Detached;
+                Detached = detached;
+            }
+
+            if (walking)
+            {
+                GhostWalk ghost = Cameras!.Ghost;
+                _eyePiece = ghost.Piece;
+                Place(then.OfPiece(ghost.Piece), now.OfPiece(ghost.Piece), alpha, out Vector3 pieceAt, out Quaternion pieceTurn);
+                eye = Look(pieceAt, pieceTurn, ghost.Up(), ghost.Feet(), ghost.Look.Yaw, ghost.Look.Pitch, ghost.Here(), now.OfPiece(ghost.Piece));
+            }
 
             // A detached view looks from where it says, following the seat watched as drawn now.
             if (detached)
