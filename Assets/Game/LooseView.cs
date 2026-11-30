@@ -13,15 +13,15 @@ namespace SinkingShip.Game
     /// holder's chest, out ahead of it where it looks, facing that way — before the eyes of
     /// the player holding it —; lying flat where it lies loose, afloat or not; and hidden
     /// once lost. A bonus is an upright cylinder of its kind's size in its kind's colour, lit
-    /// from within so it shows in a dark room, standing on its spot. Inside one of her cells
+    /// from within so it shows in a dark room, standing on its spot, and over it its kind's
+    /// badge (BonusIcons, drawn into a picture by BadgeRaster) turned to the eye, so what it is
+    /// reads from afar; walls hide it as they hide the shape. Inside one of her cells
     /// each is copied in the sea's excluder (StructureView.Twin), so the sea is never drawn
     /// over it there, below her waterline or not. Once her hull has parted, each hangs under
     /// the piece of her it is on, where that piece goes: a held ring its holder's, the rest the
     /// one its point lies along (MatchView.PieceAlong) — never none, so one between two torn
     /// ends is not left on a piece no longer drawn. The Godot game's PropPlacing (its rings)
     /// and BonusGreybox. It decides nothing of the match.
-    ///
-    /// Not drawn yet: a bonus's badge over it, and the marks a seat wearing a bonus has.
     /// </summary>
     public sealed class LooseView : MonoBehaviour
     {
@@ -39,6 +39,17 @@ namespace SinkingShip.Game
         /// <summary>How bright a bonus's own light is, in nits for a mark of full white.</summary>
         public const float BonusGlow = 40f;
 
+        /// <summary>
+        /// How far over a bonus's top its badge's middle floats, how wide the badge is, in
+        /// metres (the Godot game's BonusGreybox), and how many pixels a side its picture is.
+        /// </summary>
+        public const float BadgeLift = 0.3f;
+        public const float BadgeSize = 0.32f;
+        public const int BadgePixels = 128;
+
+        /// <summary>How bright a badge shows on the screen, whatever the exposure, as a share of its picture: a sign, read in the sun and in a dark room alike.</summary>
+        public const float BadgeBright = 0.9f;
+
         /// <summary>Unity's cylinder mesh: two high, one across.</summary>
         private const float CylinderHeight = 2f;
         private const float CylinderRadius = 0.5f;
@@ -48,6 +59,8 @@ namespace SinkingShip.Game
 
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissiveColor = Shader.PropertyToID("_EmissiveColor");
+        private static readonly int BaseColorMap = Shader.PropertyToID("_BaseColorMap");
+        private static readonly int EmissiveColorMap = Shader.PropertyToID("_EmissiveColorMap");
 
         [SerializeField]
         private MatchLoop loop = null!;
@@ -66,8 +79,21 @@ namespace SinkingShip.Game
         [Tooltip("What a bonus is drawn in: its colour and its light are set per bonus.")]
         private Material glow = null!;
 
+        [SerializeField]
+        [Tooltip("What a bonus's badge is drawn in: its picture, given off as it is, is set per kind.")]
+        private Material badge = null!;
+
+        /// <summary>
+        /// Bonuses drawn as well as the snapshot's, each a kind at a spot of hers, or null: a
+        /// picture's (CaptureRun), as a bonus aboard comes only where the match brings it.
+        /// </summary>
+        public IReadOnlyList<(int Kind, int Spot)>? Staged { get; set; }
+
         private readonly List<(int Prop, MeshRenderer Drawn)> _rings = new List<(int, MeshRenderer)>();
         private readonly List<MeshRenderer> _bonuses = new List<MeshRenderer>();
+        private readonly List<MeshRenderer> _badges = new List<MeshRenderer>();
+        private readonly Dictionary<int, Texture2D> _pictures = new Dictionary<int, Texture2D>();
+        private Mesh _quad = null!;
         private readonly Dictionary<MeshRenderer, MeshRenderer> _twins = new Dictionary<MeshRenderer, MeshRenderer>();
         private Material? _excluder;
         private Mesh _cylinder = null!;
@@ -110,6 +136,7 @@ namespace SinkingShip.Game
             }
 
             _cylinder = Resources.GetBuiltinResource<Mesh>("Cylinder.fbx");
+            _quad = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
             Mesh? mesh = null;
             for (int index = 0; index < layout.Props.Count; index++)
             {
@@ -215,30 +242,48 @@ namespace SinkingShip.Game
             }
         }
 
-        /// <summary>Every bonus aboard the snapshot has, at its spot; every other shape hidden.</summary>
+        /// <summary>Every bonus aboard the snapshot has — and any staged —, at its spot, its badge over it; every other shape hidden.</summary>
         private void ShowBonuses(MatchConfig config, Dictionary<string, object> current)
         {
             List<Dictionary<string, object>> aboard = current.TryGetValue("bonuses", out object? listed)
                 ? (List<Dictionary<string, object>>)listed
                 : new List<Dictionary<string, object>>();
+            if (Staged != null && Staged.Count != 0)
+            {
+                aboard = new List<Dictionary<string, object>>(aboard);
+                foreach ((int kind, int spot) in Staged)
+                {
+                    aboard.Add(new Dictionary<string, object> { { "kind", kind }, { "spot", spot } });
+                }
+            }
+
             List<BonusKind> kinds = config.BonusRules?.Kinds ?? new List<BonusKind>();
             List<ShipBonusSpot> spots = config.Ship.BonusSpots;
             while (_bonuses.Count < aboard.Count)
             {
+                _badges.Add(Made("Badge " + _bonuses.Count, _quad, new[] { badge }));
+                _badges[_badges.Count - 1].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 _bonuses.Add(Made("Bonus " + _bonuses.Count, _cylinder, new[] { glow }));
             }
+
+            Camera? eye = Camera.main;
 
             for (int index = 0; index < _bonuses.Count; index++)
             {
                 MeshRenderer drawn = _bonuses[index];
                 int kindAt = index < aboard.Count ? (int)aboard[index]["kind"] : -1;
                 int spotAt = index < aboard.Count ? (int)aboard[index]["spot"] : -1;
+                MeshRenderer sign = _badges[index];
                 drawn.enabled = kindAt >= 0 && kindAt < kinds.Count && spotAt >= 0 && spotAt < spots.Count;
+                sign.enabled = drawn.enabled;
                 if (!drawn.enabled)
                 {
-                    if (_twins.TryGetValue(drawn, out MeshRenderer twin))
+                    foreach (MeshRenderer gone in new[] { drawn, sign })
                     {
-                        twin.enabled = false;
+                        if (_twins.TryGetValue(gone, out MeshRenderer twin))
+                        {
+                            twin.enabled = false;
+                        }
                     }
 
                     continue;
@@ -258,7 +303,41 @@ namespace SinkingShip.Game
                 coat.SetColor(EmissiveColor, mark.linear * BonusGlow);
                 drawn.SetPropertyBlock(coat);
                 Place(drawn, middle, Along);
+
+                // Its badge floats over it, square to the eye, as big wherever it is seen from.
+                Vec3 over = spots[spotAt].Point + new Vec3(0.0, kind.Height + BadgeLift, 0.0);
+                sign.transform.SetLocalPositionAndRotation(Axes.Point(over), Quaternion.identity);
+                sign.transform.localScale = Vector3.one * BadgeSize;
+                MaterialPropertyBlock face = new MaterialPropertyBlock();
+                Texture2D picture = Picture(kindAt, kind);
+                face.SetTexture(BaseColorMap, picture);
+                face.SetTexture(EmissiveColorMap, picture);
+                face.SetColor(EmissiveColor, Color.white * BadgeBright);
+                sign.SetPropertyBlock(face);
+                Place(sign, over, Along);
+                if (eye != null)
+                {
+                    Vector3 at = sign.transform.position;
+                    Vector3 away = at - eye.transform.position;
+                    if (away.sqrMagnitude > 1e-6f)
+                    {
+                        sign.transform.rotation = Quaternion.LookRotation(away, eye.transform.up);
+                    }
+                }
             }
+        }
+
+        /// <summary>The badge of a kind, drawn the first time it is wanted.</summary>
+        private Texture2D Picture(int index, BonusKind kind)
+        {
+            if (!_pictures.TryGetValue(index, out Texture2D picture))
+            {
+                Color mark = new Color((float)kind.Mark.X, (float)kind.Mark.Y, (float)kind.Mark.Z);
+                picture = BadgeRaster.Badge(kind.Icon, mark, BadgePixels);
+                _pictures[index] = picture;
+            }
+
+            return picture;
         }
 
         /// <summary>

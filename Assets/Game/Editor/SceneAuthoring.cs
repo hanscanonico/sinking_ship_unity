@@ -267,6 +267,7 @@ namespace SinkingShip.Game.Editor
             ringFields.GetArrayElementAtIndex(1).objectReferenceValue =
                 Paint("LifebuoyBand", new Color(0.70f, 0.10f, 0.07f), 0.35f);
             looseFields.FindProperty("glow").objectReferenceValue = Paint("Glow", Color.white, 0.5f);
+            looseFields.FindProperty("badge").objectReferenceValue = Badge();
             looseFields.ApplyModifiedPropertiesWithoutUndo();
             StructureView structure = match.AddComponent<StructureView>();
             SerializedObject structureFields = new SerializedObject(structure);
@@ -789,6 +790,38 @@ namespace SinkingShip.Game.Editor
             material.SetColor("_EmissiveColor", new Color(SprayGlow, SprayGlow, SprayGlow, 1f));
             material.SetColor("_EmissiveColorLDR", new Color(SprayGlow, SprayGlow, SprayGlow, 1f));
             material.SetFloat("_EmissiveExposureWeight", 0f);
+            HDMaterial.SetSurfaceType(material, true);
+            HDMaterial.ValidateMaterial(material);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>
+        /// A bonus's badge (LooseView): a see-through picture of no colour of its own under any
+        /// light, giving off its picture the same on the screen whatever the exposure, as a sign
+        /// is read; each kind's picture its own (BadgeRaster). The smoke's puff stands in for the
+        /// picture here so the material keeps the keyword its emissive map is drawn by.
+        /// </summary>
+        private static Material Badge()
+        {
+            Material material = Lit("Badge");
+            Texture2D stand = Map("smoke", "base");
+            material.SetTexture("_BaseColorMap", stand);
+            material.SetTextureScale("_BaseColorMap", Vector2.one);
+            material.SetColor("_BaseColor", new Color(0f, 0f, 0f, 1f));
+            material.SetTexture("_EmissiveColorMap", stand);
+            material.SetColor("_EmissiveColor", Color.white);
+            material.SetColor("_EmissiveColorLDR", Color.white);
+            material.SetFloat("_UseEmissiveIntensity", 0f);
+            material.SetFloat("_EmissiveExposureWeight", 0f);
+            material.SetTexture("_NormalMap", null);
+            material.SetTexture("_MaskMap", null);
+            material.SetTexture("_DetailMap", null);
+            material.SetFloat("_Metallic", 0f);
+            material.SetFloat("_Smoothness", 0f);
+            material.SetFloat("_ReceivesSSRTransparent", 0f);
+            material.SetFloat("_TransparentWritingMotionVec", 0f);
+            material.SetFloat("_EnableBlendModePreserveSpecularLighting", 0f);
             HDMaterial.SetSurfaceType(material, true);
             HDMaterial.ValidateMaterial(material);
             EditorUtility.SetDirty(material);
