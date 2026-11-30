@@ -18,6 +18,15 @@ namespace SinkingShip.Tests
             return new MatchChoices { Ship = name }.WithSeed("1").Config(rules)!.Ship;
         }
 
+        /// <summary>A lamp hung high under a tall room's deckhead still reaches the floor under it; one at a cabin's height reaches as far as ever.</summary>
+        [Test]
+        public void ALampHungHighReachesTheFloor()
+        {
+            Assert.That(ShipLamps.Reaching(ShipLamps.Height), Is.EqualTo(ShipLamps.Range));
+            Assert.That(ShipLamps.Reaching(1.0), Is.EqualTo(ShipLamps.Range));
+            Assert.That(ShipLamps.Reaching(9.0), Is.GreaterThanOrEqualTo(9.0f + 3.0f), "the floor of a boiler room, and some of it about");
+        }
+
         /// <summary>A small room keeps the one lamp it always had, where it always hung.</summary>
         [Test]
         public void ASmallRoomHasItsOneLamp()

@@ -97,6 +97,12 @@ namespace SinkingShip.Game
             }
         }
 
+        /// <summary>How far a lamp hung so high over its room's floor lights: Range, and as much again as it hangs over Height — a lamp under the deckhead of a boiler room reaches her floor.</summary>
+        public static float Reaching(double overFloor)
+        {
+            return Range + Mathf.Max(0f, (float)(overFloor - Height));
+        }
+
         /// <summary>One lamp of a room, hung at a place: its light, and its fitting or a sphere that glows.</summary>
         private void Hang(ShipRoom room, LampPlaces.Hung hung, Vec3 place, Transform ship, Material globe, Material excluder, Fittings? fittings, Mesh sphere)
         {
@@ -107,7 +113,7 @@ namespace SinkingShip.Game
             HDAdditionalLightData data = made.AddComponent<HDAdditionalLightData>();
             lamp.type = LightType.Point;
             lamp.lightUnit = LightUnit.Lumen;
-            lamp.range = Range;
+            lamp.range = Reaching(place.Y - room.FloorHeight);
             lamp.useColorTemperature = true;
             lamp.shadows = LightShadows.None;
             lamp.shapeRadius = Globe * 0.5f;
