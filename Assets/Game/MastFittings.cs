@@ -1,5 +1,6 @@
 using System;
 using SinkingShip.Core;
+using SinkingShip.Core.Sinking;
 using UnityEngine;
 
 namespace SinkingShip.Game
@@ -45,7 +46,7 @@ namespace SinkingShip.Game
 
             foreach (ShipBlocker blocker in fittings.Layout.Blockers)
             {
-                if (!IsMast(blocker))
+                if (!IsMast(fittings.Layout, blocker))
                 {
                     continue;
                 }
@@ -76,13 +77,42 @@ namespace SinkingShip.Game
             }
         }
 
-        /// <summary>Whether a blocker is a mast: a tall, narrow cylinder that is no piece of her gear.</summary>
-        public static bool IsMast(ShipBlocker blocker)
+        /// <summary>Whether a blocker is a mast: a tall cylinder that is no funnel (IsFunnel) and no piece of her gear.</summary>
+        public static bool IsMast(ShipLayout layout, ShipBlocker blocker)
         {
             return blocker.Shape == ShipBlocker.BlockerShape.Cylinder
-                && blocker.Radius < ShipDrawing.FunnelRadius
+                && !IsFunnel(layout, blocker)
                 && blocker.Top - blocker.Bottom > VentTallest
                 && blocker.Name.Length == 0;
+        }
+
+        /// <summary>
+        /// Whether a cylinder of hers is a funnel, as the Godot game's ShipArt.is_funnel: one a
+        /// Funnel fitting of her structure stands on, where her structure has any — the liner's
+        /// mainmast is as stout as a small ship's funnel —, else one ShipDrawing.FunnelRadius
+        /// round or more.
+        /// </summary>
+        public static bool IsFunnel(ShipLayout layout, ShipBlocker blocker)
+        {
+            bool fitted = false;
+            if (layout.Structure != null)
+            {
+                foreach (ShipFitting fitting in layout.Structure.Fittings)
+                {
+                    if (fitting.Kind != ShipFitting.FittingKind.Funnel)
+                    {
+                        continue;
+                    }
+
+                    fitted = true;
+                    if (Math.Abs(fitting.Base.X - blocker.Centre.X) <= blocker.Radius && Math.Abs(fitting.Base.Z - blocker.Centre.Y) <= blocker.Radius)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return !fitted && blocker.Radius >= ShipDrawing.FunnelRadius;
         }
     }
 }
