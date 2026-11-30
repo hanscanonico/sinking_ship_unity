@@ -72,12 +72,14 @@ namespace SinkingShip.Game
         /// second layer, Inside, is the one the sky does not light (the volume profile's
         /// indirect lighting controller) and the one her lamps do, so her rooms are as dark as
         /// their lamps and the sun down a hatch leave them. The third, Weathered, is what
-        /// the decal of rust along her waterline lies on: her body in the open air.
+        /// the decal of rust along her waterline lies on: her body in the open air. The
+        /// fourth, Trodden, is what a brace's scuffs lie on (BrawlMarks): her body, indoors and out.
         /// </summary>
         public const uint OpenAir = 1;
         public const uint Inside = 2;
         public const uint Indoors = OpenAir | Inside;
         public const uint Weathered = 4;
+        public const uint Trodden = 8;
 
         /// <summary>How far under and over her waterline the band of rust along it reaches, and how long a tile of it is.</summary>
         public const float RustBelow = 1.0f;
@@ -123,6 +125,9 @@ namespace SinkingShip.Game
 
         /// <summary>What the sinking shows (SinkingFx); null without the spray's material.</summary>
         private SinkingFx? _fx;
+
+        /// <summary>The scuffs a bracing body's boots leave on her decks (BrawlMarks).</summary>
+        private BrawlMarks? _marks;
 
         [SerializeField]
         [Tooltip("One material per ShipPaint, in its order.")]
@@ -342,10 +347,12 @@ namespace SinkingShip.Game
             }
 
             loop.Stepped += Kick;
+            _marks = new BrawlMarks(config.Seats, config.Rules, _ship, waterline);
             if (spray != null && drops != null)
             {
                 _fx = new SinkingFx(loop.Runner.Sim.Schedule, layout, transform, spray, drops, wash, eyes.transform, config.MatchSeed, SeaAt, Atmosphere(config));
                 _fx.Wetness = new DeckWetness(layout, loop.Runner.Sim.Schedule);
+                _fx.Marks = _marks;
                 if (_ship != null)
                 {
                     _fx.Wet = new WetDecks(_fx.Wetness, _ship, waterline);
@@ -435,8 +442,8 @@ namespace SinkingShip.Game
             bool boats = kit != null && kit.Has(BoatFittings.Boat) && kit.Has(BoatFittings.Davit);
             ShipDrawing.Body(layout, open, indoor, unsea, DrawnApart.Of(layout, loop.Runner!.Sim.Schedule), stairs, boats, VentFittings.Has(kit));
             // Her body never moves within her: a lamp's shadow keeps it (ShipLamps.ShadowTurn).
-            Draw(holder, "Body", open.ToMesh("body"), paints, OpenAir | Weathered).staticShadowCaster = true;
-            Draw(holder, "Body indoors", indoor.ToMesh("body indoors"), paints, Indoors).staticShadowCaster = true;
+            Draw(holder, "Body", open.ToMesh("body"), paints, OpenAir | Weathered | Trodden).staticShadowCaster = true;
+            Draw(holder, "Body indoors", indoor.ToMesh("body indoors"), paints, Indoors | Trodden).staticShadowCaster = true;
             Draw(holder, "Sea excluder", unsea.ToMesh("sea excluder"), new[] { excluder }, OpenAir).shadowCastingMode = ShadowCastingMode.Off;
             piece.Railings = new Mesh { name = "railings" };
             Draw(holder, "Railings", piece.Railings, paints, OpenAir);
@@ -806,6 +813,7 @@ namespace SinkingShip.Game
                 MatchSim sim = loop.Runner!.Sim;
                 Vec3 inFrame = Faces.ToShip(up).Transposed() * feet;
                 float tall = (float)rules.HeightAt((piece == 0 ? sim.Faces : sim.Pieces.Faces(piece)).Surfaces(up), inFrame);
+                _marks?.Show(index, entryNow, piece, up, feet, facing, index == eyeSeat, sim.Surfaces, now);
                 Renderer drawn = _bodies[index];
                 bool shown = !(bool)entryNow["out"] && index != eyeSeat;
                 drawn.enabled = shown && _figures == null;

@@ -267,7 +267,7 @@ namespace SinkingShip.Game
             {
                 Transform node = Node("Deck " + collapse.Key.Name, view.Ship!);
                 _hung.Add((node, collapse.Key.Area.GetCenter().X));
-                MeshRenderer[] drawn = Part(layout, node, "deck", mesh => ShipDrawing.Platform(mesh, collapse.Key));
+                MeshRenderer[] drawn = Part(layout, node, "deck", mesh => ShipDrawing.Platform(mesh, collapse.Key), MatchView.Trodden);
                 _decks.Add(new Deck
                 {
                     Platform = collapse.Key,
@@ -535,8 +535,8 @@ namespace SinkingShip.Game
             return double.IsNegativeInfinity(beneath) ? platform.Height : beneath;
         }
 
-        /// <summary>A part drawn under a node as her body is: its open faces, those looking into a cell, and the sea's excluder over those.</summary>
-        private MeshRenderer[] Part(ShipLayout layout, Transform node, string named, Action<MeshBuilder> draw)
+        /// <summary>A part drawn under a node as her body is: its open faces, those looking into a cell, and the sea's excluder over those; a deck on the layer a brace's scuffs lie on, too.</summary>
+        private MeshRenderer[] Part(ShipLayout layout, Transform node, string named, Action<MeshBuilder> draw, uint trodden = 0)
         {
             MeshBuilder open = new MeshBuilder(ShipDrawing.Paints);
             MeshBuilder indoor = new MeshBuilder(ShipDrawing.Paints);
@@ -545,8 +545,8 @@ namespace SinkingShip.Game
             draw(open);
             List<MeshRenderer> drawn = new List<MeshRenderer>
             {
-                Made(named, node, open.ToMesh(named), paints, MatchView.OpenAir),
-                Made(named + " indoors", node, indoor.ToMesh(named + " indoors"), paints, MatchView.Indoors),
+                Made(named, node, open.ToMesh(named), paints, MatchView.OpenAir | trodden),
+                Made(named + " indoors", node, indoor.ToMesh(named + " indoors"), paints, MatchView.Indoors | trodden),
             };
             Made(named + " sea excluder", node, unsea.ToMesh(named + " sea excluder"), new[] { excluder }, MatchView.OpenAir);
             return drawn.ToArray();
