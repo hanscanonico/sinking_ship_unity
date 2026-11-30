@@ -123,6 +123,7 @@ namespace SinkingShip.Game
 
         /// <summary>What the sinking shows (SinkingFx); null without the spray's material.</summary>
         private SinkingFx? _fx;
+        private LensDrops? _lens;
 
         [SerializeField]
         [Tooltip("One material per ShipPaint, in its order.")]
@@ -345,6 +346,7 @@ namespace SinkingShip.Game
             if (spray != null && drops != null)
             {
                 _fx = new SinkingFx(loop.Runner.Sim.Schedule, layout, transform, spray, drops, wash, eyes.transform, config.MatchSeed, SeaAt, Atmosphere(config));
+                _lens = LensDrops.Make(transform);
                 _fx.Wetness = new DeckWetness(layout, loop.Runner.Sim.Schedule);
                 if (_ship != null)
                 {
@@ -871,7 +873,38 @@ namespace SinkingShip.Game
             // The sea's underwater look is on only where the sim has the eye in the sea, in no
             // cell of hers: a cell's water is its own.
             sea.underWater = !InCell(EyeInShip);
+            ShowLens(eyeSeat);
         }
+
+        /// <summary>The water on the lens: wetted as the eye shown comes up out of the sea or her cell's water, dried as it goes, a cut to another eye finding it dry (LensDrops).</summary>
+        private void ShowLens(int eyeSeat)
+        {
+            if (_lens == null || loop.Runner == null)
+            {
+                return;
+            }
+
+            // A station is a camera of its own, and so is a detached view: each its own lens.
+            int eye = Station != null ? -2 : (eyeSeat >= 0 ? eyeSeat : -3);
+            _lens.ShowEye(eye, EyeUnder());
+        }
+
+        /// <summary>Whether the eye is under water: the sea's, out of her, or her cell's, in one.</summary>
+        public bool EyeUnder()
+        {
+            CellMap? cells = _eyePiece < _pieces.Count ? _pieces[_eyePiece].Cells : _cells;
+            int cell = cells != null ? cells.CellAt(EyeInShip) : CellMap.None;
+            if (cell == CellMap.None)
+            {
+                return eyes.transform.position.y < SeaAt(eyes.transform.position);
+            }
+
+            ShipPose pose = loop.Runner!.Sim.Schedule.PoseAt(loop.Runner.Tick()).OfPiece(_eyePiece);
+            return cell < pose.Levels.Length && pose.WorldHeight(EyeInShip) < pose.Levels[cell];
+        }
+
+        /// <summary>The lens's water, for a capture to hold; null where its shader is not there.</summary>
+        public LensDrops? Lens => _lens;
 
         /// <summary>
         /// The arms of the seat looked out of, from its own eyes only: none from a detached
