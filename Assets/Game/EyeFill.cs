@@ -1,0 +1,92 @@
+using SinkingShip.Core.Sinking;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+
+namespace SinkingShip.Game
+{
+    /// <summary>
+    /// The little light the eye's own sight lends a room whose lamps have failed (the Godot
+    /// game's EyeFill): a faint, cool, shadowless lamp at the eye that draws the frame, so the
+    /// walls, the doorways, the stairs and the water of a dark room still read while it stays
+    /// dark — the eye's own adaptation to the dark, which the exposure, held to what a
+    /// lamp-lit room needs, does not reach. It comes up as what powers the eye's cell goes
+    /// (ShipPose.LitAt) — Share of it on her emergency power, whose red lamps still burn, all of
+    /// it on nothing —, fading in and out as Fade has it, and lights only what is inside her,
+    /// as a lamp does; it puts no highlight on anything and casts no shadow. Unlike the Godot
+    /// game's it stays on under the water, where it is all that lights the murk before the
+    /// eye of a flooded room gone dark (EyeWater).
+    /// </summary>
+    public sealed class EyeFill
+    {
+        /// <summary>How bright the fill is at its fullest, in lumens, and how far it reaches.</summary>
+        public const float Lumens = 150f;
+        public const float Range = 6.5f;
+
+        /// <summary>Its share on her emergency power, whose dim red lamps still light the room some.</summary>
+        public const float EmergencyShare = 0.5f;
+
+        /// <summary>How many seconds a whole share takes to come up or go down.</summary>
+        public const float Fade = 0.8f;
+
+        /// <summary>The cool grey of the fill (the Godot game's ArtPalette.EYE_FILL, #a9b6c8).</summary>
+        public static readonly Color Colour = new Color(0.663f, 0.714f, 0.784f);
+
+        private readonly Light _light;
+        private float _share;
+
+        public EyeFill(Transform eyes)
+        {
+            GameObject made = new GameObject("Eye fill");
+            made.transform.SetParent(eyes, false);
+            _light = made.AddComponent<Light>();
+            HDAdditionalLightData data = made.AddComponent<HDAdditionalLightData>();
+            _light.type = LightType.Point;
+            _light.lightUnit = LightUnit.Lumen;
+            _light.intensity = 0f;
+            _light.range = Range;
+            _light.color = Colour;
+            _light.useColorTemperature = false;
+            _light.shadows = LightShadows.None;
+            _light.enabled = false;
+            data.affectSpecular = false;
+            data.affectsVolumetric = false;
+            data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
+        }
+
+        /// <summary>How much of its light the fill lends, 0…1, an eye whose cell is lit so: none on her generator or outside her, EmergencyShare on her emergency power, all of it on nothing.</summary>
+        public static float Share(ShipPower.Power lit)
+        {
+            return lit == ShipPower.Power.Dark ? 1f : lit == ShipPower.Power.Emergency ? EmergencyShare : 0f;
+        }
+
+        /// <summary>A share stepped so many seconds toward another, a whole share taking Fade seconds.</summary>
+        public static float Faded(float from, float to, float seconds)
+        {
+            return Mathf.MoveTowards(from, to, seconds / Fade);
+        }
+
+        /// <summary>How many lumens the fill burns at a share: eased, so it neither snaps on nor off.</summary>
+        public static float LumensAt(float share)
+        {
+            return Lumens * Mathf.SmoothStep(0f, 1f, share);
+        }
+
+        /// <summary>Its share now.</summary>
+        public float Shown => _share;
+
+        /// <summary>Steps the fill so many seconds toward what an eye in a cell lit so is lent.</summary>
+        public void Show(ShipPower.Power lit, float seconds)
+        {
+            float target = Share(lit);
+            if (_share == target)
+            {
+                return;
+            }
+
+            _share = Faded(_share, target, seconds);
+            _light.intensity = LumensAt(_share);
+            _light.enabled = _share > 0f;
+        }
+    }
+}
