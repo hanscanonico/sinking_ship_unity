@@ -177,6 +177,7 @@ namespace SinkingShip.Game
         public static List<Beam> Of(ShipLayout layout, RoomLining linings, CellMap cells, DrawnApart? apart = null)
         {
             List<Beam> beams = new List<Beam>();
+            Neighbourhood neighbourhood = new Neighbourhood(layout);
             for (int index = 0; index < layout.Rooms.Count; index++)
             {
                 RoomKind kind = linings.Kinds[index];
@@ -189,8 +190,9 @@ namespace SinkingShip.Game
                 ShipRoom room = layout.Rooms[index];
                 ShipPaint paint = linings.OfRoom(index, cells).Overhead;
                 double half = Width(make) * 0.5;
+                ShipLayout local = neighbourhood.Near(room.Area, 1.0);
                 List<Vec3> lamps = new List<Vec3>();
-                foreach (LampPlaces.Hung hung in LampPlaces.All(layout, room, cells))
+                foreach (LampPlaces.Hung hung in LampPlaces.All(local, room, cells))
                 {
                     if (hung.Fitted && hung.Out.Y < -0.5)
                     {
@@ -198,39 +200,104 @@ namespace SinkingShip.Game
                     }
                 }
 
-                (double first, double step) = Frames(kind, room);
-                foreach (ShipPlatform platform in layout.Platforms)
+                // Only the decks over the room and the floors and stairs under it are asked of.
+                Rect2 around = room.Area.Grow(0.01);
+                List<ShipPlatform> over = new List<ShipPlatform>();
+                ShipLayout near = new ShipLayout();
+                foreach (ShipPlatform platform in local.Platforms)
                 {
-                    if (platform.Slab || platform.Height < room.FloorHeight + RoomLining.LeastHead || (apart != null && apart.Platforms.Contains(platform)))
+                    if (!platform.Area.Intersects(around))
                     {
                         continue;
                     }
 
-                    Rect2 under = Overlap(room.Area, platform.Area);
-                    if (under.Size.X < half * 2.0 || under.Size.Y < Shortest)
+                    if (platform.Height >= room.FloorHeight + RoomLining.LeastHead)
                     {
-                        continue;
+                        over.Add(platform);
                     }
 
-                    double top = platform.Height - ShipDrawing.DeckThickness;
-                    double bottom = platform.Height - Machinery.Beams;
-                    double x = first + (Math.Ceiling((under.Position.X + half - first) / step) * step);
-                    for (; x <= under.End.X - half; x += step)
+                    near.Platforms.Add(platform);
+                }
+
+                foreach (ShipRamp ramp in local.Ramps)
+                {
+                    if (ramp.Area.Intersects(around))
                     {
-                        Rect2 area = new Rect2(x - half, under.Position.Y, half * 2.0, under.Size.Y);
-                        if (Over(layout, new Vec2(x, under.GetCenter().Y), room.FloorHeight) != platform
-                            || Underfoot(layout, area, bottom) + RoomSides.Headroom > bottom
-                            || NearALamp(lamps, area, top))
+                        near.Ramps.Add(ramp);
+                    }
+                }
+
+                (double first, double step) = Frames(kind, room);
+                Rect2 area = room.Area;
+                int samples = Math.Max(1, (int)Math.Ceiling(area.Size.Y / Step));
+                double gap = area.Size.Y / samples;
+                for (double x = first + (Math.Ceiling((area.Position.X + half - first) / step) * step); x <= area.End.X - half; x += step)
+                {
+                    // Across the room under one deck at a time: her decks are strips, stepped where she narrows.
+                    double start = double.NaN;
+                    double height = double.NaN;
+                    for (int sample = 0; sample <= samples; sample++)
+                    {
+                        double z = area.Position.Y + ((sample + 0.5) * gap);
+                        double deck = sample == samples ? double.NaN : DeckOver(over, apart, x, half, z);
+                        if (!double.IsNaN(start) && !(deck == height))
                         {
-                            continue;
+                            double from = Math.Max(area.Position.Y, start - (gap * 0.5));
+                            double to = Math.Min(area.End.Y, z - (gap * 0.5));
+                            Rect2 beam = new Rect2(x - half, from, half * 2.0, to - from);
+                            double top = height - ShipDrawing.DeckThickness;
+                            double bottom = height - Machinery.Beams;
+                            if (to - from >= Shortest && Underfoot(near, beam, bottom) + RoomSides.Headroom <= bottom && !NearALamp(lamps, beam, top))
+                            {
+                                beams.Add(new Beam(beam, top, bottom, make, paint, index));
+                            }
+
+                            start = double.NaN;
                         }
 
-                        beams.Add(new Beam(area, top, bottom, make, paint, index));
+                        if (!double.IsNaN(deck) && double.IsNaN(start))
+                        {
+                            start = z;
+                            height = deck;
+                        }
                     }
                 }
             }
 
             return beams;
+        }
+
+        /// <summary>How far apart across a room the deck over a beam is looked at.</summary>
+        public const double Step = 0.1;
+
+        /// <summary>
+        /// The height of the lowest of some decks over a line across her at x and z, the whole of
+        /// a beam's width: NaN where none is, the decks over its two sides differ, or the lowest
+        /// is drawn apart or a slab.
+        /// </summary>
+        private static double DeckOver(List<ShipPlatform> decks, DrawnApart? apart, double x, double half, double z)
+        {
+            double found = double.NaN;
+            foreach (double at in new[] { x - half, x + half })
+            {
+                ShipPlatform? lowest = null;
+                foreach (ShipPlatform platform in decks)
+                {
+                    if (platform.Contains(at, z) && (lowest == null || platform.Height < lowest.Height))
+                    {
+                        lowest = platform;
+                    }
+                }
+
+                if (lowest == null || lowest.Slab || (apart != null && apart.Platforms.Contains(lowest)) || (!double.IsNaN(found) && lowest.Height != found))
+                {
+                    return double.NaN;
+                }
+
+                found = lowest.Height;
+            }
+
+            return found;
         }
 
         private static bool NearALamp(List<Vec3> lamps, Rect2 area, double top)

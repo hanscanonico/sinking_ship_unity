@@ -68,6 +68,7 @@ namespace SinkingShip.Game
         public static List<Run> Of(ShipLayout layout, RoomLining linings, CellMap cells, Func<Vector3, bool>? indoors, DrawnApart? apart = null)
         {
             List<Run> runs = new List<Run>();
+            Neighbourhood neighbourhood = new Neighbourhood(layout);
             for (int index = 0; index < layout.Rooms.Count; index++)
             {
                 if (!Has(linings.Kinds[index]))
@@ -77,14 +78,15 @@ namespace SinkingShip.Game
 
                 ShipRoom room = layout.Rooms[index];
                 ShipPaint paint = linings.OfRoom(index, cells).Overhead;
-                foreach (RoomSides.Side side in RoomSides.Of(layout, room, indoors))
+                ShipLayout near = neighbourhood.Near(room.Area, 1.0);
+                foreach (RoomSides.Side side in RoomSides.Of(near, room, indoors))
                 {
                     if (side.Hull || side.Walls.Count == 0)
                     {
                         continue;
                     }
 
-                    Along(layout, side, apart, (from, to, under) =>
+                    Along(near, side, apart, (from, to, under) =>
                     {
                         double up = under - room.FloorHeight;
                         runs.Add(new Run(side.At(from, up), side.At(to, up), -side.Outward, paint, index));

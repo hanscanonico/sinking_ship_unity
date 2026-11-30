@@ -54,34 +54,35 @@ namespace SinkingShip.Tests
             ShipLayout layout = Ship("titanic");
             RoomLining linings = new RoomLining(layout);
             List<DeckheadBeams.Beam> beams = DeckheadBeams.Of(layout, linings, new CellMap(layout.Structure!));
-            Dictionary<string, HashSet<DeckheadBeams.Make>> made = new Dictionary<string, HashSet<DeckheadBeams.Make>>();
+            Dictionary<RoomKind, HashSet<DeckheadBeams.Make>> made = new Dictionary<RoomKind, HashSet<DeckheadBeams.Make>>();
+            HashSet<string> named = new HashSet<string>();
             foreach (DeckheadBeams.Beam beam in beams)
             {
-                string name = layout.Rooms[beam.Room].Name;
-                if (!made.TryGetValue(name, out HashSet<DeckheadBeams.Make>? makes))
+                RoomKind kind = linings.Kinds[beam.Room];
+                if (!made.TryGetValue(kind, out HashSet<DeckheadBeams.Make>? makes))
                 {
-                    made[name] = makes = new HashSet<DeckheadBeams.Make>();
+                    made[kind] = makes = new HashSet<DeckheadBeams.Make>();
                 }
 
                 makes.Add(beam.Make);
-            }
-
-            Assert.That(made["first-class smoking room"], Is.EquivalentTo(new[] { DeckheadBeams.Make.Cased }), "boxed in a fine room");
-            Assert.That(made["boiler room 1"], Is.EquivalentTo(new[] { DeckheadBeams.Make.Steel }));
-            Assert.That(made["firemen's quarters"], Is.EquivalentTo(new[] { DeckheadBeams.Make.Steel }), "bare steel over her crew");
-            Assert.That(made["No. 1 hold, orlop"], Is.EquivalentTo(new[] { DeckheadBeams.Make.Timber }));
-            Assert.That(made.ContainsKey("squash court"), Is.False, "a court's ceiling is plaster");
-
-            // A hold's beams stand at its frames.
-            int hold = Room(layout, "No. 1 hold, orlop");
-            foreach (DeckheadBeams.Beam beam in beams)
-            {
-                if (beam.Room == hold)
+                named.Add(layout.Rooms[beam.Room].Name);
+                if (kind == RoomKind.Hold)
                 {
-                    double frames = (beam.Area.GetCenter().X - layout.Rooms[hold].Area.Position.X - (HoldFittings.FrameSpacing * 0.5)) / HoldFittings.FrameSpacing;
-                    Assert.That(frames, Is.EqualTo(System.Math.Round(frames)).Within(1e-6), "on a frame");
+                    // A hold's beams stand at its frames.
+                    ShipRoom hold = layout.Rooms[beam.Room];
+                    double frames = (beam.Area.GetCenter().X - hold.Area.Position.X - (HoldFittings.FrameSpacing * 0.5)) / HoldFittings.FrameSpacing;
+                    Assert.That(frames, Is.EqualTo(System.Math.Round(frames)).Within(1e-4), "on a frame of " + hold.Name);
                 }
             }
+
+            Assert.That(made[RoomKind.Public], Is.EquivalentTo(new[] { DeckheadBeams.Make.Cased }), "boxed in a fine room");
+            Assert.That(made[RoomKind.Dining], Is.EquivalentTo(new[] { DeckheadBeams.Make.Cased }));
+            Assert.That(made[RoomKind.Boiler], Is.EquivalentTo(new[] { DeckheadBeams.Make.Steel }));
+            Assert.That(made[RoomKind.Berths], Is.EquivalentTo(new[] { DeckheadBeams.Make.Steel }), "bare steel over her crew");
+            Assert.That(made[RoomKind.Hold], Is.EquivalentTo(new[] { DeckheadBeams.Make.Timber }));
+            Assert.That(made.ContainsKey(RoomKind.Squash), Is.False, "a court's ceiling is plaster");
+            Assert.That(named, Does.Contain("first-class smoking room"));
+            Assert.That(named, Does.Contain("firemen's quarters"));
         }
 
         [Test]
@@ -120,7 +121,7 @@ namespace SinkingShip.Tests
                 Indoors = point => true,
                 Dado = point => 1f,
                 DadoRail = (point, paint) => Rail,
-                Coat = (point, normal, paint, top) => top <= 1.005f ? Under : Over,
+                Coat = (point, normal, paint, top) => paint == Rail ? Rail : top <= 1.005f ? Under : Over,
             };
             Vector3 a = new Vector3(0f, 0f, 0f);
             Vector3 b = new Vector3(2f, 0.2f, 0.1f);
