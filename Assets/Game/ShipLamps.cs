@@ -216,6 +216,31 @@ namespace SinkingShip.Game
                 }
             }
 
+            Turn(eye);
+        }
+
+        /// <summary>Hangs her globes still and plumb again: a replay sought.</summary>
+        public void Settle()
+        {
+            _swing.Reset();
+        }
+
+        /// <summary>Holds her globes turned so off her deckhead's square, those within Reach of the eye, the swing let go: for a picture (MatchView.StagedSwing).</summary>
+        public void Hold(Quaternion turn, Vec3 eye)
+        {
+            _swing.Reset();
+            if (Quaternion.Angle(turn, _turn) > 0.01f)
+            {
+                _turn = turn;
+                _turns++;
+            }
+
+            Turn(eye);
+        }
+
+        /// <summary>Turns the globes within Reach of the eye to the turn last worked out, each once.</summary>
+        private void Turn(Vec3 eye)
+        {
             for (int index = 0; index < _hanging.Count; index++)
             {
                 if (_hungAt[index] != _turns && (_hangingAt[index] - eye).Length() < Reach)
@@ -224,12 +249,6 @@ namespace SinkingShip.Game
                     _hungAt[index] = _turns;
                 }
             }
-        }
-
-        /// <summary>Hangs her globes still and plumb again: a replay sought.</summary>
-        public void Settle()
-        {
-            _swing.Reset();
         }
 
         /// <summary>
