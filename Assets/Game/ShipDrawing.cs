@@ -326,6 +326,43 @@ namespace SinkingShip.Game
             }
         }
 
+        /// <summary>
+        /// Whether her props are drawn anywhere else than they were last (Props): each one's
+        /// state and its place between two snapshots, kept in seen for the next asking. The
+        /// same places draw the same boxes, so a mesh of them that has not moved need not be
+        /// made again — most of a large ship's props stand still most of a match.
+        /// </summary>
+        public static bool PropsMoved(
+            List<Dictionary<string, object>> then,
+            List<Dictionary<string, object>> now,
+            float alpha,
+            List<(int State, Vec3 At)> seen)
+        {
+            bool afresh = seen.Count != now.Count;
+            bool moved = afresh;
+            if (afresh)
+            {
+                seen.Clear();
+            }
+
+            for (int index = 0; index < now.Count; index++)
+            {
+                int state = (int)now[index]["state"];
+                Vec3 at = ((Vec3)then[index]["pos"]).Lerp((Vec3)now[index]["pos"], alpha);
+                if (afresh)
+                {
+                    seen.Add((state, at));
+                }
+                else if (seen[index].State != state || seen[index].At != at)
+                {
+                    seen[index] = (state, at);
+                    moved = true;
+                }
+            }
+
+            return moved;
+        }
+
         /// <summary>A stair up a ramp: treads at the heights the ramp has under their middles, between two stringers.</summary>
         private static void Stair(MeshBuilder mesh, ShipRamp ramp)
         {

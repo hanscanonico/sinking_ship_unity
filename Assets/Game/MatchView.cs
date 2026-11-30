@@ -237,6 +237,10 @@ namespace SinkingShip.Game
             public Mesh PropsIndoors = null!;
             public Mesh? PropsUnsea;
             public readonly MeshBuilder PropBuilder = new MeshBuilder(ShipDrawing.Paints);
+
+            /// <summary>Where its props were drawn last (ShipDrawing.PropsMoved), and with which pieces standing.</summary>
+            public readonly List<(int State, Vec3 At)> PropsSeen = new List<(int State, Vec3 At)>();
+            public int[] PropsStanding = Array.Empty<int>();
             public readonly MeshBuilder PropIndoorBuilder = new MeshBuilder(ShipDrawing.Paints);
             public readonly MeshBuilder PropUnsea = new MeshBuilder(1);
             public ShipLamps? Lamps;
@@ -562,23 +566,35 @@ namespace SinkingShip.Game
                     piece.Water.Show(levels, pieceAt, pieceTurn, pieceNow, pieceThen, alpha);
                 }
 
-                // Its crates: those over its stretch, while she is in pieces.
+                // Its crates: those over its stretch, while she is in pieces. Made again only
+                // when one of them is drawn elsewhere, or the pieces standing change.
                 int index = piece.Index;
-                piece.PropBuilder.Clear();
-                piece.PropIndoorBuilder.Clear();
-                piece.PropUnsea.Clear();
-                ShipDrawing.Props(
-                    piece.PropBuilder,
-                    piece.Layout,
-                    (List<Dictionary<string, object>>)previous["props"],
-                    (List<Dictionary<string, object>>)current["props"],
-                    alpha,
-                    spans == null ? null : (Func<Vec3, bool>)(at => Pieces.PieceIn(_standing, spans, at.X) == index));
-                piece.PropBuilder.Into(piece.Props);
-                piece.PropIndoorBuilder.Into(piece.PropsIndoors);
-                if (piece.PropsUnsea != null)
+                List<Dictionary<string, object>> propsNow = (List<Dictionary<string, object>>)current["props"];
+                bool propsMoved = ShipDrawing.PropsMoved((List<Dictionary<string, object>>)previous["props"], propsNow, alpha, piece.PropsSeen);
+                if (!Same(piece.PropsStanding, _standing))
                 {
-                    piece.PropUnsea.Into(piece.PropsUnsea);
+                    piece.PropsStanding = (int[])_standing.Clone();
+                    propsMoved = true;
+                }
+
+                if (propsMoved)
+                {
+                    piece.PropBuilder.Clear();
+                    piece.PropIndoorBuilder.Clear();
+                    piece.PropUnsea.Clear();
+                    ShipDrawing.Props(
+                        piece.PropBuilder,
+                        piece.Layout,
+                        (List<Dictionary<string, object>>)previous["props"],
+                        (List<Dictionary<string, object>>)current["props"],
+                        alpha,
+                        spans == null ? null : (Func<Vec3, bool>)(at => Pieces.PieceIn(_standing, spans, at.X) == index));
+                    piece.PropBuilder.Into(piece.Props);
+                    piece.PropIndoorBuilder.Into(piece.PropsIndoors);
+                    if (piece.PropsUnsea != null)
+                    {
+                        piece.PropUnsea.Into(piece.PropsUnsea);
+                    }
                 }
 
                 if (piece.Lamps != null && lampsDue)
@@ -621,6 +637,24 @@ namespace SinkingShip.Game
                 water.SetTextureOffset(BaseColorMap, RippleDrift * Time.time);
                 water.SetTextureOffset(DetailMap, RippleDriftOver * Time.time);
             }
+        }
+
+        private static bool Same(int[] a, int[] b)
+        {
+            if (a.Length != b.Length)
+            {
+                return false;
+            }
+
+            for (int index = 0; index < a.Length; index++)
+            {
+                if (a[index] != b[index])
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>Where a structure runs along her, aft end to fore, and how far out it reaches either side.</summary>
