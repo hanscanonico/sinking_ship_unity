@@ -204,6 +204,7 @@ namespace SinkingShip.Game
         private void Awake()
         {
             Arguments = MatchArguments.Parse(Environment.GetCommandLineArgs());
+            PlayDriver.Begin(Arguments.Play);
             GameSettings.Current.Apply(false);
             Language.Start(Language.Chosen(Arguments.Language, GameSettings.Current.language, GameSettings.SystemCode()), DataRoot());
             ReplayFile? replay = _toMenu ? null : _pendingReplay;
@@ -581,7 +582,8 @@ namespace SinkingShip.Game
                 Eyes!.Cycle(Current, step);
             }
 
-            int steps = Clock!.Advance(Time.deltaTime, Replay!.AtEnd());
+            // Held (a play driver thinking), its clock stands as a live match's does.
+            int steps = Clock!.Advance(Hold ? 0f : Time.deltaTime, Replay!.AtEnd());
             if (Clock.Paused || Replay.AtEnd())
             {
                 Previous = Current;

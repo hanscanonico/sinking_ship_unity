@@ -153,6 +153,8 @@ build: need-unity
 # and says when the one it starts was built from other sources than the checkout has. SEED=, SHIP=, SEATS=,
 # SCENARIO=, GOAL=survival, FAST=1, BONUSES=0, WATCH=1 a bot at seat 0 too, LANGUAGE=fr; W= and H= a
 # window of that size, full screen without. What the match was is printed when it is quit.
+# DRIVE=dir has an agent play seat 0 from batches of commands in dir/in (PlayDriver): windowed,
+# unfocused, the machine's own keys and mouse left alone.
 play:
 	@if [ -n "$(REBUILD)" ] || [ ! -f $(PLAYER) ]; then \
 		echo "play: building $(PLAYER), some minutes"; $(MAKE) --no-print-directory build || exit 1; fi
@@ -163,7 +165,8 @@ play:
 		-logFile "$(HERE)/Logs/play.log" \
 		$(if $(SEED),--seed=$(SEED)) $(if $(SHIP),--ship=$(SHIP)) $(if $(SEATS),--seats=$(SEATS)) \
 		$(if $(SCENARIO),--scenario=$(SCENARIO)) $(if $(GOAL),--goal=$(GOAL)) $(if $(FAST),--fast) \
-		$(if $(BONUSES),--bonuses=$(BONUSES)) $(if $(WATCH),--watch) $(if $(LANGUAGE),--language=$(LANGUAGE)) > /dev/null; \
+		$(if $(BONUSES),--bonuses=$(BONUSES)) $(if $(WATCH),--watch) $(if $(LANGUAGE),--language=$(LANGUAGE)) \
+		$(if $(DRIVE),--play="$(DRIVE)") > /dev/null; \
 	status=$$?; grep -E "^match: |Exception" Logs/play.log | sort -u; \
 	[ $$status -eq 0 ] || { echo "play: FAIL (Logs/play.log)"; exit 1; }
 
