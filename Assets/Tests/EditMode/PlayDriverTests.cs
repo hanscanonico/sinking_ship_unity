@@ -16,6 +16,14 @@ namespace SinkingShip.Tests
             Assert.That(PlayDriver.Words("click \"unclosed"), Is.EqualTo(new List<string> { "click", "unclosed" }));
         }
 
+        /// <summary>A bare click lets the button go the next frame, not after the batch's other commands: held through a wait, it charged a shove.</summary>
+        [Test]
+        public void AClickLetsGoBeforeTheBatchGoesOn()
+        {
+            Queue<string> rest = new Queue<string>(new[] { "wait 10", "key Escape" });
+            Assert.That(new List<string>(PlayDriver.Clicked(rest)), Is.EqualTo(new List<string> { "release-mouse", "wait 10", "key Escape" }));
+        }
+
         [Test]
         public void NoDriverPlaysAtTheKeys()
         {

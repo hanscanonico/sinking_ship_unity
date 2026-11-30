@@ -340,7 +340,7 @@ namespace SinkingShip.Game
 
                     _pressed.Add(UnityEngine.InputSystem.LowLevel.MouseButton.Left);
                     _dirty = true;
-                    _commands.Enqueue("release-mouse");
+                    _commands = Clicked(_commands);
                     _waiting = 2;
                     return true;
                 case "release-mouse":
@@ -488,6 +488,16 @@ namespace SinkingShip.Game
             {
                 set.Remove(item);
             }
+        }
+
+        /// <summary>
+        /// The commands left once a bare click has pressed the button: its release first, the
+        /// next frame, before anything else — a button left down through a batch's waits is
+        /// a shove held, and charges.
+        /// </summary>
+        public static Queue<string> Clicked(Queue<string> rest)
+        {
+            return Prepend(rest, "release-mouse");
         }
 
         private static Queue<string> Prepend(Queue<string> queue, string first)
