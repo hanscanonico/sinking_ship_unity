@@ -748,7 +748,8 @@ namespace SinkingShip.Game
                 foreach (CabinFittings.Pane pane in glass)
                 {
                     double reach = (pane.Wide * 0.5) + GlassClear;
-                    if (pane.Side == wall.Side && b > pane.Along - reach && a < pane.Along + reach)
+                    if (pane.Side == wall.Side && b > pane.Along - reach && a < pane.Along + reach
+                        && pane.Centre.Y - (pane.High * 0.5) - GlassClear < wall.Floor + high && pane.Centre.Y + (pane.High * 0.5) + GlassClear > wall.Floor + low)
                     {
                         return false;
                     }

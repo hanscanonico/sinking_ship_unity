@@ -681,6 +681,7 @@ namespace SinkingShip.Game
             Cabined(layout, placed);
             Corridored(layout, placed);
             Propped(layout, placed);
+            Saloons(layout, placed);
             if (schedule != null)
             {
                 Fired(layout, schedule, placed);
@@ -846,6 +847,96 @@ namespace SinkingShip.Game
                     placed.Add(new Shot(name, false, feet, Yaw(prop.Pos - feet), -28.0));
                     return true;
                 }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Shots of a liner's dining saloons, public rooms and landings (PublicFittings): across
+        /// the largest of her first-class dining saloon, lounge, smoking room and café, and
+        /// before the first bookcase of her reading room, the carved clock panel of a landing,
+        /// a chandelier of a landing and the boat deck's dome from under it.
+        /// </summary>
+        private static void Saloons(ShipLayout layout, List<Shot> placed)
+        {
+            RoomWalls walls = new RoomWalls(layout);
+            List<PublicFittings.Placed> parts = PublicFittings.Placements(layout, ShipDrawing.Indoors(layout));
+            if (parts.Count == 0)
+            {
+                return;
+            }
+
+            foreach ((string name, string room) in new[]
+            {
+                ("700_her_first_class_dining_saloon", "first-class dining saloon"), ("701_her_first_class_lounge", "first-class lounge"),
+                ("702_her_first_class_smoking_room", "first-class smoking room"), ("706_her_verandah_cafe", "verandah café"),
+                ("707_a_second_class_dining_saloon", "second-class dining saloon"),
+            })
+            {
+                List<ShipRoom> rooms = new List<ShipRoom>();
+                foreach (ShipRoom each in layout.Rooms)
+                {
+                    if (each.Name.StartsWith(room, StringComparison.Ordinal))
+                    {
+                        rooms.Add(each);
+                    }
+                }
+
+                rooms.Sort((a, b) => (b.Area.Size.X * b.Area.Size.Y).CompareTo(a.Area.Size.X * a.Area.Size.Y));
+                foreach (ShipRoom each in rooms)
+                {
+                    if (AcrossRoom(walls, each, name, placed))
+                    {
+                        break;
+                    }
+                }
+            }
+
+            foreach ((string name, string part, string room, double height) in new[]
+            {
+                ("703_the_reading_rooms_bookcases", PublicFittings.Bookcase, "reading", 1.4),
+                ("704_a_landings_clock_panel", PublicFittings.ClockPanel, "grand staircase", 1.6),
+                ("705_a_landings_chandelier", PublicFittings.Chandelier, "grand staircase", double.NaN),
+                ("708_the_dome_over_her_boat_deck_landing", PublicFittings.Dome, "boat deck", double.NaN),
+            })
+            {
+                foreach (PublicFittings.Placed each in parts)
+                {
+                    if (each.Part == part && each.Room.Name.Contains(room) && Before(walls, each, name, height, placed))
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// A shot of a part set down in a room: one on a wall from a few metres before it, looking
+        /// at it so high over the floor; one hung overhead (height NaN) from a few metres off it,
+        /// looking up at it — from a clear spot of the room's floor; false where it has none.
+        /// </summary>
+        private static bool Before(RoomWalls walls, PublicFittings.Placed part, string name, double height, List<Shot> placed)
+        {
+            ShipRoom room = part.Room;
+            Vec3 at = Axes.ToSim((Vector3)part.Place.GetColumn(3));
+            Vec3 front = Axes.ToSim(-(Vector3)part.Place.GetColumn(2));
+            bool overhead = double.IsNaN(height);
+            Vec2 ahead = overhead ? (room.Area.GetCenter() - new Vec2(at.X, at.Z)) : new Vec2(front.X, front.Z);
+            ahead = ahead.Length() < 0.1 ? new Vec2(1.0, 0.0) : ahead * (1.0 / ahead.Length());
+            for (double off = overhead ? 2.5 : 3.5; off >= 1.5; off -= 0.25)
+            {
+                Vec2 spot = new Vec2(at.X, at.Z) + (ahead * off);
+                if (!room.Area.Grow(-0.3).HasPoint(spot) || !walls.Clear(new Rect2(spot, Vec2.Zero).Grow(0.3), room.FloorHeight + 0.05, room.FloorHeight + 1.9))
+                {
+                    continue;
+                }
+
+                Vec3 feet = new Vec3(spot.X, room.FloorHeight, spot.Y);
+                double target = overhead ? at.Y - 0.2 : room.FloorHeight + height;
+                double pitch = SimMath.RadToDeg(Math.Atan2(target - (room.FloorHeight + 1.6), off));
+                placed.Add(new Shot(name, false, feet, Yaw(new Vec3(at.X - spot.X, 0.0, at.Z - spot.Y)), pitch));
+                return true;
             }
 
             return false;
