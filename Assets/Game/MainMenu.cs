@@ -204,7 +204,7 @@ namespace SinkingShip.Game
                     OpenOnline("", "");
                 }
 
-                if (_online.Up && LocalInputSource.BackPressed())
+                if (_online.Up && LocalInputSource.BackPressed() && !_online.DropSlot())
                 {
                     _online.Close();
                 }

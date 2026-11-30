@@ -80,7 +80,7 @@
             </ui:VisualElement>
             <ui:VisualElement class="choice">
                 <ui:Label text="Room code" class="choice-name" />
-                <ui:TextField name="onlineCode" max-length="4" class="field online-code-field" />
+                <ui:VisualElement name="onlineCode" class="code-picker" tooltip="Type the code, or press a letter and turn it with up and down" />
             </ui:VisualElement>
             <ui:VisualElement class="buttons">
                 <ui:Button name="onlineJoin" text="Join" class="button" />
