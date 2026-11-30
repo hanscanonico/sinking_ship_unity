@@ -440,6 +440,21 @@ namespace SinkingShip.Game
             // (make capture SHIP=titanic SHOTS=510,511): down her dining saloon, across her lounge.
             new Shot("510_down_her_dining_saloon", false, new Vec3(-15.5, -3.1875, -4.0), 5.0, -6.0, 3.0),
             new Shot("511_across_her_first_class_lounge", false, new Vec3(-13.5, 5.5, -7.8), 25.0, -6.0, 3.0),
+
+            // Her rooms' deckheads, beams and cornices, and their dado rails, early and lit
+            // (DeckheadBeams, Cornices, MeshBuilder.DadoRail): the steamer's cabin, hold, saloon
+            // and a cabin's side against her shell; the Titanic's stateroom, smoking room, hold,
+            // firemen's quarters, dining saloon and deck corridor (make capture SHOTS=60).
+            new Shot("600_a_cabins_deckhead", false, new Vec3(-12.6, -2.6, 1.1), 50.0, 22.0, 3.0),
+            new Shot("601_a_cabins_side_against_her_shell", false, new Vec3(-10.7, -2.6, -2.2), -90.0, -12.0, 3.0),
+            new Shot("602_her_forward_holds_deckhead", false, new Vec3(5.0, -2.6, -2.8), 25.0, 20.0, 3.0),
+            new Shot("603_her_saloons_deckhead", false, new Vec3(0.5, 0.0, -2.5), 68.0, 16.0, 3.0),
+            new Shot("604_a_first_class_staterooms_deckhead", false, new Vec3(39.8, 5.5, -9.2), 45.0, 14.0, 3.0),
+            new Shot("605_her_first_class_smoking_rooms_deckhead", false, new Vec3(-65.0, 5.5, -9.2), 35.0, 12.0, 3.0),
+            new Shot("606_her_number_3_holds_deckhead", false, new Vec3(71.5, -18.1875, -2.0), -60.0, 18.0, 3.0),
+            new Shot("607_her_firemens_quarters", false, new Vec3(105.0, -1.25, -4.0), 20.0, 14.0, 3.0),
+            new Shot("608_her_dining_saloons_deckhead", false, new Vec3(-16.0, -3.1875, -1.0), 10.0, 14.0, 3.0),
+            new Shot("609_a_deck_corridors_rail_and_cornice", false, new Vec3(-64.2, 0.0, -7.7), 0.0, 6.0, 3.0),
         };
 
         /// <summary>
