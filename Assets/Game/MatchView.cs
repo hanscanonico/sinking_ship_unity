@@ -51,6 +51,21 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
+        /// The piece of her standing now that an x along her lies along (FxPieces.Along): never
+        /// none, as PieceAt is between two torn ends — a point there goes with the fore piece.
+        /// </summary>
+        public int PieceAlong(double x)
+        {
+            return loop.Sim == null || _standing.Length == 1 ? _standing[0] : FxPieces.Along(_standing, loop.Sim.Schedule, x);
+        }
+
+        /// <summary>The node a piece of her is drawn under, which follows its pose; null for none.</summary>
+        public Transform? PieceNode(int piece)
+        {
+            return piece >= 0 && piece < _pieces.Count ? _pieces[piece].Holder : null;
+        }
+
+        /// <summary>
         /// Hangs something drawn in her ship space under the node of a piece of her, keeping
         /// where it is in that space: it goes where the piece goes. -1 leaves it where it hangs.
         /// </summary>
@@ -394,7 +409,15 @@ namespace SinkingShip.Game
                 _fx.Marks = _marks;
                 if (_ship != null)
                 {
-                    _fx.Wet = new WetDecks(_fx.Wetness, _ship, waterline);
+                    List<Transform> nodes = new List<Transform>();
+                    List<Vec2> spans = new List<Vec2>();
+                    foreach (Piece piece in _pieces)
+                    {
+                        nodes.Add(piece.Holder);
+                        spans.Add(loop.Sim.Schedule.SpanOf(piece.Index));
+                    }
+
+                    _fx.Wet = new WetDecks(_fx.Wetness, nodes, spans, waterline);
                     if (paints.Length > (int)ShipPaint.Steel)
                     {
                         _fx.Rents = new GashRents(_ship, paints[(int)ShipPaint.Steel], excluder);
@@ -471,7 +494,7 @@ namespace SinkingShip.Game
         /// <summary>A stepped tick's sinking into what it shows (SinkingFx), on her as drawn.</summary>
         private void Show(Dictionary<string, object> previous, Dictionary<string, object> current, List<SimEvent> events)
         {
-            _fx?.Step(previous, current, events, _ship, EyeSeatShown);
+            _fx?.Step(previous, current, events, _ship, EyeSeatShown, PieceNode);
             _fx?.Rents?.Hang(this);
         }
 

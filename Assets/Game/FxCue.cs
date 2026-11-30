@@ -107,6 +107,9 @@ namespace SinkingShip.Game
         /// <summary>Whether it happens on the sea: drawn on the world's sea plane under its position.</summary>
         public bool OnSea;
 
+        /// <summary>The piece of her it plays on once she has parted (FxPieces.Of); -1 for its seat's, or else the one its point lies along.</summary>
+        public int On = -1;
+
         /// <summary>Thrown inside her: lit by her own lamps alone, with none of the glow spray out under the sky keeps (GashFx), so in a room gone dark it is dark too.</summary>
         public bool Inside;
 
