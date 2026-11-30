@@ -74,6 +74,7 @@ namespace SinkingShip.Game
 
         /// <summary>Yellow deck paint: a vehicle deck's lane lines.</summary>
         Lane,
+
         /// <summary>Silvered glass: a washstand's mirror.</summary>
         Mirror,
 

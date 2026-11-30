@@ -19,7 +19,7 @@ namespace SinkingShip.Game
     /// no box stands for folded flat on its walls, a washstand and a locker where a wall has
     /// room left; a block of berths (Berths) berths slung along every wall long enough, a
     /// washstand and a locker under every third. Curtains are drawn back from each of their
-    /// panes (a block of berths' portholes only).
+    /// windows.
     ///
     /// Under a head's height everything stands flat on a wall, on a stretch of it with nothing
     /// standing before it — no box, no stair, no pane, no door's leaf lying open (Fittings.
@@ -51,8 +51,13 @@ namespace SinkingShip.Game
         public const double PictureHalf = 0.15;
         public const double PictureHeight = 1.45;
 
-        /// <summary>The pane the curtains are made for, across; how far out of its wall anything under a head's height stands at most.</summary>
-        public const double CurtainGlass = 0.32;
+        /// <summary>The curtains as made: their inner edges this far either side of their middle, their rod this far over it and their hems this far under; how far past a window's glass its frame reaches.</summary>
+        public const double CurtainInner = 0.2;
+        public const double CurtainRod = 0.3;
+        public const double CurtainHem = 0.3;
+        public const double FrameClear = 0.1;
+
+        /// <summary>How far out of its wall anything under a head's height stands at most.</summary>
         public const double Flat = 0.12;
 
         /// <summary>A berth: its length and breadth (RoomDressing.BERTH), its box's height, and an upper's foot over its floor (CabinDressing).</summary>
@@ -417,7 +422,7 @@ namespace SinkingShip.Game
                     }
                 }
 
-                Curtained(glass, true);
+                Curtained(glass);
                 if (hull == -1 || door == -1 || sides.Count < 2)
                 {
                     return;
@@ -470,7 +475,7 @@ namespace SinkingShip.Game
                     }
                 }
 
-                Curtained(glass, true);
+                Curtained(glass);
                 if (longs.Count < 2)
                 {
                     return;
@@ -515,7 +520,7 @@ namespace SinkingShip.Game
                     UpperBerth(room, upper, lowers);
                 }
 
-                Curtained(glass, true);
+                Curtained(glass);
                 List<ShipBlocker> standing = _walls.BoxesAt(room, 0.0);
                 standing.AddRange(uppers);
                 List<(RoomWalls.Wall Wall, List<(double From, double To)> Open)> left = new List<(RoomWalls.Wall, List<(double, double)>)>();
@@ -574,7 +579,7 @@ namespace SinkingShip.Game
                     number++;
                 }
 
-                Curtained(glass, false);
+                Curtained(glass);
             }
 
             /// <summary>Where a block of berths hangs its berths (LinerBerths.spots): Pitch apart along each stretch of its walls long enough, none over a stair, over furniture or too near its deckhead.</summary>
@@ -724,22 +729,24 @@ namespace SinkingShip.Game
                 return true;
             }
 
-            /// <summary>Curtains drawn back from each pane, or each porthole but the windows when told.</summary>
-            private void Curtained(List<Pane> glass, bool windows)
+            /// <summary>
+            /// Curtains drawn back from each window, clear of its frame, their rod over it. A
+            /// porthole has none: its deadlight swings up over it, where their rod would run (the
+            /// Godot game's portholes have no deadlight, and hang curtains at every one).
+            /// </summary>
+            private void Curtained(List<Pane> glass)
             {
                 foreach (Pane pane in glass)
                 {
-                    if (!pane.Porthole && !windows)
+                    if (pane.Porthole)
                     {
                         continue;
                     }
 
                     Vec2 right = new Vec2(pane.Normal.Y, -pane.Normal.X);
-                    double size = pane.Porthole ? Math.Max(pane.Wide, pane.High) : 0.0;
-                    Vector3 scale = pane.Porthole
-                        ? Vector3.one * (float)(size / CurtainGlass)
-                        : new Vector3((float)(pane.Wide / CurtainGlass), 1f, (float)(pane.High / CurtainGlass));
-                    double under = 0.3 * scale.z;
+                    Vector3 scale = new Vector3(
+                        (float)(((pane.Wide * 0.5) + FrameClear) / CurtainInner), 1f, (float)(((pane.High * 0.5) + FrameClear + 0.02) / CurtainRod));
+                    double under = CurtainHem * scale.z;
                     if (pane.Centre.Y - under < pane.Room.FloorHeight + 0.05 || Behind(pane.Room, pane.Centre, pane.Wide))
                     {
                         continue;
@@ -812,7 +819,7 @@ namespace SinkingShip.Game
             /// <summary>Whether a door's leaf lies open over a pane's place.</summary>
             private bool Behind(ShipRoom room, Vec3 centre, double wide)
             {
-                Rect2 spot = new Rect2(new Vec2(centre.X, centre.Z), Vec2.Zero).Grow(Math.Max(wide, CurtainGlass) * 1.2);
+                Rect2 spot = new Rect2(new Vec2(centre.X, centre.Z), Vec2.Zero).Grow((wide * 0.5) + FrameClear + 0.2);
                 return LeafOver(spot, room.FloorHeight);
             }
 
