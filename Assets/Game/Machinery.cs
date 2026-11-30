@@ -16,7 +16,9 @@ namespace SinkingShip.Game
     /// front its deckhead has room for, none in a doorway or before a machine. In a liner's
     /// boiler room each machinery box is a double-ended Scotch boiler, fired from each end
     /// with an aisle more than AisleLeast wide before it (LinerBoiler._fronts); a boiler room
-    /// with no machinery is an engine room's. Read from her data alone; drawn only.
+    /// with no machinery is an engine room's, and a ship with boiler rooms of her own has no
+    /// boilers set in an engine room's bulkhead (the Godot game sets them in every one).
+    /// Read from her data alone; drawn only.
     /// </summary>
     public static class Machinery
     {
@@ -83,6 +85,13 @@ namespace SinkingShip.Game
         {
             List<Space> spaces = new List<Space>();
             RoomKind[] kinds = RoomKinds.Of(layout);
+            HashSet<ShipBlocker> boilersOwn = new HashSet<ShipBlocker>();
+            bool boilerRooms = false;
+            for (int index = 0; index < kinds.Length; index++)
+            {
+                boilerRooms = boilerRooms || (kinds[index] == RoomKind.Boiler && MachinesIn(layout, layout.Rooms[index], boilersOwn).Count > 0);
+            }
+
             Func<Vector3, bool>? indoors = null;
             bool asked = false;
             HashSet<ShipBlocker> taken = new HashSet<ShipBlocker>();
@@ -122,7 +131,8 @@ namespace SinkingShip.Game
                     space.Machines.Add(found);
                 }
 
-                if (!boilers)
+                // A ship with boiler rooms of her own has no boilers set in an engine room's bulkhead.
+                if (!boilers && !boilerRooms)
                 {
                     SetInBulkhead(layout, space, boxes);
                 }
