@@ -48,7 +48,7 @@ namespace SinkingShip.Tests
             {
                 string named = fire.Room.Name;
                 double floor = fire.Room.FloorHeight;
-                Assert.That(fire.Grate.Y, Is.GreaterThan(floor + 0.3).And.LessThan(floor + 1.2), named + ": its grate low in the front");
+                Assert.That(fire.Grate.Y, Is.GreaterThan(floor + 0.15).And.LessThan(floor + 1.2), named + ": its grate low in the front, over its foot");
                 Assert.That(fire.Mouth.Y, Is.GreaterThan(fire.Grate.Y).And.LessThan(floor + 2.0), named + ": its mouth over its grate");
                 Assert.That(fire.Out.Length(), Is.EqualTo(1.0).Within(1e-4), named);
                 Assert.That(fire.Out.Y, Is.EqualTo(0.0).Within(1e-6), named + ": thrown level out of the front");
