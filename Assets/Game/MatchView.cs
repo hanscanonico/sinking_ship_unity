@@ -598,6 +598,14 @@ namespace SinkingShip.Game
                 Draw(holder, "Props", chunk.Props, paints, OpenAir);
                 chunk.PropsIndoors.MarkDynamic();
                 Draw(holder, "Props indoors", chunk.PropsIndoors, paints, Indoors);
+                if (kit != null)
+                {
+                    chunk.ModelProps.MarkDynamic();
+                    Draw(holder, "Props' models", chunk.ModelProps, kit.Materials, OpenAir);
+                    chunk.ModelPropsIndoors.MarkDynamic();
+                    Draw(holder, "Props' models indoors", chunk.ModelPropsIndoors, kit.Materials, Indoors);
+                }
+
                 if (inside != null)
                 {
                     // The sea is not drawn over what stands inside her either: a crate.
@@ -755,7 +763,12 @@ namespace SinkingShip.Game
                         chunk.Open.Clear();
                         chunk.Indoor.Clear();
                         chunk.Unsea.Clear();
-                        ShipDrawing.Props(chunk.Open, piece.Layout, propsThen, propsNow, alpha, onPiece, chunk.From, chunk.To);
+                        chunk.Models.Clear();
+                        chunk.ModelsIndoors.Clear();
+                        ShipDrawing.Props(
+                            chunk.Open, piece.Layout, propsThen, propsNow, alpha, onPiece, chunk.From, chunk.To, kit, chunk.Models, chunk.ModelsIndoors);
+                        chunk.Models.Into(chunk.ModelProps);
+                        chunk.ModelsIndoors.Into(chunk.ModelPropsIndoors);
                         chunk.Open.Into(chunk.Props);
                         chunk.Indoor.Into(chunk.PropsIndoors);
                         if (chunk.PropsUnsea != null)
@@ -843,6 +856,12 @@ namespace SinkingShip.Game
             public readonly Mesh Props = new Mesh { name = "props" };
             public readonly Mesh PropsIndoors = new Mesh { name = "props indoors" };
             public Mesh? PropsUnsea;
+
+            /// <summary>Its props drawn as their models (PropModels): what stands in the open air, and inside her.</summary>
+            public readonly PropModels.Gathered Models = new PropModels.Gathered();
+            public readonly PropModels.Gathered ModelsIndoors = new PropModels.Gathered();
+            public readonly Mesh ModelProps = new Mesh { name = "props' models" };
+            public readonly Mesh ModelPropsIndoors = new Mesh { name = "props' models indoors" };
 
             /// <summary>Where its props were drawn last (ShipDrawing.PropsMoved).</summary>
             public readonly List<(int State, Vec3 At)> Seen = new List<(int State, Vec3 At)>();
