@@ -13,9 +13,11 @@ namespace SinkingShip.Game
     /// her funnel; a lurch, the plunge's start and every SlideTicks of the plunge send loose
     /// gear sliding down every deck still standing out of the sea (Slide), which DeckDebris
     /// draws where the eye stands on that deck. Presentation only: it reads the events a step
-    /// raised and the poses the schedule answers, and moves nothing. Once she has broken it
-    /// plans nothing, as the other planners of her decks: the cues are played in the whole
-    /// ship's space.
+    /// raised and the poses the schedule answers, and moves nothing. Once her hull has parted
+    /// it plans on every piece of her as that piece stands (FxPieces; the Godot game's
+    /// PieceViews): a deck across a cut slides on each stretch of it as its own piece lies,
+    /// each down its own piece's slope in the plunge, where the Godot game slid every deck
+    /// down the first piece's.
     /// </summary>
     public sealed class CollapsePlanner
     {
@@ -49,11 +51,6 @@ namespace SinkingShip.Game
         public void Plan(int fromTick, int tick, IReadOnlyList<SimEvent> events, List<FxCue> cues)
         {
             ShipPose now = _schedule.PoseAt(tick);
-            if (!SinkingFx.Whole(now))
-            {
-                return;
-            }
-
             foreach (SimEvent told in events)
             {
                 switch (told.Kind)
@@ -83,7 +80,7 @@ namespace SinkingShip.Game
 
                         break;
                     case SimEvent.EventKind.PlungeBegan:
-                        Slides(Downhill(now), now, tick, cues);
+                        Slides(null, now, tick, cues);
                         break;
                 }
             }
@@ -94,7 +91,7 @@ namespace SinkingShip.Game
                 int since = at - plunged;
                 if (since > 0 && since % SlideTicks == 0)
                 {
-                    Slides(Downhill(now), now, tick, cues);
+                    Slides(null, now, tick, cues);
                 }
             }
         }
@@ -106,27 +103,41 @@ namespace SinkingShip.Game
             return new Vec3(downhill.X, 0.0, downhill.Z).Normalized();
         }
 
-        /// <summary>Loose gear sliding a way (ship plane, unit) down every deck still standing out of the sea: a cue at its middle, its half-extent as End.</summary>
-        private void Slides(Vec3 downhill, ShipPose pose, int tick, List<FxCue> cues)
+        /// <summary>
+        /// Loose gear sliding a way (ship plane, unit) — or, for none, down the slope of the
+        /// piece each deck is on — down every deck still standing out of the sea: a cue at the
+        /// middle of each stretch of it on a piece standing, its half-extent as End, played on
+        /// that piece (On). While she is whole a deck is one stretch.
+        /// </summary>
+        private void Slides(Vec3? way, ShipPose pose, int tick, List<FxCue> cues)
         {
-            if (downhill.LengthSquared() == 0.0)
+            bool whole = SinkingFx.Whole(pose);
+            int[] standing = pose.Standing;
+            for (int place = 0; place < (whole ? 1 : standing.Length); place++)
             {
-                return;
-            }
-
-            foreach (ShipPlatform platform in _layout.Platforms)
-            {
-                if (pose.Collapsed.Contains(platform.Name) || Highest(platform, pose) < SlideDry)
+                ShipPose piece = whole ? pose : pose.OfPiece(standing[place]);
+                Vec3 downhill = way ?? Downhill(piece);
+                if (downhill.LengthSquared() == 0.0)
                 {
                     continue;
                 }
 
-                Vec2 middle = platform.Area.GetCenter();
-                cues.Add(new FxCue(FxCue.Kind.Slide, tick, new Vec3(middle.X, platform.Height, middle.Y))
+                Vec2 stretch = whole ? new Vec2(double.NegativeInfinity, double.PositiveInfinity) : FxPieces.Stretch(standing, _schedule, place);
+                foreach (ShipPlatform platform in _layout.Platforms)
                 {
-                    End = new Vec3(platform.Area.Size.X * 0.5, 0.0, platform.Area.Size.Y * 0.5),
-                    Toward = downhill,
-                });
+                    if (pose.Collapsed.Contains(platform.Name) || !FxPieces.Cut(platform.Area, stretch, out Rect2 area) || Highest(area, platform.Height, piece) < SlideDry)
+                    {
+                        continue;
+                    }
+
+                    Vec2 middle = area.GetCenter();
+                    cues.Add(new FxCue(FxCue.Kind.Slide, tick, new Vec3(middle.X, platform.Height, middle.Y))
+                    {
+                        End = new Vec3(area.Size.X * 0.5, 0.0, area.Size.Y * 0.5),
+                        Toward = downhill,
+                        On = whole ? -1 : standing[place],
+                    });
+                }
             }
         }
 
@@ -172,16 +183,15 @@ namespace SinkingShip.Game
             return double.IsNegativeInfinity(beneath) ? platform.Height : beneath;
         }
 
-        /// <summary>How high over the sea a platform's highest corner stands under a pose.</summary>
-        private static double Highest(ShipPlatform platform, ShipPose pose)
+        /// <summary>How high over the sea the highest corner of an area of a deck at a height stands under a pose.</summary>
+        private static double Highest(Rect2 area, double height, ShipPose pose)
         {
             double highest = double.NegativeInfinity;
-            Rect2 area = platform.Area;
             for (int corner = 0; corner < 4; corner++)
             {
                 double x = corner == 1 || corner == 2 ? area.End.X : area.Position.X;
                 double z = corner >= 2 ? area.End.Y : area.Position.Y;
-                highest = System.Math.Max(highest, pose.WorldHeight(new Vec3(x, platform.Height, z)));
+                highest = System.Math.Max(highest, pose.WorldHeight(new Vec3(x, height, z)));
             }
 
             return highest;

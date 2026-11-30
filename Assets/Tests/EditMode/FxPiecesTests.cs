@@ -229,5 +229,112 @@ namespace SinkingShip.Tests
                 Assert.That(System.Array.IndexOf(standing, piece), Is.GreaterThanOrEqualTo(0), "a piece standing at x " + x);
             }
         }
+
+        /// <summary>
+        /// Loose gear sliding once she has parted: on each piece standing, down a stretch of a
+        /// deck on it still out of the sea as that piece stands — a lurch toward her low side,
+        /// the plunge down that piece's own slope —, where the planner once stood down.
+        /// </summary>
+        [Test]
+        public void GearSlidesDownEachPiecesDecksAsItStands()
+        {
+            MatchSim sim = Parted();
+            SinkSchedule schedule = sim.Schedule;
+            int tick = PartedTick(schedule) + Ticks.Rate;
+            ShipPose pose = schedule.PoseAt(tick);
+            Assume.That(SinkingFx.Whole(pose), Is.False);
+            CollapsePlanner planner = new CollapsePlanner(sim.Config.Ship, schedule, new SeaPlanner(sim.Config.Ship, schedule));
+            foreach (SimEvent.EventKind kind in new[] { SimEvent.EventKind.ShipLurched, SimEvent.EventKind.PlungeBegan })
+            {
+                List<FxCue> cues = new List<FxCue>();
+                planner.Plan(tick - 1, tick, new List<SimEvent> { new SimEvent(kind, tick, -1) { HeelDeg = 15.0 } }, cues);
+                List<FxCue> slides = cues.FindAll(cue => cue.What == FxCue.Kind.Slide);
+                Assert.That(slides, Is.Not.Empty, kind + ": loose gear slides on her pieces");
+                HashSet<int> on = new HashSet<int>();
+                foreach (FxCue slide in slides)
+                {
+                    int place = System.Array.IndexOf(pose.Standing, slide.On);
+                    Assert.That(place, Is.GreaterThanOrEqualTo(0), "on a piece standing");
+                    on.Add(slide.On);
+                    Vec2 stretch = FxPieces.Stretch(pose.Standing, schedule, place);
+                    Assert.That(slide.Position.X - slide.End.X, Is.GreaterThanOrEqualTo(stretch.X - 1e-9), "within its piece's stretch");
+                    Assert.That(slide.Position.X + slide.End.X, Is.LessThanOrEqualTo(stretch.Y + 1e-9), "within its piece's stretch");
+                    ShipPose piece = pose.OfPiece(slide.On);
+                    double highest = double.NegativeInfinity;
+                    foreach (Vec2 corner in new[] { new Vec2(1.0, 1.0), new Vec2(1.0, -1.0), new Vec2(-1.0, 1.0), new Vec2(-1.0, -1.0) })
+                    {
+                        highest = System.Math.Max(highest, piece.WorldHeight(slide.Position + new Vec3(slide.End.X * corner.X, 0.0, slide.End.Z * corner.Y)));
+                    }
+
+                    Assert.That(highest, Is.GreaterThanOrEqualTo(CollapsePlanner.SlideDry), "out of the sea as its piece stands");
+                    if (kind == SimEvent.EventKind.PlungeBegan)
+                    {
+                        Vec3 downhill = CollapsePlanner.Downhill(piece);
+                        Assert.That((slide.Toward - downhill).Length(), Is.LessThan(1e-9), "down its own piece's slope");
+                    }
+                    else
+                    {
+                        Assert.That(slide.Toward.Z, Is.EqualTo(1.0), "a starboard lurch puts starboard down");
+                    }
+                }
+            }
+        }
+
+        /// <summary>A deck giving way once she has parted still bursts and rains its wreckage, as the planner did only while she was whole.</summary>
+        [Test]
+        public void ADeckGivesWayOnHerPieces()
+        {
+            MatchSim sim = Parted();
+            SinkSchedule schedule = sim.Schedule;
+            int tick = PartedTick(schedule) + Ticks.Rate;
+            Assume.That(SinkingFx.Whole(schedule.PoseAt(tick)), Is.False);
+            CollapsePlanner planner = new CollapsePlanner(sim.Config.Ship, schedule, new SeaPlanner(sim.Config.Ship, schedule));
+            string deck = sim.Config.Ship.Platforms[sim.Config.Ship.Platforms.Count - 1].Name;
+            List<FxCue> cues = new List<FxCue>();
+            planner.Plan(tick - 1, tick, new List<SimEvent> { new SimEvent(SimEvent.EventKind.PlatformCollapsed, tick, -1) { Platform = deck } }, cues);
+            foreach (FxCue.Kind kind in new[] { FxCue.Kind.Cloud, FxCue.Kind.Splinters, FxCue.Kind.Chunks, FxCue.Kind.Planks })
+            {
+                Assert.That(cues.FindAll(cue => cue.What == kind), Is.Not.Empty, kind + " from " + deck);
+            }
+        }
+
+        /// <summary>
+        /// The sea coming in through the gash once she has parted: each stretch of it as the
+        /// piece it lies along stands, its room that piece's own, played on that piece.
+        /// </summary>
+        [Test]
+        public void TheSeaComesInThroughTheGashOnEachPiece()
+        {
+            MatchSim sim = Parted();
+            SinkSchedule schedule = sim.Schedule;
+            ShipLayout layout = sim.Config.Ship;
+            int parted = PartedTick(schedule);
+            GashPlanner planner = new GashPlanner(schedule, layout.Structure, layout);
+            List<FxCue> cues = new List<FxCue>();
+            planner.Breach(schedule.HitTick(), schedule.HitTick() + 1, schedule.PoseAt(schedule.HitTick() + 1), cues);
+            int inrush = 0;
+            int gone = schedule.GoneTick();
+            for (int tick = parted + 1; tick <= schedule.EndTick() && (gone < 0 || tick < gone) && tick < parted + (Ticks.Rate * 120); tick++)
+            {
+                cues.Clear();
+                ShipPose pose = schedule.PoseAt(tick);
+                planner.Breach(tick - 1, tick, pose, cues);
+                foreach (FxCue cue in cues)
+                {
+                    if (cue.What != FxCue.Kind.Jet && cue.What != FxCue.Kind.Boil)
+                    {
+                        continue;
+                    }
+
+                    inrush++;
+                    ShipOpening opening = schedule.Damage()!.Openings[cue.Source];
+                    Assert.That(cue.On, Is.EqualTo(FxPieces.Along(pose.Standing, schedule, opening.Centre.X)), "on the piece its stretch lies along");
+                    Vec2 opened = layout.OpenedPlace(opening);
+                    Assert.That(cue.Position.Y, Is.InRange(opened.X - 1e-9, opened.Y + 1e-9), "inside the room it opens: " + cue.Describe());
+                }
+            }
+
+            Assert.That(inrush, Is.GreaterThan(0), "the sea goes on coming in once she has parted");
+        }
     }
 }

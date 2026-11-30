@@ -154,13 +154,14 @@ namespace SinkingShip.Game
         /// Inside her, over the step through the sim's ticks from one to another, with her
         /// standing as a pose has her at the second: on every BreachTicks from the strike until
         /// she has gone, the sea coming in through each stretch of the gash that opens a room
-        /// people walk in. While she is whole.
+        /// people walk in. Once her hull has parted, each stretch as the piece it lies along
+        /// stands and played on that piece (FxPieces; the Godot game's PieceViews).
         /// </summary>
         public void Breach(int fromTick, int tick, ShipPose pose, List<FxCue> cues)
         {
             HitDamage? damage = _schedule.Damage();
             int struck = _schedule.HitTick();
-            if (damage == null || _structure == null || struck < 0 || tick <= struck || !SinkingFx.Whole(pose))
+            if (damage == null || _structure == null || struck < 0 || tick <= struck)
             {
                 return;
             }
@@ -178,14 +179,28 @@ namespace SinkingShip.Game
 
             int beat = struck + ((tick - 1 - struck) / BreachTicks * BreachTicks);
             int gone = _schedule.GoneTick();
-            if (beat < fromTick || (gone >= 0 && tick >= gone) || pose.Levels.Length != _structure.Cells.Count)
+            if (beat < fromTick || (gone >= 0 && tick >= gone))
             {
                 return;
             }
 
+            bool whole = SinkingFx.Whole(pose);
             for (int index = 0; index < damage.Openings.Count; index++)
             {
-                Inrush(index, damage.Openings[index], pose, tick, cues);
+                ShipOpening opening = damage.Openings[index];
+                int piece = whole ? -1 : FxPieces.Along(pose.Standing, _schedule, opening.Centre.X);
+                ShipPose view = whole ? pose : pose.OfPiece(piece);
+                ShipStructure cells = whole || piece == 0 ? _structure : _schedule.StructureOf(piece);
+                if (view.Levels.Length == cells.Cells.Count)
+                {
+                    // Its room as that piece has it: the piece's own cells, by name.
+                    int before = cues.Count;
+                    Inrush(index, opening, view, cells, tick, cues);
+                    for (int added = before; added < cues.Count; added++)
+                    {
+                        cues[added].On = piece;
+                    }
+                }
             }
         }
 
@@ -201,10 +216,10 @@ namespace SinkingShip.Game
             return level;
         }
 
-        private void Inrush(int index, ShipOpening opening, ShipPose pose, int tick, List<FxCue> cues)
+        private void Inrush(int index, ShipOpening opening, ShipPose pose, ShipStructure structure, int tick, List<FxCue> cues)
         {
             Vec2 place = _places[index];
-            int cell = opening.Joins.Count != 0 ? _structure!.CellNamed(opening.Joins[0]) : -1;
+            int cell = opening.Joins.Count != 0 ? structure.CellNamed(opening.Joins[0]) : -1;
             if (place.X >= place.Y || cell < 0)
             {
                 return;
@@ -220,7 +235,7 @@ namespace SinkingShip.Game
             }
 
             double side = _schedule.Hit()!.Side;
-            FloodCell room = _structure!.Cells[cell];
+            FloodCell room = structure.Cells[cell];
             double inner = side > 0.0 ? room.Low.Z : room.High.Z;
             double z = opening.Centre.Z - (side * Math.Min(OffShell, Math.Abs(opening.Centre.Z - inner) * 0.5));
             Vec3 a = new Vec3(opening.Centre.X - (opening.Size.X * 0.5), 0.0, z);
