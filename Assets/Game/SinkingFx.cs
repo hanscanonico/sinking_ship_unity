@@ -44,6 +44,9 @@ namespace SinkingShip.Game
         /// Her pieces are listed from the start on a hull that can break, so their count alone
         /// does not say she has.
         /// </summary>
+        /// <summary>How long the spray goes on raining once told, in seconds: a tick's cue, and a little over.</summary>
+        public const float RainHold = 0.25f;
+
         public static bool Whole(ShipPose pose)
         {
             return pose.Pieces.Count == 0 || (pose.Standing.Length == 1 && pose.Standing[0] == 0);
@@ -61,6 +64,9 @@ namespace SinkingShip.Game
         public DeckWetness? Wetness { get; set; }
 
         public WetDecks? Wet { get; set; }
+
+        /// <summary>Whether the eye is a first-person one out on deck — a seat's, or a capture's station —, which the plunge's spray rains before (the observer looks on from outside, and none rains indoors).</summary>
+        public bool EyeOutOnDeck { get; set; }
 
         /// <summary>The bits of wreckage on her decks — a collapse's planks and its falling wreckage, loose gear sliding —, under what follows her pose; null for none.</summary>
         public DeckDebris? Debris { get; set; }
@@ -131,6 +137,16 @@ namespace SinkingShip.Game
                 if (cue.What == FxCue.Kind.Planks || cue.What == FxCue.Kind.Slide || cue.What == FxCue.Kind.Chunks)
                 {
                     OnDecks(cue, ship);
+                    continue;
+                }
+
+                if (cue.What == FxCue.Kind.Rain)
+                {
+                    if (EyeOutOnDeck && _eye != null)
+                    {
+                        _fx.Rain(_eye.position, _eye.forward, (float)cue.Strength, RainHold);
+                    }
+
                     continue;
                 }
 
