@@ -140,7 +140,7 @@ namespace SinkingShip.Game
             }
 
             // Broken, each piece stands as its own: its decks are left to come.
-            if (_schedule.PieceCount() > 1 && _schedule.PoseAt(tick).Pieces.Count > 1)
+            if (!SinkingFx.Whole(_schedule.PoseAt(tick)))
             {
                 return;
             }

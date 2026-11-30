@@ -45,7 +45,7 @@ namespace SinkingShip.Tests
             int soaked = 0;
             for (int tick = 1; tick <= sim.Schedule.EndTick() && soaked == 0; tick++)
             {
-                if (sim.Schedule.PoseAt(tick).Pieces.Count > 1)
+                if (!SinkingFx.Whole(sim.Schedule.PoseAt(tick)))
                 {
                     break;
                 }
