@@ -114,6 +114,7 @@ namespace SinkingShip.Game
         /// <summary>Fills the plate from the match's stats and shows it.</summary>
         private void Show(MatchRunner runner, MatchStats stats)
         {
+            Count(stats);
             Fill(runner, stats);
             _results!.RemoveFromClassList("hidden");
             _shown = true;
@@ -144,6 +145,46 @@ namespace SinkingShip.Game
             fateLabel.text = fate;
             fateLabel.EnableInClassList("hidden", fate.Length == 0);
             root.Q<Label>("seed").text = Language.F("Seed %d", config.MatchSeed);
+            ShowSession(root, local, watched);
+        }
+
+        /// <summary>Counts the match into its session, once, as its results first show; by seat, which a rematch keeps and a language does not change.</summary>
+        private void Count(MatchStats stats)
+        {
+            string[] seats = new string[stats.Seats.Count];
+            for (int seat = 0; seat < seats.Length; seat++)
+            {
+                seats[seat] = seat.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+
+            loop.Session?.Count(stats, seats);
+        }
+
+        /// <summary>
+        /// From the session's second match on, its standings beside the table — which match it
+        /// is, then every seat's rank and points, the eyes' own picked out (the Godot game's
+        /// EndOverlay.show_session).
+        /// </summary>
+        private void ShowSession(VisualElement root, int local, bool watched)
+        {
+            SessionTally? session = loop.Session;
+            bool standing = session != null && session.Matches >= 2;
+            root.Q<VisualElement>("session").EnableInClassList("hidden", !standing);
+            if (!standing)
+            {
+                return;
+            }
+
+            root.Q<Label>("sessionTitle").text = SessionTally.Title(session!.Matches);
+            VisualElement table = root.Q<VisualElement>("sessionTable");
+            table.Clear();
+            table.Add(Row(SessionTally.Headed(), "heading"));
+            string mine = local.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            foreach (SessionTally.Line line in session.Standings())
+            {
+                int seat = int.Parse(line.Name, System.Globalization.CultureInfo.InvariantCulture);
+                table.Add(Row(new[] { line.Rank.ToString(System.Globalization.CultureInfo.InvariantCulture), ResultsText.SeatName(seat, watched), line.Points.ToString(System.Globalization.CultureInfo.InvariantCulture) }, line.Name == mine ? "local" : null));
+            }
         }
 
         /// <summary>A row of the table: its cells, the second a seat's name, all in a class where one is given.</summary>
