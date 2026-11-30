@@ -15,12 +15,13 @@ namespace SinkingShip.Game
     /// once lost. A bonus is an upright cylinder of its kind's size in its kind's colour, lit
     /// from within so it shows in a dark room, standing on its spot. Inside one of her cells
     /// each is copied in the sea's excluder (StructureView.Twin), so the sea is never drawn
-    /// over it there, below her waterline or not. The Godot game's
-    /// PropPlacing (its rings) and BonusGreybox. It decides nothing of the match.
+    /// over it there, below her waterline or not. Once her hull has parted, each hangs under
+    /// the piece of her it is on, where that piece goes: a held ring its holder's, the rest the
+    /// one its point lies along (MatchView.PieceAlong) — never none, so one between two torn
+    /// ends is not left on a piece no longer drawn. The Godot game's PropPlacing (its rings)
+    /// and BonusGreybox. It decides nothing of the match.
     ///
-    /// Not drawn yet: a bonus's badge over it, the marks a seat wearing a bonus has, and —
-    /// once her hull parts — the piece of her a ring or a bonus lies on: both are drawn in the
-    /// space of her first piece, as her props are.
+    /// Not drawn yet: a bonus's badge over it, and the marks a seat wearing a bonus has.
     /// </summary>
     public sealed class LooseView : MonoBehaviour
     {
@@ -264,12 +265,12 @@ namespace SinkingShip.Game
         /// A thing drawn at a point of her, sorted as her body's faces are: inside one of her
         /// cells, on the rendering layers the sky does not light, and with a copy in the sea's
         /// excluder, so that the sea is not drawn over it there. It hangs under the node of a
-        /// piece of her, its point in that piece's space (MatchView.Hang): Along, the one whose
-        /// stretch holds it.
+        /// piece of her, its point in that piece's space (MatchView.Hang): Along, the one its
+        /// point lies along.
         /// </summary>
         private void Place(MeshRenderer drawn, Vec3 point, int piece)
         {
-            view.Hang(drawn.transform, piece == Along ? view.PieceAt(point.X) : piece);
+            view.Hang(drawn.transform, piece == Along ? view.PieceAlong(point.X) : piece);
             bool inside = _cells.Covered(point);
             drawn.renderingLayerMask = inside ? MatchView.Indoors : MatchView.OpenAir;
             if (!_twins.TryGetValue(drawn, out MeshRenderer twin))

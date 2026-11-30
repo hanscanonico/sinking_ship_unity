@@ -11,8 +11,9 @@ namespace SinkingShip.Game
     /// strike seen from outside her (GashPlanner), and the sea round her as she sinks — splashes,
     /// a deck going under, the white water where the sea crosses her decks (SeaPlanner) —, all
     /// drawn by GashFx; and on her decks, a deck giving way and loose gear sliding as she
-    /// lurches (CollapsePlanner), drawn by DeckDebris. The Godot game's
-    /// SinkingFx; nothing here reaches the sim.
+    /// lurches (CollapsePlanner), drawn by DeckDebris. Once her hull has parted, every cue is
+    /// played on the piece of her it is on, as that piece is drawn (FxPieces.Of; the Godot
+    /// game's FxPieces). The Godot game's SinkingFx; nothing here reaches the sim.
     /// </summary>
     public sealed class SinkingFx
     {
@@ -83,8 +84,12 @@ namespace SinkingShip.Game
         /// <summary>The scuffs bracing bodies leave on her decks, cleared as a replay is sought; null for none.</summary>
         public BrawlMarks? Marks { get; set; }
 
-        /// <summary>Plans a step's cues from its events and plays them on her as drawn at a transform.</summary>
-        public void Step(Dictionary<string, object> previous, Dictionary<string, object> current, IReadOnlyList<SimEvent> events, Transform? ship, int eyeSeat = -1)
+        /// <summary>
+        /// Plans a step's cues from its events and plays them on her as drawn at a transform —
+        /// once she has parted, on the node of the piece each is on, as pieces hands it out
+        /// (null for the whole ship's).
+        /// </summary>
+        public void Step(Dictionary<string, object> previous, Dictionary<string, object> current, IReadOnlyList<SimEvent> events, Transform? ship, int eyeSeat = -1, System.Func<int, Transform?>? pieces = null)
         {
             _cues.Clear();
             int tick = (int)current["tick"];
@@ -108,14 +113,20 @@ namespace SinkingShip.Game
             _failures.Plan((int)previous["tick"], tick, events, _cues);
             _collapses.Plan((int)previous["tick"], tick, events, _cues);
             Wetness?.Step(tick);
-            Wet?.Show(Whole(_schedule.PoseAt(tick)));
+            Wet?.Show();
             if (ship == null)
             {
                 return;
             }
 
+            ShipPose pose = _schedule.PoseAt(tick);
+            List<Dictionary<string, object>>? seats = current.TryGetValue("seats", out object? listed) ? listed as List<Dictionary<string, object>> : null;
+            Transform hull = ship;
             foreach (FxCue cue in _cues)
             {
+                // Each on the piece of her it is on, as that piece is drawn.
+                ship = pieces?.Invoke(FxPieces.Of(cue, pose, _schedule, seats)) ?? hull;
+
                 // Nobody sees their own splash: the eyes are in it.
                 if (cue.Seat >= 0 && cue.Seat == eyeSeat)
                 {
