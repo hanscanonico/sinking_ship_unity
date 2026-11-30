@@ -26,59 +26,44 @@ namespace SinkingShip.Game
         /// <summary>Every seat's name, where a match names them (online: the room's players); null for You and the bots.</summary>
         public static string[]? Names { get; set; }
 
-        /// <summary>The keys that move the view to the seat before and after (LocalInputSource.CyclePressed), as bound (KeyBindings.Local).</summary>
-        public static string BeforeKey => KeyBindings.Local.Word("spectate_previous");
-        public static string AfterKey => KeyBindings.Local.Word("spectate_next");
+        /// <summary>The keys that move the view to the seat before and after (LocalInputSource.CyclePressed), as bound (KeyBindings.Local) or on the pad last used (InputPrompts).</summary>
+        public static string BeforeKey => InputPrompts.Word("spectate_previous");
+        public static string AfterKey => InputPrompts.Word("spectate_next");
 
         /// <summary>The keys into the free camera and to have it follow (LocalInputSource.FreePressed, FollowPressed), as bound.</summary>
-        public static string FreeKey => KeyBindings.Local.Word("spectate_free");
-        public static string FollowKey => KeyBindings.Local.Word("spectate_follow");
+        public static string FreeKey => InputPrompts.Word("spectate_free");
+        public static string FollowKey => InputPrompts.Word("spectate_follow");
 
         /// <summary>The key into the ghost and back (LocalInputSource.GhostPressed), as bound.</summary>
-        public static string GhostKey => KeyBindings.Local.Word("spectate_ghost");
+        public static string GhostKey => InputPrompts.Word("spectate_ghost");
 
         /// <summary>The key Grab is pressed with, as bound.</summary>
-        public static string GrabKey => KeyBindings.Local.Word("grab");
+        public static string GrabKey => InputPrompts.Word("grab");
+
+        /// <summary>The keys for play on the device last used (InputPrompts).</summary>
+        public static string Controls() => Controls(InputPrompts.Pad, InputPrompts.Family);
 
         /// <summary>
-        /// The keys for play, as the game reads them (LocalInputSource) and as they are bound
-        /// (KeyBindings.Local), keyboard and mouse:
-        /// "WASD move  ·  Space jump  ·  F / left click shove  ·  Shift / right click brace  ·  G grab  ·  Esc pause".
+        /// The keys for play, as the game reads them (LocalInputSource): on the keyboard and
+        /// mouse as they are bound (KeyBindings.Local),
+        /// "WASD move  ·  Space jump  ·  F / left click shove  ·  Shift / right click brace  ·  G grab  ·  Esc pause";
+        /// on a pad when pad, "Left stick move  ·  A jump  ·  X / RT shove  ·  RB / LT brace  ·  LB grab  ·  Start pause".
         /// </summary>
-        public static string Controls()
+        public static string Controls(bool pad, PadFamily family)
         {
             KeyBindings keys = KeyBindings.Local;
             static string Hint(string keys, string action) => keys + " " + Language.T(action);
-            string[] ways = { keys.Word("move_up"), keys.Word("move_left"), keys.Word("move_down"), keys.Word("move_right") };
+            string Word(string action) => InputPrompts.Word(action, pad, family, keys);
+            string[] ways = { Word("move_up"), Word("move_left"), Word("move_down"), Word("move_right") };
             bool letters = Array.TrueForAll(ways, way => way.Length == 1);
             return string.Join(
                 "  ·  ",
-                Hint(string.Join(letters ? "" : " ", ways), "move"),
-                Hint(keys.Word("jump"), "jump"),
-                Hint(Both(keys, "shove"), "shove"),
-                Hint(Both(keys, "brace"), "brace"),
-                Hint(keys.Word("grab"), "grab"),
-                Hint(keys.Word("pause"), "pause"));
-        }
-
-        /// <summary>An action's first key and first mouse button, as the hints name the two: "F / left click"; the one alone where it has one.</summary>
-        private static string Both(KeyBindings bindings, string action)
-        {
-            string key = string.Empty;
-            string click = string.Empty;
-            foreach (KeyInput input in bindings.KeysOf(action))
-            {
-                if (input.IsMouse && click.Length == 0)
-                {
-                    click = Language.Small(KeyBindings.WordOf(input));
-                }
-                else if (!input.IsMouse && key.Length == 0)
-                {
-                    key = KeyBindings.WordOf(input);
-                }
-            }
-
-            return key.Length == 0 ? click : click.Length == 0 ? key : key + " / " + click;
+                Hint(pad ? ways[0] : string.Join(letters ? "" : " ", ways), "move"),
+                Hint(Word("jump"), "jump"),
+                Hint(InputPrompts.Both("shove", pad, family, keys), "shove"),
+                Hint(InputPrompts.Both("brace", pad, family, keys), "brace"),
+                Hint(Word("grab"), "grab"),
+                Hint(Word("pause"), "pause"));
         }
 
         /// <summary>What moves the view to another seat's eyes once out, said ahead, as the pause lists it: "Q / E to switch once you are out".</summary>
@@ -337,7 +322,7 @@ namespace SinkingShip.Game
         }
 
         /// <summary>The prompt while pressing on would climb out of the water: forward held, as the Godot game names it.</summary>
-        public static string Climb() => Language.F("Hold %s to climb", KeyBindings.Local.Word("move_up"));
+        public static string Climb() => Language.F("Hold %s to climb", InputPrompts.Word("move_up"));
 
         /// <summary>A prop's name in words: its kind's ("lifebuoy", "deck chair"), in English — the key its translation is found by.</summary>
         public static string PropName(ShipLayout layout, int prop)

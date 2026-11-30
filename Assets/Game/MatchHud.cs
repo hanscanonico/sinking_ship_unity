@@ -144,6 +144,7 @@ namespace SinkingShip.Game
             _fed = null;
             loop.Stepped += Feed;
             Language.Changed += Reword;
+            InputPrompts.Changed += Reword;
             _shownTick = -1;
         }
 
@@ -151,6 +152,7 @@ namespace SinkingShip.Game
         {
             loop.Stepped -= Feed;
             Language.Changed -= Reword;
+            InputPrompts.Changed -= Reword;
         }
 
         /// <summary>Everything said again in the language now in use, the next tick's words among it.</summary>
@@ -299,7 +301,7 @@ namespace SinkingShip.Game
             List<string> chips = new List<string>();
             if (pose.LurchWarning != 0.0)
             {
-                chips.Add(DialText.Lurch(pose.LurchWarning, prompted ? KeyBindings.Local.Word("brace") : string.Empty));
+                chips.Add(DialText.Lurch(pose.LurchWarning, prompted ? InputPrompts.Word("brace") : string.Empty));
             }
 
             foreach (string going in pose.Collapsing)

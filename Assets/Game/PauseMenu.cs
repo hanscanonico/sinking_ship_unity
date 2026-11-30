@@ -37,6 +37,7 @@ namespace SinkingShip.Game
             _words = new UiWords(root);
             _controls = root.Q<Label>("controls");
             Language.Changed += Reword;
+            InputPrompts.Changed += Reword;
             Reword();
             _shown = false;
         }
@@ -44,6 +45,7 @@ namespace SinkingShip.Game
         private void OnDisable()
         {
             Language.Changed -= Reword;
+            InputPrompts.Changed -= Reword;
         }
 
         /// <summary>The pause said again in the language now in use.</summary>
