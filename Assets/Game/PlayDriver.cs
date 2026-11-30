@@ -132,7 +132,9 @@ namespace SinkingShip.Game
             Attach();
             if (_loop != null)
             {
-                _loop.Hold = true;
+                // A live match is stepped a tick a frame by the driver itself (Tick); a replay
+                // runs on its own clock, a tick a frame at 1×, only while a batch wants frames.
+                _loop.Hold = !(_loop.Replay != null && _running && (_waiting > 0 || _until.Length > 0));
             }
 
             // What was pressed or moved last frame is sent before this one's commands.
@@ -587,6 +589,19 @@ namespace SinkingShip.Game
                     continue;
                 }
 
+                document.rootVisualElement.Query<Toggle>().ForEach(toggle =>
+                {
+                    string named = (toggle.text ?? string.Empty).Trim();
+                    if (named.Length == 0)
+                    {
+                        named = (toggle.label ?? string.Empty).Trim();
+                    }
+
+                    if (named.Length != 0 && Shown(toggle))
+                    {
+                        buttons.Add("[" + (toggle.value ? "x" : " ") + "] " + named);
+                    }
+                });
                 document.rootVisualElement.Query<TextElement>().ForEach(element =>
                 {
                     string text = element.text.Trim();
