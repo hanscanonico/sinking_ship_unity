@@ -80,17 +80,24 @@ namespace SinkingShip.Game
                 {
                     Vec3 at = At(from + ((to - from) * index / count), 0.0);
                     Vec2 behind = new Vec2(at.X, at.Z) + (Outward * (Step * 0.5));
-                    bool found = false;
-                    foreach (ShipBlocker wall in Walls)
+
+                    // The walls stacked behind the point, one over another, reaching from low to high without a gap.
+                    double reached = Room.FloorHeight + low;
+                    bool grew = true;
+                    while (grew && reached < Room.FloorHeight + high - 0.01)
                     {
-                        if (wall.Bottom <= Room.FloorHeight + low + 0.01 && wall.Top >= Room.FloorHeight + high - 0.01 && wall.Area.Grow(0.01).HasPoint(behind))
+                        grew = false;
+                        foreach (ShipBlocker wall in Walls)
                         {
-                            found = true;
-                            break;
+                            if (wall.Bottom <= reached + 0.01 && wall.Top > reached + 0.01 && wall.Area.Grow(0.01).HasPoint(behind))
+                            {
+                                reached = wall.Top;
+                                grew = true;
+                            }
                         }
                     }
 
-                    if (!found)
+                    if (reached < Room.FloorHeight + high - 0.01)
                     {
                         return false;
                     }
@@ -176,7 +183,7 @@ namespace SinkingShip.Game
                 double face = double.NaN;
                 foreach (ShipBlocker blocker in layout.Blockers)
                 {
-                    if (blocker.Shape != ShipBlocker.BlockerShape.Box || blocker.Bottom > room.FloorHeight + 0.05 || blocker.Top < room.FloorHeight + 1.0)
+                    if (blocker.Shape != ShipBlocker.BlockerShape.Box || blocker.Top <= room.FloorHeight + 0.05 || blocker.Bottom > room.FloorHeight + Headroom)
                     {
                         continue;
                     }

@@ -209,8 +209,8 @@ namespace SinkingShip.Game
                 if (side.Hull)
                 {
                     Vec3 foot = side.At(side.Middle, 0.0);
-                    double deckhead = LampPlaces.Deckhead(layout, new Vec2(foot.X, foot.Z), room.FloorHeight);
-                    double height = Math.Min(PipeHeight, (double.IsNaN(deckhead) ? double.PositiveInfinity : deckhead - room.FloorHeight) - PipeClear - 0.1);
+                    double deckhead = Machinery.Deckhead(layout, new Vec2(foot.X, foot.Z), room.FloorHeight);
+                    double height = Math.Min(PipeHeight, (double.IsNaN(deckhead) ? double.PositiveInfinity : deckhead - room.FloorHeight) - Machinery.Beams - PipeClear - 0.05);
                     if (height >= RoomSides.Headroom)
                     {
                         foreach ((double from, double to) in side.ClearOfStairs(layout, side.From + 0.05, side.To - 0.05, height, 1.0))

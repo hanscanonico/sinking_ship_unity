@@ -48,8 +48,8 @@ namespace SinkingShip.Game
         public const double BoilerGap = 0.6;
         public const double BoilerEnds = 0.2;
 
-        /// <summary>How deep a deck and its beams are under its height, over a boiler set in a bulkhead.</summary>
-        public const double Beams = 0.3;
+        /// <summary>How deep a deck and its beams are under its height, over a boiler set in a bulkhead (ShipArt.PLANK and BEAM_DEPTH).</summary>
+        public const double Beams = 0.2;
 
         /// <summary>A machinery box, the room it stands in, and what it is; a boiler's ends that are fired (ways of her plan).</summary>
         public sealed class Found
@@ -191,6 +191,21 @@ namespace SinkingShip.Game
             return double.NaN;
         }
 
+        /// <summary>The height of the lowest deck over a point of her plan, over a floor, a gallery's among them (ShipSpace.ceiling); NaN under the sky.</summary>
+        public static double Deckhead(ShipLayout layout, Vec2 point, double floor)
+        {
+            double lowest = double.NaN;
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                if (platform.Height > floor + 0.5 && platform.Contains(point.X, point.Y) && !(platform.Height >= lowest))
+                {
+                    lowest = platform.Height;
+                }
+            }
+
+            return lowest;
+        }
+
         private static List<ShipBlocker> MachinesIn(ShipLayout layout, ShipRoom room, HashSet<ShipBlocker> taken)
         {
             List<ShipBlocker> found = new List<ShipBlocker>();
@@ -257,7 +272,7 @@ namespace SinkingShip.Game
                 }
 
                 Vec3 middle = side.At(side.Middle, 0.0);
-                double deckhead = LampPlaces.Deckhead(layout, new Vec2(middle.X, middle.Z), space.Room.FloorHeight);
+                double deckhead = Deckhead(layout, new Vec2(middle.X, middle.Z), space.Room.FloorHeight);
                 double height = double.IsNaN(deckhead) ? 3.0 : deckhead - space.Room.FloorHeight - Beams;
                 double radius = FrontFor(Math.Min(side.Length - BoilerEnds, height - 0.3) * 0.5);
                 if (double.IsNaN(radius))
