@@ -640,6 +640,11 @@ namespace SinkingShip.Game
             {
                 piece.DeckLights = new DeckLights(layout, loop.Sim != null ? loop.Sim.Config.Rules.RailingHeight : 1.0, holder, fittings);
                 ShipFittings.Dress(fittings);
+                if (loop.Sim != null)
+                {
+                    RigFittings.Dress(fittings, loop.Sim.Config.Rules);
+                }
+
                 fittings.Into(holder);
                 piece.Glass = new BrokenGlass(fittings.Aparts);
                 if (index == 0)
