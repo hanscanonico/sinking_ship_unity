@@ -12,14 +12,15 @@ namespace SinkingShip.Game
     /// <summary>
     /// The keys of play the player chose over the game's (the Godot game's KeyBindings): at
     /// most one key or mouse button for each of the move's four ways, jump, shove, brace, grab
-    /// and pause, and for the switches of view, the free camera and its follow — one set, so a
-    /// key of play never also answers to watching. An action left unchosen keeps the game's
-    /// keys (Defaults). A chosen one heads the action's keys in place of the game's first of
-    /// its kind — a key for a key, a mouse button for a mouse button — so the arrows still move
-    /// and a click still shoves; an alternate another action is given goes from this one. A
-    /// pad's buttons are never touched. The switches of view and the free camera's keys act in
-    /// replays too, which hear their own keys and Escape first (LocalInputSource.ReplayKeys),
-    /// so a bind that would leave one of them on one of those is refused (InReplays).
+    /// and pause, and for the switches of view, the free camera, its follow and the ghost once
+    /// out — one set, so a key of play never also answers to watching. An action left unchosen
+    /// keeps the game's keys (Defaults). A chosen one heads the action's keys in place of the
+    /// game's first of its kind — a key for a key, a mouse button for a mouse button — so the
+    /// arrows still move and a click still shoves; an alternate another action is given goes
+    /// from this one. A pad's buttons are never touched. The switches of view, the free
+    /// camera's keys and the ghost's act in replays too, which hear their own keys and Escape
+    /// first (LocalInputSource.ReplayKeys), so a bind that would leave one of them on one of
+    /// those is refused (InReplays).
     ///
     /// The settings screen edits Local and saves it at Path; LocalInputSource reads the keys
     /// each action answers to from it (KeysOf), and the frames it makes carry actions, never
@@ -36,7 +37,7 @@ namespace SinkingShip.Game
         public static readonly string[] Actions =
         {
             "move_up", "move_down", "move_left", "move_right", "jump", "shove", "brace", "grab", "pause",
-            "spectate_previous", "spectate_next", "spectate_free", "spectate_follow",
+            "spectate_previous", "spectate_next", "spectate_free", "spectate_follow", "spectate_ghost",
         };
 
         /// <summary>Each action's name on the settings screen, in English (Language.T says it).</summary>
@@ -55,10 +56,14 @@ namespace SinkingShip.Game
             ["spectate_next"] = "Next view",
             ["spectate_free"] = "Free camera",
             ["spectate_follow"] = "Follow",
+            ["spectate_ghost"] = "Ghost",
         };
 
         /// <summary>The actions that also act in replays, where a replay's own keys and Escape are heard before them.</summary>
-        public static readonly string[] InReplays = { "spectate_previous", "spectate_next", "spectate_free", "spectate_follow" };
+        public static readonly string[] InReplays =
+        {
+            "spectate_previous", "spectate_next", "spectate_free", "spectate_follow", "spectate_ghost",
+        };
 
         /// <summary>The game's keys and mouse buttons for each action, in the Godot game's project's order.</summary>
         private static readonly Dictionary<string, KeyInput[]> Defaults = new Dictionary<string, KeyInput[]>
@@ -76,6 +81,7 @@ namespace SinkingShip.Game
             ["spectate_next"] = new[] { KeyInput.Of(Key.E) },
             ["spectate_free"] = new[] { KeyInput.Of(Key.C) },
             ["spectate_follow"] = new[] { KeyInput.Of(Key.V) },
+            ["spectate_ghost"] = new[] { KeyInput.Of(Key.B) },
         };
 
         /// <summary>The names the keys go by that their place on the keyboard does not give, as the Godot game names them (Language.Key).</summary>

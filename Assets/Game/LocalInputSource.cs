@@ -16,7 +16,8 @@ namespace SinkingShip.Game
     /// (KeyBindings.Local), a pad's its own: WASD or the arrows walk, Space jumps, F or the
     /// left button shoves, Shift or the right button braces, G grabs, Escape pauses; and what
     /// is pressed rather than held — Q / E or the d-pad to switch eyes once out, C or North
-    /// into the free camera and V or the right stick to have it follow, the wheel to bring the
+    /// into the free camera and V or the right stick to have it follow, B or the left stick into
+    /// the ghost (GhostWalk, whose look and frames are a LocalInputSource of its own), the wheel to bring the
     /// observer in, R or Start to play again and Q to quit on the results — asked of it by the
     /// view and the results (CyclePressed, AgainPressed, QuitPressed).
     /// </summary>
@@ -186,6 +187,12 @@ namespace SinkingShip.Game
         public static bool FollowPressed()
         {
             return Pressed("spectate_follow") || (Gamepad.current != null && Gamepad.current.rightStickButton.wasPressedThisFrame);
+        }
+
+        /// <summary>B (unless rebound), or a pad's left stick pressed in, pressed this frame: into the ghost, or back to the eyes (ViewCameras.ToggleGhost).</summary>
+        public static bool GhostPressed()
+        {
+            return Pressed("spectate_ghost") || (Gamepad.current != null && Gamepad.current.leftStickButton.wasPressedThisFrame);
         }
 
         /// <summary>How many notches the wheel turned this frame: one in (up) or out (down), none for no turn (the observer's zoom).</summary>
