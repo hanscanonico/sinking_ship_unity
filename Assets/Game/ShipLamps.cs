@@ -86,69 +86,79 @@ namespace SinkingShip.Game
                     continue;
                 }
 
-                Vec2 middle = room.Area.GetCenter();
-                Vec3 place = new Vec3(middle.X, room.FloorHeight + Height, middle.Y);
-                LampPlaces.Hung hung = default;
-                if (fittings != null)
+                List<LampPlaces.Hung> hung = LampPlaces.All(layout, room, cells);
+                foreach (LampPlaces.Hung one in hung)
                 {
-                    hung = LampPlaces.Of(layout, room, cells);
-                    place = hung.Light;
+                    // With no fittings, a lamp hangs Height over the floor: over the middle where it is the room's only one.
+                    Vec2 over = hung.Count == 1 ? room.Area.GetCenter() : new Vec2(one.Light.X, one.Light.Z);
+                    Vec3 place = fittings != null ? one.Light : new Vec3(over.X, room.FloorHeight + Height, over.Y);
+                    Hang(room, one, place, ship, globe, excluder, fittings, sphere);
                 }
-
-                GameObject made = new GameObject("Lamp · " + room.Name);
-                made.transform.SetParent(ship, false);
-                made.transform.localPosition = Axes.Point(place);
-                Light lamp = made.AddComponent<Light>();
-                HDAdditionalLightData data = made.AddComponent<HDAdditionalLightData>();
-                lamp.type = LightType.Point;
-                lamp.lightUnit = LightUnit.Lumen;
-                lamp.range = Range;
-                lamp.useColorTemperature = true;
-                lamp.shadows = LightShadows.None;
-                lamp.shapeRadius = Globe * 0.5f;
-                data.SetShadowResolutionOverride(true);
-                data.SetShadowResolution(ShadowPixels);
-                data.shadowNearPlane = Globe;
-                data.shadowFadeDistance = ShadowReach;
-                data.shadowUpdateMode = ShadowUpdateMode.OnDemand;
-                data.onDemandShadowRenderOnPlacement = true;
-                data.alwaysDrawDynamicShadows = true;
-                data.updateUponLightMovement = true;
-                data.cachedShadowTranslationUpdateThreshold = float.MaxValue;
-                data.cachedShadowAngleUpdateThreshold = ShadowTurn;
-                data.fadeDistance = Reach;
-                data.affectsVolumetric = false;
-                data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
-                _lamps.Add(lamp);
-                _places.Add(place);
-                if (fittings != null)
-                {
-                    // Its fitting, and what glows of it: as wide as the model's globe or bulb.
-                    _globes.Add(LampFittings.Hang(fittings, hung, made.transform));
-                    _widths.Add((float)hung.Radius * 2f);
-                    continue;
-                }
-
-                _widths.Add(Globe);
-                GameObject drawn = new GameObject("Globe", typeof(MeshFilter), typeof(MeshRenderer));
-                drawn.transform.SetParent(made.transform, false);
-                drawn.transform.localScale = Vector3.one * Globe;
-                drawn.GetComponent<MeshFilter>().sharedMesh = sphere;
-                MeshRenderer renderer = drawn.GetComponent<MeshRenderer>();
-                renderer.sharedMaterial = globe;
-                renderer.shadowCastingMode = ShadowCastingMode.Off;
-                renderer.renderingLayerMask = MatchView.Indoors;
-                _globes.Add(renderer);
-
-                // The sea is not drawn over a globe inside her.
-                GameObject unsea = new GameObject("Sea excluder", typeof(MeshFilter), typeof(MeshRenderer));
-                unsea.transform.SetParent(drawn.transform, false);
-                unsea.transform.localScale = Vector3.one * 1.05f;
-                unsea.GetComponent<MeshFilter>().sharedMesh = sphere;
-                MeshRenderer kept = unsea.GetComponent<MeshRenderer>();
-                kept.sharedMaterial = excluder;
-                kept.shadowCastingMode = ShadowCastingMode.Off;
             }
+        }
+
+        /// <summary>How far a lamp hung so high over its room's floor lights: Range, and as much again as it hangs over Height — a lamp under the deckhead of a boiler room reaches her floor.</summary>
+        public static float Reaching(double overFloor)
+        {
+            return Range + Mathf.Max(0f, (float)(overFloor - Height));
+        }
+
+        /// <summary>One lamp of a room, hung at a place: its light, and its fitting or a sphere that glows.</summary>
+        private void Hang(ShipRoom room, LampPlaces.Hung hung, Vec3 place, Transform ship, Material globe, Material excluder, Fittings? fittings, Mesh sphere)
+        {
+            GameObject made = new GameObject("Lamp · " + room.Name);
+            made.transform.SetParent(ship, false);
+            made.transform.localPosition = Axes.Point(place);
+            Light lamp = made.AddComponent<Light>();
+            HDAdditionalLightData data = made.AddComponent<HDAdditionalLightData>();
+            lamp.type = LightType.Point;
+            lamp.lightUnit = LightUnit.Lumen;
+            lamp.range = Reaching(place.Y - room.FloorHeight);
+            lamp.useColorTemperature = true;
+            lamp.shadows = LightShadows.None;
+            lamp.shapeRadius = Globe * 0.5f;
+            data.SetShadowResolutionOverride(true);
+            data.SetShadowResolution(ShadowPixels);
+            data.shadowNearPlane = Globe;
+            data.shadowFadeDistance = ShadowReach;
+            data.shadowUpdateMode = ShadowUpdateMode.OnDemand;
+            data.onDemandShadowRenderOnPlacement = true;
+            data.alwaysDrawDynamicShadows = true;
+            data.updateUponLightMovement = true;
+            data.cachedShadowTranslationUpdateThreshold = float.MaxValue;
+            data.cachedShadowAngleUpdateThreshold = ShadowTurn;
+            data.fadeDistance = Reach;
+            data.affectsVolumetric = false;
+            data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
+            _lamps.Add(lamp);
+            _places.Add(place);
+            if (fittings != null)
+            {
+                // Its fitting, and what glows of it: as wide as the model's globe or bulb.
+                _globes.Add(LampFittings.Hang(fittings, hung, made.transform));
+                _widths.Add((float)hung.Radius * 2f);
+                return;
+            }
+
+            _widths.Add(Globe);
+            GameObject drawn = new GameObject("Globe", typeof(MeshFilter), typeof(MeshRenderer));
+            drawn.transform.SetParent(made.transform, false);
+            drawn.transform.localScale = Vector3.one * Globe;
+            drawn.GetComponent<MeshFilter>().sharedMesh = sphere;
+            MeshRenderer renderer = drawn.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = globe;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.renderingLayerMask = MatchView.Indoors;
+            _globes.Add(renderer);
+
+            // The sea is not drawn over a globe inside her.
+            GameObject unsea = new GameObject("Sea excluder", typeof(MeshFilter), typeof(MeshRenderer));
+            unsea.transform.SetParent(drawn.transform, false);
+            unsea.transform.localScale = Vector3.one * 1.05f;
+            unsea.GetComponent<MeshFilter>().sharedMesh = sphere;
+            MeshRenderer kept = unsea.GetComponent<MeshRenderer>();
+            kept.sharedMaterial = excluder;
+            kept.shadowCastingMode = ShadowCastingMode.Off;
         }
 
         /// <summary>
