@@ -90,6 +90,10 @@ namespace SinkingShip.Game
             FurnitureFittings.Cloth, FurnitureFittings.CardTable, FurnitureFittings.Desk, FurnitureFittings.Mess,
             FurnitureFittings.Seat, FurnitureFittings.Settee, FurnitureFittings.Armchair, FurnitureFittings.Counter,
             FurnitureFittings.Range, FurnitureFittings.Crate, FurnitureFittings.Apparatus, FurnitureFittings.Berth,
+            GearFittings.CapstanBarrel, GearFittings.WindlassCase, GearFittings.WinchFrame, GearFittings.SteamCylinder,
+            GearFittings.ElectricWinch, GearFittings.CranePedestal, GearFittings.CraneHouse, GearFittings.CraneJib,
+            GearFittings.CrutchPost, GearFittings.Wildcat, GearFittings.DockingWheel,
+            DeckFittings.SkylightBay, DeckFittings.LockerBay, DeckFittings.Bench, DeckFittings.Hatch, DeckFittings.Post,
         };
 
         public Fittings(ModelKit kit, ShipLayout layout)
