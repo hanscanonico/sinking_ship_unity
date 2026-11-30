@@ -11,9 +11,10 @@ namespace SinkingShip.Game
     /// the sea crosses a deck out in the open air, white water along the line (Wash), climbing
     /// as she settles, and spray bursting where that line meets the deck's edge, the harder the
     /// faster the sea climbs; a lurch slapping sheets of it up her low side; in the plunge, the
-    /// sea breaking over her sides, boiling up astern, and boiling where she went down. While she
-    /// is whole; once she has broken, each piece's decks are left to come, and so is the
-    /// wreckage the Godot game throws on the sea (its flotsam has no models here yet). The Godot game's FxPlanner (its splashes and floods) and FxWaterlines,
+    /// sea breaking over her sides, boiling up astern, and boiling where she went down. Once her
+    /// hull has parted, each on the piece of her it lies on and read as that piece stands
+    /// (FxPieces): a deck across a cut is two stretches, each crossed by the sea as its own
+    /// piece has it, and its torn end an edge the sea throws spray off. The Godot game's FxPlanner (its splashes and floods) and FxWaterlines,
     /// without their blocks, which only spare a Titanic's 1,349 decks a reading. Presentation
     /// state only: nothing it does reaches the sim.
     /// </summary>
@@ -94,7 +95,7 @@ namespace SinkingShip.Game
         /// <summary>Per platform, whether it stands out in the open air (its middle in none of her cells).</summary>
         private readonly bool[] _open;
 
-        /// <summary>Per platform end of its waterline, how near its next burst of spray is, 0…1.</summary>
+        /// <summary>Per piece of her, per platform, per end of its waterline on that piece, how near its next burst of spray is, 0…1.</summary>
         private readonly double[] _spray;
 
         /// <summary>Every platform's area together, in the ship plane, and the middle of it on the sea.</summary>
@@ -107,7 +108,7 @@ namespace SinkingShip.Game
             _schedule = schedule;
             _cells = layout.Structure != null ? new CellMap(layout.Structure) : null;
             _open = new bool[layout.Platforms.Count];
-            _spray = new double[layout.Platforms.Count * 2];
+            _spray = new double[schedule.PieceCount() * layout.Platforms.Count * 2];
             _hull = layout.Platforms.Count != 0 ? layout.Platforms[0].Area : new Rect2(0, 0, 0, 0);
             foreach (ShipPlatform platform in layout.Platforms)
             {
@@ -140,12 +141,6 @@ namespace SinkingShip.Game
                 {
                     Splash(told, previous, current, cues);
                 }
-            }
-
-            // Broken, each piece stands as its own: its decks are left to come.
-            if (!SinkingFx.Whole(_schedule.PoseAt(tick)))
-            {
-                return;
             }
 
             ShipPose then = _schedule.PoseAt((int)previous["tick"]);
@@ -245,7 +240,7 @@ namespace SinkingShip.Game
                         continue;
                     }
 
-                    double above = pose.WorldHeight(edge);
+                    double above = FxPieces.At(_schedule, pose, edge).WorldHeight(edge);
                     if (above < -Swallow || above > Swallow)
                     {
                         continue;
@@ -377,7 +372,7 @@ namespace SinkingShip.Game
                 for (int corner = 0; corner < 4; corner++)
                 {
                     Vec3 point = new Vec3(area.Position.X + ((corner & 1) * area.Size.X), platform.Height, area.Position.Y + ((corner >> 1) * area.Size.Y));
-                    if (pose.WorldHeight(point) > 0.0)
+                    if (FxPieces.At(_schedule, pose, point).WorldHeight(point) > 0.0)
                     {
                         return false;
                     }
@@ -491,7 +486,8 @@ namespace SinkingShip.Game
                 ShipPlatform platform = _layout.Platforms[index];
                 Vec2 middle = platform.Area.GetCenter();
                 Vec3 over = new Vec3(middle.X, platform.Height, middle.Y);
-                if (now.WorldHeight(over) >= 0.0 || then.WorldHeight(over) < 0.0 || now.Collapsed.Contains(platform.Name))
+                if (FxPieces.At(_schedule, now, over).WorldHeight(over) >= 0.0 || FxPieces.At(_schedule, then, over).WorldHeight(over) < 0.0
+                    || now.Collapsed.Contains(platform.Name))
                 {
                     continue;
                 }
@@ -506,49 +502,66 @@ namespace SinkingShip.Game
             }
         }
 
-        /// <summary>Where the sea crosses each open deck still standing: wash along the line, spray at its ends on the deck's edge.</summary>
+        /// <summary>
+        /// Where the sea crosses each open deck still standing: wash along the line, spray at
+        /// its ends on the deck's edge. Once she has parted, along each stretch of a deck on a
+        /// piece standing, as that piece stands.
+        /// </summary>
         private void Waterlines(ShipPose then, ShipPose now, int tick, bool plunging, List<FxCue> cues)
         {
-            Vec3 uphill = Uphill(now);
-            for (int index = 0; index < _layout.Platforms.Count; index++)
+            int platforms = _layout.Platforms.Count;
+            bool whole = SinkingFx.Whole(now);
+            int[] standing = now.Standing;
+            for (int place = 0; place < standing.Length; place++)
             {
-                ShipPlatform platform = _layout.Platforms[index];
-                if (!_open[index] || now.Collapsed.Contains(platform.Name) || !Crossing(platform, now, out Vec3 a, out Vec3 b))
+                int piece = standing[place];
+                ShipPose view = now.OfPiece(piece);
+                ShipPose before = then.OfPiece(piece);
+                Vec2 stretch = whole ? new Vec2(double.NegativeInfinity, double.PositiveInfinity) : FxPieces.Stretch(standing, _schedule, place);
+                Vec3 uphill = Uphill(view);
+                for (int index = 0; index < platforms; index++)
                 {
-                    _spray[index * 2] = 0.0;
-                    _spray[(index * 2) + 1] = 0.0;
-                    continue;
-                }
-
-                Vec3 middle = (a + b) * 0.5;
-                double climbing = (then.WorldHeight(middle) - now.WorldHeight(middle)) * Ticks.Rate;
-                double strength = Math.Max(WashLeast, Math.Min(Math.Abs(climbing) / RushSpeed * (plunging ? PlungeBoost : 1.0), 1.0));
-                cues.Add(new FxCue(FxCue.Kind.Wash, tick, a) { End = b, Toward = uphill, Strength = strength, OnSea = true });
-                // In the plunge the sea breaking over her sides (Swallowing) is the spray.
-                for (int end = 0; end < (plunging ? 0 : 2); end++)
-                {
-                    int at = (index * 2) + end;
-                    _spray[at] += SprayRate * strength * Ticks.SecondsPerTick;
-                    if (_spray[at] < 1.0)
+                    ShipPlatform platform = _layout.Platforms[index];
+                    int slot = ((piece * platforms) + index) * 2;
+                    if (!_open[index] || now.Collapsed.Contains(platform.Name) || !FxPieces.Cut(platform.Area, stretch, out Rect2 area)
+                        || !Crossing(area, platform.Height, view, out Vec3 a, out Vec3 b))
                     {
+                        _spray[slot] = 0.0;
+                        _spray[slot + 1] = 0.0;
                         continue;
                     }
 
-                    _spray[at] %= 1.0;
-                    Vec3 point = end == 0 ? a : b;
-                    if (!AtEdge(platform, point) || !Outdoors(point + Vec3.Up))
+                    Vec3 middle = (a + b) * 0.5;
+                    double climbing = (before.WorldHeight(middle) - view.WorldHeight(middle)) * Ticks.Rate;
+                    double strength = Math.Max(WashLeast, Math.Min(Math.Abs(climbing) / RushSpeed * (plunging ? PlungeBoost : 1.0), 1.0));
+                    cues.Add(new FxCue(FxCue.Kind.Wash, tick, a) { End = b, Toward = uphill, Strength = strength, OnSea = true, On = piece });
+                    // In the plunge the sea breaking over her sides (Swallowing) is the spray.
+                    for (int end = 0; end < (plunging ? 0 : 2); end++)
                     {
-                        continue;
-                    }
+                        int at = slot + end;
+                        _spray[at] += SprayRate * strength * Ticks.SecondsPerTick;
+                        if (_spray[at] < 1.0)
+                        {
+                            continue;
+                        }
 
-                    Vec3 outward = EdgeOutward(platform.Area, point);
-                    cues.Add(new FxCue(FxCue.Kind.Spray, tick, point)
-                    {
-                        OnSea = true,
-                        Strength = strength,
-                        Rise = LeastSprayRise + ((MostSprayRise - LeastSprayRise) * strength),
-                        Toward = ((Vec3.Up * 2.0) + outward).Normalized(),
-                    });
+                        _spray[at] %= 1.0;
+                        Vec3 point = end == 0 ? a : b;
+                        if (!AtEdge(platform, area, stretch, point) || !Outdoors(point + Vec3.Up))
+                        {
+                            continue;
+                        }
+
+                        Vec3 outward = EdgeOutward(area, point);
+                        cues.Add(new FxCue(FxCue.Kind.Spray, tick, point)
+                        {
+                            OnSea = true,
+                            Strength = strength,
+                            Rise = LeastSprayRise + ((MostSprayRise - LeastSprayRise) * strength),
+                            Toward = ((Vec3.Up * 2.0) + outward).Normalized(),
+                            On = piece,
+                        });
+                    }
                 }
             }
         }
@@ -560,15 +573,20 @@ namespace SinkingShip.Game
         /// </summary>
         public static bool Crossing(ShipPlatform platform, ShipPose pose, out Vec3 a, out Vec3 b)
         {
+            return Crossing(platform.Area, platform.Height, pose, out a, out b);
+        }
+
+        /// <summary>Crossing() of an area of a deck at a height: a stretch of it on a piece of her.</summary>
+        public static bool Crossing(Rect2 area, double height, ShipPose pose, out Vec3 a, out Vec3 b)
+        {
             a = Vec3.Zero;
             b = Vec3.Zero;
-            Rect2 area = platform.Area;
             Vec3[] corners =
             {
-                new Vec3(area.Position.X, platform.Height, area.Position.Y),
-                new Vec3(area.Position.X + area.Size.X, platform.Height, area.Position.Y),
-                new Vec3(area.Position.X + area.Size.X, platform.Height, area.Position.Y + area.Size.Y),
-                new Vec3(area.Position.X, platform.Height, area.Position.Y + area.Size.Y),
+                new Vec3(area.Position.X, height, area.Position.Y),
+                new Vec3(area.Position.X + area.Size.X, height, area.Position.Y),
+                new Vec3(area.Position.X + area.Size.X, height, area.Position.Y + area.Size.Y),
+                new Vec3(area.Position.X, height, area.Position.Y + area.Size.Y),
             };
             double[] heights = new double[4];
             bool over = false;
@@ -621,10 +639,19 @@ namespace SinkingShip.Game
             return up.LengthSquared() > 1e-12 ? up.Normalized() : Vec3.Zero;
         }
 
-        /// <summary>Whether a point on a deck's edge is on the edge of the decks: no deck of the same height carries on past it.</summary>
-        private bool AtEdge(ShipPlatform platform, Vec3 point)
+        /// <summary>
+        /// Whether a point on the edge of a stretch of a deck is on the edge of the decks: no
+        /// deck of the same height carries on past it — or it is where her hull parted, past
+        /// which nothing of its piece carries on.
+        /// </summary>
+        private bool AtEdge(ShipPlatform platform, Rect2 area, Vec2 stretch, Vec3 point)
         {
-            Vec3 past = point + (EdgeOutward(platform.Area, point) * 0.3);
+            Vec3 past = point + (EdgeOutward(area, point) * 0.3);
+            if (past.X < stretch.X || past.X > stretch.Y)
+            {
+                return true;
+            }
+
             foreach (ShipPlatform other in _layout.Platforms)
             {
                 if (other != platform && Math.Abs(other.Height - platform.Height) < 0.05 && other.Contains(past.X, past.Z))
