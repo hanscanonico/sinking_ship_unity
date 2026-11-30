@@ -372,8 +372,11 @@ namespace SinkingShip.Game
                         continue;
                     }
 
-                    ShipBlocker? boat = layout.Blockers.Find(blocker => blocker.Shape == ShipBlocker.BlockerShape.Box
-                        && blocker.Area.Size.X >= 4.0 && blocker.Area.Position.X <= fitting.X && fitting.X <= blocker.Area.End.X
+                    // The boat as BoatFittings dresses it: a box at the station whose outer side is
+                    // the edge of the deck it stands on — not the first box as long there, which
+                    // stood the shot in her hold against her plating.
+                    ShipBlocker? boat = layout.Blockers.Find(blocker => BoatFittings.IsBoat(layout, blocker)
+                        && blocker.Area.Position.X <= fitting.X && fitting.X <= blocker.Area.End.X
                         && Math.Sign(blocker.Area.GetCenter().Y) == fitting.Side);
                     if (boat == null)
                     {
