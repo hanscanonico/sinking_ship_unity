@@ -11,6 +11,14 @@ Each part's pivot is the middle of its glass on the face it stands on; it stands
                   iron deadlight hooked up over it.
   window_frame    a deckhouse window WIDE by HIGH: a brass frame with rounded corners,
                   bolted on, round its pane. The same part on both faces of the wall.
+
+And each pane broken, as the sinking breaks it (Assets/Game/BrokenGlass.cs): a part set
+over its fitting at the same place, shown once the pane gives way — the dark of the bore
+over the pane, and jagged shards of glass left standing round its rim.
+
+  porthole_inner_broken  over porthole_inner's glazed ring.
+  porthole_outer_broken  over porthole_outer's glass.
+  window_broken          over window_frame's pane, inside its frame.
 """
 
 import math
@@ -96,12 +104,93 @@ def window_frame(at):
     return owner
 
 
+# A broken pane: how many shards stand round its rim, and how far in toward its middle each
+# reaches, as a share of the way, at least and at most; how thick a shard is.
+SHARDS = 8
+REACH = (0.12, 0.40)
+SHARD_THICK = 0.004
+
+
+def spread(index, scale):
+    """A share 0..1 for a shard, the same every time: so many golden turns along."""
+    return math.fmod(index * 0.618034 * scale + 0.13 * scale, 1.0)
+
+
+def shard(points, depth):
+    """A shard of glass: its outline of (x, z) points drawn out SHARD_THICK about a depth toward -Y."""
+    return move(prism(points, SHARD_THICK, "-Y"), (0.0, -depth, 0.0))
+
+
+def round_broken(name, at, radius, depth):
+    """A round pane broken at a depth over its glass: the bore's dark, and shards round its rim."""
+    owner = part(name, at)
+    mesh(owner, "Bore", lathe([(0.0, depth), (radius, depth)], 28, "-Y"))
+    shards = []
+    for index in range(SHARDS):
+        middle = 2 * math.pi * (index + 0.37 * (index % 3)) / SHARDS
+        width = math.pi / SHARDS * (0.35 + 0.35 * spread(index, 3.0))
+        reach = REACH[0] + (REACH[1] - REACH[0]) * spread(index, 1.0)
+        tip = middle + width * (spread(index, 2.0) - 0.5)
+        notch = middle + width * 0.55 * (1.0 if index % 2 else -1.0)
+
+        def on(angle, out):
+            return (out * math.cos(angle), out * math.sin(angle))
+
+        outline = [on(middle - width, radius), on(middle - width * 0.3, radius), on(middle + width * 0.4, radius),
+                   on(middle + width, radius), on(notch, radius * (1.0 - reach * 0.45)), on(tip, radius * (1.0 - reach))]
+        if index % 2 == 0:
+            outline = outline[:3] + outline[3:4] + [outline[5], outline[4]]
+        shards.append(shard(outline, depth + 0.002))
+    mesh(owner, "Shard", join(*shards))
+    return owner
+
+
+def window_broken(at):
+    """window_frame's pane broken: the bore's dark inside its frame, shards along its edges and in its corners."""
+    owner = part("window_broken", at)
+    half_w, half_h = WIDE / 2, HIGH / 2
+    inner = rounded(-half_w, -half_h, half_w, half_h, 0.07)
+    mesh(owner, "Bore", move(prism(inner, 0.001, "-Y"), (0.0, -0.0065, 0.0)))
+    shards = []
+    for index in range(SHARDS + 3):
+        edge = index % 4
+        along = -0.85 + 1.7 * spread(index, 1.0)
+        reach = REACH[0] + (REACH[1] - REACH[0]) * spread(index, 2.0)
+        width = 0.10 + 0.10 * spread(index, 3.0)
+        lean = (spread(index, 5.0) - 0.5) * width
+        # Along the bottom edge, then turned to whichever edge it stands on.
+        span, deep = (half_w, half_h) if edge < 2 else (half_h, half_w)
+        points = [(along - width, 0.0), (along - width * 0.2, 0.0), (along + width, 0.0),
+                  (along + width * 0.5 + lean, reach * 0.4), (along + lean, reach)]
+        outline = []
+        for a, b in points:
+            x, depth_in = a * span, b * deep
+            if edge == 0:
+                outline.append((x, -half_h + depth_in))
+            elif edge == 1:
+                outline.append((-x, half_h - depth_in))
+            elif edge == 2:
+                outline.append((-half_w + depth_in, -x))
+            else:
+                outline.append((half_w - depth_in, x))
+        # Kept inside the frame's rounded corners.
+        outline = [(max(-half_w + 0.004, min(half_w - 0.004, x)), max(-half_h + 0.004, min(half_h - 0.004, z))) for x, z in outline]
+        shards.append(shard(outline, 0.0085))
+    mesh(owner, "Shard", join(*shards))
+    return owner
+
+
 clear()
 stage()
 PARTS = {}
 for index, make in enumerate((porthole_outer, porthole_inner, window_frame)):
     made = make((index * 1.0, 0.0, 1.2))
     PARTS[made.name] = made
+PARTS["porthole_outer_broken"] = round_broken("porthole_outer_broken", (0.0, 0.0, 0.5), 0.160, 0.005)
+PARTS["porthole_inner_broken"] = round_broken("porthole_inner_broken", (1.0, 0.0, 0.5), 0.151, 0.031)
+PARTS["window_broken"] = window_broken((2.0, 0.0, 0.5))
+for name, place in (("porthole_outer", 0.0), ("porthole_inner", 1.0), ("window_frame", 2.0)):
+    preview(PARTS[name], Matrix.Translation((place, 0.0, 0.5)), "preview " + name)
 wall = bpy.data.meshes.new("preview wall")
 plate = box((3.4, 0.1, 2.4), (1.0, 0.05, 1.2))
 plate.to_mesh(wall)
