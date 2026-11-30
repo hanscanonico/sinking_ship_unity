@@ -437,9 +437,15 @@ transcripts (who goes out, when, where), not on hashes.
 - **A face that looks into one of her cells is indoors**: `MeshBuilder` sorts it into a
   second mesh on the rendering layer `MatchView.Inside`, which the sky does not light (the
   volume profile's indirect lighting controller) and her lamps do — `ShipLamps`, as the
-  pose has each room lit, shadowed near the eye —, gives it the paint of the kind of room
-  her structure says it looks into (`ShipDrawing.Coat`: accommodation, machinery, the
-  rest), and copies it into the sea's excluder, so the HDRP ocean is not drawn inside her.
+  pose has each room lit, shadowed near the eye —, gives it the lining of the room it
+  looks into (`ShipDrawing.Line` over `RoomLining`: each room's `RoomKind` by the Godot
+  game's rule, `RoomKinds` — its name, else its machinery, else its shape —, and the
+  lining that kind and its name take: grey-green plate over chequer plate in her engine
+  and boiler rooms, rough timber in a hold, worn steel in a tank, white glazed tile over a
+  quarry or chequered floor in a bath or a room of her service, mahogany, walnut or oak
+  panelling in her public rooms, cream over a panelled dado on boards or carpet where
+  people live, a wall cut along its dado rail; in no room, her cell's), and copies it
+  into the sea's excluder, so the HDRP ocean is not drawn inside her.
   Whatever else stands inside her needs its own copy in an excluder — her railings, her
   props, a body, a lamp's globe — or the sea is drawn over it once it is under the
   waterline. The water inside her is `InnerWater`'s: each cell's at the level the pose

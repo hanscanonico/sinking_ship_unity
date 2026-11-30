@@ -11,13 +11,13 @@ namespace SinkingShip.Game
     /// every platform over a painted underside, treads up every ramp, a box or a cylinder for
     /// every blocker — her walls among them, the gaps between them her doorways —, a ladder
     /// down her side from every boarding ladder, and her shell (HullDrawing); each face in
-    /// the paint of what it is (ShipPaint), and inside her of the room it looks into (Coat). In her own
+    /// the paint of what it is (ShipPaint), and inside her in the lining of the room it looks into (Line). In her own
     /// space, in Unity's axes (Axes). Drawn only: the sim never reads a mesh, and no collider
     /// is made of one.
     /// </summary>
     public static class ShipDrawing
     {
-        public const int Paints = 15;
+        public const int Paints = 24;
 
         /// <summary>A deck's planks and the plating under them, together.</summary>
         public const float DeckThickness = 0.1f;
@@ -82,7 +82,7 @@ namespace SinkingShip.Game
                 HullShape shell = new HullShape(layout.Structure);
                 shape = shell;
                 mesh.Indoors = Indoors(layout);
-                mesh.Coat = Coat(layout);
+                Line(layout, mesh);
                 mesh.Indoor = indoor;
                 mesh.Excluder = excluder;
                 mesh.Fit = point => Fitted(shell, point);
@@ -157,7 +157,7 @@ namespace SinkingShip.Game
 
             HullShape shell = new HullShape(layout.Structure);
             open.Indoors = Indoors(layout);
-            open.Coat = Coat(layout);
+            Line(layout, open);
             open.Indoor = indoor;
             open.Excluder = excluder;
             open.Fit = point => Fitted(shell, point);
@@ -216,45 +216,58 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
-        /// The paint a face inside her takes from the cell it looks into (MeshBuilder.Coat): a
-        /// deck's planks, a wall's or a deckhead's white become the floor, the walls and the
-        /// deckhead of the kind of room her structure says is there — where people live,
-        /// matchboard over dark boards; her machinery, painted plate over chequer plate; a
-        /// hold, a store or a tank, worn steel over worn planks. Her iron and her stairs keep
+        /// Sets a builder to paint each face inside her in the lining of the room it looks into
+        /// (RoomLining) — a deck's planks, a wall's or a deckhead's white become that room's floor,
+        /// walls and deckhead —, a wall under its room's dado rail in its dado and cut along the
+        /// rail; in no room, the lining of the cell it looks into. Her iron and her stairs keep
         /// their own.
         /// </summary>
-        public static Func<Vector3, Vector3, int, int>? Coat(ShipLayout layout)
+        public static void Line(ShipLayout layout, MeshBuilder mesh)
         {
             if (layout.Structure == null || layout.Structure.Sections.Count < 2)
             {
-                return null;
+                return;
             }
 
             ShipStructure structure = layout.Structure;
             CellMap cells = new CellMap(structure);
-            return (point, normal, paint) =>
+            RoomLining linings = new RoomLining(layout);
+            mesh.Coat = (point, normal, paint, top) =>
             {
                 if (paint != (int)ShipPaint.Deck && paint != (int)ShipPaint.Ceiling && paint != (int)ShipPaint.House)
                 {
                     return paint;
                 }
 
-                int cell = cells.CellAt(Axes.ToSim(point));
+                Vec3 at = Axes.ToSim(point);
+                int cell = cells.CellAt(at);
                 if (cell == CellMap.None || structure.Cells[cell].Kind == FloodCell.CellKind.OpenWell)
                 {
                     return paint;
                 }
 
+                FloodCell.CellKind kind = structure.Cells[cell].Kind;
                 bool floor = normal.y > Level;
-                switch (structure.Cells[cell].Kind)
+                bool overhead = normal.y < -Level;
+                bool under = false;
+                if (!floor && !overhead)
                 {
-                    case FloodCell.CellKind.Accommodation:
-                        return floor ? (int)ShipPaint.CabinFloor : (int)ShipPaint.CabinWall;
-                    case FloodCell.CellKind.Machinery:
-                        return floor ? (int)ShipPaint.EngineFloor : (int)ShipPaint.Ceiling;
-                    default:
-                        return floor ? (int)ShipPaint.HoldFloor : (int)ShipPaint.HoldWall;
+                    double rail = linings.DadoAt(at, kind);
+                    under = !double.IsNaN(rail) && top <= rail + 0.005;
                 }
+
+                return (int)linings.At(at, kind).Of(floor, overhead, under);
+            };
+            mesh.Dado = point =>
+            {
+                Vec3 at = Axes.ToSim(point);
+                int cell = cells.CellAt(at);
+                if (cell == CellMap.None || structure.Cells[cell].Kind == FloodCell.CellKind.OpenWell)
+                {
+                    return float.NaN;
+                }
+
+                return (float)linings.DadoAt(at, structure.Cells[cell].Kind);
             };
         }
 

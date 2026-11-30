@@ -112,6 +112,15 @@ namespace SinkingShip.Game.Editor
                 Surface("HoldWall", "worn_steel", 2f, new Color(0.8f, 0.8f, 0.8f), 1f, 0.7f),
                 Surface("HoldFloor", "hold_planks", 1.8f, Color.white, 1f, 0.7f),
                 Surface("EngineFloor", "chequer_plate", 0.5f, new Color(0.75f, 0.75f, 0.75f), 1f, 0.6f),
+                Surface("Panelling", "panelling", 2.1f, new Color(0.46f, 0.27f, 0.17f), 1f, 0.2f),
+                Surface("OakPanelling", "panelling", 2.1f, new Color(0.66f, 0.47f, 0.28f), 1f, 0.2f),
+                Surface("Pine", "matchboard", 1.8f, new Color(0.86f, 0.7f, 0.47f), 1f, 0.3f),
+                Surface("WallTile", "wall_tile", 1.27f, Color.white, 1f, 0.1f),
+                Surface("FloorTile", "floor_tile", 2f, Color.white, 1f, 0.3f),
+                Surface("QuarryTile", "quarry_tile", 2.08f, Color.white, 1f, 0.4f),
+                Surface("Carpet", "carpet", 0.6f, new Color(0.5f, 0.13f, 0.15f), 0.6f, 0.3f),
+                Surface("EngineWall", "painted_plate", 2.5f, new Color(0.47f, 0.53f, 0.45f), 0.9f, 0.4f),
+                Surface("HoldLining", "hold_planks", 1.8f, new Color(1f, 0.94f, 0.85f), 1f, 0.6f),
             };
             Material body = Paint("Body", new Color(0.5f, 0.5f, 0.5f), 0.3f);
             Material[] water =

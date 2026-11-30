@@ -35,10 +35,18 @@ namespace SinkingShip.Game
         public MeshBuilder? Excluder;
 
         /// <summary>
-        /// The paint a face sorted into Indoor takes, by the point it looks at, the way it looks
-        /// and the paint it was given: a room's own floor, walls and deckhead. Null to keep it.
+        /// The paint a face sorted into Indoor takes, by the point it looks at, the way it looks,
+        /// the paint it was given and the height of its highest corner: a room's own floor,
+        /// walls and deckhead, and a wall's dado under its rail. Null to keep it.
         /// </summary>
-        public Func<Vector3, Vector3, int, int>? Coat;
+        public Func<Vector3, Vector3, int, float, int>? Coat;
+
+        /// <summary>
+        /// The height of the dado rail of the room a point looks into, NaN for none: a wall a
+        /// rail crosses is cut along it, so each piece lies wholly under it or over it and the
+        /// Coat paints it so. Null to cut no wall there.
+        /// </summary>
+        public Func<Vector3, float>? Dado;
 
         /// <summary>While set, every face is this builder's own whatever it looks at: her shell's outside.</summary>
         public bool Outdoors;
@@ -68,42 +76,116 @@ namespace SinkingShip.Game
         /// <summary>A flat face through four corners in order round it, seen from the side facing points to.</summary>
         public void Quad(int paint, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 facing)
         {
-            if (Fit == null)
+            // A face brought in onto her shell follows it only at its corners: cut it small
+            // enough that her shell is all but straight from one corner to the next.
+            int across = 1;
+            int along = 1;
+            if (Fit != null)
+            {
+                across = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max((b - a).magnitude, (c - d).magnitude) / FitStep));
+                along = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max((d - a).magnitude, (c - b).magnitude) / FitStep));
+            }
+
+            _columns.Clear();
+            _rows.Clear();
+            for (int column = 0; column <= across; column++)
+            {
+                _columns.Add((float)column / across);
+            }
+
+            for (int row = 0; row <= along; row++)
+            {
+                _rows.Add((float)row / along);
+            }
+
+            if (Dado != null && Mathf.Abs(facing.normalized.y) < DadoSlope)
+            {
+                CutAtDado(a, b, c, d, facing);
+            }
+
+            if (Fit == null && _columns.Count == 2 && _rows.Count == 2)
             {
                 Flat(paint, a, b, c, d, facing);
                 return;
             }
 
-            // A face brought in onto her shell follows it only at its corners: cut it small
-            // enough that her shell is all but straight from one corner to the next.
-            int across = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max((b - a).magnitude, (c - d).magnitude) / FitStep));
-            int along = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max((d - a).magnitude, (c - b).magnitude) / FitStep));
-
             // Each corner of the cut fitted once, though four pieces share it.
-            int wide = across + 1;
-            if (_grid.Length < wide * (along + 1))
+            int wide = _columns.Count;
+            int high = _rows.Count;
+            if (_grid.Length < wide * high)
             {
-                _grid = new Vector3[wide * (along + 1)];
+                _grid = new Vector3[wide * high];
             }
 
-            for (int row = 0; row <= along; row++)
+            for (int row = 0; row < high; row++)
             {
-                float share = (float)row / along;
-                for (int column = 0; column <= across; column++)
+                float share = _rows[row];
+                for (int column = 0; column < wide; column++)
                 {
-                    float left = (float)column / across;
-                    _grid[(row * wide) + column] = Fit(Vector3.Lerp(Vector3.Lerp(a, b, left), Vector3.Lerp(d, c, left), share));
+                    float left = _columns[column];
+                    Vector3 corner = Vector3.Lerp(Vector3.Lerp(a, b, left), Vector3.Lerp(d, c, left), share);
+                    _grid[(row * wide) + column] = Fit != null ? Fit(corner) : corner;
                 }
             }
 
-            for (int row = 0; row < along; row++)
+            for (int row = 0; row < high - 1; row++)
             {
-                for (int column = 0; column < across; column++)
+                for (int column = 0; column < wide - 1; column++)
                 {
                     int at = (row * wide) + column;
                     Flat(paint, _grid[at], _grid[at + 1], _grid[at + wide + 1], _grid[at + wide], facing);
                 }
             }
+        }
+
+        /// <summary>A wall no steeper off the upright than this is cut at its room's dado rail.</summary>
+        public const float DadoSlope = 0.3f;
+
+        /// <summary>How near a corner's height a rail is no cut, in metres.</summary>
+        private const float DadoSliver = 0.01f;
+
+        /// <summary>The cuts of the face Quad is drawing, as shares of the way from a to b and from a to d.</summary>
+        private readonly List<float> _columns = new List<float>();
+        private readonly List<float> _rows = new List<float>();
+
+        /// <summary>A cut along the dado rail of the room a wall looks into, where the rail crosses it.</summary>
+        private void CutAtDado(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 facing)
+        {
+            float line = Dado!(((a + b + c + d) * 0.25f) + (facing.normalized * Probe));
+            if (float.IsNaN(line))
+            {
+                return;
+            }
+
+            // The rail runs along whichever pair of the face's edges is level.
+            bool upward = Mathf.Abs((d - a).y) >= Mathf.Abs((b - a).y);
+            Vector3 rise = upward ? d - a : b - a;
+            if (Mathf.Abs(rise.y) < DadoSliver * 2f)
+            {
+                return;
+            }
+
+            float share = (line - a.y) / rise.y;
+            float margin = DadoSliver / Mathf.Abs(rise.y);
+            if (share <= margin || share >= 1f - margin)
+            {
+                return;
+            }
+
+            List<float> cuts = upward ? _rows : _columns;
+            int at = cuts.FindIndex(cut => cut > share);
+            if (Mathf.Abs(cuts[at] - share) < margin || Mathf.Abs(cuts[at - 1] - share) < margin)
+            {
+                // A cut already all but on the rail: moved onto it.
+                int near = Mathf.Abs(cuts[at] - share) < Mathf.Abs(cuts[at - 1] - share) ? at : at - 1;
+                if (near != 0 && near != cuts.Count - 1)
+                {
+                    cuts[near] = share;
+                    return;
+                }
+            }
+
+            cuts.Insert(at, share);
         }
 
         /// <summary>The fitted corners of the face Quad is cutting, row by row: kept between faces.</summary>
@@ -132,7 +214,8 @@ namespace SinkingShip.Game
                 d = swap;
             }
 
-            Sorted((a + b + c + d) * 0.25f, normal, ref paint, out MeshBuilder into, out MeshBuilder? copy);
+            float top = Mathf.Max(Mathf.Max(a.y, b.y), Mathf.Max(c.y, d.y));
+            Sorted((a + b + c + d) * 0.25f, normal, top, ref paint, out MeshBuilder into, out MeshBuilder? copy);
             into.Add(paint, normal, a, b, c);
             into.Add(paint, normal, a, c, d);
             Vector3 lift = normal * Proud;
@@ -158,7 +241,7 @@ namespace SinkingShip.Game
                 c = swap;
             }
 
-            Sorted((a + b + c) / 3f, normal, ref paint, out MeshBuilder into, out MeshBuilder? copy);
+            Sorted((a + b + c) / 3f, normal, Mathf.Max(Mathf.Max(a.y, b.y), c.y), ref paint, out MeshBuilder into, out MeshBuilder? copy);
             into.Add(paint, normal, a, b, c);
             Vector3 lift = normal * Proud;
             copy?.Add(0, normal, a + lift, b + lift, c + lift);
@@ -186,7 +269,7 @@ namespace SinkingShip.Game
                 (ub, uc) = (uc, ub);
             }
 
-            Sorted((a + b + c) / 3f, normal, ref paint, out MeshBuilder into, out MeshBuilder? copy);
+            Sorted((a + b + c) / 3f, normal, Mathf.Max(Mathf.Max(a.y, b.y), c.y), ref paint, out MeshBuilder into, out MeshBuilder? copy);
             into.Add(paint, a, b, c, na, nb, nc, ua, ub, uc);
             Vector3 lift = normal * Proud;
             copy?.Add(0, normal, a + lift, b + lift, c + lift);
@@ -274,7 +357,7 @@ namespace SinkingShip.Game
             Vector3 side = Vector3.Cross(along, Mathf.Abs(along.y) > 0.99f ? Vector3.right : Vector3.up).normalized;
             Vector3 over = Vector3.Cross(along, side);
             float radius = thickness * 0.5f;
-            Sorted((from + to) * 0.5f, side, ref paint, out MeshBuilder into, out MeshBuilder? copy);
+            Sorted((from + to) * 0.5f, side, Mathf.Max(from.y, to.y), ref paint, out MeshBuilder into, out MeshBuilder? copy);
             into.Tube(paint, from, to, along, side, over, radius, sides);
             copy?.Tube(0, from, to, along, side, over, radius + Proud, sides);
         }
@@ -406,10 +489,10 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
-        /// The builder a face at a centre with a normal is painted into, the one a copy of it
-        /// goes to, if any, and the paint it takes there.
+        /// The builder a face at a centre with a normal, its highest corner at a height, is
+        /// painted into, the one a copy of it goes to, if any, and the paint it takes there.
         /// </summary>
-        private void Sorted(Vector3 centre, Vector3 normal, ref int paint, out MeshBuilder into, out MeshBuilder? copy)
+        private void Sorted(Vector3 centre, Vector3 normal, float top, ref int paint, out MeshBuilder into, out MeshBuilder? copy)
         {
             into = this;
             copy = null;
@@ -420,7 +503,7 @@ namespace SinkingShip.Game
                 copy = Excluder;
                 if (Coat != null)
                 {
-                    paint = Coat(probe, normal, paint);
+                    paint = Coat(probe, normal, paint, top);
                 }
             }
         }
