@@ -31,6 +31,10 @@ namespace SinkingShip.Game.Editor
         public const string TextureFolder = "Assets/Art/Textures";
         public const string ProfilePath = "Assets/Settings/MatchSky.asset";
         public const string IndoorsPath = "Assets/Settings/MatchIndoors.asset";
+        public const string UnderWaterPath = "Assets/Settings/MatchUnderWater.asset";
+
+        /// <summary>How far through the water in her cells a wall is half lost in its murk, in metres.</summary>
+        public const float UnderWaterMetres = 2.5f;
         public const string ModelFolder = "Assets/Art/Models";
         public const string KitPath = "Assets/Art/Models/ModelKit.asset";
         public const string HudLayoutPath = "Assets/UI/MatchHud.uxml";
@@ -147,6 +151,13 @@ namespace SinkingShip.Game.Editor
             indoors.weight = 0f;
             indoors.sharedProfile = IndoorsProfile();
 
+            GameObject drowned = new GameObject("Under her water");
+            Volume underWater = drowned.AddComponent<Volume>();
+            underWater.isGlobal = true;
+            underWater.priority = 2f;
+            underWater.weight = 0f;
+            underWater.sharedProfile = UnderWaterProfile();
+
             GameObject sea = new GameObject("Sea");
             WaterSurface surface = sea.AddComponent<WaterSurface>();
             surface.surfaceType = WaterSurfaceType.OceanSeaLake;
@@ -223,6 +234,7 @@ namespace SinkingShip.Game.Editor
             viewFields.FindProperty("waterline").objectReferenceValue = rust;
             viewFields.FindProperty("globe").objectReferenceValue = globe;
             viewFields.FindProperty("indoors").objectReferenceValue = indoors;
+            viewFields.FindProperty("underCellWater").objectReferenceValue = underWater;
             viewFields.FindProperty("excluder").objectReferenceValue =
                 AssetDatabase.LoadAssetAtPath<Material>(ExcluderMaterial);
             viewFields.FindProperty("kit").objectReferenceValue = Kit(paints);
@@ -611,7 +623,8 @@ namespace SinkingShip.Game.Editor
         /// slopes that drift across each other (MatchView), the room mirrored in it off the
         /// screen, and what is under it seen through it the less the deeper its paint. Not
         /// bent: HDRP's refraction of what is past the edge of the screen falls back on the
-        /// sky, which no room of hers has.
+        /// sky, which no room of hers has. Two-sided, so an eye under it sees its surface
+        /// overhead, its normal turned down to that eye (EyeWater).
         /// </summary>
         private static Material Water(string named, Color colour, float ripples)
         {
@@ -630,6 +643,8 @@ namespace SinkingShip.Game.Editor
             material.SetFloat("_Smoothness", 0.96f);
             material.SetFloat("_RefractionModel", 0f);
             material.SetFloat("_ReceivesSSRTransparent", 1f);
+            material.SetFloat("_DoubleSidedEnable", 1f);
+            material.SetFloat("_DoubleSidedNormalMode", 0f);
             HDMaterial.SetSurfaceType(material, true);
             HDMaterial.ValidateMaterial(material);
             EditorUtility.SetDirty(material);
@@ -894,6 +909,30 @@ namespace SinkingShip.Game.Editor
             Bloom bloom = Add<Bloom>(profile);
             Set(bloom.threshold, 1f);
             Set(bloom.intensity, 0f);
+            EditorUtility.SetDirty(profile);
+            return profile;
+        }
+
+        /// <summary>
+        /// The look under the water in one of her cells, over indoors' while the eye is under it
+        /// (EyeWater): a murk that leaves a wall UnderWaterMetres off half seen, everywhere at
+        /// whatever height she has sunk to, its colour that of the water as her lamps light it
+        /// (MatchView sets it); the light through it filtered toward green and dulled.
+        /// </summary>
+        private static VolumeProfile UnderWaterProfile()
+        {
+            VolumeProfile profile = Fresh(UnderWaterPath);
+            Fog fog = Add<Fog>(profile);
+            Set(fog.enabled, true);
+            Set(fog.enableVolumetricFog, false);
+            Set(fog.meanFreePath, UnderWaterMetres / Mathf.Log(2f));
+            Set(fog.baseHeight, 2000f);
+            Set(fog.maximumHeight, 4000f);
+            Set(fog.colorMode, FogColorMode.ConstantColor);
+            Set(fog.color, EyeWater.MainMurk);
+            ColorAdjustments filter = Add<ColorAdjustments>(profile);
+            Set(filter.colorFilter, new Color(0.62f, 0.86f, 0.82f));
+            Set(filter.saturation, -25f);
             EditorUtility.SetDirty(profile);
             return profile;
         }

@@ -316,6 +316,12 @@ namespace SinkingShip.Game
             // Late in the order, as they are the latest: the match only goes on.
             new Shot("63_first_water_in_her_saloon", true, new Vec3(0.5, 0.0, -2.5), 68.0, -35.0, 362.0),
             new Shot("102_its_planks_down_on_her_decks", true, new Vec3(-12.0, 0.0, 3.0), 8.0, -10.0, 363.2),
+
+            // Inside her on seed 1701: her forward 'tween deck flooded over the eye while its lamps
+            // still burn (the eye is under from 4:54, its lamps out at 5:24), looking up at its
+            // water from under it; and a cabin of hers still dry, dark since her power went at 6:00.
+            new Shot("120_under_the_water_in_a_lit_room", true, new Vec3(9.0, -2.6, 0.0), 0.0, 22.0, 316.0),
+            new Shot("121_a_cabin_with_her_lamps_out", true, new Vec3(-12.6, -2.6, 1.1), 50.0, -6.0, 372.0),
         };
 
         /// <summary>
@@ -1035,6 +1041,9 @@ namespace SinkingShip.Game
             line.Append("    water over the middle of the floor of: ");
             line.Append(wet.Count != 0 ? string.Join(", ", wet) : "no cell").Append((char)10);
             line.Append("    sheets of water pouring through her openings, with their froth: ").Append(view.PoursShown().ToString(plain)).Append((char)10);
+            line.Append("    the eye: ").Append(view.EyeUnderCellWater ? "under its cell's water" : "not under a cell's water");
+            line.Append(", lit by ").Append(((ShipPower.Power)pose.LitAt(eye)).ToString().ToLowerInvariant());
+            line.Append(", its fill at ").Append(view.EyeFillShare.ToString("F2", plain)).Append((char)10);
             List<string> doors = new List<string>();
             foreach (KeyValuePair<string, double> door in pose.DoorsShut)
             {

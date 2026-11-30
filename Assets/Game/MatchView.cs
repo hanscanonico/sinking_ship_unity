@@ -160,6 +160,10 @@ namespace SinkingShip.Game
         private Volume indoors = null!;
 
         [SerializeField]
+        [Tooltip("The volume of the look under the water in one of her cells (EyeWater): on while the eye is under it.")]
+        private Volume? underCellWater;
+
+        [SerializeField]
         [Tooltip("HDRP's water exclusion material: the sea is not drawn over a face in it.")]
         private Material excluder = null!;
 
@@ -271,6 +275,14 @@ namespace SinkingShip.Game
         private Material[] _waters = Array.Empty<Material>();
         private float _within;
 
+        /// <summary>The look under a cell's water (EyeWater), and the light the eye lends a room gone dark (EyeFill).</summary>
+        private EyeWater? _eyeWater;
+        private EyeFill? _eyeFill;
+
+        /// <summary>Whether the eye is under its cell's water, and how much of its light the eye's fill lends now: what a capture says of itself.</summary>
+        public bool EyeUnderCellWater => _eyeWater?.Under ?? false;
+        public float EyeFillShare => _eyeFill?.Shown ?? 0f;
+
         /// <summary>The piece of her the eyes look from, which EyeInShip is in the space of.</summary>
         private int _eyePiece;
 
@@ -286,6 +298,8 @@ namespace SinkingShip.Game
 
             MatchConfig config = loop.Sim.Config;
             ShipLayout layout = config.Ship;
+            _eyeWater = new EyeWater(underCellWater);
+            _eyeFill = new EyeFill(eyes.transform);
             if (layout.Structure != null)
             {
                 _cells = new CellMap(layout.Structure);
@@ -1049,7 +1063,28 @@ namespace SinkingShip.Game
                 _fx.EyeOutOnDeck = !Undercover(EyeInShip) && (Station != null || eyeSeat >= 0);
             }
 
+            ShowEyeWater();
             ShowLens(eyeSeat);
+        }
+
+        /// <summary>
+        /// The look under her cell's water while the eye is under it (EyeWater), its murk lit as
+        /// her lamps light that cell; and the eye's own light in a cell whose lamps have failed
+        /// (EyeFill). Both read the pose of the piece the eyes are on, and nothing else.
+        /// </summary>
+        private void ShowEyeWater()
+        {
+            if (loop.Sim == null)
+            {
+                return;
+            }
+
+            ShipPose pose = loop.Sim.Schedule.PoseAt(loop.Tick()).OfPiece(_eyePiece);
+            CellMap? cells = EyeCells();
+            int cell = cells != null ? cells.CellAt(EyeInShip) : CellMap.None;
+            ShipPower.Power lit = (ShipPower.Power)pose.LitAt(EyeInShip);
+            _eyeWater?.Show(EyeWater.UnderCell(cell, pose.WorldHeight(EyeInShip), pose.Levels), lit);
+            _eyeFill?.Show(lit, Time.unscaledDeltaTime);
         }
 
         /// <summary>The water on the lens: wetted as the eye shown comes up out of the sea or her cell's water, dried as it goes, a cut to another eye finding it dry (LensDrops).</summary>
@@ -1076,7 +1111,7 @@ namespace SinkingShip.Game
             }
 
             ShipPose pose = loop.Sim!.Schedule.PoseAt(loop.Tick()).OfPiece(_eyePiece);
-            return cell < pose.Levels.Length && pose.WorldHeight(EyeInShip) < pose.Levels[cell];
+            return EyeWater.UnderCell(cell, pose.WorldHeight(EyeInShip), pose.Levels);
         }
 
         /// <summary>The lens's water, for a capture to hold; null where its shader is not there.</summary>
