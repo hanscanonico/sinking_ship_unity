@@ -1,6 +1,9 @@
 using System.Collections.Generic;
+using System.IO;
 using NUnit.Framework;
+using SinkingShip.Core;
 using SinkingShip.Game;
+using UnityEngine;
 
 namespace SinkingShip.Tests
 {
@@ -28,6 +31,47 @@ namespace SinkingShip.Tests
             {
                 Assert.That(numbers.Add(name.Substring(0, name.IndexOf('_'))), Is.True, "two shots numbered as " + name);
             }
+        }
+
+        /// <summary>
+        /// The same on every ship of the data, with the shots her data places among the table's:
+        /// two shots numbered alike write one picture and are picked together by --shots= (160 and
+        /// 161 were, and her deck furniture's, gear's and rooms' shots took the table's 120s, 140s
+        /// and 150s); a sweep in its order of times on each.
+        /// </summary>
+        [Test]
+        public void EveryShotOfEveryShipHasANumberOfItsOwn()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            MatchRules rules = MatchRules.Load(Path.Combine(root, "Data"));
+            string[] ships = Directory.GetFiles(Path.Combine(root, "Data", "ships"), "*.json");
+            List<string> checkedShips = new List<string>();
+            foreach (string file in ships)
+            {
+                string ship = Path.GetFileNameWithoutExtension(file);
+                MatchConfig? config = new MatchChoices { Ship = ship }.WithSeed("1").Config(rules);
+                if (config == null)
+                {
+                    // Not a ship a match is played on, so none CaptureRun shoots.
+                    continue;
+                }
+
+                checkedShips.Add(ship);
+                ShipLayout layout = config.Ship;
+                List<(string Name, double Seconds)> sweep = CaptureRun.Sweep(CaptureRun.LateSeconds, layout);
+                if (ship == "titanic")
+                {
+                    Assert.That(sweep.Count, Is.GreaterThan(CaptureRun.Sweep().Count), "her data places shots");
+                }
+
+                Assert.That(CaptureRun.Clash(sweep), Is.Null, ship + ": two shots numbered alike");
+                for (int index = 1; index < sweep.Count; index++)
+                {
+                    Assert.That(sweep[index].Seconds, Is.GreaterThanOrEqualTo(sweep[index - 1].Seconds), ship + ": " + sweep[index - 1].Name + " before " + sweep[index].Name);
+                }
+            }
+
+            Assert.That(checkedShips, Does.Contain("titanic").And.Contain("steamer").And.Contain("freighter"), string.Join(", ", checkedShips));
         }
     }
 }
