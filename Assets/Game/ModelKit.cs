@@ -27,6 +27,13 @@ namespace SinkingShip.Game
         [Tooltip("HDRP's water exclusion material: the sea is not drawn over a face in it.")]
         private Material excluder = null!;
 
+        [SerializeField]
+        [Tooltip("The letters her door signs are lettered in (SignFont), baked by make scene.")]
+        private SignFont? letters;
+
+        /// <summary>The letters her door signs are lettered in, or null before make scene has baked them.</summary>
+        public SignFont? Letters => letters;
+
         /// <summary>One mesh of a part: what it is drawn in, and its corners as the file has them.</summary>
         public sealed class Piece
         {

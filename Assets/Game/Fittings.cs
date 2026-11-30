@@ -280,6 +280,40 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
+        /// A flat quad of a finish's own picture, its corners in her ship space in Unity's axes,
+        /// in order round it, each with its place on that picture, facing the way given: a
+        /// sign's letter (CorridorFittings). Gathered with the rest, indoors or out as told,
+        /// casting no shadow.
+        /// </summary>
+        public void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud, Vector3 normal, bool inside, Finish finish)
+        {
+            int stretch = Mathf.FloorToInt(a.z / Along);
+            int level = Mathf.FloorToInt(a.y / Deck);
+            var key = (inside, false, false, stretch, level);
+            Gathered into = _gathered.TryGetValue(key, out Gathered? found) ? found : (_gathered[key] = new Gathered());
+            Vector3 along = (b - a).normalized;
+            Vector4 tangent = new Vector4(along.x, along.y, along.z, 1f);
+            int first = into.Points.Count;
+            foreach ((Vector3 point, Vector2 place) in new[] { (a, ua), (b, ub), (c, uc), (d, ud) })
+            {
+                into.Points.Add(point);
+                into.Normals.Add(normal);
+                into.Tangents.Add(tangent);
+                into.Places.Add(place);
+            }
+
+            // Unity draws the face whose corners turn clockwise to the eye: the one whose cross looks out.
+            bool turned = Vector3.Dot(Vector3.Cross(b - a, c - a), normal) < 0f;
+            List<int> corners = into.Corners[(int)finish];
+            foreach (int corner in turned ? new[] { 0, 2, 1, 0, 3, 2 } : new[] { 0, 1, 2, 0, 2, 3 })
+            {
+                corners.Add(first + corner);
+            }
+
+            Triangles += 2;
+        }
+
+        /// <summary>
         /// A piece scaled along its own axes: each face laid out again along the two of the
         /// part's axes it lies nearest once scaled, a metre to a unit, as the model's own
         /// layout is at its own size (kit.py's box_uv).
