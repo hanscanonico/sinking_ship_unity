@@ -151,6 +151,10 @@ namespace SinkingShip.Game
             new Shot("83_white_water_at_the_strike", false, new Vec3(9.5, 0.0, 3.6), 80.0, -14.0, 16.9),
             new Shot("84_white_water_off_her_side", false, new Vec3(4.0, 2.5, 24.0), -100.0, -4.0, 17.3),
             new Shot("85_foam_after_the_strike", false, new Vec3(4.0, 2.5, 24.0), -100.0, -8.0, 20.5),
+
+            // The rent the iceberg tore in her hold's lining, a moment after the strike, dry still.
+            new Shot("112_the_rent_in_her_hold", false, new Vec3(7.0, -5.3125, -2.2), 0.0, 0.0, 21.0),
+            new Shot("113_the_rent_in_her_hold_aft", false, new Vec3(7.0, -5.3125, -2.2), 30.0, 0.0, 21.0),
             new Shot("87_her_bow_awash", true, new Vec3(36.0, 2.4, 24.0), -3.0),
             new Shot("78_under_the_water_in_her_hold", false, new Vec3(7.0, -5.3125, -2.2), 60.0, 10.0, 150.0),
             new Shot("79_her_decks_soaked", true, new Vec3(12.6, 1.8, 0.5), 0.0, -32.0),

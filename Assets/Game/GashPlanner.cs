@@ -85,8 +85,27 @@ namespace SinkingShip.Game
         public const double BoilIn = 0.3;
         public const double OffShell = 0.4;
 
+        /// <summary>
+        /// The rent in her plating along each stretch of the gash (the Godot game's): on the
+        /// room's lining — RentProud in front of the wall between the room and her shell, or
+        /// RentIn in from her shell where none stands — and on her hull RentOut out from it,
+        /// and never less than RentLeast tall: a slit of a gash still tears a wound you can find.
+        /// A wall is a box no thicker than WallMost (the Godot game's ShipSpace.is_wall).
+        /// </summary>
+        public const double RentIn = 0.3;
+        public const double RentProud = 0.02;
+        public const double RentOut = 0.03;
+        public const double RentLeast = 0.4;
+        public const double WallMost = 0.3;
+
         private readonly SinkSchedule _schedule;
         private readonly ShipStructure? _structure;
+
+        /// <summary>Per stretch of the gash, how far across her the room's lining stands in front of it: the inboard face of the wall between the room and her shell there, or NaN for none.</summary>
+        private readonly double[] _linings = Array.Empty<double>();
+
+        /// <summary>Whether the rent along the gash has been told.</summary>
+        private bool _torn;
 
         /// <summary>Per stretch of the gash, the heights over which it opens a place people can be (ShipLayout.OpenedPlace), ship space: empty where it opens none.</summary>
         private readonly Vec2[] _places = Array.Empty<Vec2>();
@@ -113,9 +132,20 @@ namespace SinkingShip.Game
             {
                 _size = Size(damage.Area());
                 _places = new Vec2[damage.Openings.Count];
+                _linings = new double[damage.Openings.Count];
+                List<ShipBlocker> walls = new List<ShipBlocker>();
+                foreach (ShipBlocker blocker in layout != null ? layout.Blockers : (IReadOnlyList<ShipBlocker>)Array.Empty<ShipBlocker>())
+                {
+                    if (blocker.Shape == ShipBlocker.BlockerShape.Box && Math.Min(blocker.Area.Size.X, blocker.Area.Size.Y) <= WallMost)
+                    {
+                        walls.Add(blocker);
+                    }
+                }
+
                 for (int index = 0; index < damage.Openings.Count; index++)
                 {
                     _places[index] = layout != null ? layout.OpenedPlace(damage.Openings[index]) : new Vec2(double.PositiveInfinity, double.NegativeInfinity);
+                    _linings[index] = Lining(damage.Openings[index], walls);
                 }
             }
         }
@@ -138,6 +168,12 @@ namespace SinkingShip.Game
             if (_started.Length != damage.Openings.Count)
             {
                 HeadsAt(_schedule.PoseAt(struck), damage);
+            }
+
+            if (!_torn)
+            {
+                _torn = true;
+                Rents(damage, struck, cues);
             }
 
             int beat = struck + ((tick - 1 - struck) / BreachTicks * BreachTicks);
@@ -331,10 +367,115 @@ namespace SinkingShip.Game
             cues.Add(burst);
         }
 
-        /// <summary>Forgets the strike: a replay sought back past it plays it again.</summary>
+        /// <summary>Forgets the strike: a replay sought back past it plays it again, its rent told again.</summary>
         public void Reset()
         {
             _struck = -1;
+            _torn = false;
+        }
+
+        /// <summary>
+        /// The rent the iceberg tore along every stretch of the gash as she was struck: on the
+        /// room's lining wherever a stretch opens a room people walk in — round its part over
+        /// the floor, never under it —, and on her hull wherever one to the sea stood over it.
+        /// </summary>
+        private void Rents(HitDamage damage, int struck, List<FxCue> cues)
+        {
+            ShipPose pose = _schedule.PoseAt(struck);
+            double side = _schedule.Hit()!.Side;
+            for (int index = 0; index < damage.Openings.Count; index++)
+            {
+                ShipOpening opening = damage.Openings[index];
+                Vec3 half = opening.Size * 0.5;
+                Vec3 a = opening.Centre - new Vec3(half.X, 0.0, 0.0);
+                Vec3 b = opening.Centre + new Vec3(half.X, 0.0, 0.0);
+                Vec2 place = _places[index];
+                if (place.X < place.Y)
+                {
+                    double lining = _linings[index];
+                    double inboard = double.IsNaN(lining) ? RentIn : (side * (opening.Centre.Z - lining)) + RentProud;
+                    double tall = Math.Max((place.Y - place.X) * 0.5, RentLeast * 0.5);
+                    double middle = (place.X + place.Y) * 0.5;
+                    if (place.X > opening.Centre.Y - half.Y + 0.001)
+                    {
+                        middle = Math.Max(middle, place.X + tall);
+                    }
+
+                    Vec3 over = new Vec3(0.0, middle - opening.Centre.Y, 0.0);
+                    FxCue onLining = Rent(a + over, b + over, tall, -side * inboard, struck);
+                    onLining.Inside = true;
+                    cues.Add(onLining);
+                }
+
+                if (opening.Joins.Count < 2 || opening.Joins[1] != ShipOpening.Sea)
+                {
+                    continue;
+                }
+
+                double top = opening.Centre.Y + half.Y;
+                double sea = pose.HeightOf(0.0, opening.Centre);
+                if (sea >= top)
+                {
+                    continue;
+                }
+
+                double bottom = Math.Max(opening.Centre.Y - half.Y, sea);
+                a = a.WithY((top + bottom) * 0.5);
+                b = b.WithY(a.Y);
+                cues.Add(Rent(a, b, (top - bottom) * 0.5, side * RentOut, struck));
+            }
+        }
+
+        /// <summary>A rent from a to b on her shell, half as tall either side of them, moved off across her — in, onto a room's lining, or out, onto her hull — and facing that way.</summary>
+        private static FxCue Rent(Vec3 a, Vec3 b, double half, double off, int tick)
+        {
+            Vec3 across = new Vec3(0.0, 0.0, off);
+            return new FxCue(FxCue.Kind.Rent, tick, a + across)
+            {
+                End = b + across,
+                Radius = Math.Max(half, RentLeast * 0.5),
+                Toward = new Vec3(0.0, 0.0, Math.Sign(off)),
+            };
+        }
+
+        /// <summary>
+        /// The room's lining in front of a stretch of the gash: the inboard face of the
+        /// outermost wall standing between the middle of its cell and her shell, at its middle
+        /// and its height, or NaN where none does.
+        /// </summary>
+        private double Lining(ShipOpening opening, List<ShipBlocker> walls)
+        {
+            int cell = opening.Joins.Count != 0 ? _structure!.CellNamed(opening.Joins[0]) : -1;
+            if (cell < 0 || _schedule.Hit() == null)
+            {
+                return double.NaN;
+            }
+
+            double side = _schedule.Hit()!.Side;
+            double middle = (_structure!.Cells[cell].Low.Z + _structure.Cells[cell].High.Z) * 0.5;
+            double found = double.NaN;
+            foreach (ShipBlocker wall in walls)
+            {
+                Rect2 area = wall.Area;
+                if (wall.Bottom > opening.Centre.Y || wall.Top < opening.Centre.Y)
+                {
+                    continue;
+                }
+
+                if (opening.Centre.X < area.Position.X || opening.Centre.X > area.End.X)
+                {
+                    continue;
+                }
+
+                double inner = side > 0.0 ? area.Position.Y : area.End.Y;
+                bool between = side * (inner - middle) > 0.0 && side * (inner - opening.Centre.Z) <= 0.0;
+                if (between && (double.IsNaN(found) || side * inner > side * found))
+                {
+                    found = inner;
+                }
+            }
+
+            return found;
         }
 
         private void Mist(Vec3[] trace, int stretches, int tick, List<FxCue> cues)

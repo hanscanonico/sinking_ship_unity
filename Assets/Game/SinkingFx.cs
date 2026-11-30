@@ -59,6 +59,9 @@ namespace SinkingShip.Game
 
         public WetDecks? Wet { get; set; }
 
+        /// <summary>The rents the iceberg tore in her plating, laid as their cues come; null for none.</summary>
+        public GashRents? Rents { get; set; }
+
         /// <summary>Plans a step's cues from its events and plays them on her as drawn at a transform.</summary>
         public void Step(Dictionary<string, object> previous, Dictionary<string, object> current, IReadOnlyList<SimEvent> events, Transform? ship, int eyeSeat = -1)
         {
@@ -94,6 +97,12 @@ namespace SinkingShip.Game
                 // Nobody sees their own splash: the eyes are in it.
                 if (cue.Seat >= 0 && cue.Seat == eyeSeat)
                 {
+                    continue;
+                }
+
+                if (cue.What == FxCue.Kind.Rent)
+                {
+                    Rents?.Lay(cue);
                     continue;
                 }
 
@@ -165,6 +174,7 @@ namespace SinkingShip.Game
             _fx.Clear();
             Wreckage?.Clear();
             Wetness?.Clear();
+            Rents?.Clear();
         }
     }
 }
