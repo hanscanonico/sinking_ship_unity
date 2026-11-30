@@ -1,0 +1,63 @@
+# French for Last One Dry: the words only the Unity port says, beside the Godot game's
+# own fr.po (copied from it unchanged), which Language reads first and this over it.
+#
+# As there: the msgid is the English text as the code and the documents write it; keep
+# every %s, %d and %.1f of it, in the same order. A msgctxt tells two uses of one English
+# text apart: "settings" the settings screen's reset, which resets every setting and not
+# the keys alone, as the Godot game's does.
+msgid ""
+msgstr ""
+"Project-Id-Version: Last One Dry\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+# Credits
+
+msgid "A brawl aboard a sinking steamer, made with Unity. Every texture, model, figure, sound and typeface in it, and where it came from:"
+msgstr "Une bagarre à bord d'un vapeur qui sombre, faite avec Unity. Chaque texture, modèle, personnage, son et police de caractères qu'elle contient, et d'où ils viennent :"
+
+# Settings
+
+msgctxt "settings"
+msgid "Reset to defaults"
+msgstr "Rétablir les réglages par défaut"
+
+# Pause
+
+msgid "%s / %s to switch once you are out"
+msgstr "%s / %s pour changer de vue une fois éliminé"
+
+# Match HUD
+
+msgid "Watching   ·   %s\n%s / %s to switch"
+msgstr "Spectateur   ·   %s\n%s / %s pour changer"
+
+msgid "LURCH TO STARBOARD"
+msgstr "EMBARDÉE SUR TRIBORD"
+
+msgid "LURCH TO PORT"
+msgstr "EMBARDÉE SUR BÂBORD"
+
+# Results
+
+msgid "Play again"
+msgstr "Rejouer"
+
+msgid "R or Start — play again   ·   Q — quit"
+msgstr "R ou Start — rejouer   ·   Q — quitter"
+
+# Replays: the plate's keys
+
+msgid "a tick"
+msgstr "une image"
+
+msgid "speed"
+msgstr "vitesse"
+
+msgid "start, end"
+msgstr "début, fin"
+
+msgid "seat"
+msgstr "joueur"

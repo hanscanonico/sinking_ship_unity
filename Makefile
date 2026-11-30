@@ -151,7 +151,7 @@ build: need-unity
 # The game from a terminal: the built player on the match asked for, you at seat 0 and a bot
 # at every other. It builds the player first when there is none (REBUILD=1 builds it again)
 # and says when the one it starts was built from other sources than the checkout has. SEED=, SHIP=, SEATS=,
-# SCENARIO=, GOAL=survival, FAST=1, BONUSES=0, WATCH=1 a bot at seat 0 too; W= and H= a
+# SCENARIO=, GOAL=survival, FAST=1, BONUSES=0, WATCH=1 a bot at seat 0 too, LANGUAGE=fr; W= and H= a
 # window of that size, full screen without. What the match was is printed when it is quit.
 play:
 	@if [ -n "$(REBUILD)" ] || [ ! -f $(PLAYER) ]; then \
@@ -163,7 +163,7 @@ play:
 		-logFile "$(HERE)/Logs/play.log" \
 		$(if $(SEED),--seed=$(SEED)) $(if $(SHIP),--ship=$(SHIP)) $(if $(SEATS),--seats=$(SEATS)) \
 		$(if $(SCENARIO),--scenario=$(SCENARIO)) $(if $(GOAL),--goal=$(GOAL)) $(if $(FAST),--fast) \
-		$(if $(BONUSES),--bonuses=$(BONUSES)) $(if $(WATCH),--watch) > /dev/null; \
+		$(if $(BONUSES),--bonuses=$(BONUSES)) $(if $(WATCH),--watch) $(if $(LANGUAGE),--language=$(LANGUAGE)) > /dev/null; \
 	status=$$?; grep -E "^match: |Exception" Logs/play.log | sort -u; \
 	[ $$status -eq 0 ] || { echo "play: FAIL (Logs/play.log)"; exit 1; }
 

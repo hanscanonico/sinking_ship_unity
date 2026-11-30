@@ -82,9 +82,22 @@ namespace SinkingShip.Game
             Leave,
         }
 
-        /// <summary>The words for the replay's keys, in the order its hint line reads (MatchHud).</summary>
-        public const string ReplayHints =
-            "Space pause  ·  ← → a tick  ·  − + speed  ·  Home End start, end  ·  Q E seat  ·  Esc menu";
+        /// <summary>
+        /// The words for the replay's keys, in the order its hint line reads (MatchHud), in the
+        /// language in use: "Space pause  ·  ← → a tick  ·  − + speed  ·  Home End start, end  ·  Q E seat  ·  Esc menu".
+        /// </summary>
+        public static string ReplayHints()
+        {
+            static string Hint(string keys, string action) => keys + " " + Language.T(action);
+            return string.Join(
+                "  ·  ",
+                Hint(Language.Key("Space"), "pause"),
+                Hint("← →", "a tick"),
+                Hint("− +", "speed"),
+                Hint(Language.Key("Home") + " " + Language.Key("End"), "start, end"),
+                Hint("Q E", "seat"),
+                Hint(Language.Key("Esc"), "menu"));
+        }
 
         /// <summary>
         /// The replay's key pressed this frame: Space or a pad's South pauses, the arrows or the
