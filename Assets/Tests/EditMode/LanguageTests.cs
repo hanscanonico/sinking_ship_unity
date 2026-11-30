@@ -134,7 +134,7 @@ namespace SinkingShip.Tests
                 HudText.Spectating(PlayerState.Cause.Cold, 5, 8, 3),
                 Is.EqualTo("À la mer — 5e sur 8   ·   par les yeux de Bot 3\nQ / E pour changer"));
             Assert.That(HudText.Controls(), Does.StartWith("WASD se déplacer  ·  Espace sauter  ·  F / clic gauche pousser  ·  Maj / clic droit tenir bon"));
-            Assert.That(HudText.Climb(), Is.EqualTo("Maintenez Espace pour grimper"));
+            Assert.That(HudText.Climb(), Is.EqualTo("Maintenez W pour grimper"), "forward held, as the Godot game names it");
             Assert.That(DialText.Heel(3.14), Is.EqualTo("Gîte +3,1°\ntribord bas"));
             Assert.That(DialText.Trim(0.01), Is.EqualTo("Assiette +0,0°\nà plat"));
             Assert.That(DialText.Height(-2.25), Is.EqualTo("2,3 m sous la mer").Or.EqualTo("2,2 m sous la mer"));
@@ -156,7 +156,7 @@ namespace SinkingShip.Tests
             Language.Use("es", DataRoot);
             Assert.That(HudText.Ordinal(2), Is.EqualTo("2.º"));
             Assert.That(HudText.SeatsLeft(new List<Dictionary<string, object>> { new Dictionary<string, object> { { "out", false } } }), Is.EqualTo("Quedan 1 / 1"));
-            Assert.That(HudText.Climb(), Is.EqualTo("Mantén Espacio para trepar"));
+            Assert.That(HudText.Climb(), Is.EqualTo("Mantén W para trepar"));
             Assert.That(DialText.Lurch(1.0, string.Empty), Is.EqualTo("BANDAZO A ESTRIBOR"));
         }
 
@@ -237,8 +237,21 @@ namespace SinkingShip.Tests
                 asked.Add(new KeyValuePair<string, string>("", english));
             }
 
-            asked.Add(new KeyValuePair<string, string>(Language.KeyContext, HudText.ClimbKey));
-            asked.Add(new KeyValuePair<string, string>(Language.KeyContext, MatchHud.BraceKey));
+            foreach (string action in KeyBindings.Actions)
+            {
+                asked.Add(new KeyValuePair<string, string>("", KeyBindings.Titles[action]));
+            }
+
+            foreach (string action in KeyBindings.Actions)
+            {
+                foreach (KeyInput key in KeyBindings.DefaultsOf(action))
+                {
+                    if (!key.IsMouse && KeyBindings.WordOf(key).Length > 1)
+                    {
+                        asked.Add(new KeyValuePair<string, string>(Language.KeyContext, KeyBindings.WordOf(key)));
+                    }
+                }
+            }
             foreach (string low in new[] { "starboard low", "port low", "bow low", "stern low" })
             {
                 asked.Add(new KeyValuePair<string, string>("", low));

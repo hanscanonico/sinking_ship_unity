@@ -4,6 +4,7 @@
   "references": [
     "SinkingShip.Core",
     "SinkingShip.Game",
+    "Unity.InputSystem",
     "Unity.RenderPipelines.Core.Runtime",
     "Unity.RenderPipelines.HighDefinition.Runtime",
     "UnityEngine.TestRunner",
