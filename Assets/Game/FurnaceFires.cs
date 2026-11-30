@@ -22,13 +22,13 @@ namespace SinkingShip.Game
         /// grates, thrown into a cone before it, in lumens, at a coal fire's colour (the Godot
         /// game's ArtPalette.FIRE_LIGHT); how wide the cone is, and how far it reaches.
         /// </summary>
-        public const float Lumens = 1600f;
+        public const float Lumens = 2400f;
         public static readonly Color Colour = new Color(1f, 0.549f, 0.235f);
         public const float Angle = 130f;
         public const float Range = 9f;
 
-        /// <summary>How bright the slots and ashpits glow at full fire, in nits (SceneAuthoring's Fire paint).</summary>
-        public const float Nits = 350f;
+        /// <summary>How bright the slots and ashpits glow at full fire, in nits: under SceneAuthoring's Fire paint, which a front drawn apart showed white-hot.</summary>
+        public const float Nits = 50f;
 
         /// <summary>How far from the eye a fire still wavers and is lit at all: as far as her lamps (ShipLamps.Reach).</summary>
         public const float Reach = ShipLamps.Reach;

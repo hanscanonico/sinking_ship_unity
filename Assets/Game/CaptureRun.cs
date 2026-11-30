@@ -828,6 +828,7 @@ namespace SinkingShip.Game
         private static void Fired(ShipLayout layout, SinkSchedule schedule, List<Shot> placed)
         {
             List<Furnaces.Fire> fires = Furnaces.Of(layout);
+            HashSet<Furnaces.Fire> tried = new HashSet<Furnaces.Fire>();
             for (int tick = 0; tick <= schedule.EndTick() && fires.Count != 0; tick += Ticks.Rate / 2)
             {
                 ShipPose pose = schedule.PoseAt(tick);
@@ -838,10 +839,12 @@ namespace SinkingShip.Game
 
                 foreach (Furnaces.Fire fire in fires)
                 {
-                    if (Furnaces.Burning(pose, fire.Grate) > 0.0)
+                    if (tried.Contains(fire) || Furnaces.Burning(pose, fire.Grate) > 0.0)
                     {
                         continue;
                     }
+
+                    tried.Add(fire);
 
                     int dim = tick;
                     while (dim > 0 && Furnaces.Burning(schedule.PoseAt(dim - (Ticks.Rate / 2)), fire.Grate) < 0.6)
@@ -849,7 +852,7 @@ namespace SinkingShip.Game
                         dim -= Ticks.Rate / 2;
                     }
 
-                    foreach (double off in new[] { 2.4, 1.8, 1.3 })
+                    foreach (double off in new[] { 2.4, 2.0, 1.6, 1.2 })
                     {
                         Vec2 spot = new Vec2(fire.Mouth.X + (fire.Out.X * off), fire.Mouth.Z + (fire.Out.Z * off));
                         if (fire.Room.Area.Grow(-0.3).HasPoint(spot) && ClearIn(layout, fire.Room, spot))
@@ -862,8 +865,6 @@ namespace SinkingShip.Game
                             return;
                         }
                     }
-
-                    return;
                 }
             }
         }
