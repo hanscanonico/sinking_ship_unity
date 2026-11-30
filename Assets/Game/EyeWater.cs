@@ -23,7 +23,7 @@ namespace SinkingShip.Game
         /// nothing only what the eye's own fill (EyeFill) lends the water before it.
         /// </summary>
         public static readonly Color MainMurk = new Color(2.4f, 7.0f, 6.4f);
-        public static readonly Color EmergencyMurk = new Color(2.0f, 0.75f, 0.55f);
+        public static readonly Color EmergencyMurk = new Color(3.6f, 2.0f, 1.6f);
         public static readonly Color DarkMurk = new Color(0.75f, 2.1f, 1.95f);
 
         private readonly Volume? _volume;
