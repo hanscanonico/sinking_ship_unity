@@ -55,7 +55,7 @@
             <ui:VisualElement name="graphicsPage" class="page hidden">
                 <ui:VisualElement class="choice">
                     <ui:Label text="Window mode" class="choice-name" />
-                    <ui:DropdownField name="window" class="field" />
+                    <ui:DropdownField name="window" class="field field-wide" />
                 </ui:VisualElement>
                 <ui:VisualElement class="choice">
                     <ui:Label text="VSync" class="choice-name" />

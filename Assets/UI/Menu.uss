@@ -87,6 +87,11 @@
     margin: 2px 0;
 }
 
+/* A field whose choices are long words: the window modes, in any language. */
+.field.field-wide {
+    width: 300px;
+}
+
 .field > .unity-base-popup-field__input,
 .field > .unity-base-text-field__input {
     min-height: 32px;
