@@ -48,7 +48,7 @@ namespace SinkingShip.Game
             /// <summary>Its face's coordinate along Outward's axis.</summary>
             public double Face;
 
-            /// <summary>Whether her shell is beyond it: the sea outside, no room of hers.</summary>
+            /// <summary>Whether her side is beyond it: her shell, or a void inside it that is no room of hers.</summary>
             public bool Hull;
 
             /// <summary>The walls along it, those a fitting may stand against.</summary>
@@ -160,6 +160,20 @@ namespace SinkingShip.Game
             }
         }
 
+        /// <summary>Whether a point of her ship space is in a room of hers other than one, standing over its floor by less than a deck's height.</summary>
+        public static bool InARoom(ShipLayout layout, ShipRoom but, Vec3 at)
+        {
+            foreach (ShipRoom room in layout.Rooms)
+            {
+                if (room != but && at.Y >= room.FloorHeight - 0.05 && at.Y < room.FloorHeight + 2.5 && room.Area.HasPoint(new Vec2(at.X, at.Z)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>A room's four sides: aft, forward, port, starboard (ways out of it -x, +x, -z, +z).</summary>
         public static List<Side> Of(ShipLayout layout, ShipRoom room, Func<Vector3, bool>? indoors)
         {
@@ -214,8 +228,9 @@ namespace SinkingShip.Game
 
                 if (indoors != null)
                 {
+                    // Outside her shell, or in no room of hers: a void between her side and the room's wall is her side's.
                     Vec3 beyond = side.At(side.Middle, 1.2, -Beyond);
-                    side.Hull = !indoors(Axes.Point(beyond));
+                    side.Hull = !indoors(Axes.Point(beyond)) || !InARoom(layout, room, beyond);
                 }
 
                 sides.Add(side);
