@@ -249,6 +249,7 @@ namespace SinkingShip.Game
 
             _spectating!.text = line;
             Show(_spectating, line.Length != 0 && view.Viewed >= 0);
+            _spectating.EnableInClassList("over-replay", loop.Replay != null);
 
             SinkSchedule schedule = runner.Sim.Schedule;
             ShipPose pose = schedule.PoseAt(tick);

@@ -48,6 +48,12 @@
     color: rgb(222, 203, 160);
     margin-top: 10px;
     text-shadow: 1px 2px 4px rgba(10, 12, 16, 0.85);
+    /* Over a bright cloud the shadow alone leaves it unread: it stands on a dim band. */
+    align-self: flex-start;
+    padding: 2px 10px;
+    margin-left: -10px;
+    border-radius: 3px;
+    background-color: rgba(10, 12, 16, 0.45);
 }
 
 .plate {
@@ -85,6 +91,11 @@
 .field {
     width: 230px;
     margin: 2px 0;
+}
+
+/* A field whose choices are long words: the window modes, in any language. */
+.field.field-wide {
+    width: 300px;
 }
 
 .field > .unity-base-popup-field__input,
@@ -156,6 +167,10 @@
     color: rgb(255, 184, 51);
     white-space: normal;
     margin-top: 8px;
+}
+
+.problem.working {
+    color: rgb(190, 200, 212);
 }
 
 .buttons {
@@ -419,6 +434,22 @@
 
 .replay-words {
     flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    overflow: hidden;
+}
+
+/* Each row's buttons the same width and never squeezed, so they line up down the list. */
+.replay-row > .button {
+    flex-grow: 0;
+    flex-shrink: 0;
+    width: 96px;
+}
+
+.replay-words > Label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .replay-head {

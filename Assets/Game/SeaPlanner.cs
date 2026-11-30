@@ -127,7 +127,7 @@ namespace SinkingShip.Game
         /// <summary>Whether a ship point stands out in the open air: in none of her cells.</summary>
         public bool Outdoors(Vec3 point)
         {
-            return _cells == null || _cells.CellAt(point) < 0;
+            return !_cells.Covered(point);
         }
 
         /// <summary>The cues of the step from one snapshot to the next, whose events that step raised.</summary>
@@ -289,7 +289,7 @@ namespace SinkingShip.Game
         }
 
         /// <summary>A piece of wreckage leaving her at a point (ship space) along a way out (ship plane, unit): over the deck's edge onto the sea.</summary>
-        private void Throw(FxCue.Piece piece, Vec3 from, Vec3 outward, int tick, List<FxCue> cues)
+        public void Throw(FxCue.Piece piece, Vec3 from, Vec3 outward, int tick, List<FxCue> cues)
         {
             cues.Add(new FxCue(FxCue.Kind.Flotsam, tick, from)
             {

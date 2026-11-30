@@ -72,12 +72,14 @@ namespace SinkingShip.Game
         /// second layer, Inside, is the one the sky does not light (the volume profile's
         /// indirect lighting controller) and the one her lamps do, so her rooms are as dark as
         /// their lamps and the sun down a hatch leave them. The third, Weathered, is what
-        /// the decal of rust along her waterline lies on: her body in the open air.
+        /// the decal of rust along her waterline lies on: her body in the open air. The
+        /// fourth, Trodden, is what a brace's scuffs lie on (BrawlMarks): her body, indoors and out.
         /// </summary>
         public const uint OpenAir = 1;
         public const uint Inside = 2;
         public const uint Indoors = OpenAir | Inside;
         public const uint Weathered = 4;
+        public const uint Trodden = 8;
 
         /// <summary>How far under and over her waterline the band of rust along it reaches, and how long a tile of it is.</summary>
         public const float RustBelow = 1.0f;
@@ -123,6 +125,10 @@ namespace SinkingShip.Game
 
         /// <summary>What the sinking shows (SinkingFx); null without the spray's material.</summary>
         private SinkingFx? _fx;
+        private LensDrops? _lens;
+
+        /// <summary>The scuffs a bracing body's boots leave on her decks (BrawlMarks).</summary>
+        private BrawlMarks? _marks;
 
         [SerializeField]
         [Tooltip("One material per ShipPaint, in its order.")]
@@ -342,16 +348,23 @@ namespace SinkingShip.Game
             }
 
             loop.Stepped += Kick;
+            _marks = new BrawlMarks(config.Seats, config.Rules, _ship, waterline);
             if (spray != null && drops != null)
             {
                 _fx = new SinkingFx(loop.Runner.Sim.Schedule, layout, transform, spray, drops, wash, eyes.transform, config.MatchSeed, SeaAt, Atmosphere(config));
+                _lens = LensDrops.Make(transform);
                 _fx.Wetness = new DeckWetness(layout, loop.Runner.Sim.Schedule);
+                _fx.Marks = _marks;
                 if (_ship != null)
                 {
                     _fx.Wet = new WetDecks(_fx.Wetness, _ship, waterline);
                 }
                 LooseView? loose = GetComponent<LooseView>();
                 _fx.Wreckage = Flotsam.Make(transform, paints.Length > (int)ShipPaint.Tread ? paints[(int)ShipPaint.Tread] : null, loose != null ? loose.Belt : Array.Empty<Material>(), SeaAt);
+                if (_ship != null)
+                {
+                    _fx.Debris = DeckDebris.Make(_ship, paints.Length > (int)ShipPaint.Tread ? paints[(int)ShipPaint.Tread] : null, layout);
+                }
                 loop.Stepped += Show;
             }
         }
@@ -433,10 +446,11 @@ namespace SinkingShip.Game
             MeshBuilder unsea = new MeshBuilder(1);
             bool stairs = kit == null || !kit.Has(StairFittings.Tread);
             bool boats = kit != null && kit.Has(BoatFittings.Boat) && kit.Has(BoatFittings.Davit);
-            ShipDrawing.Body(layout, open, indoor, unsea, DrawnApart.Of(layout, loop.Runner!.Sim.Schedule), stairs, boats, VentFittings.Has(kit));
+            HashSet<ShipBlocker>? furnished = FurnitureFittings.Has(kit) ? FurnitureFittings.Furnished(layout) : null;
+            ShipDrawing.Body(layout, open, indoor, unsea, DrawnApart.Of(layout, loop.Runner!.Sim.Schedule), stairs, boats, VentFittings.Has(kit), furnished);
             // Her body never moves within her: a lamp's shadow keeps it (ShipLamps.ShadowTurn).
-            Draw(holder, "Body", open.ToMesh("body"), paints, OpenAir | Weathered).staticShadowCaster = true;
-            Draw(holder, "Body indoors", indoor.ToMesh("body indoors"), paints, Indoors).staticShadowCaster = true;
+            Draw(holder, "Body", open.ToMesh("body"), paints, OpenAir | Weathered | Trodden).staticShadowCaster = true;
+            Draw(holder, "Body indoors", indoor.ToMesh("body indoors"), paints, Indoors | Trodden).staticShadowCaster = true;
             Draw(holder, "Sea excluder", unsea.ToMesh("sea excluder"), new[] { excluder }, OpenAir).shadowCastingMode = ShadowCastingMode.Off;
             piece.Railings = new Mesh { name = "railings" };
             Draw(holder, "Railings", piece.Railings, paints, OpenAir);
@@ -544,7 +558,9 @@ namespace SinkingShip.Game
                         levels[cell] = before + ((pieceNow.Levels[cell] - before) * alpha);
                     }
 
-                    piece.Water.Show(levels, pieceAt, pieceTurn, pieceNow, pieceThen, alpha);
+                    // At the moment drawn, so each cell's water sloshes as she turns (CellSlosh).
+                    double moment = ((int)previous["tick"] + (((int)current["tick"] - (int)previous["tick"]) * (double)alpha)) / Ticks.Rate;
+                    piece.Water.Show(levels, pieceAt, pieceTurn, pieceNow, pieceThen, alpha, moment);
                 }
 
                 // Its crates: those over its stretch, while she is in pieces.
@@ -568,7 +584,7 @@ namespace SinkingShip.Game
 
                 if (piece.Lamps != null && lampsDue)
                 {
-                    piece.Lamps.Show(pieceNow);
+                    piece.Lamps.Show(pieceNow, (int)current["tick"] / (double)Ticks.Rate);
                 }
 
                 piece.Lamps?.Shade(Axes.ToSim(piece.Holder.InverseTransformPoint(eyes.transform.position)));
@@ -581,7 +597,7 @@ namespace SinkingShip.Game
             _iceberg?.Show((int)previous["tick"] + (((int)current["tick"] - (int)previous["tick"]) * (double)alpha));
 
             // Indoors' look comes in as the eye goes into a cell of hers, and goes as it leaves.
-            bool inside = InCell(EyeInShip);
+            bool inside = Undercover(EyeInShip);
             _within = Mathf.MoveTowards(_within, inside ? 1f : 0f, Time.unscaledDeltaTime / IndoorsSeconds);
             if (indoors != null)
             {
@@ -725,11 +741,22 @@ namespace SinkingShip.Game
             }
         }
 
-        /// <summary>Whether a point in the space of the piece the eyes look from is in one of its cells.</summary>
+        /// <summary>Whether a point in the space of the piece the eyes look from is in one of its cells: the sea's, there, is not drawn.</summary>
         private bool InCell(Vec3 point)
         {
-            CellMap? cells = _eyePiece < _pieces.Count ? _pieces[_eyePiece].Cells : _cells;
+            CellMap? cells = EyeCells();
             return cells != null && cells.CellAt(point) != CellMap.None;
+        }
+
+        /// <summary>Whether a point in the space of the piece the eyes look from is under cover (Cover): lit indoors, at indoors' exposure.</summary>
+        private bool Undercover(Vec3 point)
+        {
+            return EyeCells().Covered(point);
+        }
+
+        private CellMap? EyeCells()
+        {
+            return _eyePiece < _pieces.Count ? _pieces[_eyePiece].Cells : _cells;
         }
 
         /// <summary>
@@ -806,11 +833,13 @@ namespace SinkingShip.Game
                 MatchSim sim = loop.Runner!.Sim;
                 Vec3 inFrame = Faces.ToShip(up).Transposed() * feet;
                 float tall = (float)rules.HeightAt((piece == 0 ? sim.Faces : sim.Pieces.Faces(piece)).Surfaces(up), inFrame);
+                _marks?.Show(index, entryNow, piece, up, feet, facing, index == eyeSeat, sim.Surfaces, now);
                 Renderer drawn = _bodies[index];
                 bool shown = !(bool)entryNow["out"] && index != eyeSeat;
                 drawn.enabled = shown && _figures == null;
-                bool within = _cells != null && _cells.CellAt(feet + new Vec3(0.0, tall * 0.5, 0.0)) != CellMap.None;
-                drawn.renderingLayerMask = within ? Indoors : OpenAir;
+                Vec3 waist = feet + new Vec3(0.0, tall * 0.5, 0.0);
+                bool within = _cells != null && _cells.CellAt(waist) != CellMap.None;
+                drawn.renderingLayerMask = _cells.Covered(waist) ? Indoors : OpenAir;
                 _bodiesUnsea[index].enabled = shown && within;
                 Quaternion stands = pieceTurn * Axes.Rotation(Faces.ToShip(up) * new Basis(Vec3.Up, -facing));
                 Transform placed = drawn.transform;
@@ -837,7 +866,7 @@ namespace SinkingShip.Game
             _figures?.Stage(
                 _ship,
                 Staged ?? (IReadOnlyList<SeatFigures.Staged>)Array.Empty<SeatFigures.Staged>(),
-                point => _cells != null && _cells.CellAt(point) != CellMap.None,
+                point => _cells.Covered(point),
                 (float)rules.SwimDepth);
 
             // A detached view looks from where it says, following the seat watched as drawn now.
@@ -873,9 +902,41 @@ namespace SinkingShip.Game
             sea.underWater = !InCell(EyeInShip);
             if (_fx != null)
             {
-                _fx.EyeOutOnDeck = !InCell(EyeInShip) && (Station != null || eyeSeat >= 0);
+                _fx.EyeOutOnDeck = !Undercover(EyeInShip) && (Station != null || eyeSeat >= 0);
             }
+
+            ShowLens(eyeSeat);
         }
+
+        /// <summary>The water on the lens: wetted as the eye shown comes up out of the sea or her cell's water, dried as it goes, a cut to another eye finding it dry (LensDrops).</summary>
+        private void ShowLens(int eyeSeat)
+        {
+            if (_lens == null || loop.Runner == null)
+            {
+                return;
+            }
+
+            // A station is a camera of its own, and so is a detached view: each its own lens.
+            int eye = Station != null ? -2 : (eyeSeat >= 0 ? eyeSeat : -3);
+            _lens.ShowEye(eye, EyeUnder());
+        }
+
+        /// <summary>Whether the eye is under water: the sea's, out of her, or her cell's, in one.</summary>
+        public bool EyeUnder()
+        {
+            CellMap? cells = _eyePiece < _pieces.Count ? _pieces[_eyePiece].Cells : _cells;
+            int cell = cells != null ? cells.CellAt(EyeInShip) : CellMap.None;
+            if (cell == CellMap.None)
+            {
+                return eyes.transform.position.y < SeaAt(eyes.transform.position);
+            }
+
+            ShipPose pose = loop.Runner!.Sim.Schedule.PoseAt(loop.Runner.Tick()).OfPiece(_eyePiece);
+            return cell < pose.Levels.Length && pose.WorldHeight(EyeInShip) < pose.Levels[cell];
+        }
+
+        /// <summary>The lens's water, for a capture to hold; null where its shader is not there.</summary>
+        public LensDrops? Lens => _lens;
 
         /// <summary>
         /// The arms of the seat looked out of, from its own eyes only: none from a detached
@@ -890,11 +951,11 @@ namespace SinkingShip.Game
 
             if (Station != null && StagedArms is { } staged)
             {
-                _arms.Stage(Math.Max(loop.LocalSeat, 0), staged, 0.25f, InCell(EyeInShip));
+                _arms.Stage(Math.Max(loop.LocalSeat, 0), staged, 0.25f, Undercover(EyeInShip));
             }
             else if (Station == null && !loop.InMenu && eyeSeat >= 0 && eyeSeat < seatsNow.Count && !(bool)seatsNow[eyeSeat]["out"])
             {
-                _arms.Show(eyeSeat, seatsThen[eyeSeat], seatsNow[eyeSeat], alpha, InCell(EyeInShip), Time.deltaTime);
+                _arms.Show(eyeSeat, seatsThen[eyeSeat], seatsNow[eyeSeat], alpha, Undercover(EyeInShip), Time.deltaTime);
             }
             else
             {
