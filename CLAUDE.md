@@ -261,8 +261,8 @@ watches the whole match from the observer camera, a QA tool high off her starboa
 beam that follows the seat watched, the wheel bringing it in (`ViewCameras`).
 
 `make capture` is how a look is judged: it needs a `make build` of the head it shoots
-(seven minutes the first time, three after), takes four minutes, and writes twenty-six
-PNGs at 1920 by 1080 and `captures/captures.txt` — what the sim has at each shot (trim,
+(seven minutes the first time, three after), takes some minutes, and writes a PNG at
+1920 by 1080 for each of `CaptureRun`'s shots and `captures/captures.txt` — what the sim has at each shot (trim,
 list, the water in each cell, where the eye is), the frame times of a stretch played with
 the cap off (the median, the 99th percentile, the worst, and how many of the slow frames
 were a step of the sim or had a garbage collection; `frames.txt` has every frame), and
