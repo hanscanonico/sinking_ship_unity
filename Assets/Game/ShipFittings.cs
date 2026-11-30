@@ -27,6 +27,7 @@ namespace SinkingShip.Game
             VentFittings.Dress(fittings);
             FurnitureFittings.Dress(fittings);
             CabinFittings.Dress(fittings);
+            CorridorFittings.Dress(fittings);
             GearFittings.Dress(fittings);
             DeckFittings.Dress(fittings);
             MooringFittings.Dress(fittings);
