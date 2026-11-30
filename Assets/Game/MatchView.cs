@@ -787,8 +787,10 @@ namespace SinkingShip.Game
                 {
                     _eyePiece = piece;
                     bool local = index == loop.LocalSeat && loop.Local != null;
+                    MatchSim held = loop.Runner!.Sim;
                     eye = Look(
-                        pieceAt, pieceTurn, up, feet, local ? loop.Local!.Yaw : facing, local ? loop.Local!.Pitch : 0.0);
+                        pieceAt, pieceTurn, up, feet, local ? loop.Local!.Yaw : facing, local ? loop.Local!.Pitch : 0.0,
+                        (piece == 0 ? held.Faces : held.Pieces.Faces(piece)).Surfaces(up), now.OfPiece(piece));
                     eyes.transform.rotation *= _kick.Turn();
                 }
 
@@ -937,13 +939,24 @@ namespace SinkingShip.Game
         /// Looks from the eye of feet in the space of a piece of her standing at a place in the
         /// world, along a yaw in the plane of the faces a frame has as floors and a pitch above
         /// the horizon: the eye stands over the feet along the world's up, and the horizon stays
-        /// level while her deck tilts round it. Where the eye is, in the world.
+        /// level while her deck tilts round it. A seat's eye is held this side of the wall its
+        /// lean on a listing ship would stand it in (EyeHold), on the surfaces it stands on and
+        /// under its piece's pose, where they are given. Where the eye is, in the world.
         /// </summary>
-        private Vector3 Look(Vector3 pieceAt, Quaternion pieceTurn, int up, Vec3 feet, double yaw, double pitch)
+        private Vector3 Look(Vector3 pieceAt, Quaternion pieceTurn, int up, Vec3 feet, double yaw, double pitch, Surfaces? here = null, ShipPose? pose = null)
         {
             Vector3 ahead = pieceTurn * Axes.Point(Faces.ToShip(up) * Axes.Ahead(yaw));
             float heading = Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg;
             Vector3 eye = pieceAt + (pieceTurn * Axes.Point(feet)) + (Vector3.up * EyeHeight);
+            if (here != null && pose != null)
+            {
+                // In the frame the seat stands in: its feet, and the eye it would have.
+                Basis toFrame = Faces.ToFrame(up);
+                Vec3 wanted = toFrame * Axes.ToSim(Quaternion.Inverse(pieceTurn) * (eye - pieceAt));
+                Vec3 held = EyeHold.Held(here, pose, toFrame * feet, wanted);
+                eye = pieceAt + (pieceTurn * Axes.Point(Faces.ToShip(up) * held));
+            }
+
             eyes.transform.SetPositionAndRotation(eye, Quaternion.Euler(-(float)pitch * Mathf.Rad2Deg, heading, 0f));
             eyes.fieldOfView = Camera.HorizontalToVerticalFieldOfView(
                 Station == null && loop.Arguments.Capture.Length == 0 ? GameSettings.Current.fovDeg : HorizontalFov, eyes.aspect);
