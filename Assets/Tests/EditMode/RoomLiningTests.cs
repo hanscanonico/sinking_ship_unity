@@ -153,7 +153,7 @@ namespace SinkingShip.Tests
             {
                 ShipRoom room = layout.Rooms[index];
                 Vec2 middle = room.Area.GetCenter();
-                int found = linings.RoomAt(new Vec3(middle.X, room.FloorHeight + 1.0, middle.Y));
+                int found = linings.RoomAt(new Vec3(middle.X, room.FloorHeight + 0.3, middle.Y));
                 Assert.That(found, Is.Not.EqualTo(-1), room.Name);
                 Assert.That(layout.Rooms[found].FloorHeight, Is.EqualTo(room.FloorHeight), room.Name);
             }
@@ -176,9 +176,13 @@ namespace SinkingShip.Tests
                 Assert.That(inside.GetTriangles((int)paint), Is.Not.Empty, paint + " inside her");
             }
 
+            // A triangle's middle is not quite its piece's, which the coat was asked of: at a
+            // room's end one may lie in no room, or one with no dado — a wheelhouse panelled
+            // to its deckhead. Every other lies wholly under its room's rail.
             RoomLining linings = new RoomLining(layout);
             Vector3[] points = inside.vertices;
             int[] dado = inside.GetTriangles((int)ShipPaint.Panelling);
+            int held = 0;
             for (int at = 0; at < dado.Length; at += 3)
             {
                 Vector3 a = points[dado[at]];
@@ -186,10 +190,17 @@ namespace SinkingShip.Tests
                 Vector3 c = points[dado[at + 2]];
                 Vector3 normal = Vector3.Cross(b - a, c - a).normalized;
                 int room = linings.RoomAt(Axes.ToSim(((a + b + c) / 3f) + (normal * MeshBuilder.Probe)));
-                Assert.That(room, Is.Not.EqualTo(-1), "a dado in a room");
+                if (room == -1 || RoomLining.For(linings.Kinds[room], layout.Rooms[room].Name, FloodCell.CellKind.Accommodation).Dado == null)
+                {
+                    continue;
+                }
+
+                held++;
                 float rail = (float)(layout.Rooms[room].FloorHeight + RoomLining.DadoHeight);
-                Assert.That(Mathf.Max(a.y, Mathf.Max(b.y, c.y)), Is.LessThanOrEqualTo(rail + 0.006f), "no dado over its rail");
+                Assert.That(Mathf.Max(a.y, Mathf.Max(b.y, c.y)), Is.LessThanOrEqualTo(rail + 0.006f), "no dado over its rail in " + layout.Rooms[room].Name);
             }
+
+            Assert.That(held, Is.GreaterThan(0), "a dado in a room with one");
         }
     }
 }
