@@ -102,7 +102,11 @@ namespace SinkingShip.Game.Editor
                 materials.GetArrayElementAtIndex(index).objectReferenceValue = sets[index].Material;
             }
 
-            Material[] skins = { Skin("FigureSkinYoung", "skin_young"), Skin("FigureSkin", "skin_middle"), Skin("FigureSkinOld", "skin_old") };
+            Texture2D hands = HandsGlow(person);
+            Material[] skins =
+            {
+                Skin("FigureSkinYoung", "skin_young", hands), Skin("FigureSkin", "skin_middle", hands), Skin("FigureSkinOld", "skin_old", hands),
+            };
             SerializedProperty list = fields.FindProperty("skins");
             list.arraySize = skins.Length;
             for (int index = 0; index < skins.Length; index++)
@@ -110,6 +114,8 @@ namespace SinkingShip.Game.Editor
                 list.GetArrayElementAtIndex(index).objectReferenceValue = skins[index];
             }
 
+            fields.FindProperty("charge").objectReferenceValue = Charge();
+            fields.FindProperty("band").objectReferenceValue = Band();
             float theirHips = Hips(library);
             float ownHips = Hips(person);
             fields.FindProperty("libraryScale").floatValue = ownHips > 0.01f ? theirHips / ownHips : 1f;
@@ -182,10 +188,19 @@ namespace SinkingShip.Game.Editor
             return null;
         }
 
-        /// <summary>Skin: the pack's own colour, light scattered under it by HDRP's skin profile, a little sheen.</summary>
-        private static Material Skin(string named, string set)
+        /// <summary>
+        /// Skin: the pack's own colour, light scattered under it by HDRP's skin profile, a little
+        /// sheen; and where its hands are on its map, a glow none at rest, which a shove coming
+        /// lights (SeatCharge) the same on the screen whatever the exposure.
+        /// </summary>
+        private static Material Skin(string named, string set, Texture2D hands)
         {
             Material material = Lit(named);
+            material.SetTexture("_EmissiveColorMap", hands);
+            material.SetColor("_EmissiveColor", Color.black);
+            material.SetColor("_EmissiveColorLDR", Color.black);
+            material.SetFloat("_UseEmissiveIntensity", 0f);
+            material.SetFloat("_EmissiveExposureWeight", 0f);
             material.SetColor("_BaseColor", Color.white);
             material.SetTexture("_BaseColorMap", Map(set, "base"));
             material.SetFloat("_Metallic", 0f);
@@ -195,6 +210,228 @@ namespace SinkingShip.Game.Editor
             material.SetFloat("_Thickness", 1f);
             material.SetFloat("_TransmissionEnable", 0f);
             HDMaterial.SetDiffusionProfile(material, Scatter());
+            HDMaterial.ValidateMaterial(material);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>Where a person's hands are on its skin's map, white, and nothing elsewhere: written by HandsGlow.</summary>
+        public const string HandsGlowPath = Folder + "/HandsGlow.png";
+
+        /// <summary>The side of HandsGlow's square, in pixels, and how many pixels its hands are grown by past their seams.</summary>
+        private const int HandsSide = 512;
+        private const int HandsGrown = 4;
+
+        /// <summary>
+        /// The map of where a person's hands are on its skin: each face of the skin rasterized
+        /// where it lies on the map, as white as its corners are moved by the bones of a hand and
+        /// its fingers, interpolated across it, and grown a few pixels past the seams; written
+        /// again only when it would change.
+        /// </summary>
+        private static Texture2D HandsGlow(GameObject person)
+        {
+            GameObject made = Object.Instantiate(person);
+            try
+            {
+                Animator animator = made.GetComponent<Animator>();
+                HashSet<string> hand = new HashSet<string>();
+                foreach (HumanBodyBones wrist in new[] { HumanBodyBones.LeftHand, HumanBodyBones.RightHand })
+                {
+                    Transform? bone = animator.GetBoneTransform(wrist);
+                    if (bone != null)
+                    {
+                        foreach (Transform under in bone.GetComponentsInChildren<Transform>(true))
+                        {
+                            hand.Add(under.name);
+                        }
+                    }
+                }
+
+                float[] glow = new float[HandsSide * HandsSide];
+                int faces = 0;
+                foreach (SkinnedMeshRenderer skin in made.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    if (skin.name != "Body")
+                    {
+                        continue;
+                    }
+
+                    Mesh mesh = skin.sharedMesh;
+                    Vector2[] uv = mesh.uv;
+                    BoneWeight[] weights = mesh.boneWeights;
+                    float[] ofHand = new float[weights.Length];
+                    for (int vertex = 0; vertex < weights.Length; vertex++)
+                    {
+                        BoneWeight weight = weights[vertex];
+                        ofHand[vertex] = Of(skin, hand, weight.boneIndex0, weight.weight0) + Of(skin, hand, weight.boneIndex1, weight.weight1)
+                            + Of(skin, hand, weight.boneIndex2, weight.weight2) + Of(skin, hand, weight.boneIndex3, weight.weight3);
+                    }
+
+                    Material[] slots = skin.sharedMaterials;
+                    for (int sub = 0; sub < mesh.subMeshCount && sub < slots.Length; sub++)
+                    {
+                        if (slots[sub] == null || FigureLook.SetOf(slots[sub].name) != FigureLook.SkinSlot)
+                        {
+                            continue;
+                        }
+
+                        int[] corners = mesh.GetTriangles(sub);
+                        for (int at = 0; at + 2 < corners.Length; at += 3)
+                        {
+                            faces += Raster(glow, uv, ofHand, corners[at], corners[at + 1], corners[at + 2]) ? 1 : 0;
+                        }
+                    }
+                }
+
+                for (int pass = 0; pass < HandsGrown; pass++)
+                {
+                    glow = Grown(glow);
+                }
+
+                Debug.Log("scene: figures — " + hand.Count + " bones of the hands, " + faces + " faces of the skin they move");
+                Texture2D map = new Texture2D(HandsSide, HandsSide, TextureFormat.RGBA32, false);
+                Color32[] pixels = new Color32[glow.Length];
+                for (int at = 0; at < glow.Length; at++)
+                {
+                    byte grey = (byte)Mathf.RoundToInt(Mathf.Clamp01(glow[at]) * 255f);
+                    pixels[at] = new Color32(grey, grey, grey, 255);
+                }
+
+                map.SetPixels32(pixels);
+                byte[] png = map.EncodeToPNG();
+                Object.DestroyImmediate(map);
+                string file = Path.Combine(Path.GetDirectoryName(Application.dataPath)!, HandsGlowPath);
+                if (!File.Exists(file) || !System.Linq.Enumerable.SequenceEqual(File.ReadAllBytes(file), png))
+                {
+                    File.WriteAllBytes(file, png);
+                    AssetDatabase.ImportAsset(HandsGlowPath, ImportAssetOptions.ForceSynchronousImport);
+                }
+
+                return AssetDatabase.LoadAssetAtPath<Texture2D>(HandsGlowPath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(made);
+            }
+        }
+
+        /// <summary>A corner's weight by one of its bones, if that bone is of a hand.</summary>
+        private static float Of(SkinnedMeshRenderer skin, HashSet<string> hand, int bone, float weight)
+        {
+            return weight > 0f && bone >= 0 && bone < skin.bones.Length && skin.bones[bone] != null && hand.Contains(skin.bones[bone].name) ? weight : 0f;
+        }
+
+        /// <summary>A face laid on the map where its corners lie on it, each pixel as white as its corners interpolated, keeping the whiter; whether any of it is of a hand.</summary>
+        private static bool Raster(float[] glow, Vector2[] uv, float[] ofHand, int a, int b, int c)
+        {
+            if (ofHand[a] <= 0f && ofHand[b] <= 0f && ofHand[c] <= 0f)
+            {
+                return false;
+            }
+
+            Vector2 pa = uv[a] * HandsSide;
+            Vector2 pb = uv[b] * HandsSide;
+            Vector2 pc = uv[c] * HandsSide;
+            float area = ((pb.x - pa.x) * (pc.y - pa.y)) - ((pc.x - pa.x) * (pb.y - pa.y));
+            if (Mathf.Abs(area) < 1e-6f)
+            {
+                return true;
+            }
+
+            int left = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(pa.x, Mathf.Min(pb.x, pc.x))));
+            int right = Mathf.Min(HandsSide - 1, Mathf.CeilToInt(Mathf.Max(pa.x, Mathf.Max(pb.x, pc.x))));
+            int bottom = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(pa.y, Mathf.Min(pb.y, pc.y))));
+            int top = Mathf.Min(HandsSide - 1, Mathf.CeilToInt(Mathf.Max(pa.y, Mathf.Max(pb.y, pc.y))));
+            for (int y = bottom; y <= top; y++)
+            {
+                for (int x = left; x <= right; x++)
+                {
+                    Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                    float wa = (((pb.x - p.x) * (pc.y - p.y)) - ((pc.x - p.x) * (pb.y - p.y))) / area;
+                    float wb = (((pc.x - p.x) * (pa.y - p.y)) - ((pa.x - p.x) * (pc.y - p.y))) / area;
+                    float wc = 1f - wa - wb;
+                    if (wa < -0.01f || wb < -0.01f || wc < -0.01f)
+                    {
+                        continue;
+                    }
+
+                    float value = (wa * ofHand[a]) + (wb * ofHand[b]) + (wc * ofHand[c]);
+                    int at = (y * HandsSide) + x;
+                    glow[at] = Mathf.Max(glow[at], value);
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>The map grown by a pixel: each empty pixel takes the whitest of its four neighbours.</summary>
+        private static float[] Grown(float[] glow)
+        {
+            float[] grown = (float[])glow.Clone();
+            for (int y = 0; y < HandsSide; y++)
+            {
+                for (int x = 0; x < HandsSide; x++)
+                {
+                    int at = (y * HandsSide) + x;
+                    if (glow[at] > 0f)
+                    {
+                        continue;
+                    }
+
+                    float most = 0f;
+                    most = x > 0 ? Mathf.Max(most, glow[at - 1]) : most;
+                    most = x < HandsSide - 1 ? Mathf.Max(most, glow[at + 1]) : most;
+                    most = y > 0 ? Mathf.Max(most, glow[at - HandsSide]) : most;
+                    most = y < HandsSide - 1 ? Mathf.Max(most, glow[at + HandsSide]) : most;
+                    grown[at] = most;
+                }
+            }
+
+            return grown;
+        }
+
+        /// <summary>
+        /// A charge's sparks and speed lines (SeatCharge): a soft dot added to what is behind it,
+        /// no colour of its own but the glow each is told, the same on the screen whatever the
+        /// exposure; its dot is SeatCharge's, worked out in code.
+        /// </summary>
+        private static Material Charge()
+        {
+            Material material = Lit("FigureCharge");
+            material.SetColor("_BaseColor", new Color(0f, 0f, 0f, 1f));
+            material.SetTexture("_NormalMap", null);
+            material.SetTexture("_MaskMap", null);
+            material.SetFloat("_Metallic", 0f);
+            material.SetFloat("_Smoothness", 0f);
+            material.SetFloat("_UseEmissiveIntensity", 0f);
+            material.SetColor("_EmissiveColor", Color.white);
+            material.SetColor("_EmissiveColorLDR", Color.white);
+            material.SetFloat("_EmissiveExposureWeight", 0f);
+            material.SetFloat("_ReceivesSSRTransparent", 0f);
+            material.SetFloat("_TransparentWritingMotionVec", 0f);
+            material.SetFloat("_EnableBlendModePreserveSpecularLighting", 0f);
+            material.SetFloat("_EnableFogOnTransparent", 1f);
+            material.SetFloat("_DoubleSidedEnable", 1f);
+            HDMaterial.SetSurfaceType(material, true);
+            // Added to what is behind it: HDRP's BlendingMode.Additive, an enum it keeps to itself.
+            material.SetFloat("_BlendMode", 1f);
+            HDMaterial.ValidateMaterial(material);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>A bonus's band round a chest (SeatCharge): its kind's colour, lit and given off as a bonus aboard is (LooseView), each band told its own.</summary>
+        private static Material Band()
+        {
+            Material material = Lit("FigureBand");
+            material.SetColor("_BaseColor", Color.white);
+            material.SetTexture("_BaseColorMap", null);
+            material.SetTexture("_NormalMap", null);
+            material.SetTexture("_MaskMap", null);
+            material.SetFloat("_Metallic", 0f);
+            material.SetFloat("_Smoothness", 0.5f);
+            material.SetFloat("_UseEmissiveIntensity", 0f);
+            material.SetColor("_EmissiveColor", Color.black);
             HDMaterial.ValidateMaterial(material);
             EditorUtility.SetDirty(material);
             return material;

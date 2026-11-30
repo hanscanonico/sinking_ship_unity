@@ -396,8 +396,8 @@ namespace SinkingShip.Game
 
             if (figures != null && !loop.Arguments.Capsules)
             {
-                _figures = new SeatFigures(figures, transform, config.Seats);
-                _arms = new FirstPersonArms(figures, eyes.transform, excluder);
+                _figures = new SeatFigures(figures, transform, config.Seats, config.Rules, config.BonusRules?.Kinds ?? new List<BonusKind>());
+                _arms = new FirstPersonArms(figures, eyes.transform, excluder, config.Rules);
             }
 
             eyes.nearClipPlane = Near;

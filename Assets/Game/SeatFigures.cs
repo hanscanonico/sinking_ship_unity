@@ -8,12 +8,18 @@ namespace SinkingShip.Game
     /// The seats as people: one figure a seat (SeatFigure), stood by MatchView where the two
     /// snapshots have the seat between them and posed from its two entries and nothing else
     /// (D5) — on its feet, in the air, in the sea, on all fours in a crawl space —, each
-    /// dressed as its seat's look has it (FigureLook). And the figures a picture is staged
-    /// with: people stood at places of hers in a move, for the capture sweep to shoot.
+    /// dressed as its seat's look has it (FigureLook), a shove coming and the bonuses it has
+    /// drawn on it (SeatCharge). And the figures a picture is staged with: people stood at
+    /// places of hers in a move — holding a charge so full, wearing bonuses — for the capture
+    /// sweep to shoot.
     /// </summary>
     public sealed class SeatFigures
     {
-        /// <summary>A figure stood for a picture: where in ship space, facing where, in what move and how far through it.</summary>
+        /// <summary>
+        /// A figure stood for a picture: where in ship space, facing where, in what move and how
+        /// far through it; holding a charge so full (none under 0), going at a share of a
+        /// charge's walk; wearing the bonuses of those kinds.
+        /// </summary>
         public readonly struct Staged
         {
             public readonly Vec3 Feet;
@@ -21,18 +27,33 @@ namespace SinkingShip.Game
             public readonly FigureMove Move;
             public readonly float Share;
             public readonly int Look;
+            public readonly float Charge;
+            public readonly float Moving;
+            public readonly int[] Bonuses;
 
-            public Staged(Vec3 feet, double facingDeg, FigureMove move, float share, int look)
+            public Staged(Vec3 feet, double facingDeg, FigureMove move, float share, int look, float charge = -1f, float moving = 0f, int[]? bonuses = null)
             {
                 Feet = feet;
                 FacingDeg = facingDeg;
                 Move = move;
                 Share = share;
                 Look = look;
+                Charge = charge;
+                Moving = moving;
+                Bonuses = bonuses ?? System.Array.Empty<int>();
             }
+
+            /// <summary>The action its seat would be in: a charge held, else the shove's part its move draws.</summary>
+            public PlayerState.PlayerAction Action => Charge >= 0f
+                ? PlayerState.PlayerAction.Charge
+                : Move == FigureMove.Windup ? PlayerState.PlayerAction.Windup
+                : Move == FigureMove.Shove ? PlayerState.PlayerAction.Active
+                : PlayerState.PlayerAction.Idle;
         }
 
         private readonly FigureKit _kit;
+        private readonly BrawlRules _rules;
+        private readonly IReadOnlyList<BonusKind> _kinds;
         private readonly Transform _parent;
         private readonly SeatFigure[] _seats;
         private readonly bool[] _aloft;
@@ -40,16 +61,18 @@ namespace SinkingShip.Game
         private readonly List<SeatFigure> _staged = new List<SeatFigure>();
         private readonly List<int> _stagedLooks = new List<int>();
 
-        public SeatFigures(FigureKit kit, Transform parent, int seats)
+        public SeatFigures(FigureKit kit, Transform parent, int seats, BrawlRules rules, IReadOnlyList<BonusKind> kinds)
         {
             _kit = kit;
+            _rules = rules;
+            _kinds = kinds;
             _parent = parent;
             _seats = new SeatFigure[seats];
             _aloft = new bool[seats];
             _landed = new float[seats];
             for (int seat = 0; seat < seats; seat++)
             {
-                _seats[seat] = new SeatFigure(kit, new FigureLook(seat), parent, "Figure " + seat);
+                _seats[seat] = new SeatFigure(kit, new FigureLook(seat), parent, "Figure " + seat, seat);
                 _landed[seat] = float.MaxValue;
             }
         }
@@ -87,6 +110,10 @@ namespace SinkingShip.Game
 
             _landed[seat] = move == FigureMove.Land || move == FigureMove.Idle ? _landed[seat] + seconds : float.MaxValue;
             _seats[seat].Show(feet, stands, layers, move, speed, sea, seconds);
+            PlayerState.PlayerAction action = ChargeLook.Action(entry);
+            _seats[seat].Charge(
+                action, (int)entry["charge"], ChargeLook.Filled(entry, _rules), ChargeLook.Moving(action, speed, _rules.ChargeWalk), seconds);
+            _seats[seat].Wear((List<int>)entry["bonuses"], _kinds);
         }
 
         /// <summary>
@@ -101,12 +128,12 @@ namespace SinkingShip.Game
                 if (at < _staged.Count && _stagedLooks[at] != one.Look)
                 {
                     _staged[at].Destroy();
-                    _staged[at] = new SeatFigure(_kit, new FigureLook(one.Look), _parent, "Staged " + at);
+                    _staged[at] = new SeatFigure(_kit, new FigureLook(one.Look), _parent, "Staged " + at, at);
                     _stagedLooks[at] = one.Look;
                 }
                 else if (at >= _staged.Count)
                 {
-                    _staged.Add(new SeatFigure(_kit, new FigureLook(one.Look), _parent, "Staged " + at));
+                    _staged.Add(new SeatFigure(_kit, new FigureLook(one.Look), _parent, "Staged " + at, at));
                     _stagedLooks.Add(one.Look);
                 }
 
@@ -114,6 +141,9 @@ namespace SinkingShip.Game
                 bool inside = within(one.Feet + new Vec3(0.0, 0.9, 0.0));
                 _staged[at].Pose(
                     ship.TransformPoint(Axes.Point(one.Feet)), stands, inside ? MatchView.Indoors : MatchView.OpenAir, one.Move, one.Share, sea);
+                int full = Ticks.FromSeconds(_rules.ChargeFull);
+                _staged[at].Charge(one.Action, one.Charge >= 0f ? full : 0, Mathf.Max(one.Charge, 0f), one.Moving, Time.deltaTime);
+                _staged[at].Wear(one.Bonuses, _kinds);
             }
 
             for (int at = staged.Count; at < _staged.Count; at++)

@@ -290,12 +290,30 @@ namespace SinkingShip.Game
                     new SeatFigures.Staged(new Vec3(-8.8, 0.0, 1.8), 0.0, FigureMove.Crawl, 0.3f, 4),
                     new SeatFigures.Staged(new Vec3(-7.6, 0.0, 1.5), 180.0, FigureMove.Climb, 0.3f, 5),
                 }),
+            // A shove coming (SeatCharge): a charge held at a walk, wearing two bonuses' bands,
+            // a wind-up wearing one, a charge half full standing; and the same in a cabin's lamplight.
+            new Shot(
+                "161_a_charge_and_a_windup", false, new Vec3(-8.7, 0.0, -2.0), 90.0, -5.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-9.4, 0.0, 1.6), 0.0, FigureMove.Windup, 0.9f, 6, 1f, 1f, new[] { 0, 3 }),
+                    new SeatFigures.Staged(new Vec3(-8.0, 0.0, 1.4), 200.0, FigureMove.Windup, 0.9f, 2, -1f, 0f, new[] { 2 }),
+                    new SeatFigures.Staged(new Vec3(-10.9, 0.0, 1.0), 20.0, FigureMove.Windup, 0.9f, 7, 0.4f),
+                }),
+            new Shot(
+                "162_a_charge_in_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -4.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-10.2, -2.6, 3.9), 228.0, FigureMove.Windup, 0.9f, 2, 1f, 0f, new[] { 1 }),
+                    new SeatFigures.Staged(new Vec3(-9.1, -2.6, 2.6), 215.0, FigureMove.Windup, 0.9f, 6),
+                }),
             new Shot("90_own_arms_at_rest", false, 7, 0.0, 0.0),
             new Shot("91_own_arms_in_a_windup", false, 7, 0.0, 0.0),
             new Shot("92_own_arms_shoving", false, 7, 0.0, 0.0),
             new Shot("93_own_arms_braced_in_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -4.0),
             new Shot("94_own_arms_spread", false, 5, 0.0, 6.0),
             new Shot("95_own_arms_swimming", false, new Vec3(3.0, -4.7, 13.0), 0.0, -4.0),
+            new Shot("160_own_arms_charged", false, 7, 0.0, 0.0),
             new Shot(GhostShot, false, 7, 180.0, -6.0),
 
             new Shot("110_water_running_off_the_lens", false, 7, 0.0, 0.0),
@@ -407,12 +425,12 @@ namespace SinkingShip.Game
         /// <summary>
         /// The shots of the player's own arms (FirstPersonArms), each still in a move's pose
         /// from its station: at rest on deck, drawn up, shoving, braced in a cabin's lamplight,
-        /// spread in a jump, and swimming off her side.
+        /// spread in a jump, swimming off her side, and holding a full charge.
         /// </summary>
         private static readonly (string Shot, ArmMove Move)[] ArmShots =
         {
             ("90_", ArmMove.AtRest), ("91_", ArmMove.Windup), ("92_", ArmMove.Shove),
-            ("93_", ArmMove.Brace), ("94_", ArmMove.Spread), ("95_", ArmMove.Swim),
+            ("93_", ArmMove.Brace), ("94_", ArmMove.Spread), ("95_", ArmMove.Swim), ("160_", ArmMove.Charge),
         };
 
         private static ArmMove? ArmsOf(string shot)
@@ -945,7 +963,7 @@ namespace SinkingShip.Game
                     }
                 }
 
-                stood[at] = new SeatFigures.Staged(feet, one.FacingDeg, one.Move, one.Share, one.Look);
+                stood[at] = new SeatFigures.Staged(feet, one.FacingDeg, one.Move, one.Share, one.Look, one.Charge, one.Moving, one.Bonuses);
             }
 
             return stood;

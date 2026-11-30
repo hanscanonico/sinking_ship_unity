@@ -155,7 +155,9 @@ in the `SoundKit` `make scene` writes): a cue a step for each footfall, shove, s
 flood and pour, beds of sea, wind and rushing water by the ears' height, her pace and the
 room they stand in, the menu's tune and the match's; the
 
-seat looked out of has no body of its own but its arms before its eyes (`FirstPersonArms`). The iceberg she strikes
+seat looked out of has no body of its own but its arms before its eyes (`FirstPersonArms`), and a
+shove coming shows on people and arms alike — hands glowing through a wind-up, sparks and speed
+lines off a charge —, a bonus held as a band round the chest (`SeatCharge`, `ChargeLook`). The iceberg she strikes
 looms off her struck side, grinds along her gash and falls astern (`Iceberg`,
 `IcebergPlanner`, the Godot game's bergs as models). Her lifebuoys and the
 bonuses aboard are drawn (`LooseView`), her door leaves, falling funnels and collapsing
@@ -518,7 +520,15 @@ transcripts (who goes out, when, where), not on hashes.
   drawn (the Godot game's rule). A figure is on the rendering layers of where it stands,
   and a capsule of the sim's body about it is its copy in the sea's excluder.
   Past about seven metres a figure is drawn in its thinned meshes (`_LOD1`, a `LODGroup`).
-  `CaptureRun` stands figures for its pictures the same way (`MatchView.Staged`).
+  A shove coming is drawn on it from the same entry (`SeatCharge` by `ChargeLook`, the Godot
+  game's `BrawlerCharge` and `Brawler`'s hands and marks): its hands glow on its skin — the
+  skins' emissive map is `HandsGlow.png`, where the hand bones move the skin, which `make
+  scene` works out — through a wind-up, throbbing through a charge and flaring as the shove
+  lands; a charge held streams sparks off its fists and shoulders and, at a walk, speed
+  lines behind it, particles of its own riding the body; and a bonus held is a band round
+  its chest in its kind's colour, one a kind, on the line from its hips to its neck.
+  `CaptureRun` stands figures for its pictures the same way (`MatchView.Staged`, with a
+  charge, a walk and bonuses: shots 161 and 162).
 - **The seat looked out of has its own arms before its eyes** (`FirstPersonArms`, the Godot
   game's `FirstPersonArms`): its person again, dressed as its `FigureLook` (its coat, its
   skin), only its body and clothes kept and its head drawn at nothing, hung from the eyes
@@ -531,7 +541,9 @@ transcripts (who goes out, when, where), not on hashes.
   squashed toward the eye (`ArmPoses.Squash`), so no wall within a body's radius cuts it,
   casts no shadow, and keeps the sea off itself inside her. It shows only from a seat's own
   eyes — not a station's, a detached view's or the menu's, nor once the seat is out —, and
-  `CaptureRun` poses it for its pictures (`MatchView.StagedArms`, shots 90 to 95).
+  `CaptureRun` poses it for its pictures (`MatchView.StagedArms`, shots 90 to 95 and 160).
+  A shove coming glows on its hands at half a figure's, and a charge's sparks rise off its
+  fists and spread away from the eye, never back through it (`SeatCharge`).
   `--capsules` (`make capture CAPSULES=1`) draws the capsules instead, to time what the
   people cost.
 - **A brace scuffs the deck under it** (`BrawlMarks`, the Godot game's): while a seat's

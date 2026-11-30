@@ -55,3 +55,5 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 95a555fe7acc1cb44a8fbab897b3db5d, type: 2}
   - {fileID: 2100000, guid: fbcec2b976d96874291d667693add6bf, type: 2}
   libraryScale: 1.2304624
+  charge: {fileID: 2100000, guid: fe3c2539b4c98584292dbf1770f9b011, type: 2}
+  band: {fileID: 2100000, guid: dc0a1fd228150ea4e922ea588011e592, type: 2}

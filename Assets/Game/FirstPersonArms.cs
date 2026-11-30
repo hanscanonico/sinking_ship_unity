@@ -23,6 +23,10 @@ namespace SinkingShip.Game
     /// part of it is further off than a body's radius, so a wall the body stands against never
     /// comes between the eye and its hands. Inside her it keeps the sea off itself as a body
     /// does, by a copy of its meshes in the sea's excluder.
+    ///
+    /// A shove coming shows on its hands as on anyone's, at half the glow (SeatCharge): warm
+    /// through a wind-up, throbbing hotter through a charge, flaring as the shove lands; and
+    /// while a charge is held, sparks rise off its fists and spread away from the eye.
     /// </summary>
     public sealed class FirstPersonArms
     {
@@ -35,6 +39,8 @@ namespace SinkingShip.Game
         private readonly FigureKit _kit;
         private readonly Material _excluder;
         private readonly Transform _holder;
+        private readonly SeatCharge _charge;
+        private readonly BrawlRules? _rules;
 
         private GameObject? _root;
         private int _look = -1;
@@ -68,14 +74,19 @@ namespace SinkingShip.Game
         private bool _shownNow;
 
         /// <summary>Hangs the arms from the eyes; none are drawn until a seat's are shown.</summary>
-        public FirstPersonArms(FigureKit kit, Transform eyes, Material excluder)
+        public FirstPersonArms(FigureKit kit, Transform eyes, Material excluder, BrawlRules? rules = null)
         {
             _kit = kit;
             _excluder = excluder;
+            _rules = rules;
             _holder = new GameObject("Own arms").transform;
             _holder.SetParent(eyes, false);
             _holder.localScale = Vector3.one * ArmPoses.Squash;
+            _charge = new SeatCharge(kit, _holder, true, 0, "Own arms");
         }
+
+        /// <summary>A shove coming, as the arms show it now (SeatCharge): what the tests look at.</summary>
+        public SeatCharge Charge => _charge;
 
         /// <summary>Whether a seat's arms are drawn now.</summary>
         public bool Shown => _shownNow;
@@ -90,6 +101,8 @@ namespace SinkingShip.Game
                 _root.SetActive(false);
             }
 
+            _charge.Hide();
+
             _shownNow = false;
             _posed = false;
         }
@@ -101,6 +114,7 @@ namespace SinkingShip.Game
                 _graph.Destroy();
             }
 
+            _charge.Destroy();
             if (_holder != null)
             {
                 Gone(_holder.gameObject);
@@ -129,6 +143,9 @@ namespace SinkingShip.Game
             _shown = _posed ? ArmPose.Lerp(_shown, wanted, 1f - Mathf.Exp(-seconds / ArmPoses.Blend(move))) : wanted;
             _posed = true;
             Draw(seat, _shown, inside);
+            int charge = (int)now["charge"];
+            float fill = _rules != null ? ChargeLook.Filled(now, _rules) : (charge > 0 ? 1f : 0f);
+            _charge.Show(ChargeLook.Action(now), charge, fill, 0f, seconds);
         }
 
         /// <summary>Shows a seat's arms still in a move's pose, a stroke a share of the way round: a picture's.</summary>
@@ -137,6 +154,13 @@ namespace SinkingShip.Game
             _shown = ArmPoses.Pose(move, stroke);
             _posed = true;
             Draw(seat, _shown, inside);
+
+            // A charge staged is a full one; the rest show the glow of the shove's part they draw.
+            PlayerState.PlayerAction action = move == ArmMove.Charge ? PlayerState.PlayerAction.Charge
+                : move == ArmMove.Windup ? PlayerState.PlayerAction.Windup
+                : move == ArmMove.Shove ? PlayerState.PlayerAction.Active
+                : PlayerState.PlayerAction.Idle;
+            _charge.Show(action, action == PlayerState.PlayerAction.Charge ? 1 : 0, action == PlayerState.PlayerAction.Charge ? 1f : 0f, 0f, Time.deltaTime);
         }
 
         private void Draw(int seat, ArmPose pose, bool inside)
@@ -331,6 +355,16 @@ namespace SinkingShip.Game
             _rightRig = Quaternion.Inverse(_holder.rotation) * _rightHand.rotation;
             Vector3 middle = (_leftUpper.position + _rightUpper.position) * 0.5f;
             _shoulders = root.InverseTransformPoint(middle);
+            List<SkinnedMeshRenderer> worn = new List<SkinnedMeshRenderer>();
+            foreach (Renderer drawn in _drawn)
+            {
+                if (drawn is SkinnedMeshRenderer skinned)
+                {
+                    worn.Add(skinned);
+                }
+            }
+
+            _charge.Track(animator, worn);
         }
 
         /// <summary>Destroys something made, at once outside play — in an edit-mode test — and at the frame's end in it.</summary>
