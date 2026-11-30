@@ -130,7 +130,7 @@ namespace SinkingShip.Game
         {
             HitDamage? damage = _schedule.Damage();
             int struck = _schedule.HitTick();
-            if (damage == null || _structure == null || struck < 0 || tick <= struck || pose.Pieces.Count > 1)
+            if (damage == null || _structure == null || struck < 0 || tick <= struck || !SinkingFx.Whole(pose))
             {
                 return;
             }
@@ -221,6 +221,7 @@ namespace SinkingShip.Game
             }
 
             cue.End = b;
+            cue.Inside = true;
             cue.Strength = strength;
             cue.Source = index;
             cues.Add(cue);

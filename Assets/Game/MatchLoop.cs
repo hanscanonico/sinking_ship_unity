@@ -120,6 +120,36 @@ namespace SinkingShip.Game
 
         /// <summary>The session's tally (SessionTally), kept across the matches of a session; and whether the match loading is a rematch of the last.</summary>
         private static SessionTally? _session;
+
+        /// <summary>
+        /// A match's sinking made ahead on a worker thread (the Godot game's SinkingBaker, R20):
+        /// Play and Play again bake the match they ask for while this scene goes on drawing — a
+        /// Titanic's bake is seconds —, and load the scene again only once it is made, on it. The
+        /// bake is the same bake, a pure function of its config, made on rules loaded for it
+        /// alone, so the worker shares nothing with the scene's own match; only where it runs
+        /// is this class's, and the clock nothing reads.
+        /// </summary>
+        private sealed class Baked
+        {
+            public readonly MatchChoices Choices;
+            public readonly MatchRules Rules;
+            public readonly MatchConfig Config;
+            public readonly MatchSim Sim;
+
+            public Baked(MatchChoices choices, MatchRules rules, MatchConfig config, MatchSim sim)
+            {
+                Choices = choices;
+                Rules = rules;
+                Config = config;
+                Sim = sim;
+            }
+        }
+
+        private static Baked? _baked;
+        private System.Threading.Tasks.Task<Baked?>? _baking;
+
+        /// <summary>Whether the next match's sinking is being made: its screens say so, and press nothing again.</summary>
+        public bool Baking => _baking != null;
         private static bool _rematching;
 
         /// <summary>The session this match is counted in; null in the menu, in a replay, or where the data has no points table.</summary>
@@ -192,6 +222,8 @@ namespace SinkingShip.Game
             InMenu = _toMenu || (replay == null && _pending == null && menuFirst && !NamesAMatch(Arguments));
             _toMenu = false;
             MatchChoices chosen = Chosen();
+            Baked? baked = _baked != null && ReferenceEquals(_baked.Choices, chosen) && !_toMenu ? _baked : null;
+            _baked = null;
             Choices = InMenu ? _lastPlayed ?? chosen.WithSeed(string.Empty) : chosen;
             if (InMenu)
             {
@@ -209,7 +241,7 @@ namespace SinkingShip.Game
             }
             else
             {
-                MatchRules rules = MatchRules.Load(dataRoot);
+                MatchRules rules = baked != null ? baked.Rules : MatchRules.Load(dataRoot);
                 Rules = rules;
                 if (replay != null)
                 {
@@ -225,7 +257,11 @@ namespace SinkingShip.Game
                     problems.AddRange(chosen.Problems(rules));
                 }
 
-                if (problems.Count == 0 && replay == null)
+                if (baked != null && replay == null && !InMenu)
+                {
+                    config = baked.Config;
+                }
+                else if (problems.Count == 0 && replay == null)
                 {
                     config = chosen.Config(rules);
                     problems.AddRange(config!.Problems());
@@ -266,7 +302,7 @@ namespace SinkingShip.Game
 
             MatchSim sim = InMenu
                 ? MatchSim.FromSnapshot(MatchJump.Snapshot(config, Ticks.FromSeconds(MenuSeconds)), config)
-                : MatchSim.Create(config);
+                : baked != null && baked.Config == config ? baked.Sim : MatchSim.Create(config);
             bool played = config.Humans > 0;
             List<InputSource> sources = new List<InputSource>();
             if (played)
@@ -299,6 +335,22 @@ namespace SinkingShip.Game
 
         private void Update()
         {
+            if (_baking != null && _baking.IsCompleted)
+            {
+                if (_baking.IsFaulted)
+                {
+                    // Loaded again unbaked, the match is made as it always was, and fails there as it would.
+                    Debug.LogError("bake: " + _baking.Exception);
+                }
+                else
+                {
+                    _baked = _baking.Result;
+                }
+
+                _baking = null;
+                Reload();
+            }
+
             if (Runner == null)
             {
                 return;
@@ -369,17 +421,73 @@ namespace SinkingShip.Game
         /// </summary>
         public void Rematch()
         {
+            if (Baking)
+            {
+                return;
+            }
+
             _rematching = true;
-            _pending = Choices.WithSeed(FreshSeed());
-            Reload();
+            BakeThenReload(Choices.WithSeed(FreshSeed()));
         }
 
         /// <summary>Plays the menu's choices: the scene is loaded anew on them, a blank seed drawn fresh.</summary>
         public void Play(MatchChoices choices)
         {
-            _pending = choices;
+            if (Baking)
+            {
+                return;
+            }
+
             _lastPlayed = choices;
-            Reload();
+            BakeThenReload(choices.SeedText.Trim().Length != 0 ? choices : choices.WithSeed(FreshSeed()));
+        }
+
+        /// <summary>The scene loaded again on choices whose seed is drawn, once their match's sinking is made on a worker thread; at once where there are no rules to make it with.</summary>
+        private void BakeThenReload(MatchChoices choices)
+        {
+            _pending = choices;
+            if (_leaving || Rules == null)
+            {
+                Reload();
+                return;
+            }
+
+            string dataRoot = Arguments.Data.Length != 0 ? Arguments.Data : DataRoot();
+            _baking = System.Threading.Tasks.Task.Run(() => Bake(choices, dataRoot));
+        }
+
+        /// <summary>The match the worker makes for choices, as the loop takes it: for its tests.</summary>
+        public static MatchSim? MadeAhead(MatchChoices choices, string dataRoot)
+        {
+            return Bake(choices, dataRoot)?.Sim;
+        }
+
+        /// <summary>A match made from choices on rules loaded for it alone; null where they have a problem, which the load says as it always did.</summary>
+        private static Baked? Bake(MatchChoices choices, string dataRoot)
+        {
+            // Choices of its own: a copy made with WithSeed shares its ships and sinkings with the
+            // choices it was made from, which the scene's own match may hold.
+            MatchChoices own = new MatchChoices();
+            foreach (KeyValuePair<string, object> field in choices.Fields())
+            {
+                own.Set(field.Key, field.Value);
+            }
+
+            own.Fixtures = choices.Fixtures;
+            own.SeedText = choices.SeedText;
+            MatchRules rules = MatchRules.Load(dataRoot);
+            if (own.Problems(rules).Count != 0)
+            {
+                return null;
+            }
+
+            MatchConfig? config = own.Config(rules);
+            if (config == null || config.Problems().Count != 0)
+            {
+                return null;
+            }
+
+            return new Baked(choices, rules, config, MatchSim.Create(config));
         }
 
         /// <summary>Leaves the match for the menu.</summary>

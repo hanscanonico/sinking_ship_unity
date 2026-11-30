@@ -152,6 +152,14 @@ namespace SinkingShip.Game
 
         /// <summary>Steam and soot: white puffs rising off her and black ones belched from her funnel.</summary>
         private ParticleSystem _steam = null!;
+
+        /// <summary>The water, the streams and the churn thrown inside her (FxCue.Inside): copies with no glow, lit by her lamps alone.</summary>
+        private ParticleSystem _waterIn = null!;
+        private ParticleSystem _streamIn = null!;
+        private ParticleSystem _churnIn = null!;
+
+        /// <summary>Whether the cue playing is thrown inside her.</summary>
+        private bool _inside;
         private ParticleSystem _soot = null!;
 
         /// <summary>Dust kicked up off the deck where a body lands, and splinters off a railing as it breaks.</summary>
@@ -273,13 +281,33 @@ namespace SinkingShip.Game
                 fx._spare.Push(patch);
             }
 
+            fx._waterIn = Unglowing(fx._water, "Water inside");
+            fx._streamIn = Unglowing(fx._stream, "Stream inside");
+            fx._churnIn = Unglowing(fx._churn, "Churn inside");
             return fx;
+        }
+
+        /// <summary>A copy of a system whose grains have none of the glow spray under the sky keeps: what light it shows is the room's.</summary>
+        private static ParticleSystem Unglowing(ParticleSystem lit, string name)
+        {
+            ParticleSystem copy = Instantiate(lit.gameObject, lit.transform.parent).GetComponent<ParticleSystem>();
+            copy.name = name;
+            ParticleSystemRenderer drawn = copy.GetComponent<ParticleSystemRenderer>();
+            Material own = new Material(drawn.sharedMaterial);
+            own.SetColor("_EmissiveColor", Color.black);
+            own.SetColor("_EmissiveColorLDR", Color.black);
+            drawn.sharedMaterial = own;
+            copy.Clear();
+            copy.Play();
+            copy.Pause();
+            return copy;
         }
 
         /// <summary>Plays a cue on a ship drawn at a transform (ship-local in the sim's axes to the world), seen from an eye where there is one.</summary>
         public void Play(FxCue cue, Transform ship, Vector3? eye = null)
         {
             _eye = eye;
+            _inside = cue.Inside;
             Vector3 at = World(cue.Position, cue.OnSea, ship);
             Vector3 to = World(cue.End, cue.OnSea, ship);
 
@@ -332,6 +360,12 @@ namespace SinkingShip.Game
                 case FxCue.Kind.Belch:
                     Belch(at, (float)cue.Strength);
                     break;
+                case FxCue.Kind.Cloud:
+                    Cloud(at, (float)cue.Radius);
+                    break;
+                case FxCue.Kind.Debris:
+                    Rained(at, (float)cue.Radius);
+                    break;
                 case FxCue.Kind.Bubbles:
                     float round = 2f * (float)cue.Radius;
                     Lay(at, Vector3.forward, new Vector2(round, round), Vector3.zero, cue);
@@ -348,6 +382,9 @@ namespace SinkingShip.Game
         {
             _water.Pause();
             _stream.Pause();
+            _waterIn.Pause();
+            _streamIn.Pause();
+            _churnIn.Pause();
             _mist.Pause();
             _churn.Pause();
             _steam.Pause();
@@ -367,6 +404,9 @@ namespace SinkingShip.Game
             _laying.Clear();
             _water.Clear();
             _stream.Clear();
+            _waterIn.Clear();
+            _streamIn.Clear();
+            _churnIn.Clear();
             _mist.Clear();
             _churn.Clear();
             _steam.Clear();
@@ -377,7 +417,7 @@ namespace SinkingShip.Game
         }
 
         /// <summary>How many grains are up, of every kind: for its tests.</summary>
-        public int Grains => _water.particleCount + _stream.particleCount + _mist.particleCount + _churn.particleCount + _steam.particleCount + _soot.particleCount + _dust.particleCount + _splinters.particleCount;
+        public int Grains => _water.particleCount + _stream.particleCount + _mist.particleCount + _churn.particleCount + _steam.particleCount + _soot.particleCount + _dust.particleCount + _splinters.particleCount + _waterIn.particleCount + _streamIn.particleCount + _churnIn.particleCount;
 
         /// <summary>How many patches of foam lie on the sea: for its tests.</summary>
         public int Lying => _laying.Count;
@@ -396,6 +436,9 @@ namespace SinkingShip.Game
 
             _water.Simulate(seconds, true, false, false);
             _stream.Simulate(seconds, true, false, false);
+            _waterIn.Simulate(seconds, true, false, false);
+            _streamIn.Simulate(seconds, true, false, false);
+            _churnIn.Simulate(seconds, true, false, false);
             _mist.Simulate(seconds, true, false, false);
             _churn.Simulate(seconds, true, false, false);
             _steam.Simulate(seconds, true, false, false);
@@ -539,7 +582,7 @@ namespace SinkingShip.Game
                 grain.startSize = Mathf.Lerp(LeastDrop, MostDrop, strength) * Mathf.Lerp(0.25f, 0.45f, Next()) * Shown(from);
                 grain.startLifetime = Mathf.Clamp(flight * 1.3f, 0.3f, 1.6f);
                 grain.rotation = Next() * 360f;
-                _stream.Emit(grain, 1);
+                (_inside ? _streamIn : _stream).Emit(grain, 1);
             }
 
             Vector3 landed = Vector3.Lerp(at, to, 0.5f) + (toward * reach) + (Vector3.down * drop);
@@ -575,6 +618,56 @@ namespace SinkingShip.Game
             }
         }
 
+        /// <summary>
+        /// Dust and soot billowing up where something heavy comes down (FailurePlanner): CloudPuffs
+        /// of dust thrown out low across a circle so wide and rising slowly, and as many of soot,
+        /// bigger and darker, among them: pale dust alone hardly shows on her decks in the sun.
+        /// </summary>
+        public const int CloudPuffs = 36;
+        public const float CloudRise = 1.2f;
+
+        private void Cloud(Vector3 at, float radius)
+        {
+            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
+            for (int index = 0; index < CloudPuffs; index++)
+            {
+                Vector2 spot = new Vector2((Next() * 2f) - 1f, (Next() * 2f) - 1f);
+                spot = spot.sqrMagnitude > 1f ? spot.normalized : spot;
+                Vector3 outward = new Vector3(spot.x, 0f, spot.y);
+                grain.position = at + (outward * radius * 0.5f) + (Vector3.up * 0.2f);
+                grain.velocity = (outward * (radius * 0.6f)) + (Vector3.up * (CloudRise * Mathf.Lerp(0.4f, 1.2f, Next())));
+                grain.startSize = DustPuff * 10f * Mathf.Lerp(0.7f, 1.4f, Next()) * Shown(grain.position);
+                grain.startLifetime = DustLife * 6f * Mathf.Lerp(0.8f, 1.3f, Next());
+                grain.rotation = Next() * 360f;
+                _dust.Emit(grain, 1);
+
+                // The soot shaken out of the funnel and off her decks: what reads in full sun.
+                grain.velocity = (outward * (radius * 0.35f)) + (Vector3.up * (CloudRise * Mathf.Lerp(0.8f, 1.8f, Next())));
+                grain.startSize = SootPuff * 1.4f * Mathf.Lerp(0.6f, 1.1f, Next()) * Shown(grain.position);
+                grain.startLifetime = SootLife * 0.7f * Mathf.Lerp(0.7f, 1f, Next());
+                _soot.Emit(grain, 1);
+            }
+        }
+
+        /// <summary>Wreckage thrown up where something heavy lands, raining down round it across a circle so wide (FailurePlanner): DebrisPieces splinters flung up and out, falling back.</summary>
+        public const int DebrisPieces = 40;
+
+        private void Rained(Vector3 at, float radius)
+        {
+            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
+            for (int index = 0; index < DebrisPieces; index++)
+            {
+                Vector3 way = Spread(Vector3.up, 60f);
+                float flight = Mathf.Lerp(0.8f, 1.4f, Next());
+                grain.position = at + (Vector3.up * 0.3f);
+                grain.velocity = new Vector3(way.x * radius / flight, Mathf.Lerp(3f, 6f, Next()), way.z * radius / flight);
+                grain.startSize = SplinterSize * Mathf.Lerp(0.8f, 2f, Next()) * Shown(at);
+                grain.startLifetime = flight * 1.5f;
+                grain.rotation = Next() * 360f;
+                _splinters.Emit(grain, 1);
+            }
+        }
+
         /// <summary>A puff of steam off a plume.</summary>
         private void Steamed(Plume plume)
         {
@@ -601,7 +694,7 @@ namespace SinkingShip.Game
                 startLifetime = WashLife * Mathf.Lerp(0.7f, 1f, Next()),
                 rotation = Next() * 360f,
             };
-            _churn.Emit(grain, 1);
+            (_inside ? _churnIn : _churn).Emit(grain, 1);
         }
 
         private void Burst(Vector3 at, Vector3 to, Vector3 toward, float strength, float rise, int grains, float spread)
@@ -621,7 +714,7 @@ namespace SinkingShip.Game
                 grain.startSize = drop * Mathf.Lerp(0.6f, 1f, Next()) * Shown(from);
                 grain.startLifetime = life * Mathf.Lerp(0.8f, 1f, Next());
                 grain.rotation = Next() * 360f;
-                _water.Emit(grain, 1);
+                (_inside ? _waterIn : _water).Emit(grain, 1);
             }
         }
 

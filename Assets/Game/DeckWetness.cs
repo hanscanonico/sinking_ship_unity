@@ -107,7 +107,7 @@ namespace SinkingShip.Game
         public void Step(int tick)
         {
             ShipPose pose = _schedule.PoseAt(tick);
-            if (_decks.Count == 0 || pose.Pieces.Count > 1)
+            if (_decks.Count == 0 || !SinkingFx.Whole(pose))
             {
                 return;
             }
