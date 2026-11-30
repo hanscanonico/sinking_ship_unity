@@ -168,7 +168,9 @@ decks (`StructureView`; a deck breaking as it lands, its rim torn off the walls 
 shards tipped up on one another, `DeckWreck`), a broken railing span's stubs, snapped post
 and bent stanchion (`RailingRemains`) — a deck giving way throwing up a cloud, its planks raining on the
 open decks round it and before the eye and its wreckage falling, and a lurch or the plunge
-sliding loose gear down the deck the eye stands on (`CollapsePlanner`, `DeckDebris`) —, and a hull that parts piece by piece, each from its own cut layout
+sliding loose gear down the deck the eye stands on (`CollapsePlanner`, `DeckDebris`), round
+an eye out on deck the grit of a deck giving way blowing past from behind and water streaming
+down the planks before it (`GashFx`) —, and a hull that parts piece by piece, each from its own cut layout
 and pose, open at its torn ends (`MatchView`, `HullShape`) — the sea's waterlines, spray and
 splashes, her machinery's steam, what gives way, a deck giving way and loose gear sliding,
 the sea in through her gash and her soaked decks then on each piece as it stands, a deck
