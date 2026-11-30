@@ -64,7 +64,7 @@ namespace SinkingShip.Game
                 light.type = LightType.Spot;
                 light.lightUnit = LightUnit.Lumen;
                 light.spotAngle = Angle;
-                light.innerSpotAngle = Angle * 0.5f;
+                light.innerSpotAngle = Angle * 0.2f;
                 light.range = Range;
                 light.useColorTemperature = false;
                 light.color = Colour;

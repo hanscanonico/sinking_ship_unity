@@ -852,16 +852,22 @@ namespace SinkingShip.Game
                         dim -= Ticks.Rate / 2;
                     }
 
-                    foreach (double off in new[] { 2.4, 2.0, 1.6, 1.2 })
+                    // From the aisle a little to one side of it, looking down at the plates before
+                    // it, where its light falls; else from straight out of it.
+                    Vec2 side = new Vec2(-fire.Out.Z, fire.Out.X);
+                    foreach ((double off, double aside) in new[] { (2.2, 1.3), (2.2, -1.3), (1.8, 1.0), (1.8, -1.0), (2.4, 0.0), (2.0, 0.0), (1.6, 0.0), (1.2, 0.0) })
                     {
-                        Vec2 spot = new Vec2(fire.Mouth.X + (fire.Out.X * off), fire.Mouth.Z + (fire.Out.Z * off));
+                        Vec2 spot = new Vec2(fire.Mouth.X + (fire.Out.X * off), fire.Mouth.Z + (fire.Out.Z * off)) + (side * aside);
                         if (fire.Room.Area.Grow(-0.3).HasPoint(spot) && ClearIn(layout, fire.Room, spot))
                         {
                             Vec3 feet = new Vec3(spot.X, fire.Room.FloorHeight, spot.Y);
-                            double yaw = Yaw(fire.Mouth - feet);
-                            placed.Add(new Shot("500_a_stokehold_by_its_fires", false, feet, yaw, -8.0, EarlySeconds));
-                            placed.Add(new Shot("501_a_fire_the_water_dims", false, feet, yaw, -8.0, Math.Max(EarlySeconds + 1.0, dim / (double)Ticks.Rate)));
-                            placed.Add(new Shot("502_a_fire_out_in_its_steam", false, feet, yaw, -8.0, Math.Max(EarlySeconds + 2.0, (tick / (double)Ticks.Rate) + 0.6)));
+                            Vec3 at = new Vec3(fire.Mouth.X + (fire.Out.X * 0.6), fire.Room.FloorHeight + 0.6, fire.Mouth.Z + (fire.Out.Z * 0.6));
+                            Vec3 way = at - (feet + new Vec3(0.0, 1.6, 0.0));
+                            double yaw = Yaw(way);
+                            double pitch = SimMath.RadToDeg(Math.Atan2(way.Y, Math.Sqrt((way.X * way.X) + (way.Z * way.Z))));
+                            placed.Add(new Shot("500_a_stokehold_by_its_fires", false, feet, yaw, pitch, EarlySeconds));
+                            placed.Add(new Shot("501_a_fire_the_water_dims", false, feet, yaw, pitch, Math.Max(EarlySeconds + 1.0, dim / (double)Ticks.Rate)));
+                            placed.Add(new Shot("502_a_fire_out_in_its_steam", false, feet, yaw, pitch, Math.Max(EarlySeconds + 2.0, (tick / (double)Ticks.Rate) + 0.6)));
                             return;
                         }
                     }
