@@ -351,7 +351,7 @@ namespace SinkingShip.Game
                     _fx.Wet = new WetDecks(_fx.Wetness, _ship, waterline);
                     if (paints.Length > (int)ShipPaint.Steel)
                     {
-                        _fx.Rents = new GashRents(_ship, paints[(int)ShipPaint.Steel]);
+                        _fx.Rents = new GashRents(_ship, paints[(int)ShipPaint.Steel], excluder);
                     }
                 }
                 LooseView? loose = GetComponent<LooseView>();

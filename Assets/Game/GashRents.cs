@@ -38,8 +38,12 @@ namespace SinkingShip.Game
         private readonly List<(MeshRenderer Drawn, double X)> _torn = new List<(MeshRenderer, double)>();
         private int _laid;
 
-        public GashRents(Transform ship, Material paint)
+        /// <summary>The sea's excluder, a copy of each rent inside her drawn in it (null for none): the hole stands in front of her lining, and the HDRP ocean would be drawn through it.</summary>
+        private readonly Material? _excluder;
+
+        public GashRents(Transform ship, Material paint, Material? excluder = null)
         {
+            _excluder = excluder;
             _holder = new GameObject("Rents").transform;
             _holder.SetParent(ship, false);
             _lip = Coat(paint, "rent lip", BareSteel, 0.5f, 0.4f, LipGlow, true);
@@ -79,6 +83,15 @@ namespace SinkingShip.Game
 
             drawn.GetComponent<MeshFilter>().sharedMesh = mesh;
             drawn.renderingLayerMask = cue.Inside ? MatchView.Indoors : MatchView.OpenAir;
+            if (_excluder != null)
+            {
+                // Inside her it is in the sea's excluder, as her lining is; on her hull the sea covers it once it is under.
+                MeshRenderer twin = drawn.transform.childCount > 0 ? drawn.transform.GetChild(0).GetComponent<MeshRenderer>() : StructureView.Twin(drawn, _excluder);
+                twin.GetComponent<MeshFilter>().sharedMesh = mesh;
+                twin.sharedMaterials = new[] { _excluder, _excluder };
+                twin.enabled = cue.Inside;
+            }
+
             _torn[index] = (drawn, (cue.Position.X + cue.End.X) * 0.5);
         }
 

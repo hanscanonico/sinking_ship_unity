@@ -234,6 +234,32 @@ namespace SinkingShip.Tests
             Object.DestroyImmediate(mesh);
         }
 
+        /// <summary>A rent inside her is drawn in the sea's excluder too, as her lining is, or the HDRP ocean shows through its hole; one on her hull is not, so the sea covers it once it is under.</summary>
+        [Test]
+        public void ARentInsideHerKeepsTheSeaOut()
+        {
+            GameObject ship = new GameObject("ship");
+            Material paint = new Material(Shader.Find("HDRP/Lit"));
+            Material excluder = new Material(Shader.Find("HDRP/Lit"));
+            try
+            {
+                GashRents rents = new GashRents(ship.transform, paint, excluder);
+                rents.Lay(new FxCue(FxCue.Kind.Rent, 1, new Vec3(0, 0, 4)) { End = new Vec3(2, 0, 4), Radius = 0.5, Toward = new Vec3(0, 0, -1), Inside = true });
+                rents.Lay(new FxCue(FxCue.Kind.Rent, 1, new Vec3(0, 0, 5)) { End = new Vec3(2, 0, 5), Radius = 0.5, Toward = new Vec3(0, 0, 1) });
+                MeshRenderer inside = rents.Torn[0].Drawn.transform.GetChild(0).GetComponent<MeshRenderer>();
+                Assert.That(inside.enabled, Is.True, "inside her: in the excluder");
+                Assert.That(inside.sharedMaterial, Is.SameAs(excluder));
+                Assert.That(inside.GetComponent<MeshFilter>().sharedMesh, Is.SameAs(rents.Torn[0].Drawn.GetComponent<MeshFilter>().sharedMesh), "its own shape");
+                Assert.That(rents.Torn[1].Drawn.transform.GetChild(0).GetComponent<MeshRenderer>().enabled, Is.False, "on her hull: not");
+            }
+            finally
+            {
+                Object.DestroyImmediate(ship);
+                Object.DestroyImmediate(paint);
+                Object.DestroyImmediate(excluder);
+            }
+        }
+
         [Test]
         public void TheCuesThrowGrains()
         {
