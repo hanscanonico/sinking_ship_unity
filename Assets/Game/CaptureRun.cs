@@ -330,6 +330,23 @@ namespace SinkingShip.Game
             new Shot("100_her_bridge_about_to_give_way", true, new Vec3(-12.0, 0.0, 3.0), 8.0, 14.0, 360.6),
             new Shot("101_her_bridge_giving_way", true, new Vec3(-12.0, 0.0, 3.0), 8.0, 14.0, 361.4),
 
+            // Her glass broken (BrokenGlass): a cabin's porthole and her deckhouse windows, staged
+            // early in the light (BrokenShots), as the sinking breaks glass only far under the sea.
+            new Shot("124_a_broken_porthole_in_a_cabin", false, new Vec3(-10.7, -2.6, -3.2), -90.0, 0.0, 3.0),
+            new Shot("125_her_deckhouse_windows_broken", false, new Vec3(-4.6, 0.0, 4.7), -105.0, 0.0, 3.0),
+
+            // The sea jetting in at her engine room's starboard ports (seed 1701, from 04:00), each
+            // jet hung off the lining 1.1 m inside her plating (ShellLining), seen from the platform.
+            new Shot("126_the_sea_jetting_in_at_her_engine_room_ports", true, new Vec3(0.7, -2.6, -3.0), 90.0, 12.0, 300.0),
+
+            // Her pockets' air (PocketPlan), seed 1701: her forward hold's leaking up through the sea
+            // over her sunk forecastle (06:02–07:01) and bursting out as it goes free (07:01.7), from
+            // the top of her deckhouse; and her deckhouse cabins' pocket (07:52) from inside it, its
+            // water lit from under.
+            new Shot("127_air_leaking_from_her_forward_hold", true, new Vec3(2.5, 2.5, 0.0), 0.0, -14.0, 390.0),
+            new Shot("128_air_bursting_from_her_forward_hold", true, new Vec3(2.5, 2.5, 0.0), 0.0, -14.0, 422.2),
+            new Shot("129_air_trapped_in_her_deckhouse", true, new Vec3(-4.3, 0.0, 0.0), 0.0, -40.0, 480.0),
+
             // Late in the order, as they are the latest: the match only goes on.
             new Shot("63_first_water_in_her_saloon", true, new Vec3(0.5, 0.0, -2.5), 68.0, -35.0, 362.0),
             new Shot("102_its_planks_down_on_her_decks", true, new Vec3(-12.0, 0.0, 3.0), 8.0, -10.0, 363.2),
@@ -348,6 +365,13 @@ namespace SinkingShip.Game
             new Shot("132_her_stern_piece_settling", new Vec3(-40.0, 9.0, 55.0), -90.0, -10.0, 215.0),
             new Shot("133_her_stern_piece_going", new Vec3(-75.0, 12.0, 45.0), -60.0, -14.0, 228.0),
         };
+
+        /// <summary>
+        /// The shots of her glass broken whatever the sinking has (MatchView.StagedGlass): a
+        /// cabin's porthole and her deckhouse windows, early, in the light, as the sinking breaks
+        /// them only far under the sea.
+        /// </summary>
+        private static readonly string[] BrokenShots = { "124_", "125_" };
 
         /// <summary>
         /// The shots of the player's own arms (FirstPersonArms), each still in a move's pose
@@ -683,6 +707,7 @@ namespace SinkingShip.Game
 
                 view.Staged = shot.People != null ? Stood(shot.People, runner) : null;
                 view.StagedArms = ArmsOf(shot.Name);
+                view.StagedGlass = Array.Exists(BrokenShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal));
                 if (shot.Name.StartsWith(WetLensShot, StringComparison.Ordinal))
                 {
                     // A still shot has no surfacing: the lens is held as it is a moment after one.
@@ -700,6 +725,7 @@ namespace SinkingShip.Game
                 told.Append(Told(shot.Name, runner));
                 view.Staged = null;
                 view.StagedArms = null;
+                view.StagedGlass = false;
                 view.Cameras?.Ghost.Leave();
 
                 if (shot.Name.StartsWith(WetLensShot, StringComparison.Ordinal))
@@ -1066,6 +1092,7 @@ namespace SinkingShip.Game
             line.Append("    water over the middle of the floor of: ");
             line.Append(wet.Count != 0 ? string.Join(", ", wet) : "no cell").Append((char)10);
             line.Append("    sheets of water pouring through her openings, with their froth: ").Append(view.PoursShown().ToString(plain)).Append((char)10);
+            line.Append("    glass and pockets: ").Append(view.GlassAndPockets()).Append((char)10);
             line.Append("    the eye: ").Append(view.EyeUnderCellWater ? "under its cell's water" : "not under a cell's water");
             line.Append(", lit by ").Append(((ShipPower.Power)pose.LitAt(eye)).ToString().ToLowerInvariant());
             line.Append(", its fill at ").Append(view.EyeFillShare.ToString("F2", plain)).Append((char)10);

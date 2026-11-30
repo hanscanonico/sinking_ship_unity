@@ -168,9 +168,14 @@ lies along (`FxPieces`) —, and a cell's first water only as
 far across its floor as its fronts have run, a lip of froth at each (`InnerWater`,
 `FrontMask`), and water pouring through an opening wherever one side's stands higher —
 a sheet falling and arcing out of a door, over a wall, down a hatch, a jet through a
-porthole, froth where it lands, and a cell's air bursting out as its water reaches an
-opening's top (`PourPlan`, `InnerPours`, drawn by `Assets/Game/Shaders/Pour.shadergraph`,
-which `tools/shaders/pour_graph.py` writes, over `Pour.hlsl`) —, and the scuffs a bracing
+porthole hung off the lining of the room inside her plating (`ShellLining`), froth where
+it lands, and a cell's air bursting out as its water reaches an opening's top; and her
+pockets' air — bubbles over a pocket leaking its air, a burst where one goes free, its
+water glowing and the pocket lit from under round an eye in it (`PocketPlan`) —
+(`PourPlan`, `InnerPours`, drawn by `Assets/Game/Shaders/Pour.shadergraph`,
+which `tools/shaders/pour_graph.py` writes, over `Pour.hlsl`) —, a window or porthole the
+sinking gives way shown broken, shards left round its rim and the bore dark, on each face
+of its wall (`BrokenGlass`, the ports model's broken parts), and the scuffs a bracing
 body's boots leave on her decks (`BrawlMarks`); and the view from under a flooded cell's
 own water — a murk closing in to a few metres, lit as her lamps light that cell, the
 light filtered green, its surface seen from below (`EyeWater`) — and the faint light the
@@ -463,7 +468,9 @@ transcripts (who goes out, when, where), not on hashes.
   walls with a wall over it; steel to the weather and the working spaces, wood between
   rooms people live in, the watertight ones' leaves `StructureView`'s to slide),
   `StairFittings` (a stair to each ramp's rise, run and width), `PortFittings` (her
-  structure's portholes and windows: fittings on a wall, no hole cut), `FurnitureFittings`
+  structure's portholes and windows: fittings on a wall, no hole cut; over each pane that
+  can break its broken look, set down apart — `Fittings.Apart`, hung hidden — for
+  `BrokenGlass` to show), `FurnitureFittings`
   (each low box `RoomFurniture` finds on a room's floor, by the Godot game's rule, as the
   table, seat, counter, range, stores or berth its shape and its room say, filling the box;
   `ShipDrawing` draws those boxes no more). A model is never
