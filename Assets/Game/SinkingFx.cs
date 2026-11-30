@@ -211,8 +211,16 @@ namespace SinkingShip.Game
             switch (cue.What)
             {
                 case FxCue.Kind.Planks:
-                    bool near = eye != null && Vector3.Distance(ship.TransformPoint(Axes.Point(cue.Position)), _eye!.position) < RainSeen;
+                    Vector3 from = ship.TransformPoint(Axes.Point(cue.Position));
+                    bool near = eye != null && Vector3.Distance(from, _eye!.position) < RainSeen;
                     debris.RainFrom(cue.Position, cue.Radius, near ? eye : null, looking);
+
+                    // Its grit blows on past an eye out on deck near it, from behind (FxAroundEye.drift).
+                    if (near && EyeOutOnDeck)
+                    {
+                        _fx.Drift(from, _eye!.position);
+                    }
+
                     break;
                 case FxCue.Kind.Chunks:
                     debris.Fall(cue.Position, cue.End, cue.Radius);
@@ -225,12 +233,36 @@ namespace SinkingShip.Game
                         double feet = seen.Y - MatchView.EyeHeight;
                         if (deck.HasPoint(new Vec2(seen.X, seen.Z)) && System.Math.Abs(feet - cue.Position.Y) < OnDeck)
                         {
-                            debris.Slide(deck, cue.Position.Y, new Vec2(cue.Toward.X, cue.Toward.Z), seen, looking);
+                            Vec2 downhill = new Vec2(cue.Toward.X, cue.Toward.Z);
+                            Vec3 run = debris.Slide(deck, cue.Position.Y, downhill, seen, looking);
+                            Stream(space, run, cue.Position.Y, downhill);
                         }
                     }
 
                     break;
             }
+        }
+
+        /// <summary>A run of water shorter than this, in metres, streams down no deck; it streams on for a slide's beat (CollapsePlanner.SlideTicks), as long as the next cue's wait; and lies this far over the planks.</summary>
+        public const double RunnelLeast = 1.0;
+        public const float RunnelHold = (float)CollapsePlanner.SlideTicks / Ticks.Rate;
+        public const double RunnelLift = 0.015;
+
+        /// <summary>
+        /// Water streaming down the clear run loose gear slides down (DeckDebris.Slide) the deck
+        /// at a height of her ship space hung at a node, along a way down it (ship plane, unit):
+        /// runnels on the planks before the eye (the Godot game's SinkingFx._stream).
+        /// </summary>
+        private void Stream(Transform space, Vec3 run, double height, Vec2 downhill)
+        {
+            if (run.Z < RunnelLeast)
+            {
+                return;
+            }
+
+            Vector3 start = space.TransformPoint(Axes.Point(run.X, height + RunnelLift, run.Y));
+            Vector3 way = space.TransformDirection(Axes.Point(downhill.X, 0.0, downhill.Y)).normalized;
+            _fx.Runnels(start, way, space.up, (float)run.Z, RunnelHold);
         }
 
         /// <summary>The match's time its grains have flown to, in seconds, or below nothing before the first.</summary>

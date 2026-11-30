@@ -177,6 +177,52 @@ namespace SinkingShip.Game
         /// <summary>Steam and soot: white puffs rising off her and black ones belched from her funnel.</summary>
         private ParticleSystem _steam = null!;
 
+        /// <summary>
+        /// The grit of a deck giving way blowing past the eye from behind (the Godot game's
+        /// FxAroundEye.drift): DriftRate specks a second for DriftSeconds, out of a box DriftBehind
+        /// behind the eye and DriftOver over it, DriftBox big (along the way from the collapse,
+        /// up, across), flung on along that way at DriftSpeed, settling under gravity and the
+        /// wind into view ahead; GritSpeck across, shrinking to nothing nearer the eye than
+        /// GritClear, so none is ever a blot before it.
+        /// </summary>
+        public const float DriftBehind = 1f;
+        public const float DriftOver = 2.4f;
+        public static readonly Vector3 DriftBox = new Vector3(1f, 0.4f, 3f);
+        public const float DriftSeconds = 2.5f;
+        public const float DriftRate = 16f;
+        public const float DriftLife = 2.6f;
+        public static readonly Vector2 DriftSpeed = new Vector2(2.5f, 4.5f);
+        public const float DriftFall = 1.2f;
+        public const float GritSpeck = 0.09f;
+        public const float GritClear = 3f;
+
+        /// <summary>
+        /// Runnels of water streaming down the planks before the eye as she lurches and plunges
+        /// (FxAroundEye.runnel): RunnelRate streaks a second, each Runnel across and along, lying
+        /// on the planks, from the first RunnelStart of the run, RunnelHalf either side of its
+        /// line, down the rest of it within a streak's RunnelLife, for as long as told.
+        /// </summary>
+        public static readonly Vector2 Runnel = new Vector2(0.12f, 0.6f);
+        public const float RunnelRate = 23f;
+        public const float RunnelLife = 1.4f;
+        public const float RunnelStart = 0.25f;
+        public const float RunnelHalf = 0.25f;
+        public const float RunnelOpacity = 0.55f;
+
+        private ParticleSystem _drift = null!;
+        private Vector3 _driftEye;
+        private Vector3 _driftAway;
+        private float _driftLeft;
+        private float _driftOwed;
+        private ParticleSystem _runnel = null!;
+        private Vector3 _runnelStart;
+        private Vector3 _runnelDown;
+        private Vector3 _runnelUp;
+        private float _runnelLength;
+        private float _runnelLeft;
+        private float _runnelOwed;
+        private ParticleSystem.Particle[] _specks = new ParticleSystem.Particle[64];
+
         /// <summary>The water, the streams and the churn thrown inside her (FxCue.Inside): copies with no glow, lit by her lamps alone.</summary>
         private ParticleSystem _waterIn = null!;
         private ParticleSystem _streamIn = null!;
@@ -309,6 +355,18 @@ namespace SinkingShip.Game
             ParticleSystemRenderer rained = fx._rain.GetComponent<ParticleSystemRenderer>();
             rained.velocityScale = RainStreak;
             rained.lengthScale = 1f;
+            fx._drift = Tinted(made.transform, "Drift", spray, DustColour, 128);
+            ParticleSystem.ForceOverLifetimeModule blown = fx._drift.forceOverLifetime;
+            blown.enabled = true;
+            blown.space = ParticleSystemSimulationSpace.World;
+            Vector3 gust = Axes.Point(StructureView.SmokeWind.Normalized()) + (Vector3.down * DriftFall);
+            blown.x = gust.x;
+            blown.y = gust.y;
+            blown.z = gust.z;
+            ParticleSystem.LimitVelocityOverLifetimeModule damped = fx._drift.limitVelocityOverLifetime;
+            damped.dampen = 0.05f;
+            damped.limit = 1.5f;
+            fx._runnel = Streaming(made.transform, drops);
             fx._waterIn = Unglowing(fx._water, "Water inside");
             fx._streamIn = Unglowing(fx._stream, "Stream inside");
             fx._churnIn = Unglowing(fx._churn, "Churn inside");
@@ -411,6 +469,8 @@ namespace SinkingShip.Game
             _water.Pause();
             _stream.Pause();
             _rain.Pause();
+            _drift.Pause();
+            _runnel.Pause();
             _waterIn.Pause();
             _streamIn.Pause();
             _churnIn.Pause();
@@ -434,6 +494,8 @@ namespace SinkingShip.Game
             _water.Clear();
             _stream.Clear();
             _rain.Clear();
+            _drift.Clear();
+            _runnel.Clear();
             _waterIn.Clear();
             _streamIn.Clear();
             _churnIn.Clear();
@@ -446,10 +508,14 @@ namespace SinkingShip.Game
             _plumes.Clear();
             _rainLeft = 0f;
             _rainOwed = 0f;
+            _driftLeft = 0f;
+            _driftOwed = 0f;
+            _runnelLeft = 0f;
+            _runnelOwed = 0f;
         }
 
         /// <summary>How many grains are up, of every kind: for its tests.</summary>
-        public int Grains => _water.particleCount + _stream.particleCount + _mist.particleCount + _churn.particleCount + _steam.particleCount + _soot.particleCount + _dust.particleCount + _splinters.particleCount + _rain.particleCount + _waterIn.particleCount + _streamIn.particleCount + _churnIn.particleCount;
+        public int Grains => _water.particleCount + _stream.particleCount + _mist.particleCount + _churn.particleCount + _steam.particleCount + _soot.particleCount + _dust.particleCount + _splinters.particleCount + _rain.particleCount + _drift.particleCount + _runnel.particleCount + _waterIn.particleCount + _streamIn.particleCount + _churnIn.particleCount;
 
         /// <summary>How many patches of foam lie on the sea: for its tests.</summary>
         public int Lying => _laying.Count;
@@ -478,7 +544,11 @@ namespace SinkingShip.Game
             _splinters.Simulate(seconds, true, false, false);
             _soot.Simulate(seconds, true, false, false);
             _rain.Simulate(seconds, true, false, false);
+            _drift.Simulate(seconds, true, false, false);
+            _runnel.Simulate(seconds, true, false, false);
             Raining(seconds);
+            Drifting(seconds);
+            Streaming(seconds);
             for (int index = _plumes.Count - 1; index >= 0; index--)
             {
                 Plume plume = _plumes[index];
@@ -738,6 +808,138 @@ namespace SinkingShip.Game
                 grain.startLifetime = 1.2f;
                 _rain.Emit(grain, 1);
             }
+        }
+
+        /// <summary>The grit of a deck giving way at a point of the world blowing on past an eye at another, the way from it to the eye, for DriftSeconds.</summary>
+        public void Drift(Vector3 from, Vector3 eye)
+        {
+            _driftEye = eye;
+            _driftAway = Level(eye - from);
+            _driftLeft = DriftSeconds;
+        }
+
+        private void Drifting(float seconds)
+        {
+            if (_driftLeft > 0f)
+            {
+                float spent = Mathf.Min(seconds, _driftLeft);
+                _driftLeft -= seconds;
+                _driftOwed += spent * DriftRate;
+                Vector3 across = Vector3.Cross(_driftAway, Vector3.up).normalized;
+                Vector3 middle = _driftEye - (_driftAway * DriftBehind) + (Vector3.up * DriftOver);
+                ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
+                for (; _driftOwed >= 1f; _driftOwed -= 1f)
+                {
+                    grain.position = middle
+                        + (_driftAway * (((Next() * 2f) - 1f) * DriftBox.x * 0.5f))
+                        + (Vector3.up * (((Next() * 2f) - 1f) * DriftBox.y * 0.5f))
+                        + (across * (((Next() * 2f) - 1f) * DriftBox.z * 0.5f));
+                    grain.velocity = Spread(_driftAway, 18f) * Mathf.Lerp(DriftSpeed.x, DriftSpeed.y, Next());
+                    grain.startSize = 0f;
+                    grain.startLifetime = DriftLife;
+                    grain.rotation = Next() * 360f;
+                    grain.randomSeed = (uint)(Next() * 1e6f);
+                    _drift.Emit(grain, 1);
+                }
+            }
+
+            Shrunk(_drift, _driftEye);
+        }
+
+        /// <summary>
+        /// The grit drawn GritSpeck across, smaller nearer the eye than GritClear and nothing at
+        /// half of it: a speck passes the eye, never a blot over it (the Godot game's
+        /// billboard's clear).
+        /// </summary>
+        private void Shrunk(ParticleSystem system, Vector3 eye)
+        {
+            int count = system.particleCount;
+            if (count == 0)
+            {
+                return;
+            }
+
+            if (_specks.Length < count)
+            {
+                _specks = new ParticleSystem.Particle[count];
+            }
+
+            system.GetParticles(_specks, count);
+            for (int index = 0; index < count; index++)
+            {
+                _specks[index].startSize = GritSpeck * SpeckShare(Vector3.Distance(_specks[index].position, eye), _specks[index].randomSeed);
+            }
+
+            system.SetParticles(_specks, count);
+        }
+
+        /// <summary>The share of GritSpeck a speck so far from the eye is drawn at, by its own seed.</summary>
+        public static float SpeckShare(float distance, uint seed)
+        {
+            float near = Mathf.Clamp01((distance - (GritClear * 0.5f)) / (GritClear * 0.5f));
+            float own = Mathf.Lerp(0.6f, 1f, (seed % 1000u) / 1000f);
+            return own * near * near * (3f - (2f * near));
+        }
+
+        /// <summary>
+        /// Water streaming down a deck from a point of the world so many metres along a way down
+        /// it (world, unit, in the deck's plane), whose up is the planks', for so many seconds more.
+        /// </summary>
+        public void Runnels(Vector3 start, Vector3 downhill, Vector3 planks, float length, float seconds)
+        {
+            _runnelStart = start;
+            _runnelUp = planks.normalized;
+            _runnelDown = (downhill - (_runnelUp * Vector3.Dot(downhill, _runnelUp))).normalized;
+            _runnelLength = length;
+            _runnelLeft = Mathf.Max(_runnelLeft, seconds);
+        }
+
+        /// <summary>Whether runnels are streaming: for its tests.</summary>
+        public bool Streams => _runnelLeft > 0f;
+
+        private void Streaming(float seconds)
+        {
+            if (_runnelLeft <= 0f)
+            {
+                return;
+            }
+
+            float spent = Mathf.Min(seconds, _runnelLeft);
+            _runnelLeft -= seconds;
+            _runnelOwed += spent * RunnelRate;
+            float spring = _runnelLength * RunnelStart;
+
+            // Down the rest of the run within a streak's life, and no further.
+            float speed = (_runnelLength - spring) / RunnelLife;
+            Vector3 across = Vector3.Cross(_runnelUp, _runnelDown).normalized;
+            Vector3 lying = Quaternion.LookRotation(-_runnelUp, _runnelDown).eulerAngles;
+            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
+            for (; _runnelOwed >= 1f; _runnelOwed -= 1f)
+            {
+                grain.position = _runnelStart + (_runnelDown * (spring * Next())) + (across * (((Next() * 2f) - 1f) * RunnelHalf));
+                Vector3 way = Spread(_runnelDown, 6f);
+                way = (way - (_runnelUp * Vector3.Dot(way, _runnelUp))).normalized;
+                grain.velocity = way * (speed * Mathf.Lerp(0.6f, 1f, Next()));
+                grain.rotation3D = lying;
+                float grown = Mathf.Lerp(0.6f, 1f, Next());
+                grain.startSize3D = new Vector3(Runnel.x * grown, Runnel.y * grown, 1f);
+                grain.startLifetime = RunnelLife;
+                _runnel.Emit(grain, 1);
+            }
+        }
+
+        /// <summary>The runnels' system: wet streaks lying flat on the planks in the world, each turned as it is emitted.</summary>
+        private static ParticleSystem Streaming(Transform parent, Material drops)
+        {
+            ParticleSystem system = System(parent, "Runnels", drops, RunnelOpacity, 256, ParticleSystemRenderMode.Mesh);
+            ParticleSystem.MainModule main = system.main;
+            main.startRotation3D = true;
+            main.startSize3D = true;
+            ParticleSystemRenderer drawn = system.GetComponent<ParticleSystemRenderer>();
+            drawn.mesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+            drawn.alignment = ParticleSystemRenderSpace.World;
+            Faded(system);
+            return system;
         }
 
         /// <summary>A puff of steam off a plume.</summary>
