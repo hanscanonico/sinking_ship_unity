@@ -120,7 +120,10 @@ the wedges of a shove winding up out of view, the grab and climb prompts, the pl
 `SwimVeil`'s frost as the cold comes and dark as the breath goes, with the breath's bar); and its
 `MainMenu` and `PauseMenu` (`MenuText`, `Assets/UI/Menu.uss` in her livery, Playfair
 Display): the game opens on the menu over the data's ship held `MatchLoop.MenuSeconds` into
-her sinking, and Escape pauses an offline match; `SettingsMenu`, from either, keeps the
+her sinking — while it or the results show, the next blank-seed match's seed is drawn on
+the choices that shape her sinking and baked on a worker thread (`NextMatch`), which Play
+takes, the countdown held with a bar while a bake still runs (`BakeHold`) —, and Escape
+pauses an offline match; `SettingsMenu`, from either, keeps the
 player's `GameSettings` (volumes, mouse sensitivity, invert Y, field of view, window mode,
 VSync, a frame-rate cap, the frame rate shown on the HUD, and the graphics: a preset of
 `GraphicsQuality` — Low, Medium, High, the look as tuned and the default — that turns the
