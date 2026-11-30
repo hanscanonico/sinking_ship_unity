@@ -127,6 +127,23 @@ namespace SinkingShip.Game
             }
 
             /// <summary>
+            /// A shot from feet at a point of the world off her, looking a way of its own, at a
+            /// time of its own: where a piece of her stands once she has parted.
+            /// </summary>
+            public Shot(string name, Vec3 feet, double yawDeg, double pitchDeg, double seconds)
+            {
+                Name = name;
+                Late = true;
+                Feet = feet;
+                Spawn = -1;
+                YawDeg = yawDeg;
+                PitchDeg = pitchDeg;
+                Aboard = false;
+                Seconds = seconds;
+                People = null;
+            }
+
+            /// <summary>
             /// A shot from feet at a point of the world off her — x toward her bow, y over the
             /// sea, z to starboard —, looking at her middle: the observer's.
             /// </summary>
@@ -322,6 +339,14 @@ namespace SinkingShip.Game
             // water from under it; and a cabin of hers still dry, dark since her power went at 6:00.
             new Shot("120_under_the_water_in_a_lit_room", true, new Vec3(9.0, -2.6, 0.0), 0.0, 22.0, 316.0),
             new Shot("121_a_cabin_with_her_lamps_out", true, new Vec3(-12.6, -2.6, 1.1), 50.0, -6.0, 372.0),
+
+            // The freighter parted (make capture SHIP=freighter SEED=1656700529 FAST=1 SHOTS=130,131,132,133):
+            // her hull parts at 3:18.6, her bow piece under at once, her stern piece afloat till
+            // 3:52 — the sea's waterlines, spray and soaked decks on it as it stands (FxPieces).
+            new Shot("130_her_stern_piece_from_off_her_starboard_quarter", new Vec3(-72.0, 5.0, 32.0), -95.0, -8.0, 200.0),
+            new Shot("131_down_on_her_stern_piece", new Vec3(-55.0, 22.0, 28.0), -125.0, -32.0, 206.0),
+            new Shot("132_her_stern_piece_settling", new Vec3(-40.0, 9.0, 55.0), -90.0, -10.0, 215.0),
+            new Shot("133_her_stern_piece_going", new Vec3(-75.0, 12.0, 45.0), -60.0, -14.0, 228.0),
         };
 
         /// <summary>
