@@ -124,11 +124,14 @@ namespace SinkingShip.Game
         /// <summary>Her funnel's top, ship space; null where she has none.</summary>
         public Vec3? Funnel => _funnel;
 
+        /// <summary>The funnel whose machinery steams and which coughs as it is torn loose (FailurePlanner leaves it be then); null for none.</summary>
+        public ShipFitting? FunnelFitting => _funnelFitting;
+
         /// <summary>The cues of the step from one tick to another, whose events that step raised.</summary>
         public void Plan(int fromTick, int tick, IReadOnlyList<SimEvent> events, List<FxCue> cues)
         {
             ShipPose now = _schedule.PoseAt(tick);
-            if (now.Pieces.Count > 1)
+            if (!SinkingFx.Whole(now))
             {
                 return;
             }

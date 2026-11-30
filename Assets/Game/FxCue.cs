@@ -101,6 +101,9 @@ namespace SinkingShip.Game
         /// <summary>Whether it happens on the sea: drawn on the world's sea plane under its position.</summary>
         public bool OnSea;
 
+        /// <summary>Thrown inside her: lit by her own lamps alone, with none of the glow spray out under the sky keeps (GashFx), so in a room gone dark it is dark too.</summary>
+        public bool Inside;
+
         public FxCue(Kind what, int tick, Vec3 at)
         {
             What = what;
