@@ -252,6 +252,15 @@ namespace SinkingShip.Tests
                     }
                 }
             }
+            // A pad's names for its controls that are words, not letters (InputPrompts): A and LB are as they are.
+            foreach (KeyValuePair<string, string> word in InputPrompts.PadWords())
+            {
+                if (word.Value.Length > 2)
+                {
+                    asked.Add(word);
+                }
+            }
+
             foreach (string low in new[] { "starboard low", "port low", "bow low", "stern low" })
             {
                 asked.Add(new KeyValuePair<string, string>("", low));

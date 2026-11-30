@@ -18,7 +18,8 @@ namespace SinkingShip.Game
     /// or lost — comes back here as a short sentence, with Rejoin when there is a room to go
     /// back to. Back leaves for the menu's own plate.
     ///
-    /// The Godot game's code picker, four letter slots a pad can spin, is a text field here.
+    /// The room code is the Godot game's code picker (CodePicker): its letters typed, or each
+    /// slot pressed and turned by a pad alone.
     /// </summary>
     public sealed class OnlineMenu
     {
@@ -28,7 +29,7 @@ namespace SinkingShip.Game
         private readonly VisualElement _plate;
         private readonly TextField _server;
         private readonly TextField _name;
-        private readonly TextField _code;
+        private readonly CodePicker _code;
         private readonly Label _rule;
         private readonly Label _status;
         private readonly Button _create;
@@ -53,7 +54,6 @@ namespace SinkingShip.Game
             _plate = menu.Q<VisualElement>("online");
             _server = menu.Q<TextField>("onlineServer");
             _name = menu.Q<TextField>("onlineName");
-            _code = menu.Q<TextField>("onlineCode");
             _rule = menu.Q<Label>("nameRule");
             _status = menu.Q<Label>("onlineStatus");
             _create = menu.Q<Button>("onlineCreate");
@@ -61,6 +61,7 @@ namespace SinkingShip.Game
             _quick = menu.Q<Button>("onlineQuick");
             _rejoin = menu.Q<Button>("onlineRejoin");
             _back = menu.Q<Button>("onlineBack");
+            _code = new CodePicker(menu.Q<VisualElement>("onlineCode"), _join);
             _serverRules = serverRules;
             _matchRules = matchRules;
             _netRules = netRules;
@@ -70,27 +71,18 @@ namespace SinkingShip.Game
             _name.maxLength = serverRules.NameLength;
             _name.SetValueWithoutNotify(_settings.player_name);
             _create.clicked += () => Submit(true, "", true, false);
-            _join.clicked += () => Submit(false, _code.value, true, false);
+            _join.clicked += () => Submit(false, _code.Code, true, false);
             _quick.clicked += () => Submit(false, "", true, true);
             _rejoin.clicked += () =>
             {
-                _code.SetValueWithoutNotify(_rejoinCode);
+                _code.SetCode(_rejoinCode);
                 Submit(false, _rejoinCode, true, false);
             };
             _back.clicked += Back;
             // A problem shown is about the code and name it was asked with: editing either takes it away.
             _name.RegisterValueChangedCallback(_ => ClearProblem());
             _server.RegisterValueChangedCallback(_ => ClearProblem());
-            _code.RegisterValueChangedCallback(typed =>
-            {
-                string kept = typed.newValue.ToUpperInvariant();
-                if (kept != typed.newValue)
-                {
-                    _code.SetValueWithoutNotify(kept);
-                }
-
-                ClearProblem();
-            });
+            _code.Edited += ClearProblem;
             Reword();
         }
 
@@ -115,7 +107,7 @@ namespace SinkingShip.Game
             _rejoin.EnableInClassList("hidden", rejoin.Length == 0);
             if (rejoin.Length != 0)
             {
-                _code.SetValueWithoutNotify(rejoin);
+                _code.SetCode(rejoin);
             }
 
             Say(note, true);
@@ -143,6 +135,9 @@ namespace SinkingShip.Game
             closed?.Invoke();
         }
 
+        /// <summary>Back pressed on the screen: lets go of a code's slot taken up, if one is (CodePicker.Drop); whether it did, and so Back is spent.</summary>
+        public bool DropSlot() => _code.Drop();
+
         /// <summary>Hides the plate for the room's, keeping where Back goes.</summary>
         public void Hide()
         {
@@ -166,7 +161,7 @@ namespace SinkingShip.Game
                 _name.SetValueWithoutNotify(link.PlayerName);
             }
 
-            _code.SetValueWithoutNotify(link.Room);
+            _code.SetCode(link.Room);
             bool unnamed = link.PlayerName.Length == 0 && _name.value.Trim().Length != 0;
             if (link.Problems.Count != 0 && !unnamed)
             {
@@ -246,7 +241,7 @@ namespace SinkingShip.Game
         {
             _server.isReadOnly = busy;
             _name.isReadOnly = busy;
-            _code.isReadOnly = busy;
+            _code.SetEnabled(!busy);
             _create.SetEnabled(!busy);
             _join.SetEnabled(!busy);
             _quick.SetEnabled(!busy);

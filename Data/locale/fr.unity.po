@@ -94,3 +94,43 @@ msgstr "Retour au salon"
 
 msgid "This game stalled too long, and the server let it go."
 msgstr "Ce jeu s'est figé trop longtemps, et le serveur l'a laissé partir."
+
+msgid "Type the code, or press a letter and turn it with up and down"
+msgstr "Tapez le code, ou appuyez sur une lettre et faites-la tourner avec haut et bas"
+
+# A pad's buttons as the hints name them (InputPrompts): Xbox's, and a PlayStation's
+
+msgctxt "pad"
+msgid "Start"
+msgstr "Start"
+
+msgctxt "pad"
+msgid "Back"
+msgstr "Back"
+
+msgctxt "pad"
+msgid "Cross"
+msgstr "Croix"
+
+msgctxt "pad"
+msgid "Circle"
+msgstr "Rond"
+
+msgctxt "pad"
+msgid "Square"
+msgstr "Carré"
+
+msgctxt "pad"
+msgid "Triangle"
+msgstr "Triangle"
+
+msgctxt "pad"
+msgid "Options"
+msgstr "Options"
+
+msgctxt "pad"
+msgid "Share"
+msgstr "Share"
+
+msgid "play again"
+msgstr "rejouer"

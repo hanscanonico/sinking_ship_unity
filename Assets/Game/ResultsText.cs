@@ -32,6 +32,29 @@ namespace SinkingShip.Game
             return said;
         }
 
+        /// <summary>
+        /// The results' hint line on the device last used: the keyboard's R or a pad's Start plays
+        /// again and Q quits; on a pad, which has no quit of its own, only what plays again.
+        /// </summary>
+        public static string Hint(bool pad, PadFamily family)
+        {
+            return pad
+                ? InputPrompts.Word("restart", true, family, KeyBindings.Local) + " — " + Language.T("play again")
+                : Language.T("R or Start — play again   ·   Q — quit");
+        }
+
+        /// <summary>
+        /// The out plate's hint line on the device last used: Esc watches on and R plays again;
+        /// on a pad, whose Start does both and watches (the pause is heard first), only what
+        /// watches — Rematch is its button's (the Godot game's OutPlate.hint_words).
+        /// </summary>
+        public static string OutHint(bool pad, PadFamily family)
+        {
+            return pad
+                ? InputPrompts.Word("pause", true, family, KeyBindings.Local) + " — " + Language.T("watch")
+                : Language.T("Esc — watch   ·   R — rematch");
+        }
+
         /// <summary>A seat's name: You on the local seat and Bot 1 on for the bots after it; with no local seat, Bot 1 on from the first.</summary>
         public static string SeatName(int seat, bool watched)
         {
