@@ -45,8 +45,8 @@ test:
 # test-slow's alphabet (QUICK_1 and QUICK_2, SLOW_1 and SLOW_2): CI runs each of the two as
 # two jobs. When one half grows past the other, move a letter across.
 T := "$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) $(NO_ANALYZERS) $(LOGGER) --filter
-QUICK_1 := A B C D E F G H I J K L M N O P Q R
-QUICK_2 := S T U V W X Y Z
+QUICK_1 := A B C D E F G H I J K L M
+QUICK_2 := N O P Q R S T U V W X Y Z
 SLOW_1 := A B C D E F G H I J K L M N O P Q R S
 SLOW_2 := T U V W X Y Z
 empty :=
