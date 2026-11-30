@@ -44,6 +44,32 @@ namespace SinkingShip.Game
                 && opening.CanFail();
         }
 
+        /// <summary>
+        /// While set, every pane of hers that can break is shown broken whatever the pose has
+        /// (CaptureRun's pictures of them); once let go, every pane is shown whole until the
+        /// next pose shown.
+        /// </summary>
+        public bool Staged
+        {
+            get => _staged;
+            set
+            {
+                if (value == _staged)
+                {
+                    return;
+                }
+
+                _staged = value;
+                _broken.Clear();
+                foreach (GameObject pane in _panes.Values)
+                {
+                    pane.SetActive(value);
+                }
+            }
+        }
+
+        private bool _staged;
+
         /// <summary>Whether an opening is shown broken now.</summary>
         public bool IsBroken(string opening)
         {
@@ -56,6 +82,11 @@ namespace SinkingShip.Game
         /// </summary>
         public void Show(ShipPose pose)
         {
+            if (_staged)
+            {
+                return;
+            }
+
             _mended.Clear();
             foreach (string opening in _broken)
             {
