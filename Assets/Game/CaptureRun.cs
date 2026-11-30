@@ -293,7 +293,7 @@ namespace SinkingShip.Game
             // A shove coming (SeatCharge): a charge held at a walk, wearing two bonuses' bands,
             // a wind-up wearing one, a charge half full standing; and the same in a cabin's lamplight.
             new Shot(
-                "161_a_charge_and_a_windup", false, new Vec3(-8.7, 0.0, -2.0), 90.0, -5.0,
+                "167_a_charge_and_a_windup", false, new Vec3(-8.7, 0.0, -2.0), 90.0, -5.0,
                 new[]
                 {
                     new SeatFigures.Staged(new Vec3(-9.4, 0.0, 1.6), 0.0, FigureMove.Windup, 0.9f, 6, 1f, 1f, new[] { 0, 3 }),
@@ -307,13 +307,16 @@ namespace SinkingShip.Game
                     new SeatFigures.Staged(new Vec3(-10.2, -2.6, 3.9), 228.0, FigureMove.Windup, 0.9f, 2, 1f, 0f, new[] { 1 }),
                     new SeatFigures.Staged(new Vec3(-9.1, -2.6, 2.6), 215.0, FigureMove.Windup, 0.9f, 6),
                 }),
+            // A bonus aboard, its badge over it (LooseView.Staged): Strong arms in the cabin aft to
+            // starboard, Steady by the door of the one forward of it.
+            new Shot("163_a_bonus_in_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -4.0),
             new Shot("90_own_arms_at_rest", false, 7, 0.0, 0.0),
             new Shot("91_own_arms_in_a_windup", false, 7, 0.0, 0.0),
             new Shot("92_own_arms_shoving", false, 7, 0.0, 0.0),
             new Shot("93_own_arms_braced_in_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -4.0),
             new Shot("94_own_arms_spread", false, 5, 0.0, 6.0),
             new Shot("95_own_arms_swimming", false, new Vec3(3.0, -4.7, 13.0), 0.0, -4.0),
-            new Shot("160_own_arms_charged", false, 7, 0.0, 0.0),
+            new Shot("166_own_arms_charged", false, 7, 0.0, 0.0),
             new Shot(GhostShot, false, 7, 180.0, -6.0),
 
             new Shot("110_water_running_off_the_lens", false, 7, 0.0, 0.0),
@@ -440,8 +443,13 @@ namespace SinkingShip.Game
         private static readonly (string Shot, ArmMove Move)[] ArmShots =
         {
             ("90_", ArmMove.AtRest), ("91_", ArmMove.Windup), ("92_", ArmMove.Shove),
-            ("93_", ArmMove.Brace), ("94_", ArmMove.Spread), ("95_", ArmMove.Swim), ("160_", ArmMove.Charge),
+            ("93_", ArmMove.Brace), ("94_", ArmMove.Spread), ("95_", ArmMove.Swim), ("166_", ArmMove.Charge),
         };
+
+        /// <summary>The shot of bonuses staged aboard (LooseView.Staged), and them: a kind at a spot of the steamer's.</summary>
+        private const string BonusShot = "163_";
+
+        private static readonly (int Kind, int Spot)[] StagedBonuses = { (3, 6), (2, 7) };
 
         private static ArmMove? ArmsOf(string shot)
         {
@@ -854,6 +862,11 @@ namespace SinkingShip.Game
                 view.StagedArms = ArmsOf(shot.Name);
                 view.StagedGlass = Array.Exists(BrokenShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal));
                 view.StagedSwing = Array.Exists(SwingShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal)) ? SwungDeg : (float?)null;
+                LooseView? loose = view.GetComponent<LooseView>();
+                if (loose != null)
+                {
+                    loose.Staged = shot.Name.StartsWith(BonusShot, StringComparison.Ordinal) ? StagedBonuses : null;
+                }
                 if (shot.Name.StartsWith(WetLensShot, StringComparison.Ordinal))
                 {
                     // A still shot has no surfacing: the lens is held as it is a moment after one.
@@ -898,6 +911,10 @@ namespace SinkingShip.Game
                 view.StagedArms = null;
                 view.StagedGlass = false;
                 view.StagedSwing = null;
+                if (loose != null)
+                {
+                    loose.Staged = null;
+                }
                 view.Cameras?.Ghost.Leave();
 
                 if (shot.Name.StartsWith(WetLensShot, StringComparison.Ordinal))

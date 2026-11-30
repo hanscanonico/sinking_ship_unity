@@ -160,7 +160,9 @@ shove coming shows on people and arms alike — hands glowing through a wind-up,
 lines off a charge —, a bonus held as a band round the chest (`SeatCharge`, `ChargeLook`). The iceberg she strikes
 looms off her struck side, grinds along her gash and falls astern (`Iceberg`,
 `IcebergPlanner`, the Godot game's bergs as models). Her lifebuoys and the
-bonuses aboard are drawn (`LooseView`), her door leaves, falling funnels and collapsing
+bonuses aboard are drawn (`LooseView`), each bonus with its kind's badge floating over it, turned
+to the eye — the HUD's badge drawn into a picture (`BonusIcons` through a `BadgePen`,
+`BadgeRaster`) —, her door leaves, falling funnels and collapsing
 decks (`StructureView`) — a deck giving way throwing up a cloud, its planks raining on the
 open decks round it and before the eye and its wreckage falling, and a lurch or the plunge
 sliding loose gear down the deck the eye stands on (`CollapsePlanner`, `DeckDebris`) —, and a hull that parts piece by piece, each from its own cut layout
@@ -533,7 +535,7 @@ transcripts (who goes out, when, where), not on hashes.
   lines behind it, particles of its own riding the body; and a bonus held is a band round
   its chest in its kind's colour, one a kind, on the line from its hips to its neck.
   `CaptureRun` stands figures for its pictures the same way (`MatchView.Staged`, with a
-  charge, a walk and bonuses: shots 161 and 162).
+  charge, a walk and bonuses: shots 167 and 162).
 - **The seat looked out of has its own arms before its eyes** (`FirstPersonArms`, the Godot
   game's `FirstPersonArms`): its person again, dressed as its `FigureLook` (its coat, its
   skin), only its body and clothes kept and its head drawn at nothing, hung from the eyes
@@ -546,7 +548,7 @@ transcripts (who goes out, when, where), not on hashes.
   squashed toward the eye (`ArmPoses.Squash`), so no wall within a body's radius cuts it,
   casts no shadow, and keeps the sea off itself inside her. It shows only from a seat's own
   eyes — not a station's, a detached view's or the menu's, nor once the seat is out —, and
-  `CaptureRun` poses it for its pictures (`MatchView.StagedArms`, shots 90 to 95 and 160).
+  `CaptureRun` poses it for its pictures (`MatchView.StagedArms`, shots 90 to 95 and 166).
   A shove coming glows on its hands at half a figure's, and a charge's sparks rise off its
   fists and spread away from the eye, never back through it (`SeatCharge`).
   `--capsules` (`make capture CAPSULES=1`) draws the capsules instead, to time what the
