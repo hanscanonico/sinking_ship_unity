@@ -377,6 +377,10 @@ namespace SinkingShip.Game
                 if (_ship != null)
                 {
                     _fx.Wet = new WetDecks(_fx.Wetness, _ship, waterline);
+                    if (paints.Length > (int)ShipPaint.Steel)
+                    {
+                        _fx.Rents = new GashRents(_ship, paints[(int)ShipPaint.Steel], excluder);
+                    }
                 }
                 LooseView? loose = GetComponent<LooseView>();
                 _fx.Wreckage = Flotsam.Make(transform, paints.Length > (int)ShipPaint.Tread ? paints[(int)ShipPaint.Tread] : null, loose != null ? loose.Belt : Array.Empty<Material>(), SeaAt);
@@ -438,6 +442,7 @@ namespace SinkingShip.Game
         private void Show(Dictionary<string, object> previous, Dictionary<string, object> current, List<SimEvent> events)
         {
             _fx?.Step(previous, current, events, _ship, EyeSeatShown);
+            _fx?.Rents?.Hang(this);
         }
 
         /// <summary>A stepped tick's shoves and sinking into the eyes' kick, for the seat looked out of.</summary>

@@ -164,6 +164,10 @@ namespace SinkingShip.Game
             new Shot("84_white_water_off_her_side", false, new Vec3(4.0, 2.5, 24.0), -100.0, -4.0, 17.3),
             new Shot("85_foam_after_the_strike", false, new Vec3(4.0, 2.5, 24.0), -100.0, -8.0, 20.5),
 
+            // The rent the iceberg tore in her hold's lining, a moment after the strike, dry still.
+            new Shot("112_the_rent_in_her_hold", false, new Vec3(7.0, -5.3125, -2.2), 0.0, 0.0, 21.0),
+            new Shot("113_the_rent_in_her_hold_aft", false, new Vec3(7.0, -5.3125, -2.2), 30.0, 0.0, 21.0),
+
             // Two bots braced against each other on her bridge (seed 1701): their boots' scuffs (BrawlMarks).
             new Shot("96_scuffs_of_a_brace", false, new Vec3(-1.6, 6.3, 2.4), -90.0, -55.0, 22.0),
             new Shot("87_her_bow_awash", true, new Vec3(36.0, 2.4, 24.0), -3.0),

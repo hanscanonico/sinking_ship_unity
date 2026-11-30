@@ -173,6 +173,93 @@ namespace SinkingShip.Tests
             Assert.That(lastJet, Is.GreaterThan(firstJet), "jetting a while first");
         }
 
+        /// <summary>From the strike on, once, the rents the iceberg tore: on the lining of each room the gash opens, facing in, and on her hull over the sea, facing out; told again after a replay is sought back past it (the Godot game's test of BreachFx's rents).</summary>
+        [Test]
+        public void TheGashTearsRentsInHerPlatingOnce()
+        {
+            SinkSchedule schedule = Schedule(out ShipLayout layout);
+            GashPlanner planner = new GashPlanner(schedule, layout.Structure, layout);
+            int struck = schedule.HitTick();
+            double side = schedule.Hit()!.Side;
+            List<FxCue> cues = new List<FxCue>();
+            planner.Breach(struck, struck + 1, schedule.PoseAt(struck + 1), cues);
+            List<FxCue> rents = cues.FindAll(cue => cue.What == FxCue.Kind.Rent);
+            Assert.That(rents.FindAll(cue => cue.Inside), Is.Not.Empty, "on the lining of a room the gash opens");
+            Assert.That(rents.FindAll(cue => !cue.Inside), Is.Not.Empty, "and on her hull");
+            foreach (FxCue rent in rents)
+            {
+                Assert.That(rent.Radius, Is.GreaterThanOrEqualTo((GashPlanner.RentLeast * 0.5) - 1e-12), "a wound you can find: " + rent.Describe());
+                Assert.That(rent.Position.DistanceTo(rent.End), Is.GreaterThan(0.0), "along the gash");
+                Assert.That(rent.Toward.Z, Is.EqualTo(rent.Inside ? -side : side), "facing into the room, or out to sea: " + rent.Describe());
+                Assert.That(rent.Tick, Is.EqualTo(struck), "torn as she is struck");
+            }
+
+            foreach (FxCue rent in rents.FindAll(cue => cue.Inside))
+            {
+                Assert.That(side * rent.Position.Z, Is.LessThan(side * schedule.Damage()!.Openings[0].Centre.Z), "inboard of her shell");
+            }
+
+            cues.Clear();
+            planner.Breach(struck + 1, struck + 2, schedule.PoseAt(struck + 2), cues);
+            Assert.That(cues.FindAll(cue => cue.What == FxCue.Kind.Rent), Is.Empty, "once");
+
+            planner.Reset();
+            cues.Clear();
+            planner.Breach(struck + 1, struck + 2, schedule.PoseAt(struck + 2), cues);
+            Assert.That(cues.FindAll(cue => cue.What == FxCue.Kind.Rent), Has.Count.EqualTo(rents.Count), "torn again after a replay is sought");
+        }
+
+        /// <summary>A rent is ragged and pinched to nothing at its ends, its lip ringing a smaller hole, facing the way it was told to.</summary>
+        [Test]
+        public void ARentIsPinchedAtItsEndsAndFacesOut()
+        {
+            (Vec2 bottom, Vec2 top) = GashRents.Tear(0, 1.0);
+            Assert.That(top.Y - bottom.Y, Is.EqualTo(0.0).Within(1e-12), "pinched to nothing at an end");
+            (bottom, top) = GashRents.Tear(GashRents.Tears / 2, 1.0);
+            Assert.That(top.Y - bottom.Y, Is.InRange(0.5, 1.0), "open at its middle");
+            (Vec2 grownBottom, Vec2 grownTop) = GashRents.Tear(GashRents.Tears / 2, GashRents.Lip);
+            Assert.That(grownTop.Y - grownBottom.Y, Is.GreaterThan(top.Y - bottom.Y), "the lip rings the hole");
+
+            Mesh mesh = GashRents.Shape(new Vec3(0, 0, 5), new Vec3(2, 0, 5), 0.5, new Vec3(0, 0, 1));
+            Assert.That(mesh.subMeshCount, Is.EqualTo(2), "lip and hole");
+            Vector3 starboard = Axes.Point(new Vec3(0, 0, 1));
+            Vector3[] normals = mesh.normals;
+            int[] lip = mesh.GetTriangles(0);
+            Vector3[] points = mesh.vertices;
+            // A quad at its middle, open: its front face first, six corners to a face.
+            int at = GashRents.Tears / 2 * 12;
+            Vector3 faced = Vector3.Cross(points[lip[at + 1]] - points[lip[at]], points[lip[at + 2]] - points[lip[at]]);
+            Assert.That(Vector3.Dot(normals[lip[at]], starboard), Is.GreaterThan(0.99f), "its front face looks the way it was told");
+            Assert.That(Vector3.Dot(faced, normals[lip[at]]), Is.GreaterThan(0f), "wound as Unity draws a front face toward its normal");
+            Object.DestroyImmediate(mesh);
+        }
+
+        /// <summary>A rent inside her is drawn in the sea's excluder too, as her lining is, or the HDRP ocean shows through its hole; one on her hull is not, so the sea covers it once it is under.</summary>
+        [Test]
+        public void ARentInsideHerKeepsTheSeaOut()
+        {
+            GameObject ship = new GameObject("ship");
+            Material paint = new Material(Shader.Find("HDRP/Lit"));
+            Material excluder = new Material(Shader.Find("HDRP/Lit"));
+            try
+            {
+                GashRents rents = new GashRents(ship.transform, paint, excluder);
+                rents.Lay(new FxCue(FxCue.Kind.Rent, 1, new Vec3(0, 0, 4)) { End = new Vec3(2, 0, 4), Radius = 0.5, Toward = new Vec3(0, 0, -1), Inside = true });
+                rents.Lay(new FxCue(FxCue.Kind.Rent, 1, new Vec3(0, 0, 5)) { End = new Vec3(2, 0, 5), Radius = 0.5, Toward = new Vec3(0, 0, 1) });
+                MeshRenderer inside = rents.Torn[0].Drawn.transform.GetChild(0).GetComponent<MeshRenderer>();
+                Assert.That(inside.enabled, Is.True, "inside her: in the excluder");
+                Assert.That(inside.sharedMaterial, Is.SameAs(excluder));
+                Assert.That(inside.GetComponent<MeshFilter>().sharedMesh, Is.SameAs(rents.Torn[0].Drawn.GetComponent<MeshFilter>().sharedMesh), "its own shape");
+                Assert.That(rents.Torn[1].Drawn.transform.GetChild(0).GetComponent<MeshRenderer>().enabled, Is.False, "on her hull: not");
+            }
+            finally
+            {
+                Object.DestroyImmediate(ship);
+                Object.DestroyImmediate(paint);
+                Object.DestroyImmediate(excluder);
+            }
+        }
+
         [Test]
         public void TheCuesThrowGrains()
         {

@@ -65,6 +65,9 @@ namespace SinkingShip.Game
 
         public WetDecks? Wet { get; set; }
 
+        /// <summary>The rents the iceberg tore in her plating, laid as their cues come; null for none.</summary>
+        public GashRents? Rents { get; set; }
+
         /// <summary>Whether the eye is a first-person one out on deck — a seat's, or a capture's station —, which the plunge's spray rains before (the observer looks on from outside, and none rains indoors).</summary>
         public bool EyeOutOnDeck { get; set; }
 
@@ -116,6 +119,12 @@ namespace SinkingShip.Game
                 // Nobody sees their own splash: the eyes are in it.
                 if (cue.Seat >= 0 && cue.Seat == eyeSeat)
                 {
+                    continue;
+                }
+
+                if (cue.What == FxCue.Kind.Rent)
+                {
+                    Rents?.Lay(cue);
                     continue;
                 }
 
@@ -254,6 +263,8 @@ namespace SinkingShip.Game
             Wreckage?.Clear();
             Debris?.Clear();
             Wetness?.Clear();
+            Rents?.Clear();
+
             Marks?.Clear();
         }
     }
