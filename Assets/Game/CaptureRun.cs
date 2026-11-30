@@ -7,6 +7,7 @@ using System.Text;
 using SinkingShip.Core;
 using SinkingShip.Core.Sinking;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 
 namespace SinkingShip.Game
@@ -26,14 +27,12 @@ namespace SinkingShip.Game
     public sealed class CaptureRun : MonoBehaviour
     {
         /// <summary>
-        /// Seconds a shot is held before it is taken, for the exposure to come to it afresh (Cut)
-        /// and the sea to settle; frames the match is played before its frames are
+        /// Seconds a shot is held before it is taken, for indoors' look to come in and the sea to
+        /// settle (the exposure meters each frame: MeterEachFrame); frames the match is played before its frames are
         /// timed; and frames after a shot, for the file to be written.
         /// </summary>
         public const float SettleSeconds = 6f;
 
-        /// <summary>Seconds into the settle the camera is cut afresh again: once indoors' look has come in (MatchView.IndoorsSeconds).</summary>
-        public const float CutSeconds = MatchView.IndoorsSeconds + 0.3f;
         public const int SettleFrames = 120;
         public const int WriteFrames = 5;
 
@@ -1079,6 +1078,7 @@ namespace SinkingShip.Game
             bool played = false;
             string[] only = loop.Arguments.Shots.Length != 0 ? loop.Arguments.Shots.Split(',') : Array.Empty<string>();
             int taken = 0;
+            MeterEachFrame();
             List<Shot> sweep = Swept(layout, late);
             string? clash = Clash(sweep.ConvertAll(shot => (shot.Name, When(shot, late))));
             if (clash != null)
@@ -1176,14 +1176,7 @@ namespace SinkingShip.Game
                     }
                 }
 
-                // A cut: what the camera kept of the frames before — the exposure metered on the
-                // last shot's light above all, which a lit room after a dark one came out bleached
-                // by — is dropped at the cut and again once indoors' look has come in, and the shot
-                // settles from there, as it does taken alone.
-                Cut();
-                yield return new WaitForSecondsRealtime(CutSeconds);
-                Cut();
-                yield return new WaitForSecondsRealtime(SettleSeconds - CutSeconds);
+                yield return new WaitForSecondsRealtime(SettleSeconds);
 
                 ScreenCapture.CaptureScreenshot(Path.Combine(folder, shot.Name + ".png"));
                 for (int frame = 0; frame < WriteFrames; frame++)
@@ -1218,13 +1211,21 @@ namespace SinkingShip.Game
             Application.Quit(0);
         }
 
-        /// <summary>The eyes' camera starts afresh (HDCamera.Reset): no exposure, light or antialiasing kept from the frames before.</summary>
-        private static void Cut()
+        /// <summary>
+        /// The eye meters every frame on its own light (AdaptationMode.Fixed) in every volume's
+        /// exposure, so no shot inherits the last one's: a lit room after a dark one came out
+        /// bleached in a sweep and right alone. A capture's own: the game adapts as an eye does.
+        /// </summary>
+        private static void MeterEachFrame()
         {
-            Camera? eyes = Camera.main;
-            if (eyes != null)
+            foreach (Volume volume in FindObjectsByType<Volume>(FindObjectsSortMode.None))
             {
-                HDCamera.GetOrCreate(eyes).Reset();
+                VolumeProfile? profile = volume.sharedProfile != null ? volume.profile : null;
+                if (profile != null && profile.TryGet(out Exposure exposure))
+                {
+                    exposure.adaptationMode.overrideState = true;
+                    exposure.adaptationMode.value = AdaptationMode.Fixed;
+                }
             }
         }
 
