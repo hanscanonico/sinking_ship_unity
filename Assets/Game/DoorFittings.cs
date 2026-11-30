@@ -104,6 +104,9 @@ namespace SinkingShip.Game
                 }
             }
 
+            // The walls by the line they stand on, so a wall's fellows are looked for among
+            // those of its line alone: a large ship has thousands of walls.
+            Lines lines = new Lines(walls);
             foreach (ShipBlocker first in walls)
             {
                 if (first.Top - first.Bottom < Lowest)
@@ -119,7 +122,8 @@ namespace SinkingShip.Game
                     }
 
                     ShipBlocker? second = null;
-                    foreach (ShipBlocker other in walls)
+                    List<ShipBlocker> fellows = lines.Of(first, alongX);
+                    foreach (ShipBlocker other in fellows)
                     {
                         // The next wall of the same line standing on the same floor.
                         if (other == first
@@ -170,7 +174,7 @@ namespace SinkingShip.Game
 
                     // Its head: the wall over the gap. A gap open to the deckhead is a passage.
                     double head = double.PositiveInfinity;
-                    foreach (ShipBlocker over in walls)
+                    foreach (ShipBlocker over in fellows)
                     {
                         if (SameLine(first, over, alongX)
                             && over.Bottom >= doorway.Sill + Lowest
@@ -544,6 +548,71 @@ namespace SinkingShip.Game
         private static double End(ShipBlocker wall, bool alongX)
         {
             return alongX ? wall.Area.End.X : wall.Area.End.Y;
+        }
+
+        /// <summary>
+        /// Walls sorted by the line they would stand on, along either axis: where across it
+        /// their near side is, in steps of Near. Two walls of one line (SameLine) are within
+        /// Near of each other there, so a step of it or the next — and only those — holds
+        /// every wall of a wall's line, in the order the walls came.
+        /// </summary>
+        private sealed class Lines
+        {
+            private readonly List<ShipBlocker> _walls;
+            private readonly Dictionary<long, List<int>>[] _byStep = { new Dictionary<long, List<int>>(), new Dictionary<long, List<int>>() };
+            private readonly List<int> _found = new List<int>();
+            private readonly List<ShipBlocker> _fellows = new List<ShipBlocker>();
+
+            public Lines(List<ShipBlocker> walls)
+            {
+                _walls = walls;
+                for (int index = 0; index < walls.Count; index++)
+                {
+                    for (int axis = 0; axis < 2; axis++)
+                    {
+                        long step = Step(walls[index], axis == 0);
+                        if (!_byStep[axis].TryGetValue(step, out List<int>? those))
+                        {
+                            those = new List<int>();
+                            _byStep[axis][step] = those;
+                        }
+
+                        those.Add(index);
+                    }
+                }
+            }
+
+            /// <summary>The walls that may share a wall's line, along X or Z, in their order: reused, so read before asking again.</summary>
+            public List<ShipBlocker> Of(ShipBlocker wall, bool alongX)
+            {
+                int axis = alongX ? 0 : 1;
+                long step = Step(wall, alongX);
+                _found.Clear();
+                for (long near = step - 1; near <= step + 1; near++)
+                {
+                    if (_byStep[axis].TryGetValue(near, out List<int>? those))
+                    {
+                        _found.AddRange(those);
+                    }
+                }
+
+                _found.Sort();
+                _fellows.Clear();
+                foreach (int index in _found)
+                {
+                    if (SameLine(wall, _walls[index], alongX))
+                    {
+                        _fellows.Add(_walls[index]);
+                    }
+                }
+
+                return _fellows;
+            }
+
+            private static long Step(ShipBlocker wall, bool alongX)
+            {
+                return (long)Math.Floor((alongX ? wall.Area.Position.Y : wall.Area.Position.X) / Near);
+            }
         }
 
         private static bool SameLine(ShipBlocker a, ShipBlocker b, bool alongX)
