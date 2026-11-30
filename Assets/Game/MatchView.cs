@@ -360,8 +360,9 @@ namespace SinkingShip.Game
                 bool furniture = FurnitureFittings.Has(kit);
                 bool gear = GearFittings.Has(kit);
                 bool decks = DeckFittings.Has(kit);
+                bool machinery = MachineryFittings.Has(kit);
                 layouts.Add(part);
-                bodies.Add(Task.Run(() => Bodywork.Of(part, apart, stairs, boats, vents, Furnished(part, furniture, gear, decks))));
+                bodies.Add(Task.Run(() => Bodywork.Of(part, apart, stairs, boats, vents, Furnished(part, furniture, gear, decks, machinery))));
             }
 
             for (int index = 0; index < count; index++)
@@ -1332,10 +1333,10 @@ namespace SinkingShip.Game
             return eye;
         }
 
-        /// <summary>The boxes of a layout its models draw, which her body leaves out: her rooms' furniture, her gear, what stands on her open decks.</summary>
-        private static HashSet<ShipBlocker>? Furnished(ShipLayout layout, bool furniture, bool gear, bool decks)
+        /// <summary>The boxes of a layout its models draw, which her body leaves out: her rooms' furniture, her gear, what stands on her open decks, her machinery.</summary>
+        private static HashSet<ShipBlocker>? Furnished(ShipLayout layout, bool furniture, bool gear, bool decks, bool machinery)
         {
-            if (!furniture && !gear && !decks)
+            if (!furniture && !gear && !decks && !machinery)
             {
                 return null;
             }
@@ -1349,6 +1350,11 @@ namespace SinkingShip.Game
             if (decks)
             {
                 DeckFittings.Drawn(layout, found);
+            }
+
+            if (machinery)
+            {
+                Machinery.Drawn(layout, found);
             }
 
             return found;

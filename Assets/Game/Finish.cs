@@ -59,5 +59,17 @@ namespace SinkingShip.Game
 
         /// <summary>Broken glass, green at its edges: the shards left in a broken pane's frame.</summary>
         Shard,
+
+        /// <summary>Bright polished steel: an engine's piston rods and crossheads, a flange, a shovel's blade.</summary>
+        Bright,
+
+        /// <summary>Coal: what is heaped against a bunker's face.</summary>
+        Coal,
+
+        /// <summary>A furnace's fire seen through its door's slots and its ashpit's grate, which glows of itself.</summary>
+        Fire,
+
+        /// <summary>Signal red paint: a fire bucket.</summary>
+        Signal,
     }
 }
