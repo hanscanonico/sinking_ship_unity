@@ -390,7 +390,95 @@ namespace SinkingShip.Game
                 placed.Add(new Shot("76_her_bow", false, ahead, Yaw(hawse - ahead), 2.0));
             }
 
+            Furnished(layout, placed);
             return placed;
+        }
+
+        /// <summary>
+        /// Shots of her rooms' furniture (RoomFurniture), where she has any: the room with the
+        /// most pieces in it, her first dining saloon, her first room with upholstered seats,
+        /// and a seat close; each from the clear spot of the room farthest from its middle,
+        /// looking at its middle.
+        /// </summary>
+        private static void Furnished(ShipLayout layout, List<Shot> placed)
+        {
+            List<RoomFurniture.Piece> pieces = RoomFurniture.Of(layout);
+            if (pieces.Count == 0)
+            {
+                return;
+            }
+
+            Dictionary<ShipRoom, int> counts = new Dictionary<ShipRoom, int>();
+            ShipRoom? dining = null;
+            ShipRoom? seated = null;
+            RoomFurniture.Piece? seat = null;
+            foreach (RoomFurniture.Piece piece in pieces)
+            {
+                counts[piece.Room] = (counts.TryGetValue(piece.Room, out int count) ? count : 0) + 1;
+                dining ??= piece.Room.Name.ToLowerInvariant().Contains("dining") ? piece.Room : null;
+                bool upholstered = piece.Kind == FurnitureKind.Settee || piece.Kind == FurnitureKind.Armchair;
+                seated ??= upholstered ? piece.Room : null;
+                seat ??= piece.Kind == FurnitureKind.Settee ? piece : null;
+            }
+
+            ShipRoom most = pieces[0].Room;
+            foreach (KeyValuePair<ShipRoom, int> count in counts)
+            {
+                most = count.Value > counts[most] ? count.Key : most;
+            }
+
+            void Look(string name, ShipRoom? room)
+            {
+                if (room == null)
+                {
+                    return;
+                }
+
+                Vec2 middle = room.Area.GetCenter();
+                Vec3 at = new Vec3(middle.X, room.FloorHeight, middle.Y);
+                Vec3? feet = ClearSpot(layout, room, middle);
+                if (feet != null)
+                {
+                    placed.Add(new Shot(name, false, feet.Value, Yaw(at - feet.Value), -14.0));
+                }
+            }
+
+            Look("120_a_furnished_room", most);
+            Look("121_her_dining_saloon", dining);
+            Look("122_a_room_of_easy_chairs", seated);
+            if (seat != null)
+            {
+                Vec2 middle = seat.Blocker.Area.GetCenter();
+                Vec2 front = middle + (seat.Facing * 1.6) + (new Vec2(seat.Facing.Y, -seat.Facing.X) * 0.7);
+                Vec3 feet = new Vec3(front.X, seat.Blocker.Bottom, front.Y);
+                placed.Add(new Shot("123_a_settee", false, feet, Yaw(new Vec3(middle.X, feet.Y, middle.Y) - feet), -30.0));
+            }
+        }
+
+        /// <summary>The spot of a room, on a grid half a metre in from its sides, clear of every box by a body's width, farthest from a point.</summary>
+        private static Vec3? ClearSpot(ShipLayout layout, ShipRoom room, Vec2 from)
+        {
+            Vec3? best = null;
+            double far = -1.0;
+            Rect2 inner = room.Area.Grow(-0.5);
+            for (double x = inner.Position.X; x <= inner.End.X; x += 0.25)
+            {
+                for (double z = inner.Position.Y; z <= inner.End.Y; z += 0.25)
+                {
+                    Vec2 spot = new Vec2(x, z);
+                    bool clear = layout.Blockers.TrueForAll(blocker => blocker.Shape != ShipBlocker.BlockerShape.Box
+                        || blocker.Top <= room.FloorHeight + 0.05 || blocker.Bottom >= room.FloorHeight + 1.8
+                        || !blocker.Area.Grow(0.4).HasPoint(spot));
+                    double off = (spot - from).Length();
+                    if (clear && off > far)
+                    {
+                        far = off;
+                        best = new Vec3(x, room.FloorHeight, z);
+                    }
+                }
+            }
+
+            return best;
         }
 
         /// <summary>The yaw, from her bow toward starboard, that looks along a way.</summary>
