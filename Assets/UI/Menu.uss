@@ -158,6 +158,10 @@
     margin-top: 8px;
 }
 
+.problem.working {
+    color: rgb(190, 200, 212);
+}
+
 .buttons {
     flex-direction: row;
     margin-top: 16px;

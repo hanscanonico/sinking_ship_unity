@@ -40,6 +40,11 @@ struck, a soft round disc, worked out by `tools/fetch_textures.py` (`drop`).
 the slopes of twelve sine waves that tile, worked out by `tools/fetch_textures.py`
 (`RIPPLES`), for the water standing in her rooms — arithmetic, as her meshes are.
 
+The scuffs a brace leaves on her decks are no picture of anything and no file: a smudge, five
+skid marks and a ragged crescent over the brace's arc, worked out in code as the match loads
+(`BrawlMarks.Picture`), in the Godot game's two colours of wood dust — arithmetic, as her
+meshes are.
+
 `froth/froth_base.png` is no picture of anything either: the frayed white of the lip at a
 front of her first water running across a floor, its alpha two sums of eight sine waves that
 tile and the lace where they cross, worked out by `tools/fetch_textures.py` (`FROTH`).

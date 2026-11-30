@@ -151,6 +151,9 @@ namespace SinkingShip.Game
             new Shot("83_white_water_at_the_strike", false, new Vec3(9.5, 0.0, 3.6), 80.0, -14.0, 16.9),
             new Shot("84_white_water_off_her_side", false, new Vec3(4.0, 2.5, 24.0), -100.0, -4.0, 17.3),
             new Shot("85_foam_after_the_strike", false, new Vec3(4.0, 2.5, 24.0), -100.0, -8.0, 20.5),
+
+            // Two bots braced against each other on her bridge (seed 1701): their boots' scuffs (BrawlMarks).
+            new Shot("96_scuffs_of_a_brace", false, new Vec3(-1.6, 6.3, 2.4), -90.0, -55.0, 22.0),
             new Shot("87_her_bow_awash", true, new Vec3(36.0, 2.4, 24.0), -3.0),
             new Shot("78_under_the_water_in_her_hold", false, new Vec3(7.0, -5.3125, -2.2), 60.0, 10.0, 150.0),
             new Shot("79_her_decks_soaked", true, new Vec3(12.6, 1.8, 0.5), 0.0, -32.0),
@@ -321,6 +324,51 @@ namespace SinkingShip.Game
         /// forward of it; her rudder and propeller from abaft her quarter, under the sea. A yaw
         /// is from her bow toward starboard.
         /// </summary>
+        /// <summary>
+        /// Shots in the order of the times they are taken at — their own, else the early or the
+        /// late time —, as they stand among shots of the same time. The match only goes on: a
+        /// shot asked for earlier than one taken before it would be taken at the later time,
+        /// which a shot added out of its place in the table did twice (#59, and #81's).
+        /// </summary>
+        private static List<Shot> Ordered(List<Shot> shots, double late)
+        {
+            List<Shot> ordered = new List<Shot>(shots);
+            List<int> places = new List<int>();
+            for (int index = 0; index < shots.Count; index++)
+            {
+                places.Add(index);
+            }
+
+            places.Sort((a, b) =>
+            {
+                int time = When(shots[a], late).CompareTo(When(shots[b], late));
+                return time != 0 ? time : a.CompareTo(b);
+            });
+            for (int index = 0; index < places.Count; index++)
+            {
+                ordered[index] = shots[places[index]];
+            }
+
+            return ordered;
+        }
+
+        private static double When(Shot shot, double late)
+        {
+            return shot.Seconds > 0.0 ? shot.Seconds : (shot.Late ? late : EarlySeconds);
+        }
+
+        /// <summary>The table's shots as the sweep takes them, by name and time: for its tests.</summary>
+        public static List<(string Name, double Seconds)> Sweep(double late = LateSeconds)
+        {
+            List<(string Name, double Seconds)> named = new List<(string Name, double Seconds)>();
+            foreach (Shot shot in Ordered(new List<Shot>(Shots), late))
+            {
+                named.Add((shot.Name, When(shot, late)));
+            }
+
+            return named;
+        }
+
         private static List<Shot> Placed(ShipLayout layout)
         {
             List<Shot> placed = new List<Shot>();
@@ -333,8 +381,11 @@ namespace SinkingShip.Game
                         continue;
                     }
 
-                    ShipBlocker? boat = layout.Blockers.Find(blocker => blocker.Shape == ShipBlocker.BlockerShape.Box
-                        && blocker.Area.Size.X >= 4.0 && blocker.Area.Position.X <= fitting.X && fitting.X <= blocker.Area.End.X
+                    // The boat as BoatFittings dresses it: a box at the station whose outer side is
+                    // the edge of the deck it stands on — not the first box as long there, which
+                    // stood the shot in her hold against her plating.
+                    ShipBlocker? boat = layout.Blockers.Find(blocker => BoatFittings.IsBoat(layout, blocker)
+                        && blocker.Area.Position.X <= fitting.X && fitting.X <= blocker.Area.End.X
                         && Math.Sign(blocker.Area.GetCenter().Y) == fitting.Side);
                     if (boat == null)
                     {
@@ -428,10 +479,11 @@ namespace SinkingShip.Game
             bool played = false;
             string[] only = loop.Arguments.Shots.Length != 0 ? loop.Arguments.Shots.Split(',') : Array.Empty<string>();
             int taken = 0;
-            // The early shots, those placed by her data among them, then the late ones in the order
-            // they stand: the match only goes on, so a shot is never taken after a later one.
+            // The early shots, those placed by her data among them, then the late ones, all in the
+            // order of their times: the match only goes on, so a shot is never taken after a later one.
             List<Shot> sweep = new List<Shot>(Shots);
             sweep.InsertRange(sweep.FindIndex(shot => shot.Late), Placed(layout));
+            sweep = Ordered(sweep, late);
             foreach (Shot shot in sweep)
             {
                 // --shots=50,51 takes only the shots whose names begin so, and times no frames.
