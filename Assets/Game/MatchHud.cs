@@ -90,6 +90,9 @@ namespace SinkingShip.Game
         private int _frostStep = -1;
         private int _darkStep = -1;
         private SeatMarks? _marks;
+
+        /// <summary>Her cells over the observer's view (--observer-cells), made the first frame there is a match with a structure to draw.</summary>
+        private CellOverlay? _cells;
         private ReplayPlate? _replay;
         private KnockoutFeed? _feed;
         private MatchSim? _fed;
@@ -213,6 +216,12 @@ namespace SinkingShip.Game
 
             // The marks move with the eye, frame by frame; the rest is the tick's.
             _marks!.Show(loop, view, sim, Camera.main);
+            if (loop.Arguments.ObserverCells && _cells == null && sim.Config.Ship.Structure != null)
+            {
+                _cells = new CellOverlay(_root, sim.Config.Ship.Structure, sim.Config.Sea());
+            }
+
+            _cells?.Show(view.Cameras?.Observer != null, Camera.main, view.Ship, sim.Schedule.PoseAt((int)snapshot["tick"]));
             int tick = (int)snapshot["tick"];
             if (tick == _shownTick)
             {

@@ -8,7 +8,7 @@ namespace SinkingShip.Game
     /// The arguments the game takes on its command line, after Unity's own:
     ///   --seed=N  --ship=NAME  --seats=N  --fast[=0]  --goal=last_standing|survival
     ///   --bonuses[=0]  --scenario=NAME  --watch  --data=FOLDER  --capture=FOLDER  --late=SECONDS
-    ///   --observer  --observer-side=starboard|port  --replay=PATH  --language=en|fr|es
+    ///   --observer  --observer-side=starboard|port  --observer-cells  --replay=PATH  --language=en|fr|es
     ///   --settings=sound|controls|keys|graphics
     ///   --connect=ws://HOST:PORT  --create | --room=CODE  --name=NAME  --autoplay  --start-at=N
     /// The match choices are `make match`'s (sim/Match/MatchArgs), each one not given left to
@@ -16,7 +16,8 @@ namespace SinkingShip.Game
     /// match plays from; --capture runs the capture sweep into a folder and quits (CaptureRun),
     /// its later shots at --late seconds of match time; --observer opens the observer camera for
     /// QA in place of the eyes (ObserverCamera, D14), watching from her starboard side, or from
-    /// her port side with --observer-side=port; --language speaks that language this run, over
+    /// her port side with --observer-side=port, her cells drawn over it with --observer-cells
+    /// (CellOverlay); --language speaks that language this run, over
     /// the one saved in the settings and the system's (Language.Chosen), saving nothing;
     /// --settings opens the menu's settings screen on that page (SettingsMenu), to see it;
     /// --connect plays online on that server (OnlineLink), creating a room or joining one by
@@ -70,6 +71,9 @@ namespace SinkingShip.Game
 
         /// <summary>Which side of her the observer camera watches from.</summary>
         public ObserverCamera.Beam ObserverSide = ObserverCamera.Beam.Starboard;
+
+        /// <summary>Her cells and their water drawn over the observer's view (CellOverlay): a tool, never a player's view.</summary>
+        public bool ObserverCells;
 
         public static MatchArguments Parse(IReadOnlyList<string> args)
         {
@@ -131,6 +135,9 @@ namespace SinkingShip.Game
                         }
 
                         parsed.ObserverSide = side ?? ObserverCamera.Beam.Starboard;
+                        break;
+                    case "--observer-cells":
+                        parsed.ObserverCells = value != "0";
                         break;
                     case "--language":
                         parsed.Language = value;
