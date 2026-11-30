@@ -164,7 +164,9 @@ looms off her struck side, grinds along her gash and falls astern (`Iceberg`,
 bonuses aboard are drawn (`LooseView`), each bonus with its kind's badge floating over it, turned
 to the eye — the HUD's badge drawn into a picture (`BonusIcons` through a `BadgePen`,
 `BadgeRaster`) —, her door leaves, falling funnels and collapsing
-decks (`StructureView`) — a deck giving way throwing up a cloud, its planks raining on the
+decks (`StructureView`; a deck breaking as it lands, its rim torn off the walls and its
+shards tipped up on one another, `DeckWreck`), a broken railing span's stubs, snapped post
+and bent stanchion (`RailingRemains`) — a deck giving way throwing up a cloud, its planks raining on the
 open decks round it and before the eye and its wreckage falling, and a lurch or the plunge
 sliding loose gear down the deck the eye stands on (`CollapsePlanner`, `DeckDebris`) —, and a hull that parts piece by piece, each from its own cut layout
 and pose, open at its torn ends (`MatchView`, `HullShape`) — the sea's waterlines, spray and

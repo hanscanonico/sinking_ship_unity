@@ -187,6 +187,15 @@ namespace SinkingShip.Game
 
             // Two bots braced against each other on her bridge (seed 1701): their boots' scuffs (BrawlMarks).
             new Shot("96_scuffs_of_a_brace", false, new Vec3(-1.6, 6.3, 2.4), -90.0, -55.0, 22.0),
+
+            // What breaks leaves (make capture SEED=2 SHOTS=300,301,302): a span of her forecastle's
+            // rail broken at 3:18 (RailingRemains), and her bridge as the falling funnel stoves it in
+            // at 5:19.8, coming apart halfway down and landing in shards on her boat deck (DeckWreck).
+            new Shot("300_a_broken_railing", false, new Vec3(21.6, 1.8, 2.2), -125.0, -22.0, 205.0),
+            new Shot("301_her_bridge_breaking_up", false, new Vec3(0.4, 5.4, 3.0), -135.0, -42.0, 320.2),
+            new Shot("302_her_bridge_in_shards", false, new Vec3(0.4, 5.4, 3.0), -135.0, -42.0, 323.0),
+            new Shot("303_her_bridge_before", false, new Vec3(-2.5, 8.0, 3.5), -90.0, -65.0, 319.0),
+            new Shot("304_her_bridge_from_over", false, new Vec3(-2.5, 8.0, 3.5), -90.0, -65.0, 330.0),
             new Shot("87_her_bow_awash", true, new Vec3(36.0, 2.4, 24.0), -3.0),
             new Shot("78_under_the_water_in_her_hold", false, new Vec3(7.0, -5.3125, -2.2), 60.0, 10.0, 150.0),
             new Shot("79_her_decks_soaked", true, new Vec3(12.6, 1.8, 0.5), 0.0, -32.0),

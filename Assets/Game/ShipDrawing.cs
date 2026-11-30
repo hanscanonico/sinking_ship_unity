@@ -273,7 +273,8 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// Her railings but those gone: a top rail and two under it on stanchions along every
-        /// span, as high as the rules have a railing stand.
+        /// span, as high as the rules have a railing stand; of a span gone, what it leaves
+        /// (RailingRemains).
         /// </summary>
         public static void Railings(MeshBuilder mesh, ShipLayout layout, double railingHeight, ICollection<int> gone)
         {
@@ -282,6 +283,7 @@ namespace SinkingShip.Game
             {
                 if (gone.Contains(index))
                 {
+                    RailingRemains.Draw(mesh, layout, index, RailingRemains.Held(layout, index, gone), railingHeight);
                     continue;
                 }
 
