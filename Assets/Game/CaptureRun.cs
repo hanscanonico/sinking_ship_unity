@@ -337,15 +337,15 @@ namespace SinkingShip.Game
 
             // The sea jetting in at her engine room's starboard ports (seed 1701, from 04:00), each
             // jet hung off the lining 1.1 m inside her plating (ShellLining), seen from the platform.
-            new Shot("126_the_sea_jetting_in_at_her_engine_room_ports", true, new Vec3(0.7, -2.6, -3.0), 90.0, 12.0, 300.0),
+            new Shot("126_the_sea_jetting_in_at_her_engine_room_ports", true, new Vec3(-0.6, -2.6, -3.0), 95.0, -12.0, 300.0),
 
             // Her pockets' air (PocketPlan), seed 1701: her forward hold's leaking up through the sea
             // over her sunk forecastle (06:02–07:01) and bursting out as it goes free (07:01.7), from
-            // the top of her deckhouse; and her deckhouse cabins' pocket (07:52) from inside it, its
-            // water lit from under.
+            // the top of her deckhouse; and from inside that pocket, in her forecastle on its high
+            // side (06:58), its water lit from under.
             new Shot("127_air_leaking_from_her_forward_hold", true, new Vec3(2.5, 2.5, 0.0), 0.0, -14.0, 390.0),
             new Shot("128_air_bursting_from_her_forward_hold", true, new Vec3(2.5, 2.5, 0.0), 0.0, -14.0, 422.2),
-            new Shot("129_air_trapped_in_her_deckhouse", true, new Vec3(-4.3, 0.0, 0.0), 0.0, -40.0, 480.0),
+            new Shot("129_air_trapped_in_her_forecastle", true, new Vec3(13.2, 0.0, -2.6), 70.0, -30.0, 418.0),
 
             // Late in the order, as they are the latest: the match only goes on.
             new Shot("63_first_water_in_her_saloon", true, new Vec3(0.5, 0.0, -2.5), 68.0, -35.0, 362.0),

@@ -34,7 +34,7 @@ namespace SinkingShip.Game
         /// <summary>How many openings have a broken look, and how many are shown broken now.</summary>
         public int Count => _panes.Count;
 
-        public int Broken => _broken.Count;
+        public int Broken => _staged ? _panes.Count : _broken.Count;
 
         /// <summary>Whether the sinking can break an opening's glass: a porthole or a window, shut as she is built, that can leak or give way.</summary>
         public static bool Breaks(ShipOpening opening)

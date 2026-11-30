@@ -291,6 +291,11 @@ namespace SinkingShip.Game
         private Material[] _waters = Array.Empty<Material>();
         private float _within;
 
+        /// <summary>The moment of the match last drawn, and how far on from it this frame's is, in seconds: what her bursts of air age by (InnerPours).</summary>
+        private double _pouredAt;
+        private float _poured;
+        private const double MostPoured = 0.1;
+
         /// <summary>The look under a cell's water (EyeWater), and the light the eye lends a room gone dark (EyeFill).</summary>
         private EyeWater? _eyeWater;
         private EyeFill? _eyeFill;
@@ -664,6 +669,12 @@ namespace SinkingShip.Game
             bool lampsDue = _lampsTick != (int)current["tick"];
             _lampsTick = (int)current["tick"];
             bool railingsDue = Gone(current, now);
+
+            // The bursts of air on her water break in the match's time, not the frame's: still while
+            // it is paused or held, and never more than a frame's worth at a jump (a replay sought).
+            double drawnAt = ((int)previous["tick"] + (((int)current["tick"] - (int)previous["tick"]) * (double)alpha)) / Ticks.Rate;
+            _poured = (float)Math.Max(0.0, Math.Min(drawnAt - _pouredAt, MostPoured));
+            _pouredAt = drawnAt;
             List<Vec2>? spans = _standing.Length > 1 ? sim.Pieces.Walked(_standing) : null;
             foreach (Piece piece in _pieces)
             {
@@ -699,7 +710,7 @@ namespace SinkingShip.Game
                     // At the moment drawn, so each cell's water sloshes as she turns (CellSlosh).
                     double moment = ((int)previous["tick"] + (((int)current["tick"] - (int)previous["tick"]) * (double)alpha)) / Ticks.Rate;
                     piece.Water.Show(levels, pieceAt, pieceTurn, pieceNow, pieceThen, alpha, moment);
-                    piece.Pours?.Show(levels, pieceThen, pieceNow, pieceAt, pieceTurn, Time.deltaTime);
+                    piece.Pours?.Show(levels, pieceThen, pieceNow, pieceAt, pieceTurn, _poured);
                 }
 
                 // Its crates: those over its stretch, while she is in pieces. Made again only
