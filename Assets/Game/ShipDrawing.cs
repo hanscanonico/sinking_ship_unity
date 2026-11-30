@@ -301,9 +301,11 @@ namespace SinkingShip.Game
             List<Dictionary<string, object>> then,
             List<Dictionary<string, object>> now,
             float alpha,
-            Func<Vec3, bool>? on = null)
+            Func<Vec3, bool>? on = null,
+            int from = 0,
+            int to = int.MaxValue)
         {
-            for (int index = 0; index < now.Count && index < layout.Props.Count; index++)
+            for (int index = from; index < to && index < now.Count && index < layout.Props.Count; index++)
             {
                 ShipProp prop = layout.Props[index];
                 PropState.PropBody state = (PropState.PropBody)(int)now[index]["state"];
@@ -326,6 +328,47 @@ namespace SinkingShip.Game
                     Axes.Point(pos.X - half, pos.Y, pos.Z - half),
                     Axes.Point(pos.X + half, pos.Y + prop.Height, pos.Z + half));
             }
+        }
+
+        /// <summary>
+        /// Whether her props are drawn anywhere else than they were last (Props): each one's
+        /// state and its place between two snapshots, kept in seen for the next asking. The
+        /// same places draw the same boxes, so a mesh of them that has not moved need not be
+        /// made again — most of a large ship's props stand still most of a match.
+        /// </summary>
+        public static bool PropsMoved(
+            List<Dictionary<string, object>> then,
+            List<Dictionary<string, object>> now,
+            float alpha,
+            List<(int State, Vec3 At)> seen,
+            int from = 0,
+            int to = int.MaxValue)
+        {
+            to = Math.Min(to, now.Count);
+            int count = Math.Max(0, to - from);
+            bool afresh = seen.Count != count;
+            bool moved = afresh;
+            if (afresh)
+            {
+                seen.Clear();
+            }
+
+            for (int index = from; index < to; index++)
+            {
+                int state = (int)now[index]["state"];
+                Vec3 at = ((Vec3)then[index]["pos"]).Lerp((Vec3)now[index]["pos"], alpha);
+                if (afresh)
+                {
+                    seen.Add((state, at));
+                }
+                else if (seen[index - from].State != state || seen[index - from].At != at)
+                {
+                    seen[index - from] = (state, at);
+                    moved = true;
+                }
+            }
+
+            return moved;
         }
 
         /// <summary>A stair up a ramp: treads at the heights the ramp has under their middles, between two stringers.</summary>
