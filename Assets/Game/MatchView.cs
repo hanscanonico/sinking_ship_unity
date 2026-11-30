@@ -764,6 +764,7 @@ namespace SinkingShip.Game
 
                 Vec3 eyeOnPiece = Axes.ToSim(piece.Holder.InverseTransformPoint(eyes.transform.position));
                 piece.Lamps?.Shade(eyeOnPiece);
+                piece.Lamps?.Swing(piece.Holder, Time.deltaTime, eyeOnPiece);
                 piece.Pours?.LightPocket(eyeOnPiece);
             }
 

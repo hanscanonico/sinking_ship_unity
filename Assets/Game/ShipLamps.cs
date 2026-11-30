@@ -75,6 +75,18 @@ namespace SinkingShip.Game
         private readonly HashSet<int> _shadowed = new HashSet<int>();
         private readonly MaterialPropertyBlock _glow = new MaterialPropertyBlock();
 
+        /// <summary>
+        /// Her hanging globes swinging as she turns (LampSwing): one pendulum for all of them,
+        /// as all hang from her one frame; per globe, the node it hangs from, where it hangs,
+        /// and which turn of the pendulum it was last drawn at.
+        /// </summary>
+        private readonly LampSwing _swing = new LampSwing();
+        private readonly List<Transform> _hanging = new List<Transform>();
+        private readonly List<Vec3> _hangingAt = new List<Vec3>();
+        private readonly List<int> _hungAt = new List<int>();
+        private int _turns;
+        private Quaternion _turn = Quaternion.identity;
+
         public ShipLamps(ShipLayout layout, Transform ship, Material globe, Material excluder, Fittings? fittings = null)
         {
             Mesh sphere = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
@@ -134,8 +146,23 @@ namespace SinkingShip.Game
             _places.Add(place);
             if (fittings != null)
             {
-                // Its fitting, and what glows of it: as wide as the model's globe or bulb.
-                _globes.Add(LampFittings.Hang(fittings, hung, made.transform));
+                // Its fitting, and what glows of it: as wide as the model's globe or bulb. A globe
+                // hangs whole from its mounting face, to swing.
+                if (hung.Globe)
+                {
+                    _globes.Add(LampFittings.Swinging(fittings, hung, made.transform, out Transform? hanger));
+                    if (hanger != null)
+                    {
+                        _hanging.Add(hanger);
+                        _hangingAt.Add(place);
+                        _hungAt.Add(-1);
+                    }
+                }
+                else
+                {
+                    _globes.Add(LampFittings.Hang(fittings, hung, made.transform));
+                }
+
                 _widths.Add((float)hung.Radius * 2f);
                 return;
             }
@@ -159,6 +186,50 @@ namespace SinkingShip.Game
             MeshRenderer kept = unsea.GetComponent<MeshRenderer>();
             kept.sharedMaterial = excluder;
             kept.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        /// <summary>How many globes hang to swing.</summary>
+        public int Hanging => _hanging.Count;
+
+        /// <summary>How far the globes are drawn turned off her deckhead's square now, in degrees.</summary>
+        public float Tilt => Quaternion.Angle(Quaternion.identity, _turn);
+
+        /// <summary>
+        /// Swings her globes by so many seconds as the ship node they hang from now stands, and
+        /// turns those within Reach of the eye (a point in this ship space) to where the swing
+        /// has them — one further off is turned once it comes within reach.
+        /// </summary>
+        public void Swing(Transform ship, float seconds, Vec3 eye)
+        {
+            if (_hanging.Count == 0)
+            {
+                return;
+            }
+
+            if (_swing.Step(ship.InverseTransformDirection(Vector3.down), seconds))
+            {
+                Quaternion turn = _swing.Turn();
+                if (Quaternion.Angle(turn, _turn) > 0.01f || _swing.Resting)
+                {
+                    _turn = turn;
+                    _turns++;
+                }
+            }
+
+            for (int index = 0; index < _hanging.Count; index++)
+            {
+                if (_hungAt[index] != _turns && (_hangingAt[index] - eye).Length() < Reach)
+                {
+                    _hanging[index].localRotation = _turn;
+                    _hungAt[index] = _turns;
+                }
+            }
+        }
+
+        /// <summary>Hangs her globes still and plumb again: a replay sought.</summary>
+        public void Settle()
+        {
+            _swing.Reset();
         }
 
         /// <summary>

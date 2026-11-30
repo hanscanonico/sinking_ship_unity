@@ -8,7 +8,8 @@ namespace SinkingShip.Game
     /// a deckhead, or the caged well-glass fitting — standing out of a wall, or turned down
     /// from a deckhead. Its base, its glass and its guard are set down for good (Fittings);
     /// what glows of it — the globe, or the bulb — is a thing of its own under the lamp, so
-    /// ShipLamps can light each as its room is lit.
+    /// ShipLamps can light each as its room is lit. A globe hangs whole, gallery and glass,
+    /// from a node of its own at its mounting face, so ShipLamps can swing it (Swinging).
     /// </summary>
     public static class LampFittings
     {
@@ -22,6 +23,11 @@ namespace SinkingShip.Game
             if (!hung.Fitted || !fittings.Kit.Has(part))
             {
                 return null;
+            }
+
+            if (hung.Globe)
+            {
+                return Swinging(fittings, hung, lamp, out _);
             }
 
             Finish glows = hung.Globe ? Finish.Opal : Finish.Glow;
@@ -43,6 +49,40 @@ namespace SinkingShip.Game
             MeshRenderer glow = made.GetComponentInChildren<MeshRenderer>();
             glow.shadowCastingMode = ShadowCastingMode.Off;
             glow.transform.GetChild(0).GetComponent<MeshRenderer>().enabled = inside;
+            return glow;
+        }
+
+        /// <summary>
+        /// A globe hung whole — its brass gallery and its opal glass — under a node at its
+        /// mounting face on the deckhead (the node ShipLamps turns as it swings), rather than
+        /// set down for good; its glass is what glows. Its gallery casts no shadow: it swings,
+        /// and a moving thing is drawn into every shadow near it each frame.
+        /// </summary>
+        public static Renderer? Swinging(Fittings fittings, LampPlaces.Hung hung, Transform lamp, out Transform? hanger)
+        {
+            hanger = null;
+            if (!hung.Fitted || !fittings.Kit.Has(Globe))
+            {
+                return null;
+            }
+
+            bool inside = fittings.Inside(Axes.Point(hung.Light));
+            GameObject hanging = new GameObject("Hang");
+            hanging.transform.SetParent(lamp, false);
+            hanging.transform.localPosition = Axes.Point(hung.Mount) - lamp.localPosition;
+            GameObject made = fittings.Loose(Globe, hanging.transform, "Fitting");
+            Material opal = fittings.Kit.Of(Finish.Opal);
+            Renderer? glow = null;
+            foreach (Transform drawn in made.transform)
+            {
+                MeshRenderer renderer = drawn.GetComponent<MeshRenderer>();
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.renderingLayerMask = inside ? MatchView.Indoors : MatchView.OpenAir;
+                drawn.GetChild(0).GetComponent<MeshRenderer>().enabled = inside;
+                glow = renderer.sharedMaterial == opal ? renderer : glow;
+            }
+
+            hanger = hanging.transform;
             return glow;
         }
     }
