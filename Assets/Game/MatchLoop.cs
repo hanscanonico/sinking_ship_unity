@@ -204,6 +204,7 @@ namespace SinkingShip.Game
         private void Awake()
         {
             Arguments = MatchArguments.Parse(Environment.GetCommandLineArgs());
+            PlayDriver.Begin(Arguments.Play);
             GameSettings.Current.Apply(false);
             Language.Start(Language.Chosen(Arguments.Language, GameSettings.Current.language, GameSettings.SystemCode()), DataRoot());
             ReplayFile? replay = _toMenu ? null : _pendingReplay;
