@@ -568,7 +568,7 @@ namespace SinkingShip.Game
 
                 if (piece.Lamps != null && lampsDue)
                 {
-                    piece.Lamps.Show(pieceNow);
+                    piece.Lamps.Show(pieceNow, (int)current["tick"] / (double)Ticks.Rate);
                 }
 
                 piece.Lamps?.Shade(Axes.ToSim(piece.Holder.InverseTransformPoint(eyes.transform.position)));

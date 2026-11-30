@@ -185,12 +185,83 @@ namespace SinkingShip.Game
             }
         }
 
-        /// <summary>Lights each lamp as the pose has its room.</summary>
-        public void Show(ShipPose pose)
+        /// <summary>
+        /// How many times a second a failing lamp may change its mind, and for how many seconds
+        /// after its power drops it flickers between the two (the Godot game's ShipLamp).
+        /// </summary>
+        public const double FlickerRate = 9.0;
+        public const double Failing = 0.8;
+
+        // Per lamp: the power it was last shown on, the power before a drop, and the moment of the drop.
+        private readonly List<ShipPower.Power> _shown = new List<ShipPower.Power>();
+
+        /// <summary>What each lamp and globe was last set to show; -1 for never. A lamp is written only when it changes: a large ship has thousands.</summary>
+        private readonly List<int> _set = new List<int>();
+
+        /// <summary>How many lamps the last Show wrote to.</summary>
+        public int Written { get; private set; }
+        private readonly List<ShipPower.Power> _was = new List<ShipPower.Power>();
+        private readonly List<double> _dropped = new List<double>();
+
+        /// <summary>
+        /// The power a lamp burns on, now on one, so many seconds after it dropped from another,
+        /// at a moment of the match: for Failing seconds it flickers between the two, holding the
+        /// old less of the time as they pass — FlickerRate times a second it may change its mind,
+        /// the same at the same moment every time —; a lamp coming up comes up at once.
+        /// </summary>
+        public static ShipPower.Power Glow(ShipPower.Power now, ShipPower.Power was, double since, double clock)
         {
+            if (since < 0.0 || since >= Failing || Brightness(was) <= Brightness(now))
+            {
+                return now;
+            }
+
+            double moment = System.Math.Floor(clock * FlickerRate);
+            double roll = System.Math.Sin((moment * 12.9898) + 78.233) * 43758.5453;
+            roll -= System.Math.Floor(roll);
+            return roll > since / Failing ? was : now;
+        }
+
+        private static int Brightness(ShipPower.Power power)
+        {
+            return power == ShipPower.Power.Dark ? 0 : power == ShipPower.Power.Emergency ? 1 : 2;
+        }
+
+        /// <summary>Lights each lamp as the pose has its room, at a moment of the match, in seconds: a lamp whose power has just dropped flickers a moment (Glow).</summary>
+        public void Show(ShipPose pose, double seconds = double.NaN)
+        {
+            while (_shown.Count < _lamps.Count)
+            {
+                _shown.Add(ShipPower.Power.Dark);
+                _was.Add(ShipPower.Power.Dark);
+                _dropped.Add(double.NegativeInfinity);
+                _set.Add(-1);
+            }
+
+            Written = 0;
+
             for (int index = 0; index < _lamps.Count; index++)
             {
                 ShipPower.Power lit = (ShipPower.Power)pose.LitAt(_places[index]);
+                if (lit != _shown[index])
+                {
+                    if (Brightness(lit) < Brightness(_shown[index]) && !double.IsNaN(seconds))
+                    {
+                        _was[index] = _shown[index];
+                        _dropped[index] = seconds;
+                    }
+
+                    _shown[index] = lit;
+                }
+
+                lit = double.IsNaN(seconds) ? lit : Glow(lit, _was[index], seconds - _dropped[index], seconds + (index * 0.37));
+                if (_set[index] == (int)lit)
+                {
+                    continue;
+                }
+
+                _set[index] = (int)lit;
+                Written++;
                 Light lamp = _lamps[index];
                 float lumens = lit == ShipPower.Power.Emergency ? EmergencyLumens : Lumens;
                 lamp.enabled = lit != ShipPower.Power.Dark;
