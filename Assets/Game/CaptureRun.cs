@@ -364,6 +364,18 @@ namespace SinkingShip.Game
             new Shot("131_down_on_her_stern_piece", new Vec3(-55.0, 22.0, 28.0), -125.0, -32.0, 206.0),
             new Shot("132_her_stern_piece_settling", new Vec3(-40.0, 9.0, 55.0), -90.0, -10.0, 215.0),
             new Shot("133_her_stern_piece_going", new Vec3(-75.0, 12.0, 45.0), -60.0, -14.0, 228.0),
+
+            // The Titanic's rooms in their linings (RoomLining), early and lit
+            // (make capture SHIP=titanic SHOTS=140,141,142,143,144,145,146,147,148).
+            new Shot("140_her_first_class_dining_saloon", false, new Vec3(-16.0, -3.1875, -1.0), 10.0, -8.0, 3.0),
+            new Shot("141_a_first_class_stateroom", false, new Vec3(39.8, 5.5, -9.2), 45.0, -10.0, 3.0),
+            new Shot("142_her_turkish_bath", false, new Vec3(27.1, -8.5625, 6.8), 50.0, -12.0, 3.0),
+            new Shot("143_her_reciprocating_engine_room", false, new Vec3(-47.8, -17.9375, -11.2), 35.0, 6.0, 3.0),
+            new Shot("144_her_number_3_hold", false, new Vec3(71.5, -18.1875, -2.0), -60.0, 0.0, 3.0),
+            new Shot("145_her_first_class_smoking_room", false, new Vec3(-65.0, 5.5, -9.2), 35.0, -6.0, 3.0),
+            new Shot("146_her_galley", false, new Vec3(-48.7, -3.1875, -6.2), 40.0, -10.0, 3.0),
+            new Shot("147_a_deck_corridor", false, new Vec3(-64.2, 0.0, -7.7), 0.0, -4.0, 3.0),
+            new Shot("148_her_grand_staircase_on_d_deck", false, new Vec3(31.0, -3.1875, -5.0), 40.0, 0.0, 3.0),
         };
 
         /// <summary>
