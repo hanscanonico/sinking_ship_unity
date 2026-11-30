@@ -58,6 +58,9 @@ namespace SinkingShip.Game
         [Tooltip("A lifebuoy's two paints: its white and its bands.")]
         private Material[] ring = Array.Empty<Material>();
 
+        /// <summary>A lifebuoy's two paints, for one thrown on the sea (Flotsam).</summary>
+        public Material[] Belt => ring;
+
         [SerializeField]
         [Tooltip("What a bonus is drawn in: its colour and its light are set per bonus.")]
         private Material glow = null!;
