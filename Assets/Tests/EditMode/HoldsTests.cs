@@ -106,16 +106,20 @@ namespace SinkingShip.Tests
             int frames = 0;
             foreach (HoldFittings.Placed placed in HoldFittings.Placements(layout))
             {
-                Bounds part = Drawn(kit, placed.Part, placed.Place);
                 frames += placed.Part == HoldFittings.Frame ? 1 : 0;
-                if (part.min.y >= (float)(placed.Room.FloorHeight + RoomSides.Headroom))
-                {
-                    continue;
-                }
 
-                Rect2 area = placed.Room.Area;
-                float thin = Mathf.Min(part.size.x, part.size.z);
-                Assert.That(thin, Is.LessThanOrEqualTo(WallFitting + 0.1f), ship + ": " + placed.Part + " stands out of its wall in " + placed.Room.Name + " " + part);
+                // Under a body's shoulders, every point within a wall fitting of its wall (the part's way out of it is its -Y, the mesh's -z).
+                float shoulders = (float)(placed.Room.FloorHeight + RoomSides.Headroom - 0.15);
+                foreach (ModelKit.Piece mesh in kit.Part(placed.Part))
+                {
+                    foreach (Vector3 point in mesh.Points)
+                    {
+                        if (placed.Place.MultiplyPoint3x4(point).y < shoulders)
+                        {
+                            Assert.That(-point.z, Is.LessThanOrEqualTo(WallFitting + Tolerance), ship + ": " + placed.Part + " stands out of its wall in " + placed.Room.Name);
+                        }
+                    }
+                }
             }
 
             Assert.That(frames, Is.GreaterThan(0), ship + " has no hold framed");

@@ -106,8 +106,8 @@ def cargo_rack(at):
     # The board, its knees down to the plating.
     tread.append(slab(-l / 2, l / 2, -d, 0.0, RACK_SHELF - 0.04, RACK_SHELF, 0.004))
     for x in (-l / 2 + 0.15, l / 2 - 0.15):
-        iron.append(tube([(x, -0.02, RACK_SHELF - 0.6), (x, -d + 0.08, RACK_SHELF - 0.05)], 0.025, 6))
-        iron.append(slab(x - 0.04, x + 0.04, -0.012, 0.0, RACK_SHELF - 0.68, RACK_SHELF - 0.5, 0.003))
+        iron.append(tube([(x, -0.03, RACK_SHELF - 0.22), (x, -d + 0.08, RACK_SHELF - 0.05)], 0.025, 6))
+        iron.append(slab(x - 0.04, x + 0.04, -0.012, 0.0, RACK_SHELF - 0.33, RACK_SHELF - 0.04, 0.003))
     # Sacks, a crate, sacks.
     for x, lean in ((-0.6, 0.15), (0.6, -0.1)):
         sack(x, -d / 2, RACK_SHELF, (0.44, 0.34, 0.19), lean, canvas)
