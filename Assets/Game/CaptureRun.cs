@@ -196,6 +196,12 @@ namespace SinkingShip.Game
             new Shot("302_her_bridge_in_shards", false, new Vec3(0.4, 5.4, 3.0), -135.0, -42.0, 323.0),
             new Shot("303_her_bridge_before", false, new Vec3(-2.5, 8.0, 3.5), -90.0, -65.0, 319.0),
             new Shot("304_her_bridge_from_over", false, new Vec3(-2.5, 8.0, 3.5), -90.0, -65.0, 330.0),
+            // Her lifeboats hung from their davits off her boat deck (HungBoats): level at first,
+            // then as she lists to starboard her port boats lie in against her and her
+            // starboard ones swing out clear (make capture SHOTS=310,311,312).
+            new Shot("310_boats_hung_off_her_boat_deck", new Vec3(-1.5, 4.0, 12.0), -100.0, -6.0, 30.0),
+            new Shot("311_her_port_boats_against_her", new Vec3(-1.5, 5.0, -12.0), 95.0, -10.0, 360.0),
+            new Shot("312_her_starboard_boats_swung_out", new Vec3(-1.5, 5.0, 12.0), -95.0, -10.0, 361.0),
             new Shot("87_her_bow_awash", true, new Vec3(36.0, 2.4, 24.0), -3.0),
             new Shot("78_under_the_water_in_her_hold", false, new Vec3(7.0, -5.3125, -2.2), 60.0, 10.0, 150.0),
             new Shot("79_her_decks_soaked", true, new Vec3(12.6, 1.8, 0.5), 0.0, -32.0),
