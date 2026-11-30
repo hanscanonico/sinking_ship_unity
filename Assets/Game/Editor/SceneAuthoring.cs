@@ -471,9 +471,9 @@ namespace SinkingShip.Game.Editor
                 Surface("Leather", "canvas", 0.8f, new Color(0.36f, 0.19f, 0.11f), 0.25f, 0.4f),
                 Paint("Bore", new Color(0.006f, 0.007f, 0.008f), 0.1f),
                 Glass("Shard", new Color(0.66f, 0.84f, 0.78f, 0.62f)),
-                Metal("Bright", new Color(0.66f, 0.66f, 0.67f), 0.82f),
+                Metal("Bright", new Color(0.52f, 0.52f, 0.53f), 0.5f),
                 Paint("Coal", new Color(0.018f, 0.018f, 0.02f), 0.45f),
-                Fire("Fire", new Color(1f, 0.38f, 0.07f), FireNits),
+                Fire("Fire", new Color(1f, 0.3f, 0.04f), FireNits),
                 Paint("Signal", new Color(0.42f, 0.035f, 0.03f), 0.55f),
             };
             SerializedObject fields = new SerializedObject(kit);
@@ -492,7 +492,7 @@ namespace SinkingShip.Game.Editor
         }
 
         /// <summary>How bright a furnace's fire glows through its door's slots, in nits.</summary>
-        private const float FireNits = 1800f;
+        private const float FireNits = 350f;
 
         /// <summary>A dull surface that glows of itself, a colour at so many nits: a furnace's fire.</summary>
         private static Material Fire(string named, Color colour, float nits)

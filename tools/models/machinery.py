@@ -28,7 +28,6 @@ the wall's face as Y = 0 and stands out of it toward -Y no deeper than given.
                   water gauge glasses and the pressure gauge (4.8 across, 4.8 high, FRONT_DEPTH
                   out); on a bulkhead it is a boiler set in it, drawn smaller
   boiler_uptake   the uptake over a boiler into the casing under the deck (6.0 by 4.8, 1.0)
-  steam_pipe      a lagged steam pipe along X (1.0 long, radius 0.07): drawn out along it
   side_pipe       a bare pipe along X, its centre PIPE_OUT off a wall (1.0 long, radius 0.05)
   pipe_flange     a pipe's bolted flange across X (radius 0.12)
   pipe_bracket    a clip holding a side pipe off its wall (0.1 wide, PIPE_OUT + 0.06 out)
@@ -99,6 +98,12 @@ def gauge(x, y, z, radius, brass, white, iron):
     iron.append(slab(x - 0.006, x + 0.006, y - 0.016, y - 0.012, z - 0.005, z + radius * 0.7))
 
 
+def bands(l, d, z0, z1, depth=0.03):
+    """A bright band round the faces of a block from one height to another, no wider than depth: its top is not seen bright."""
+    return [slab(-l / 2, l / 2, -d / 2, -d / 2 + depth, z0, z1, 0.004), slab(-l / 2, l / 2, d / 2 - depth, d / 2, z0, z1, 0.004),
+            slab(-l / 2, -l / 2 + depth, -d / 2, d / 2, z0, z1, 0.004), slab(l / 2 - depth, l / 2, -d / 2, d / 2, z0, z1, 0.004)]
+
+
 def engine_bay(at):
     owner = part("engine_bay", at)
     l, d, h = 2.0, 2.0, 3.0
@@ -107,7 +112,7 @@ def engine_bay(at):
     # The bedplate, the crankcase on it, a bright band round its top.
     iron.append(slab(-l / 2, l / 2, -d / 2, d / 2, 0.0, 0.14, 0.01))
     iron.append(slab(-l / 2, l / 2, -d / 2 + 0.02, d / 2 - 0.02, 0.14, case_top - 0.03, 0.01))
-    bright.append(slab(-l / 2, l / 2, -d / 2, d / 2, case_top - 0.03, case_top, 0.006))
+    bright += bands(l, d, case_top - 0.03, case_top)
     # An inspection door on either face of the crankcase: a plate, a brass-rimmed lid, a handle.
     for y in (-1.0, 1.0):
         face = y * (d / 2 - 0.02)
@@ -135,7 +140,7 @@ def engine_bay(at):
     iron.append(tube([(0.0, 0.0, head - 0.05), (0.14, 0.0, case_top + 0.02)], 0.07, 10))
     # The cylinder block, a bright cornice round its top.
     iron.append(slab(-l / 2, l / 2, -d / 2, d / 2, columns_top, block_top - 0.04, 0.01))
-    bright.append(slab(-l / 2, l / 2, -d / 2, d / 2, block_top - 0.04, block_top, 0.006))
+    bright += bands(l, d, block_top - 0.04, block_top)
     # The cylinder in its teak lagging, a brass band round it, under its bright cover.
     radius = 0.43 * d
     cover = h - 0.07
@@ -314,15 +319,9 @@ def boiler_uptake(at):
     iron, bright = [], []
     iron.append(slab(-l / 2 + 0.3, l / 2 - 0.3, -d / 2 + 0.8, d / 2 - 0.8, 0.0, h * 0.55, 0.02))
     iron.append(slab(-l / 2, l / 2, -d / 2, d / 2, h * 0.55, h, 0.02))
-    bright.append(slab(-l / 2, l / 2, -d / 2, d / 2, h * 0.55, h * 0.55 + 0.06, 0.006))
+    bright += bands(l, d, h * 0.55, h * 0.55 + 0.06)
     mesh(owner, "Iron", join(*iron), 35.0)
     mesh(owner, "Bright", join(*bright), 35.0)
-    return owner
-
-
-def steam_pipe(at):
-    owner = part("steam_pipe", at)
-    mesh(owner, "White", move(cylinder(0.07, 1.0, 14, "X"), (-0.5, 0.0, 0.0)), 35.0)
     return owner
 
 
@@ -435,7 +434,6 @@ boiler_shell((0.0, 8.0, 0.0))
 front = boiler_front((0.0, 14.0, 0.0))
 preview(front, Matrix.Translation((3.0 - FRONT_DEPTH, 8.0, 0.0)) @ Matrix.Rotation(math.pi / 2, 4, "Z"))
 boiler_uptake((0.0, 8.0, 4.8))
-steam_pipe((0.0, -4.0, 2.0))
 side_pipe((2.0, -4.0, 2.0))
 pipe_flange((4.0, -4.0, 2.0))
 pipe_bracket((6.0, -4.0, 2.0))
