@@ -297,7 +297,7 @@ def crane_house(at):
     iron.append(slab(-side - 0.012, side + 0.012, front - 0.012, half, 0.0, 0.08))
     # The heel lugs on its front, the jib's pin through them, and the hoist rope's lead.
     for x in (-0.22, 0.22):
-        iron.append(slab(x - 0.03, x + 0.03, -half, front, 0.38, 0.85, 0.008))
+        white.append(slab(x - 0.03, x + 0.03, -half, front, 0.38, 0.85, 0.008))
     iron.append(move(cylinder(0.035, 0.6, 12, "X", 0.0, 0.0), (-0.3, -half + 0.05, 0.6)))
     iron.append(slab(-0.12, 0.12, front - 0.03, front, wall - 0.2, wall - 0.05, 0.01))
     # A window each side, a door on its starboard side.
