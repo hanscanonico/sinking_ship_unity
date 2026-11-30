@@ -203,7 +203,7 @@
 
 /* A replay's plate stands at the foot of the screen: the line naming the view stands over it. */
 .spectating.over-replay {
-    margin-bottom: 112px;
+    margin-bottom: 150px;
 }
 
 .hidden {
