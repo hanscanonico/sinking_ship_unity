@@ -727,16 +727,17 @@ namespace SinkingShip.Game
                 }
             }
 
-            /// <summary>Fire buckets on their rack over a head's height on a wall at a point along it (PublicFittings' own).</summary>
+            /// <summary>Fire buckets on their shelf over a head's height on a wall at a point along it (PublicFittings' own).</summary>
             private bool HangBuckets(RoomWalls.Wall wall, double along, List<CabinFittings.Pane> glass)
             {
-                double rack = RoomWalls.Headroom + PublicFittings.BucketsUnder;
-                if (HeadOver(wall, along) < rack + PublicFittings.BucketsTop + 0.05)
+                if (HeadOver(wall, along) < RoomWalls.Headroom + PublicFittings.BucketsHigh)
                 {
                     return false;
                 }
 
-                return WallPart(PublicFittings.Buckets, wall, along, rack, PublicFittings.BucketsHalf, RoomWalls.Headroom, rack + PublicFittings.BucketsTop, glass);
+                return WallPart(
+                    PublicFittings.Buckets, wall, along, RoomWalls.Headroom - PublicFittings.BucketsFoot, PublicFittings.BucketsHalf,
+                    RoomWalls.Headroom, RoomWalls.Headroom + PublicFittings.BucketsHigh, glass);
             }
 
             /// <summary>The widest stretch of a wall with nothing before it from one height to another, or (0, 0).</summary>
