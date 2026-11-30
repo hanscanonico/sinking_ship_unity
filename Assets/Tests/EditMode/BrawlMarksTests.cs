@@ -161,7 +161,7 @@ namespace SinkingShip.Tests
                 Assert.That(marks.Fit(0), Is.EqualTo(1.0));
                 if (marks.Decal(0) is { } decal)
                 {
-                    Assert.That(decal.enabled, Is.True);
+                    Assert.That(decal.fadeFactor, Is.EqualTo(1f));
                     Assert.That(decal.transform.parent.parent, Is.SameAs(ship.transform), "under her node, so it follows her pose");
                     Assert.That(decal.size.x, Is.EqualTo((float)(2.0 * BrawlMarks.ScuffReach)).Within(1e-4f));
                     Assert.That(decal.transform.localPosition, Is.EqualTo(Axes.Point(open)));
@@ -172,7 +172,7 @@ namespace SinkingShip.Tests
                 Assert.That(marks.Show(3, entry, 0, deck + 1, open, 0.0, false, sim.Surfaces, pose), Is.False, "never on another frame's face");
                 Dictionary<string, object> unbraced = new Dictionary<string, object>(entry) { ["bracing"] = false };
                 Assert.That(marks.Show(0, unbraced, 0, deck, open, 0.0, false, sim.Surfaces, pose), Is.False, "gone as the brace ends");
-                Assert.That(marks.Decal(0)?.enabled ?? false, Is.False);
+                Assert.That(marks.Decal(0)?.fadeFactor ?? 0f, Is.EqualTo(0f));
 
                 // Planted against the deckhouse's wall, the mark is fitted short of it, at once.
                 Vec3 wall = new Vec3(-7.35, 0.0, 1.2);
@@ -184,7 +184,7 @@ namespace SinkingShip.Tests
                 for (int seat = 0; seat < seats; seat++)
                 {
                     Assert.That(marks.Shown(seat), Is.False, "every mark gone on a seek");
-                    Assert.That(marks.Decal(seat)?.enabled ?? false, Is.False);
+                    Assert.That(marks.Decal(seat)?.fadeFactor ?? 0f, Is.EqualTo(0f));
                 }
             }
             finally

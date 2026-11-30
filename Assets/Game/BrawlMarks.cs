@@ -113,13 +113,6 @@ namespace SinkingShip.Game
             };
             map.SetPixels32(Picture(PictureSize, rules.BraceArcDeg * Math.PI / 180.0));
             map.Apply(false, true);
-            Material material = new Material(decal) { name = map.name };
-            material.SetTexture("_BaseColorMap", map);
-            material.SetColor("_BaseColor", Color.white);
-            material.SetFloat("_AffectAlbedo", 1f);
-            material.SetFloat("_AffectSmoothness", 1f);
-            material.SetFloat("_DecalSmoothness", ScuffSmoothness);
-
             GameObject holder = new GameObject("Brawl marks");
             holder.transform.SetParent(ship, false);
             for (int seat = 0; seat < seats; seat++)
@@ -127,14 +120,35 @@ namespace SinkingShip.Game
                 GameObject made = new GameObject("Scuffs " + seat);
                 made.transform.SetParent(holder.transform, false);
                 DecalProjector projector = made.AddComponent<DecalProjector>();
-                projector.material = material;
+                projector.material = Paint(decal, map);
                 projector.pivot = Vector3.zero;
                 projector.decalLayerMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Trodden;
                 projector.startAngleFade = 60f;
                 projector.endAngleFade = 88f;
-                projector.enabled = false;
+
+                // Hidden by its fade, never by turning it off: a projector turned on again in
+                // the player was seen to draw nothing.
+                projector.fadeFactor = 0f;
                 _decals[seat] = projector;
             }
+        }
+
+        /// <summary>
+        /// A seat's own copy of a decal material painting the scuffs' picture at its full
+        /// strength, the dry planks under it as smooth as scuffed wood is.
+        /// </summary>
+        private static Material Paint(Material decal, Texture2D map)
+        {
+            Material material = new Material(decal) { name = map.name };
+            material.SetTexture("_BaseColorMap", map);
+            material.SetColor("_BaseColor", Color.white);
+            material.SetFloat("_AffectAlbedo", 1f);
+            material.SetFloat("_DecalBlend", 1f);
+            material.SetFloat("_DecalSmoothness", ScuffSmoothness);
+
+            // Its smoothness as thick as its dust lies, not over the whole of its box.
+            material.SetFloat("_MaskBlendSrc", 0f);
+            return material;
         }
 
         /// <summary>How many marks there are: one to a seat.</summary>
@@ -181,16 +195,17 @@ namespace SinkingShip.Game
             DecalProjector? decal = _decals[seat];
             if (!shown)
             {
-                if (decal != null && decal.enabled)
+                if (decal != null && decal.fadeFactor > 0f)
                 {
-                    decal.enabled = false;
+                    decal.fadeFactor = 0f;
                 }
 
                 return false;
             }
 
             bool turned = Math.Abs(SimMath.AngleDifference(facing, _fittedFacing[seat])) > RefitTurn;
-            if (!wasShown || turned || feet.DistanceTo(_fittedAt[seat]) > RefitMove)
+            bool refit = !wasShown || turned || feet.DistanceTo(_fittedAt[seat]) > RefitMove;
+            if (refit)
             {
                 _fittedAt[seat] = feet;
                 _fittedFacing[seat] = facing;
@@ -204,9 +219,12 @@ namespace SinkingShip.Game
 
                 // Looking down onto the deck in her plane: the picture's up along the body's facing.
                 placed.localRotation = Quaternion.LookRotation(Vector3.down, Axes.Point(Axes.Ahead(facing)));
-                float across = (float)(2.0 * ScuffReach * _fits[seat]);
-                decal.size = new Vector3(across, across, Depth * 2f);
-                decal.enabled = true;
+                if (refit)
+                {
+                    float across = (float)(2.0 * ScuffReach * _fits[seat]);
+                    decal.size = new Vector3(across, across, Depth * 2f);
+                    decal.fadeFactor = 1f;
+                }
             }
 
             return true;
@@ -223,7 +241,7 @@ namespace SinkingShip.Game
                 DecalProjector? decal = _decals[seat];
                 if (decal != null)
                 {
-                    decal.enabled = false;
+                    decal.fadeFactor = 0f;
                 }
             }
         }

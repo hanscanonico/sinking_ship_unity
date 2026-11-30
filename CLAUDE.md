@@ -142,7 +142,8 @@ bonuses aboard are drawn (`LooseView`), her door leaves, falling funnels and col
 decks (`StructureView`), and a hull that parts piece by piece, each from its own cut layout
 and pose, open at its torn ends (`MatchView`, `HullShape`), and a cell's first water only as
 far across its floor as its fronts have run, a lip of froth at each (`InnerWater`,
-`FrontMask`). Not drawn yet: water pouring through an opening.
+`FrontMask`), and the scuffs a bracing body's boots leave on her decks (`BrawlMarks`).
+Not drawn yet: water pouring through an opening.
 `Assets/Tests/EditMode` plays the golden match under the editor's Mono
 (`make test-unity`) and holds it to the golden .NET is held to on Windows and on Linux,
 and works the table of the sim's maths and reads every number of `Data/` again, to the
@@ -439,6 +440,17 @@ transcripts (who goes out, when, where), not on hashes.
   `CaptureRun` poses it for its pictures (`MatchView.StagedArms`, shots 90 to 95).
   `--capsules` (`make capture CAPSULES=1`) draws the capsules instead, to time what the
   people cost.
+- **A brace scuffs the deck under it** (`BrawlMarks`, the Godot game's): while a seat's
+  entry has it bracing, grounded on a floor of her whole ship that is no stair and out of
+  the sea, a decal lies at its feet over the arc its brace covers — a dark smudge, skid
+  marks dragged toward the feet, a pale ragged crescent at the far edge, one picture worked
+  out in code —, turned by the seat's look and fitted short of a wall, a railing or the
+  floor's edge (`Surfaces`), again only as the body moves or turns. One to a seat, never
+  the seat looked out of; under her node, so it follows her pose; on the rendering layer
+  `MatchView.Trodden`, which only her body's meshes and the decks `StructureView` draws
+  carry, so it never lies on a person, a rail or a crate. Read off the snapshots alone,
+  and cleared as a replay is sought (`SinkingFx`); `CaptureRun`'s shot 96 is two bots
+  braced on her bridge.
 - The Godot game's `scenes/match/` is the reference for what a presenter reads from a
   snapshot; its art code is not ported.
 
