@@ -303,12 +303,10 @@ namespace SinkingShip.Game
             new Shot("24_listing_off_her_starboard_quarter", true, new Vec3(-34.0, 3.0, 20.0), 0.0),
             new Shot("104_the_ghost_on_her_listing_deck", true, 7, 180.0, -6.0),
 
-            // The sea jetting in through the steamer's starboard portholes into her engine room as
-            // she lists to them (seed 1701, from 03:10), seen across the room and close; and pouring
-            // down her forward hatch into the hold as her bow goes under (04:40 to 05:10).
-            new Shot("114_the_sea_jetting_through_her_portholes", true, new Vec3(-0.2, -2.6, -2.8), 87.0, -4.0, 300.0),
-            new Shot("115_her_portholes_jetting_close", true, new Vec3(1.0, -2.6, 1.5), 95.0, -2.0, 300.0),
-            new Shot("116_the_sea_pouring_down_her_hatch", true, new Vec3(6.0, 0.0, -1.0), 28.0, -22.0, 290.0),
+            // The sea pouring in over the sills of the steamer's deckhouse doors into its hall as her
+            // bow goes under (seed 1701): to starboard at 07:20, to port at 07:40 (InnerPours).
+            new Shot("114_the_sea_pouring_in_at_her_deckhouse_door", true, new Vec3(-2.2, 0.0, -1.0), 73.0, -15.0, 440.0),
+            new Shot("115_the_sea_pouring_in_to_port", true, new Vec3(-2.2, 0.0, 0.5), -71.0, -15.0, 460.0),
 
             // The steamer's bridge giving way on seed 42 (06:00.9): from her starboard walkway aft
             // of it, warned, then its planks thrown up and raining on her decks; and (last) down on them.
