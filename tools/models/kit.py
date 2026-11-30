@@ -43,6 +43,7 @@ FINISHES = {
     "Lane": dict(color=(0.75, 0.55, 0.05), metallic=0.0, roughness=0.6),
     "Mirror": dict(color=(0.9, 0.9, 0.88), metallic=1.0, roughness=0.02),
     "Serge": dict(color=(0.05, 0.07, 0.14), metallic=0.0, roughness=0.9),
+    "Letters": dict(color=(0.035, 0.04, 0.06), metallic=0.0, roughness=0.45),
 }
 
 
