@@ -23,33 +23,56 @@ namespace SinkingShip.Game
         /// <summary>The seat the local player plays (MatchLoop.LocalSeat).</summary>
         public const int LocalSeat = 0;
 
-        /// <summary>The keys that move the view to the seat before and after (LocalInputSource.CyclePressed).</summary>
-        public const string BeforeKey = "Q";
-        public const string AfterKey = "E";
+        /// <summary>The keys that move the view to the seat before and after (LocalInputSource.CyclePressed), as bound (KeyBindings.Local).</summary>
+        public static string BeforeKey => KeyBindings.Local.Word("spectate_previous");
+        public static string AfterKey => KeyBindings.Local.Word("spectate_next");
 
-        /// <summary>The keys into the free camera and to have it follow (LocalInputSource.FreePressed, FollowPressed).</summary>
-        public const string FreeKey = "C";
-        public const string FollowKey = "V";
+        /// <summary>The keys into the free camera and to have it follow (LocalInputSource.FreePressed, FollowPressed), as bound.</summary>
+        public static string FreeKey => KeyBindings.Local.Word("spectate_free");
+        public static string FollowKey => KeyBindings.Local.Word("spectate_follow");
 
-        /// <summary>The key Grab is pressed with, and the one held to climb out (LocalInputSource), by its name.</summary>
-        public const string GrabKey = "G";
-        public const string ClimbKey = "Space";
+        /// <summary>The key Grab is pressed with, as bound.</summary>
+        public static string GrabKey => KeyBindings.Local.Word("grab");
 
         /// <summary>
-        /// The keys for play, as the game reads them (LocalInputSource), keyboard and mouse:
+        /// The keys for play, as the game reads them (LocalInputSource) and as they are bound
+        /// (KeyBindings.Local), keyboard and mouse:
         /// "WASD move  ·  Space jump  ·  F / left click shove  ·  Shift / right click brace  ·  G grab  ·  Esc pause".
         /// </summary>
         public static string Controls()
         {
+            KeyBindings keys = KeyBindings.Local;
             static string Hint(string keys, string action) => keys + " " + Language.T(action);
+            string[] ways = { keys.Word("move_up"), keys.Word("move_left"), keys.Word("move_down"), keys.Word("move_right") };
+            bool letters = Array.TrueForAll(ways, way => way.Length == 1);
             return string.Join(
                 "  ·  ",
-                Hint("WASD", "move"),
-                Hint(Language.Key("Space"), "jump"),
-                Hint("F / " + Language.Small(Language.T("Left click")), "shove"),
-                Hint(Language.Key("Shift") + " / " + Language.Small(Language.T("Right click")), "brace"),
-                Hint(GrabKey, "grab"),
-                Hint(Language.Key("Esc"), "pause"));
+                Hint(string.Join(letters ? "" : " ", ways), "move"),
+                Hint(keys.Word("jump"), "jump"),
+                Hint(Both(keys, "shove"), "shove"),
+                Hint(Both(keys, "brace"), "brace"),
+                Hint(keys.Word("grab"), "grab"),
+                Hint(keys.Word("pause"), "pause"));
+        }
+
+        /// <summary>An action's first key and first mouse button, as the hints name the two: "F / left click"; the one alone where it has one.</summary>
+        private static string Both(KeyBindings bindings, string action)
+        {
+            string key = string.Empty;
+            string click = string.Empty;
+            foreach (KeyInput input in bindings.KeysOf(action))
+            {
+                if (input.IsMouse && click.Length == 0)
+                {
+                    click = Language.Small(KeyBindings.WordOf(input));
+                }
+                else if (!input.IsMouse && key.Length == 0)
+                {
+                    key = KeyBindings.WordOf(input);
+                }
+            }
+
+            return key.Length == 0 ? click : click.Length == 0 ? key : key + " / " + click;
         }
 
         /// <summary>What moves the view to another seat's eyes once out, said ahead, as the pause lists it: "Q / E to switch once you are out".</summary>
@@ -270,8 +293,8 @@ namespace SinkingShip.Game
             return held;
         }
 
-        /// <summary>The prompt while pressing on would climb out of the water.</summary>
-        public static string Climb() => Language.F("Hold %s to climb", Language.Key(ClimbKey));
+        /// <summary>The prompt while pressing on would climb out of the water: forward held, as the Godot game names it.</summary>
+        public static string Climb() => Language.F("Hold %s to climb", KeyBindings.Local.Word("move_up"));
 
         /// <summary>A prop's name in words: its kind's ("lifebuoy", "deck chair"), in English — the key its translation is found by.</summary>
         public static string PropName(ShipLayout layout, int prop)
