@@ -553,7 +553,9 @@ namespace SinkingShip.Game
                         levels[cell] = before + ((pieceNow.Levels[cell] - before) * alpha);
                     }
 
-                    piece.Water.Show(levels, pieceAt, pieceTurn, pieceNow, pieceThen, alpha);
+                    // At the moment drawn, so each cell's water sloshes as she turns (CellSlosh).
+                    double moment = ((int)previous["tick"] + (((int)current["tick"] - (int)previous["tick"]) * (double)alpha)) / Ticks.Rate;
+                    piece.Water.Show(levels, pieceAt, pieceTurn, pieceNow, pieceThen, alpha, moment);
                 }
 
                 // Its crates: those over its stretch, while she is in pieces.
