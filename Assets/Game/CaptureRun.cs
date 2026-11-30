@@ -303,6 +303,11 @@ namespace SinkingShip.Game
             new Shot("24_listing_off_her_starboard_quarter", true, new Vec3(-34.0, 3.0, 20.0), 0.0),
             new Shot("104_the_ghost_on_her_listing_deck", true, 7, 180.0, -6.0),
 
+            // The sea pouring in over the sills of the steamer's deckhouse doors into its hall as her
+            // bow goes under (seed 1701): to starboard at 07:20, to port at 07:40 (InnerPours).
+            new Shot("114_the_sea_pouring_in_at_her_deckhouse_door", true, new Vec3(-2.2, 0.0, -1.0), 73.0, -15.0, 440.0),
+            new Shot("115_the_sea_pouring_in_to_port", true, new Vec3(-2.2, 0.0, 0.5), -71.0, -15.0, 460.0),
+
             // The steamer's bridge giving way on seed 42 (06:00.9): from her starboard walkway aft
             // of it, warned, then its planks thrown up and raining on her decks; and (last) down on them.
             new Shot("100_her_bridge_about_to_give_way", true, new Vec3(-12.0, 0.0, 3.0), 8.0, 14.0, 360.6),
@@ -1029,6 +1034,7 @@ namespace SinkingShip.Game
 
             line.Append("    water over the middle of the floor of: ");
             line.Append(wet.Count != 0 ? string.Join(", ", wet) : "no cell").Append((char)10);
+            line.Append("    sheets of water pouring through her openings, with their froth: ").Append(view.PoursShown().ToString(plain)).Append((char)10);
             List<string> doors = new List<string>();
             foreach (KeyValuePair<string, double> door in pose.DoorsShut)
             {
