@@ -155,7 +155,10 @@ void PourSheet(float2 uv, out float3 colour, out float alpha, out float smoothne
     // A trickle is mostly air; a sheet white at its lip, where it leaves the sill, and down
     // its edges.
     white = max(white, 0.65 * (1.0 - strength));
-    white = max(white, (1.0 - smoothstep(0.0, 0.12, uv.y)) * 0.8);
+    // (A narrower, broken lip than the Godot sheet's: lit by the sun through a doorway, its
+    // tenth of the fall white across the whole width read as a bar of light, not water.)
+    float sill = (1.0 - smoothstep(0.0, 0.06, uv.y)) * (0.35 + 0.35 * PourNoise(float2(at.x * 12.0, t * 4.0)));
+    white = max(white, sill);
     white = max(white, (1.0 - smoothstep(0.0, 0.1, side)) * strength);
 
     // A foot of froth where it meets the water under it: billowing white, wider than the
