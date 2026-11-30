@@ -10,7 +10,8 @@ namespace SinkingShip.Game
     /// into cues by its planners and played on the ship as MatchView draws her: the iceberg's
     /// strike seen from outside her (GashPlanner), and the sea round her as she sinks — splashes,
     /// a deck going under, the white water where the sea crosses her decks (SeaPlanner) —, all
-    /// drawn by GashFx. The Godot game's
+    /// drawn by GashFx; and on her decks, a deck giving way and loose gear sliding as she
+    /// lurches (CollapsePlanner), drawn by DeckDebris. The Godot game's
     /// SinkingFx; nothing here reaches the sim.
     /// </summary>
     public sealed class SinkingFx
@@ -19,6 +20,7 @@ namespace SinkingShip.Game
         private readonly SeaPlanner _sea;
         private readonly MachineryPlanner _machinery;
         private readonly FailurePlanner _failures;
+        private readonly CollapsePlanner _collapses;
         private readonly SinkSchedule _schedule;
         private readonly GashFx _fx;
         private readonly List<FxCue> _cues = new List<FxCue>();
@@ -30,6 +32,7 @@ namespace SinkingShip.Game
             _sea = new SeaPlanner(layout, schedule);
             _machinery = new MachineryPlanner(layout, schedule);
             _failures = new FailurePlanner(layout, schedule, _machinery.FunnelFitting);
+            _collapses = new CollapsePlanner(layout, schedule, _sea, _machinery);
             _schedule = schedule;
             _fx = GashFx.Make(parent, spray, drops, wash, unchecked((int)seed), seaAt);
             _eye = eye;
@@ -59,6 +62,15 @@ namespace SinkingShip.Game
 
         public WetDecks? Wet { get; set; }
 
+        /// <summary>The bits of wreckage on her decks — a collapse's planks and its falling wreckage, loose gear sliding —, under what follows her pose; null for none.</summary>
+        public DeckDebris? Debris { get; set; }
+
+        /// <summary>A collapse rains planks before the eye only when it is this near, in metres (the Godot game's RAIN_SEEN).</summary>
+        public const float RainSeen = 30f;
+
+        /// <summary>The eye stands on a deck a Slide cue names when its feet are this near the deck's height, in metres.</summary>
+        public const double OnDeck = 0.6;
+
         /// <summary>The scuffs bracing bodies leave on her decks, cleared as a replay is sought; null for none.</summary>
         public BrawlMarks? Marks { get; set; }
 
@@ -85,6 +97,7 @@ namespace SinkingShip.Game
             _sea.Plan(previous, current, events, _cues);
             _machinery.Plan((int)previous["tick"], tick, events, _cues);
             _failures.Plan((int)previous["tick"], tick, events, _cues);
+            _collapses.Plan((int)previous["tick"], tick, events, _cues);
             Wetness?.Step(tick);
             Wet?.Show(Whole(_schedule.PoseAt(tick)));
             if (ship == null)
@@ -115,10 +128,65 @@ namespace SinkingShip.Game
                     continue;
                 }
 
+                if (cue.What == FxCue.Kind.Planks || cue.What == FxCue.Kind.Slide || cue.What == FxCue.Kind.Chunks)
+                {
+                    OnDecks(cue, ship);
+                    continue;
+                }
+
                 _fx.Play(cue, ship, _eye != null ? _eye.position : (Vector3?)null);
             }
 
             _fx.Hold();
+        }
+
+        /// <summary>
+        /// A cue played on her decks (DeckDebris): a collapse's planks raining round it and before
+        /// the eye when it is near enough; its wreckage falling; loose gear sliding down the deck
+        /// the eye stands on. The eye goes into her ship space as the debris hangs.
+        /// </summary>
+        private void OnDecks(FxCue cue, Transform ship)
+        {
+            if (Debris == null)
+            {
+                return;
+            }
+
+            Debris.Fallen(_schedule.PoseAt(cue.Tick).Collapsed);
+            Transform space = Debris.transform;
+            Vec3? eye = null;
+            Vec2 looking = new Vec2(1.0, 0.0);
+            if (_eye != null)
+            {
+                eye = Axes.ToSim(space.InverseTransformPoint(_eye.position));
+                Vec3 ahead = Axes.ToSim(space.InverseTransformDirection(_eye.forward));
+                Vec2 level = new Vec2(ahead.X, ahead.Z);
+                looking = level.LengthSquared() > 0.0001 ? level.Normalized() : looking;
+            }
+
+            switch (cue.What)
+            {
+                case FxCue.Kind.Planks:
+                    bool near = eye != null && Vector3.Distance(ship.TransformPoint(Axes.Point(cue.Position)), _eye!.position) < RainSeen;
+                    Debris.RainFrom(cue.Position, cue.Radius, near ? eye : null, looking);
+                    break;
+                case FxCue.Kind.Chunks:
+                    Debris.Fall(cue.Position, cue.End, cue.Radius);
+                    break;
+                case FxCue.Kind.Slide:
+                    if (eye is Vec3 seen)
+                    {
+                        Vec2 half = new Vec2(cue.End.X, cue.End.Z);
+                        Rect2 deck = new Rect2(new Vec2(cue.Position.X, cue.Position.Z) - half, half * 2.0);
+                        double feet = seen.Y - MatchView.EyeHeight;
+                        if (deck.HasPoint(new Vec2(seen.X, seen.Z)) && System.Math.Abs(feet - cue.Position.Y) < OnDeck)
+                        {
+                            Debris.Slide(deck, cue.Position.Y, new Vec2(cue.Toward.X, cue.Toward.Z), seen, looking);
+                        }
+                    }
+
+                    break;
+            }
         }
 
         /// <summary>The match's time its grains have flown to, in seconds, or below nothing before the first.</summary>
@@ -155,6 +223,7 @@ namespace SinkingShip.Game
             {
                 _fx.Advance((float)by);
                 Wreckage?.Advance((float)by);
+                Debris?.Advance((float)by);
                 _at = seconds;
             }
 
@@ -167,6 +236,7 @@ namespace SinkingShip.Game
             _gash.Reset();
             _fx.Clear();
             Wreckage?.Clear();
+            Debris?.Clear();
             Wetness?.Clear();
             Marks?.Clear();
         }

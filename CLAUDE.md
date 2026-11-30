@@ -144,7 +144,9 @@ seat looked out of has no body of its own but its arms before its eyes (`FirstPe
 looms off her struck side, grinds along her gash and falls astern (`Iceberg`,
 `IcebergPlanner`, the Godot game's bergs as models). Her lifebuoys and the
 bonuses aboard are drawn (`LooseView`), her door leaves, falling funnels and collapsing
-decks (`StructureView`), and a hull that parts piece by piece, each from its own cut layout
+decks (`StructureView`) — a deck giving way throwing up a cloud, its planks raining on the
+open decks round it and before the eye and its wreckage falling, and a lurch or the plunge
+sliding loose gear down the deck the eye stands on (`CollapsePlanner`, `DeckDebris`) —, and a hull that parts piece by piece, each from its own cut layout
 and pose, open at its torn ends (`MatchView`, `HullShape`), and a cell's first water only as
 far across its floor as its fronts have run, a lip of froth at each (`InnerWater`,
 `FrontMask`), and the scuffs a bracing body's boots leave on her decks (`BrawlMarks`).

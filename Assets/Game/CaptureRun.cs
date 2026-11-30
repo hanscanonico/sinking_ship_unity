@@ -287,8 +287,14 @@ namespace SinkingShip.Game
             new Shot("23_water_in_her_hold", true, new Vec3(5.0, -2.6, -2.8), 25.0, -12.0),
             new Shot("24_listing_off_her_starboard_quarter", true, new Vec3(-34.0, 3.0, 20.0), 0.0),
 
-            // Last, as it is the latest: the match only goes on.
+            // The steamer's bridge giving way on seed 42 (06:00.9): from her starboard walkway aft
+            // of it, warned, then its planks thrown up and raining on her decks; and (last) down on them.
+            new Shot("100_her_bridge_about_to_give_way", true, new Vec3(-12.0, 0.0, 3.0), 8.0, 14.0, 360.6),
+            new Shot("101_her_bridge_giving_way", true, new Vec3(-12.0, 0.0, 3.0), 8.0, 14.0, 361.4),
+
+            // Late in the order, as they are the latest: the match only goes on.
             new Shot("63_first_water_in_her_saloon", true, new Vec3(0.5, 0.0, -2.5), 68.0, -35.0, 362.0),
+            new Shot("102_its_planks_down_on_her_decks", true, new Vec3(-12.0, 0.0, 3.0), 8.0, -10.0, 363.2),
         };
 
         /// <summary>
