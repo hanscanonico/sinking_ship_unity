@@ -95,7 +95,8 @@ namespace SinkingShip.Game
             GearFittings.CrutchPost, GearFittings.Wildcat, GearFittings.DockingWheel,
             DeckFittings.SkylightBay, DeckFittings.LockerBay, DeckFittings.Bench, DeckFittings.Hatch, DeckFittings.Post,
             MachineryFittings.EngineBay, MachineryFittings.Auxiliary, MachineryFittings.Condenser, MachineryFittings.Shell,
-            MachineryFittings.Uptake,
+            MachineryFittings.Uptake, HoldFittings.Rack, LowerFittings.Plummer, LowerFittings.Steering, LowerFittings.Bin,
+            LowerFittings.Tank,
         };
 
         public Fittings(ModelKit kit, ShipLayout layout)
