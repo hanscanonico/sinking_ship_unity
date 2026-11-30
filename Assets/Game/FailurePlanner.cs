@@ -12,8 +12,9 @@ namespace SinkingShip.Game
     /// landing: dust and soot billowing up along it, wreckage raining round, and where its
     /// top goes over the side, the sea thrown up. The pour that follows is InnerWater's, the
     /// funnel's fall StructureView's. Presentation only: it reads the events a step raised
-    /// and the poses the schedule answers, and moves nothing. Once she has broken it plans
-    /// nothing, as MachineryPlanner: the cues are played in the whole ship's space.
+    /// and the poses the schedule answers, and moves nothing. Once her hull has parted, each
+    /// as the piece of her it is on stands (FxPieces), an opening's two sides read from that
+    /// piece's own cells.
     /// </summary>
     public sealed class FailurePlanner
     {
@@ -69,11 +70,6 @@ namespace SinkingShip.Game
         public void Plan(int fromTick, int tick, IReadOnlyList<SimEvent> events, List<FxCue> cues)
         {
             ShipPose now = _schedule.PoseAt(tick);
-            if (!SinkingFx.Whole(now))
-            {
-                return;
-            }
-
             foreach (SimEvent told in events)
             {
                 if (told.Kind == SimEvent.EventKind.OpeningGaveWay && _failing.TryGetValue(told.Cell, out ShipOpening? opening))
@@ -111,13 +107,22 @@ namespace SinkingShip.Game
                 return;
             }
 
+            // Its two sides as the piece it is on has them: that piece's own cells, by name.
+            ShipStructure? structure = _structure;
+            if (!SinkingFx.Whole(pose))
+            {
+                int piece = FxPieces.Along(pose.Standing, _schedule, opening.Centre.X);
+                pose = pose.OfPiece(piece);
+                structure = piece == 0 ? _structure : _schedule.StructureOf(piece);
+            }
+
             double[] levels = new double[2];
             Vec3?[] middles = new Vec3?[2];
             for (int side = 0; side < 2; side++)
             {
-                int cell = _structure != null ? _structure.CellNamed(opening.Joins[side]) : -1;
+                int cell = structure != null ? structure.CellNamed(opening.Joins[side]) : -1;
                 levels[side] = cell == -1 || cell >= pose.Levels.Length ? 0.0 : pose.Levels[cell];
-                middles[side] = cell == -1 ? (Vec3?)null : (_structure!.Cells[cell].Low + _structure.Cells[cell].High) * 0.5;
+                middles[side] = cell == -1 ? (Vec3?)null : (structure!.Cells[cell].Low + structure.Cells[cell].High) * 0.5;
             }
 
             int into = levels[0] >= levels[1] ? 1 : 0;
@@ -147,7 +152,7 @@ namespace SinkingShip.Game
         }
 
         /// <summary>A funnel coming down under a pose: dust and soot billowing up along it, wreckage raining round where it lands, and — where its top goes over her side, no water of hers or deck under it — the sea thrown up there.</summary>
-        private static void Landing(FunnelFall fall, ShipPose pose, int tick, List<FxCue> cues)
+        private void Landing(FunnelFall fall, ShipPose pose, int tick, List<FxCue> cues)
         {
             Vec3 foot = fall.Fitting.Base;
             Vec3 way = new Vec3(fall.Along.X, 0.0, fall.Along.Y);
@@ -156,6 +161,7 @@ namespace SinkingShip.Game
             cues.Add(new FxCue(FxCue.Kind.Debris, tick, middle) { Radius = LandingDebris });
             cues.Add(new FxCue(FxCue.Kind.Splinters, tick, middle) { Strength = SeaPlanner.LandingSplinters });
             Vec3 top = foot + (way * fall.Fitting.Height);
+            pose = FxPieces.At(_schedule, pose, top);
             if (pose.CellAt(top) == CellMap.None && pose.WorldHeight(top) < LandingSpray)
             {
                 cues.Add(new FxCue(FxCue.Kind.Spray, tick, top) { OnSea = true, Toward = Vec3.Up, Rise = LandingSpray });

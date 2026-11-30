@@ -12,7 +12,9 @@ namespace SinkingShip.Game
     /// drowns its machine, the funnel steaming then too; soot belched from her funnel as the
     /// plunge begins, as it is torn loose and as its top comes down near the sea; and a hiss of
     /// steam on the sea as it goes under. Never from a funnel that has fallen (the Godot game
-    /// belches from where it stood). While she is whole. Presentation
+    /// belches from where it stood). Once her hull has parted, each machinery room is read as
+    /// the piece of her its middle lies on stands, and her funnel as the piece it stands on
+    /// (FxPieces). Presentation
     /// state only: nothing it does reaches the sim.
     /// </summary>
     public sealed class MachineryPlanner
@@ -38,6 +40,10 @@ namespace SinkingShip.Game
 
         /// <summary>The machinery rooms' floor corners then machine tops, five points a room, read wet together.</summary>
         private readonly StillPoints? _points;
+
+        /// <summary>Per machinery room, the x along her of its middle; and per piece of her, the same points read under its own cells (a piece's pose numbers its cells its own way).</summary>
+        private readonly List<double> _middles = new List<double>();
+        private readonly Dictionary<int, StillPoints> _pieces = new Dictionary<int, StillPoints>();
 
         /// <summary>Per machinery room, the vents its steam comes up through, ship space.</summary>
         private readonly List<Vec3[]> _vents = new List<Vec3[]>();
@@ -106,6 +112,7 @@ namespace SinkingShip.Game
                 }
 
                 _vents.Add(found.ToArray());
+                _middles.Add(area.GetCenter().X);
                 points.Add(new Vec3(area.Position.X, room.FloorHeight, area.Position.Y));
                 points.Add(new Vec3(area.Position.X + area.Size.X, room.FloorHeight, area.Position.Y));
                 points.Add(new Vec3(area.Position.X + area.Size.X, room.FloorHeight, area.Position.Y + area.Size.Y));
@@ -131,11 +138,6 @@ namespace SinkingShip.Game
         public void Plan(int fromTick, int tick, IReadOnlyList<SimEvent> events, List<FxCue> cues)
         {
             ShipPose now = _schedule.PoseAt(tick);
-            if (!SinkingFx.Whole(now))
-            {
-                return;
-            }
-
             ShipPose then = _schedule.PoseAt(fromTick);
             bool standing = Standing(now, tick);
             foreach (SimEvent told in events)
@@ -214,18 +216,50 @@ namespace SinkingShip.Game
             }
         }
 
+        /// <summary>What each point reads under a pose: once she has parted, each room's as the piece its middle lies on stands.</summary>
         private byte[] Read(ShipPose pose)
         {
-            _points!.Read(pose);
-            return (byte[])_points.WetAll().Clone();
+            if (SinkingFx.Whole(pose))
+            {
+                _points!.Read(pose);
+                return (byte[])_points.WetAll().Clone();
+            }
+
+            byte[] wet = new byte[_points!.Size()];
+            foreach (int piece in pose.Standing)
+            {
+                if (!_pieces.TryGetValue(piece, out StillPoints? points))
+                {
+                    Vec3[] all = new Vec3[_points.Size()];
+                    for (int index = 0; index < all.Length; index++)
+                    {
+                        all[index] = _points.Point(index);
+                    }
+
+                    points = new StillPoints(all);
+                    _pieces[piece] = points;
+                }
+
+                points.Read(pose.OfPiece(piece));
+                byte[] read = points.WetAll();
+                for (int slot = 0; slot < _middles.Count; slot++)
+                {
+                    if (FxPieces.Along(pose.Standing, _schedule, _middles[slot]) == piece)
+                    {
+                        System.Array.Copy(read, slot * 5, wet, slot * 5, 5);
+                    }
+                }
+            }
+
+            return wet;
         }
 
         /// <summary>The funnel belches as its top comes down near the sea, and hisses as it goes under.</summary>
         private void FunnelGoing(ShipPose then, ShipPose now, int tick, List<FxCue> cues)
         {
             Vec3 top = _funnel!.Value;
-            double was = then.WorldHeight(top);
-            double is_ = now.WorldHeight(top);
+            double was = FxPieces.At(_schedule, then, top).WorldHeight(top);
+            double is_ = FxPieces.At(_schedule, now, top).WorldHeight(top);
             if (is_ < FunnelDip && was >= FunnelDip)
             {
                 cues.Add(new FxCue(FxCue.Kind.Belch, tick, top) { Strength = 1.0 });
