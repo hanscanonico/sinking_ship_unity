@@ -83,6 +83,16 @@ namespace SinkingShip.Game
             return room == -1 ? OfCell(cell) : For(_kinds[room], _layout.Rooms[room].Name, cell);
         }
 
+        /// <summary>The lining of one of her rooms, in the cell over the middle of its floor.</summary>
+        public Lining OfRoom(int room, CellMap cells)
+        {
+            ShipRoom of = _layout.Rooms[room];
+            Vec2 middle = of.Area.GetCenter();
+            int cell = cells.CellAt(new Vec3(middle.X, of.FloorHeight + 1.0, middle.Y));
+            FloodCell.CellKind kind = cell == CellMap.None ? FloodCell.CellKind.Accommodation : cells.Structure.Cells[cell].Kind;
+            return For(_kinds[room], of.Name, kind);
+        }
+
         /// <summary>The height of the dado rail of the room a point stands in, in her space; NaN where it has no dado.</summary>
         public double DadoAt(Vec3 shipPoint, FloodCell.CellKind cell)
         {

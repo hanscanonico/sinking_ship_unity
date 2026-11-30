@@ -197,7 +197,8 @@ namespace SinkingShip.Tests
 
                 held++;
                 float rail = (float)(layout.Rooms[room].FloorHeight + RoomLining.DadoHeight);
-                Assert.That(Mathf.Max(a.y, Mathf.Max(b.y, c.y)), Is.LessThanOrEqualTo(rail + 0.006f), "no dado over its rail in " + layout.Rooms[room].Name);
+                // The rail itself, in the dado's paint, stands its moulding's half height over the line.
+                Assert.That(Mathf.Max(a.y, Mathf.Max(b.y, c.y)), Is.LessThanOrEqualTo(rail + MeshBuilder.RailProfile[MeshBuilder.RailProfile.Length - 1].y + 0.006f), "no dado over its rail in " + layout.Rooms[room].Name);
             }
 
             Assert.That(held, Is.GreaterThan(0), "a dado in a room with one");
