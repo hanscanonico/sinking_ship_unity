@@ -307,7 +307,7 @@ namespace SinkingShip.Game
                     placed.localScale = new Vector3(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z));
                 }
 
-                bool inside = _cells != null && _cells.CellAt(box.GetCenter()) != CellMap.None;
+                bool inside = _cells.Covered(box.GetCenter());
                 leaf.Drawn.renderingLayerMask = inside ? MatchView.Indoors : MatchView.OpenAir;
                 leaf.Twin.enabled = inside;
             }

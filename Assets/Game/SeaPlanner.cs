@@ -124,7 +124,7 @@ namespace SinkingShip.Game
         /// <summary>Whether a ship point stands out in the open air: in none of her cells.</summary>
         public bool Outdoors(Vec3 point)
         {
-            return _cells == null || _cells.CellAt(point) < 0;
+            return !_cells.Covered(point);
         }
 
         /// <summary>The cues of the step from one snapshot to the next, whose events that step raised.</summary>

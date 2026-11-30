@@ -60,7 +60,7 @@ namespace SinkingShip.Game
                     for (int j = 0; j < across && !open; j++)
                     {
                         Vec3 over = Patch(platform, along, across, i, j) + new Vec3(0.0, 0.5, 0.0);
-                        open = cells == null || cells.CellAt(over) < 0;
+                        open = !cells.Covered(over);
                     }
                 }
 
