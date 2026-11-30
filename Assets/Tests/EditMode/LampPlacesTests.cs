@@ -112,5 +112,73 @@ namespace SinkingShip.Tests
                 }
             }
         }
+
+        /// <summary>
+        /// A great room's lamps are electroliers: a cabin keeps its one bulb and its lamp's own
+        /// reach, while each lamp of her dining saloon, her lounge and her engine room carries
+        /// more and lights past the far corner of its square, so no floor of it lies dark
+        /// between its lamps.
+        /// </summary>
+        [Test]
+        public void HerGreatRoomsAreLitByElectroliers()
+        {
+            ShipLayout layout = new Fleet(Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Data"))).Layout("titanic")!;
+            CellMap cells = new CellMap(layout.Structure!);
+            RoomKind[] kinds = RoomKinds.Of(layout);
+            int great = 0;
+            for (int index = 0; index < layout.Rooms.Count; index++)
+            {
+                ShipRoom room = layout.Rooms[index];
+                if (room.CrawlSpace)
+                {
+                    continue;
+                }
+
+                List<LampPlaces.Hung> lamps = LampPlaces.All(layout, room, cells, kinds[index]);
+                if (!LampPlaces.Great(kinds[index]))
+                {
+                    foreach (LampPlaces.Hung lamp in lamps)
+                    {
+                        Assert.That(lamp.Bulbs, Is.EqualTo(1), room.Name + ": a small room's lamp is one bulb");
+                        Assert.That(lamp.Reach, Is.EqualTo(0.0), room.Name);
+                    }
+
+                    continue;
+                }
+
+                great++;
+                Vec2 square = new Vec2(room.Area.Size.X / LampPlaces.Along(room.Area.Size.X), room.Area.Size.Y / LampPlaces.Along(room.Area.Size.Y));
+                foreach (LampPlaces.Hung lamp in lamps)
+                {
+                    double drop = lamp.Light.Y - room.FloorHeight;
+                    double corner = System.Math.Sqrt((square.X * square.X * 0.25) + (square.Y * square.Y * 0.25) + (drop * drop));
+                    Assert.That(lamp.Bulbs, Is.InRange(1, LampPlaces.MostBulbs), room.Name);
+                    Assert.That(lamp.Reach, Is.GreaterThanOrEqualTo(System.Math.Min(LampPlaces.ReachMost, corner)), room.Name + ": its lamps reach the corners of their squares");
+                    Assert.That(lamp.Reach, Is.LessThanOrEqualTo(LampPlaces.ReachMost), room.Name);
+                }
+            }
+
+            Assert.That(great, Is.GreaterThan(10), "her great rooms");
+            ShipRoom saloon = layout.Rooms.Find(room => room.Name == "first-class dining saloon")!;
+            int bulbs = 0;
+            foreach (LampPlaces.Hung lamp in LampPlaces.All(layout, saloon, cells, RoomKind.Dining))
+            {
+                bulbs += lamp.Bulbs;
+            }
+
+            double lumens = bulbs * ShipLamps.Lumens / saloon.Area.GetArea();
+            Assert.That(lumens, Is.GreaterThanOrEqualTo(LampPlaces.Lighting * 0.8), "her dining saloon is lit to the square metre as a cabin");
+        }
+
+        [Test]
+        public void AnElectrolierIsSizedToItsSquare()
+        {
+            Assert.That(LampPlaces.Bulbs(new Vec2(3.0, 3.0), ShipLamps.Height), Is.EqualTo(1), "a cabin's square: the one bulb");
+            Assert.That(LampPlaces.Bulbs(new Vec2(7.0, 7.0), ShipLamps.Height), Is.GreaterThan(4), "a saloon's square");
+            Assert.That(LampPlaces.Bulbs(new Vec2(7.0, 7.0), 9.0), Is.EqualTo(LampPlaces.MostBulbs), "hung high, as many as it may");
+            Assert.That(LampPlaces.Reaching(new Vec2(1.0, 1.0), ShipLamps.Height), Is.EqualTo((double)ShipLamps.Range), "never under a lamp's own reach");
+            Assert.That(LampPlaces.Reaching(new Vec2(8.0, 8.0), ShipLamps.Height), Is.GreaterThan(System.Math.Sqrt(32.0 + 4.5)));
+            Assert.That(LampPlaces.Reaching(new Vec2(30.0, 30.0), 12.0), Is.EqualTo(LampPlaces.ReachMost));
+        }
     }
 }

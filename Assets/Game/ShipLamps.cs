@@ -17,7 +17,8 @@ namespace SinkingShip.Game
     /// nothing in the open air. Each hangs in its fitting where her layout has something to
     /// hang it from (LampPlaces) — the fitting's model set down by the Fittings given, and
     /// what glows of it, the globe or the bulb, as bright as the lamp is —; with no Fittings
-    /// it is a small sphere that glows.
+    /// it is a small sphere that glows. A great room's lamp is an electrolier of so many bulbs,
+    /// reaching past the far corner of its square (LampPlaces.Great).
     /// </summary>
     public sealed class ShipLamps
     {
@@ -70,6 +71,7 @@ namespace SinkingShip.Game
         private readonly List<Light> _lamps = new List<Light>();
         private readonly List<Renderer?> _globes = new List<Renderer?>();
         private readonly List<float> _widths = new List<float>();
+        private readonly List<int> _bulbs = new List<int>();
         private readonly List<Vec3> _places = new List<Vec3>();
         private readonly List<(double Far, int Lamp)> _near = new List<(double Far, int Lamp)>();
         private readonly HashSet<int> _shadowed = new HashSet<int>();
@@ -91,14 +93,16 @@ namespace SinkingShip.Game
         {
             Mesh sphere = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
             CellMap? cells = layout.Structure != null ? new CellMap(layout.Structure) : null;
-            foreach (ShipRoom room in layout.Rooms)
+            RoomKind[] kinds = RoomKinds.Of(layout);
+            for (int index = 0; index < layout.Rooms.Count; index++)
             {
+                ShipRoom room = layout.Rooms[index];
                 if (room.CrawlSpace)
                 {
                     continue;
                 }
 
-                List<LampPlaces.Hung> hung = LampPlaces.All(layout, room, cells);
+                List<LampPlaces.Hung> hung = LampPlaces.All(layout, room, cells, kinds[index]);
                 foreach (LampPlaces.Hung one in hung)
                 {
                     // With no fittings, a lamp hangs Height over the floor: over the middle where it is the room's only one.
@@ -125,7 +129,7 @@ namespace SinkingShip.Game
             HDAdditionalLightData data = made.AddComponent<HDAdditionalLightData>();
             lamp.type = LightType.Point;
             lamp.lightUnit = LightUnit.Lumen;
-            lamp.range = Reaching(place.Y - room.FloorHeight);
+            lamp.range = Mathf.Max(Reaching(place.Y - room.FloorHeight), (float)hung.Reach);
             lamp.useColorTemperature = true;
             lamp.shadows = LightShadows.None;
             lamp.shapeRadius = Globe * 0.5f;
@@ -144,6 +148,7 @@ namespace SinkingShip.Game
             data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
             _lamps.Add(lamp);
             _places.Add(place);
+            _bulbs.Add(hung.Bulbs);
             if (fittings != null)
             {
                 // Its fitting, and what glows of it: as wide as the model's globe or bulb. A globe
@@ -365,12 +370,14 @@ namespace SinkingShip.Game
                 Light lamp = _lamps[index];
                 float lumens = lit == ShipPower.Power.Emergency ? EmergencyLumens : Lumens;
                 lamp.enabled = lit != ShipPower.Power.Dark;
-                lamp.intensity = lumens;
+
+                // An electrolier's bulbs all burn on her generator, the one of them on her emergency power.
+                lamp.intensity = lit == ShipPower.Power.Emergency ? lumens : lumens * _bulbs[index];
                 lamp.colorTemperature = Kelvin;
                 lamp.color = lit == ShipPower.Power.Emergency ? Emergency : Color.white;
 
                 // A globe that sends so many lumens every way is this bright to look at: its
-                // candelas over the disc it shows, in nits.
+                // candelas over the disc it shows, in nits — an electrolier's each as bright as one.
                 float nits = lit == ShipPower.Power.Dark
                     ? 0f
                     : lumens / (4f * Mathf.PI) / (Mathf.PI * _widths[index] * _widths[index] * 0.25f);
