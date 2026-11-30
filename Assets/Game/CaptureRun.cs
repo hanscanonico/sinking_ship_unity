@@ -7,6 +7,7 @@ using System.Text;
 using SinkingShip.Core;
 using SinkingShip.Core.Sinking;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 
 namespace SinkingShip.Game
@@ -26,11 +27,12 @@ namespace SinkingShip.Game
     public sealed class CaptureRun : MonoBehaviour
     {
         /// <summary>
-        /// Seconds a shot is held before it is taken, for the exposure to come to it from the
-        /// last one's and the sea to settle; frames the match is played before its frames are
+        /// Seconds a shot is held before it is taken, for indoors' look to come in and the sea to
+        /// settle (the exposure meters each frame: MeterEachFrame); frames the match is played before its frames are
         /// timed; and frames after a shot, for the file to be written.
         /// </summary>
         public const float SettleSeconds = 6f;
+
         public const int SettleFrames = 120;
         public const int WriteFrames = 5;
 
@@ -525,16 +527,53 @@ namespace SinkingShip.Game
             return shot.Seconds > 0.0 ? shot.Seconds : (shot.Late ? late : EarlySeconds);
         }
 
-        /// <summary>The table's shots as the sweep takes them, by name and time: for its tests.</summary>
-        public static List<(string Name, double Seconds)> Sweep(double late = LateSeconds)
+        /// <summary>
+        /// The shots as the sweep takes them, by name and time: the table's, and with a ship those
+        /// her data places too, as Start takes them — for its tests.
+        /// </summary>
+        public static List<(string Name, double Seconds)> Sweep(double late = LateSeconds, ShipLayout? layout = null)
         {
             List<(string Name, double Seconds)> named = new List<(string Name, double Seconds)>();
-            foreach (Shot shot in Ordered(new List<Shot>(Shots), late))
+            foreach (Shot shot in Swept(layout, late))
             {
                 named.Add((shot.Name, When(shot, late)));
             }
 
             return named;
+        }
+
+        /// <summary>
+        /// Every shot of a sweep, the early ones — those placed by a ship's data among them —,
+        /// then the late ones, all in the order of their times: the match only goes on, so a
+        /// shot is never taken after a later one.
+        /// </summary>
+        private static List<Shot> Swept(ShipLayout? layout, double late)
+        {
+            List<Shot> sweep = new List<Shot>(Shots);
+            if (layout != null)
+            {
+                sweep.InsertRange(sweep.FindIndex(shot => shot.Late), Placed(layout));
+            }
+
+            return Ordered(sweep, late);
+        }
+
+        /// <summary>The first two shots of a sweep numbered alike, as "one and other", or null when every shot's number is its own: --shots= picks shots by it.</summary>
+        public static string? Clash(List<(string Name, double Seconds)> sweep)
+        {
+            Dictionary<string, string> numbered = new Dictionary<string, string>();
+            foreach ((string name, double _) in sweep)
+            {
+                string number = name.Substring(0, Math.Max(0, name.IndexOf('_')));
+                if (numbered.TryGetValue(number, out string? first))
+                {
+                    return first + " and " + name;
+                }
+
+                numbered[number] = name;
+            }
+
+            return null;
         }
 
         private static List<Shot> Placed(ShipLayout layout)
@@ -896,7 +935,7 @@ namespace SinkingShip.Game
                 if (seen.Add(found.Piece))
                 {
                     Vec2 size = found.Blocker.Area.Size;
-                    Look("14" + (int)found.Piece + "_a_" + found.Piece.ToString().ToLowerInvariant() + "_on_deck", found.Blocker, 2.0 + (0.4 * Math.Max(size.X, size.Y)));
+                    Look("17" + (int)found.Piece + "_a_" + found.Piece.ToString().ToLowerInvariant() + "_on_deck", found.Blocker, 2.0 + (0.4 * Math.Max(size.X, size.Y)));
                 }
             }
 
@@ -906,7 +945,7 @@ namespace SinkingShip.Game
                 ShipBlocker? gear = layout.Blockers.Find(blocker => blocker.Name == kinds[index]);
                 if (gear != null)
                 {
-                    Look("15" + index + "_her_" + kinds[index].Replace(' ', '_'), gear, kinds[index] == "electric crane house" ? 7.0 : 4.0);
+                    Look("18" + index + "_her_" + kinds[index].Replace(' ', '_'), gear, kinds[index] == "electric crane house" ? 7.0 : 4.0);
                 }
             }
 
@@ -972,15 +1011,15 @@ namespace SinkingShip.Game
                 }
             }
 
-            Look("120_a_furnished_room", most);
-            Look("121_her_dining_saloon", dining);
-            Look("122_a_room_of_easy_chairs", seated);
+            Look("220_a_furnished_room", most);
+            Look("221_her_dining_saloon", dining);
+            Look("222_a_room_of_easy_chairs", seated);
             if (seat != null)
             {
                 Vec2 middle = seat.Blocker.Area.GetCenter();
                 Vec2 front = middle + (seat.Facing * 1.6) + (new Vec2(seat.Facing.Y, -seat.Facing.X) * 0.7);
                 Vec3 feet = new Vec3(front.X, seat.Blocker.Bottom, front.Y);
-                placed.Add(new Shot("123_a_settee", false, feet, Yaw(new Vec3(middle.X, feet.Y, middle.Y) - feet), -30.0));
+                placed.Add(new Shot("223_a_settee", false, feet, Yaw(new Vec3(middle.X, feet.Y, middle.Y) - feet), -30.0));
             }
         }
 
@@ -1039,11 +1078,17 @@ namespace SinkingShip.Game
             bool played = false;
             string[] only = loop.Arguments.Shots.Length != 0 ? loop.Arguments.Shots.Split(',') : Array.Empty<string>();
             int taken = 0;
-            // The early shots, those placed by her data among them, then the late ones, all in the
-            // order of their times: the match only goes on, so a shot is never taken after a later one.
-            List<Shot> sweep = new List<Shot>(Shots);
-            sweep.InsertRange(sweep.FindIndex(shot => shot.Late), Placed(layout));
-            sweep = Ordered(sweep, late);
+            MeterEachFrame();
+            List<Shot> sweep = Swept(layout, late);
+            string? clash = Clash(sweep.ConvertAll(shot => (shot.Name, When(shot, late))));
+            if (clash != null)
+            {
+                // Two shots numbered alike write over each other's picture and are picked together.
+                Debug.LogError("capture: two shots numbered alike: " + clash);
+                Application.Quit(1);
+                yield break;
+            }
+
             foreach (Shot shot in sweep)
             {
                 // --shots=50,51 takes only the shots whose names begin so, and times no frames.
@@ -1164,6 +1209,24 @@ namespace SinkingShip.Game
             File.WriteAllText(Path.Combine(folder, "captures.txt"), told.ToString(), new UTF8Encoding(false));
             Debug.Log("capture: " + (taken + (played ? 1 : 0)) + " shots in " + folder);
             Application.Quit(0);
+        }
+
+        /// <summary>
+        /// The eye meters every frame on its own light (AdaptationMode.Fixed) in every volume's
+        /// exposure, so no shot inherits the last one's: a lit room after a dark one came out
+        /// bleached in a sweep and right alone. A capture's own: the game adapts as an eye does.
+        /// </summary>
+        private static void MeterEachFrame()
+        {
+            foreach (Volume volume in FindObjectsByType<Volume>(FindObjectsSortMode.None))
+            {
+                VolumeProfile? profile = volume.sharedProfile != null ? volume.profile : null;
+                if (profile != null && profile.TryGet(out Exposure exposure))
+                {
+                    exposure.adaptationMode.overrideState = true;
+                    exposure.adaptationMode.value = AdaptationMode.Fixed;
+                }
+            }
         }
 
         /// <summary>
