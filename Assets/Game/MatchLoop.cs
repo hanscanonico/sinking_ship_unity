@@ -73,6 +73,9 @@ namespace SinkingShip.Game
 
         private MatchRunner? _runner;
 
+        /// <summary>The played match's bots deciding a beat ahead; null before one is made.</summary>
+        private BotsAhead? _ahead;
+
         /// <summary>The replay watched, its pace and whose eyes it is seen through; null while a match is played.</summary>
         public ReplayTimeline? Replay { get; private set; }
 
@@ -204,6 +207,7 @@ namespace SinkingShip.Game
         private void Awake()
         {
             Arguments = MatchArguments.Parse(Environment.GetCommandLineArgs());
+            PlayDriver.Begin(Arguments.Play);
             GameSettings.Current.Apply(false);
             Language.Start(Language.Chosen(Arguments.Language, GameSettings.Current.language, GameSettings.SystemCode()), DataRoot());
             ReplayFile? replay = _toMenu ? null : _pendingReplay;
@@ -302,7 +306,7 @@ namespace SinkingShip.Game
 
             MatchSim sim = InMenu
                 ? MatchSim.FromSnapshot(MatchJump.Snapshot(config, Ticks.FromSeconds(MenuSeconds)), config)
-                : baked != null && baked.Config == config ? baked.Sim : MatchSim.Create(config);
+                : baked != null && baked.Config == config ? baked.Sim : Warmed(MatchSim.Create(config));
             bool played = config.Humans > 0;
             List<InputSource> sources = new List<InputSource>();
             if (played)
@@ -314,6 +318,10 @@ namespace SinkingShip.Game
 
             BotProfile profile = BotProfile.ForTier(config.DataRoot, config.BotTier)!;
             sources.AddRange(BotInputSource.Fill(config, profile, sources.Count));
+            // The bots decide each next beat on a worker thread while the frames before it are drawn (BotsAhead).
+            _ahead?.Finish();
+            sources = BotsAhead.Of(sources, out BotsAhead ahead);
+            _ahead = ahead;
             _runner = new MatchRunner(sim, sources);
             Stats = InMenu ? null : new MatchStats(config.Seats, config.CountdownTicks);
             Current = Runner.Snapshot;
@@ -456,6 +464,17 @@ namespace SinkingShip.Game
             _baking = System.Threading.Tasks.Task.Run(() => Bake(choices, dataRoot));
         }
 
+        /// <summary>A match made here, on the loading frame, its shapes built ahead before anything reads it (ShapeWarmer); one the menu shows is not played into her parting, and is left cold.</summary>
+        private MatchSim Warmed(MatchSim sim)
+        {
+            if (!InMenu)
+            {
+                ShapeWarmer.Warm(sim);
+            }
+
+            return sim;
+        }
+
         /// <summary>The match the worker makes for choices, as the loop takes it: for its tests.</summary>
         public static MatchSim? MadeAhead(MatchChoices choices, string dataRoot)
         {
@@ -487,7 +506,10 @@ namespace SinkingShip.Game
                 return null;
             }
 
-            return new Baked(choices, rules, config, MatchSim.Create(config));
+            // Her shapes built ahead on this worker, before anything else reads the match (ShapeWarmer): no tick of hers builds them as she parts or rolls.
+            MatchSim made = MatchSim.Create(config);
+            ShapeWarmer.Warm(made);
+            return new Baked(choices, rules, config, made);
         }
 
         /// <summary>Leaves the match for the menu.</summary>
@@ -581,7 +603,8 @@ namespace SinkingShip.Game
                 Eyes!.Cycle(Current, step);
             }
 
-            int steps = Clock!.Advance(Time.deltaTime, Replay!.AtEnd());
+            // Held (a play driver thinking), its clock stands as a live match's does.
+            int steps = Clock!.Advance(Hold ? 0f : Time.deltaTime, Replay!.AtEnd());
             if (Clock.Paused || Replay.AtEnd())
             {
                 Previous = Current;
@@ -695,7 +718,14 @@ namespace SinkingShip.Game
 
         private void OnApplicationQuit()
         {
+            _ahead?.Finish();
             RecordReplay();
+        }
+
+        private void OnDestroy()
+        {
+            // No bot is left thinking on a worker once the match is let go.
+            _ahead?.Finish();
         }
 
         private void Reload()

@@ -131,12 +131,17 @@ namespace SinkingShip.Match
         {
             Console.OutputEncoding = new UTF8Encoding(false);
             string tracePath = "";
+            bool warm = false;
             List<string> passed = new List<string>();
             foreach (string argument in arguments)
             {
                 if (argument.StartsWith("--trace=", StringComparison.Ordinal))
                 {
                     tracePath = argument.Substring("--trace=".Length);
+                }
+                else if (argument == "--warm")
+                {
+                    warm = true;
                 }
                 else
                 {
@@ -173,6 +178,15 @@ namespace SinkingShip.Match
 
             watch.Restart();
             MatchRunner runner = BotsOnly(config);
+            if (warm)
+            {
+                // Her shapes built ahead as the game builds them (ShapeWarmer): the same match, without the ticks that build them.
+                Stopwatch warming = Stopwatch.StartNew();
+                int shapes = ShapeWarmer.Warm(runner.Sim);
+                Console.Error.WriteLine(
+                    "warm " + warming.Elapsed.TotalSeconds.ToString("F2", CultureInfo.InvariantCulture) + " s · "
+                    + shapes.ToString(CultureInfo.InvariantCulture) + " shapes");
+            }
             string transcript;
             List<double> stepSeconds = new List<double>();
             if (tracePath.Length != 0)

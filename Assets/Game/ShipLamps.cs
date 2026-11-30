@@ -86,69 +86,79 @@ namespace SinkingShip.Game
                     continue;
                 }
 
-                Vec2 middle = room.Area.GetCenter();
-                Vec3 place = new Vec3(middle.X, room.FloorHeight + Height, middle.Y);
-                LampPlaces.Hung hung = default;
-                if (fittings != null)
+                List<LampPlaces.Hung> hung = LampPlaces.All(layout, room, cells);
+                foreach (LampPlaces.Hung one in hung)
                 {
-                    hung = LampPlaces.Of(layout, room, cells);
-                    place = hung.Light;
+                    // With no fittings, a lamp hangs Height over the floor: over the middle where it is the room's only one.
+                    Vec2 over = hung.Count == 1 ? room.Area.GetCenter() : new Vec2(one.Light.X, one.Light.Z);
+                    Vec3 place = fittings != null ? one.Light : new Vec3(over.X, room.FloorHeight + Height, over.Y);
+                    Hang(room, one, place, ship, globe, excluder, fittings, sphere);
                 }
-
-                GameObject made = new GameObject("Lamp · " + room.Name);
-                made.transform.SetParent(ship, false);
-                made.transform.localPosition = Axes.Point(place);
-                Light lamp = made.AddComponent<Light>();
-                HDAdditionalLightData data = made.AddComponent<HDAdditionalLightData>();
-                lamp.type = LightType.Point;
-                lamp.lightUnit = LightUnit.Lumen;
-                lamp.range = Range;
-                lamp.useColorTemperature = true;
-                lamp.shadows = LightShadows.None;
-                lamp.shapeRadius = Globe * 0.5f;
-                data.SetShadowResolutionOverride(true);
-                data.SetShadowResolution(ShadowPixels);
-                data.shadowNearPlane = Globe;
-                data.shadowFadeDistance = ShadowReach;
-                data.shadowUpdateMode = ShadowUpdateMode.OnDemand;
-                data.onDemandShadowRenderOnPlacement = true;
-                data.alwaysDrawDynamicShadows = true;
-                data.updateUponLightMovement = true;
-                data.cachedShadowTranslationUpdateThreshold = float.MaxValue;
-                data.cachedShadowAngleUpdateThreshold = ShadowTurn;
-                data.fadeDistance = Reach;
-                data.affectsVolumetric = false;
-                data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
-                _lamps.Add(lamp);
-                _places.Add(place);
-                if (fittings != null)
-                {
-                    // Its fitting, and what glows of it: as wide as the model's globe or bulb.
-                    _globes.Add(LampFittings.Hang(fittings, hung, made.transform));
-                    _widths.Add((float)hung.Radius * 2f);
-                    continue;
-                }
-
-                _widths.Add(Globe);
-                GameObject drawn = new GameObject("Globe", typeof(MeshFilter), typeof(MeshRenderer));
-                drawn.transform.SetParent(made.transform, false);
-                drawn.transform.localScale = Vector3.one * Globe;
-                drawn.GetComponent<MeshFilter>().sharedMesh = sphere;
-                MeshRenderer renderer = drawn.GetComponent<MeshRenderer>();
-                renderer.sharedMaterial = globe;
-                renderer.shadowCastingMode = ShadowCastingMode.Off;
-                renderer.renderingLayerMask = MatchView.Indoors;
-                _globes.Add(renderer);
-
-                // The sea is not drawn over a globe inside her.
-                GameObject unsea = new GameObject("Sea excluder", typeof(MeshFilter), typeof(MeshRenderer));
-                unsea.transform.SetParent(drawn.transform, false);
-                unsea.transform.localScale = Vector3.one * 1.05f;
-                unsea.GetComponent<MeshFilter>().sharedMesh = sphere;
-                MeshRenderer kept = unsea.GetComponent<MeshRenderer>();
-                kept.sharedMaterial = excluder;
-                kept.shadowCastingMode = ShadowCastingMode.Off;
             }
+        }
+
+        /// <summary>How far a lamp hung so high over its room's floor lights: Range, and as much again as it hangs over Height — a lamp under the deckhead of a boiler room reaches her floor.</summary>
+        public static float Reaching(double overFloor)
+        {
+            return Range + Mathf.Max(0f, (float)(overFloor - Height));
+        }
+
+        /// <summary>One lamp of a room, hung at a place: its light, and its fitting or a sphere that glows.</summary>
+        private void Hang(ShipRoom room, LampPlaces.Hung hung, Vec3 place, Transform ship, Material globe, Material excluder, Fittings? fittings, Mesh sphere)
+        {
+            GameObject made = new GameObject("Lamp · " + room.Name);
+            made.transform.SetParent(ship, false);
+            made.transform.localPosition = Axes.Point(place);
+            Light lamp = made.AddComponent<Light>();
+            HDAdditionalLightData data = made.AddComponent<HDAdditionalLightData>();
+            lamp.type = LightType.Point;
+            lamp.lightUnit = LightUnit.Lumen;
+            lamp.range = Reaching(place.Y - room.FloorHeight);
+            lamp.useColorTemperature = true;
+            lamp.shadows = LightShadows.None;
+            lamp.shapeRadius = Globe * 0.5f;
+            data.SetShadowResolutionOverride(true);
+            data.SetShadowResolution(ShadowPixels);
+            data.shadowNearPlane = Globe;
+            data.shadowFadeDistance = ShadowReach;
+            data.shadowUpdateMode = ShadowUpdateMode.OnDemand;
+            data.onDemandShadowRenderOnPlacement = true;
+            data.alwaysDrawDynamicShadows = true;
+            data.updateUponLightMovement = true;
+            data.cachedShadowTranslationUpdateThreshold = float.MaxValue;
+            data.cachedShadowAngleUpdateThreshold = ShadowTurn;
+            data.fadeDistance = Reach;
+            data.affectsVolumetric = false;
+            data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
+            _lamps.Add(lamp);
+            _places.Add(place);
+            if (fittings != null)
+            {
+                // Its fitting, and what glows of it: as wide as the model's globe or bulb.
+                _globes.Add(LampFittings.Hang(fittings, hung, made.transform));
+                _widths.Add((float)hung.Radius * 2f);
+                return;
+            }
+
+            _widths.Add(Globe);
+            GameObject drawn = new GameObject("Globe", typeof(MeshFilter), typeof(MeshRenderer));
+            drawn.transform.SetParent(made.transform, false);
+            drawn.transform.localScale = Vector3.one * Globe;
+            drawn.GetComponent<MeshFilter>().sharedMesh = sphere;
+            MeshRenderer renderer = drawn.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = globe;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.renderingLayerMask = MatchView.Indoors;
+            _globes.Add(renderer);
+
+            // The sea is not drawn over a globe inside her.
+            GameObject unsea = new GameObject("Sea excluder", typeof(MeshFilter), typeof(MeshRenderer));
+            unsea.transform.SetParent(drawn.transform, false);
+            unsea.transform.localScale = Vector3.one * 1.05f;
+            unsea.GetComponent<MeshFilter>().sharedMesh = sphere;
+            MeshRenderer kept = unsea.GetComponent<MeshRenderer>();
+            kept.sharedMaterial = excluder;
+            kept.shadowCastingMode = ShadowCastingMode.Off;
         }
 
         /// <summary>
@@ -185,12 +195,83 @@ namespace SinkingShip.Game
             }
         }
 
-        /// <summary>Lights each lamp as the pose has its room.</summary>
-        public void Show(ShipPose pose)
+        /// <summary>
+        /// How many times a second a failing lamp may change its mind, and for how many seconds
+        /// after its power drops it flickers between the two (the Godot game's ShipLamp).
+        /// </summary>
+        public const double FlickerRate = 9.0;
+        public const double Failing = 0.8;
+
+        // Per lamp: the power it was last shown on, the power before a drop, and the moment of the drop.
+        private readonly List<ShipPower.Power> _shown = new List<ShipPower.Power>();
+
+        /// <summary>What each lamp and globe was last set to show; -1 for never. A lamp is written only when it changes: a large ship has thousands.</summary>
+        private readonly List<int> _set = new List<int>();
+
+        /// <summary>How many lamps the last Show wrote to.</summary>
+        public int Written { get; private set; }
+        private readonly List<ShipPower.Power> _was = new List<ShipPower.Power>();
+        private readonly List<double> _dropped = new List<double>();
+
+        /// <summary>
+        /// The power a lamp burns on, now on one, so many seconds after it dropped from another,
+        /// at a moment of the match: for Failing seconds it flickers between the two, holding the
+        /// old less of the time as they pass — FlickerRate times a second it may change its mind,
+        /// the same at the same moment every time —; a lamp coming up comes up at once.
+        /// </summary>
+        public static ShipPower.Power Glow(ShipPower.Power now, ShipPower.Power was, double since, double clock)
         {
+            if (since < 0.0 || since >= Failing || Brightness(was) <= Brightness(now))
+            {
+                return now;
+            }
+
+            double moment = System.Math.Floor(clock * FlickerRate);
+            double roll = System.Math.Sin((moment * 12.9898) + 78.233) * 43758.5453;
+            roll -= System.Math.Floor(roll);
+            return roll > since / Failing ? was : now;
+        }
+
+        private static int Brightness(ShipPower.Power power)
+        {
+            return power == ShipPower.Power.Dark ? 0 : power == ShipPower.Power.Emergency ? 1 : 2;
+        }
+
+        /// <summary>Lights each lamp as the pose has its room, at a moment of the match, in seconds: a lamp whose power has just dropped flickers a moment (Glow).</summary>
+        public void Show(ShipPose pose, double seconds = double.NaN)
+        {
+            while (_shown.Count < _lamps.Count)
+            {
+                _shown.Add(ShipPower.Power.Dark);
+                _was.Add(ShipPower.Power.Dark);
+                _dropped.Add(double.NegativeInfinity);
+                _set.Add(-1);
+            }
+
+            Written = 0;
+
             for (int index = 0; index < _lamps.Count; index++)
             {
                 ShipPower.Power lit = (ShipPower.Power)pose.LitAt(_places[index]);
+                if (lit != _shown[index])
+                {
+                    if (Brightness(lit) < Brightness(_shown[index]) && !double.IsNaN(seconds))
+                    {
+                        _was[index] = _shown[index];
+                        _dropped[index] = seconds;
+                    }
+
+                    _shown[index] = lit;
+                }
+
+                lit = double.IsNaN(seconds) ? lit : Glow(lit, _was[index], seconds - _dropped[index], seconds + (index * 0.37));
+                if (_set[index] == (int)lit)
+                {
+                    continue;
+                }
+
+                _set[index] = (int)lit;
+                Written++;
                 Light lamp = _lamps[index];
                 float lumens = lit == ShipPower.Power.Emergency ? EmergencyLumens : Lumens;
                 lamp.enabled = lit != ShipPower.Power.Dark;

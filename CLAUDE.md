@@ -144,10 +144,13 @@ seat looked out of has no body of its own but its arms before its eyes (`FirstPe
 looms off her struck side, grinds along her gash and falls astern (`Iceberg`,
 `IcebergPlanner`, the Godot game's bergs as models). Her lifebuoys and the
 bonuses aboard are drawn (`LooseView`), her door leaves, falling funnels and collapsing
-decks (`StructureView`), and a hull that parts piece by piece, each from its own cut layout
+decks (`StructureView`) — a deck giving way throwing up a cloud, its planks raining on the
+open decks round it and before the eye and its wreckage falling, and a lurch or the plunge
+sliding loose gear down the deck the eye stands on (`CollapsePlanner`, `DeckDebris`) —, and a hull that parts piece by piece, each from its own cut layout
 and pose, open at its torn ends (`MatchView`, `HullShape`), and a cell's first water only as
 far across its floor as its fronts have run, a lip of froth at each (`InnerWater`,
-`FrontMask`). Not drawn yet: water pouring through an opening.
+`FrontMask`), and the scuffs a bracing body's boots leave on her decks (`BrawlMarks`).
+Not drawn yet: water pouring through an opening.
 `Assets/Tests/EditMode` plays the golden match under the editor's Mono
 (`make test-unity`) and holds it to the golden .NET is held to on Windows and on Linux,
 and works the table of the sim's maths and reads every number of `Data/` again, to the
@@ -248,8 +251,12 @@ Replays, the results' Watch replay or `--replay=PATH`, with a plate of controls
 and gives it back; WASD or the arrows walk, Space jumps, F or the left button shoves, Shift or the right
 button braces, G grabs; once you are out — or all match long under `--watch` — Q / E (the
 d-pad) switch whose eyes you watch through, C (North) flies the free camera instead (WASD
-along the look, Space up, Shift down, the mouse to turn; C again back to the eyes) and V
-(the right stick pressed) has it follow the seat watched or let go; and on the results R
+along the look, Space up, Shift down, the mouse to turn; C again back to the eyes), V
+(the right stick pressed) has it follow the seat watched or let go, and B (the left stick
+pressed) walks her decks as the ghost (`GhostWalk`: where you went out while that spot is
+still on her, else at the seat watched; WASD, Space and the mouse as a seat's; B again back
+to the eyes; walked off her, the free camera) — the free camera and the ghost in a replay
+too, where they take the pointer; and on the results R
 (Start) plays again and Q quits; a pad works too. Every key of play and of spectating
 named here is the default and can be rebound on the settings' Keys page (click a row, press
 the key or mouse button, Escape to leave it as it was); `--settings=keys` (or `sound`,
@@ -258,8 +265,8 @@ watches the whole match from the observer camera, a QA tool high off her starboa
 beam that follows the seat watched, the wheel bringing it in (`ViewCameras`).
 
 `make capture` is how a look is judged: it needs a `make build` of the head it shoots
-(seven minutes the first time, three after), takes four minutes, and writes twenty-six
-PNGs at 1920 by 1080 and `captures/captures.txt` — what the sim has at each shot (trim,
+(seven minutes the first time, three after), takes some minutes, and writes a PNG at
+1920 by 1080 for each of `CaptureRun`'s shots and `captures/captures.txt` — what the sim has at each shot (trim,
 list, the water in each cell, where the eye is), the frame times of a stretch played with
 the cap off (the median, the 99th percentile, the worst, and how many of the slow frames
 were a step of the sim or had a garbage collection; `frames.txt` has every frame), and
@@ -363,7 +370,10 @@ transcripts (who goes out, when, where), not on hashes.
   frame its piece stands in (`Faces.Up`), and the camera is a seat's eyes, 1.6 m over its
   feet along the world's up with the horizon level — or, detached, where `ViewCameras` has
   it: the free camera or the observer's, each kept in the world on the sim's axes
-  (`FreeCamera`, `ObserverCamera`). No collider, no `Rigidbody`, no
+  (`FreeCamera`, `ObserverCamera`) — or the ghost's eyes (`GhostWalk`), a body of its own
+  in a match of one on Surfaces of its own, moved by the sim's `Movement` with `Ghost` set
+  (no water, slide, shove or damage), stepped at 30 Hz by the frames it is walked through
+  and never in a snapshot, a digest or a replay. No collider, no `Rigidbody`, no
   raycast: a spatial question is `Surfaces`' or the pose's.
 - **`Axes` is the one place the sim's axes become Unity's.** The sim is right-handed (x to
   her bow, y up, z to starboard) and Unity left-handed, so the sim's x and z change places:
@@ -409,7 +419,10 @@ transcripts (who goes out, when, where), not on hashes.
   walls with a wall over it; steel to the weather and the working spaces, wood between
   rooms people live in, the watertight ones' leaves `StructureView`'s to slide),
   `StairFittings` (a stair to each ramp's rise, run and width), `PortFittings` (her
-  structure's portholes and windows: fittings on a wall, no hole cut). A model is never
+  structure's portholes and windows: fittings on a wall, no hole cut), `FurnitureFittings`
+  (each low box `RoomFurniture` finds on a room's floor, by the Godot game's rule, as the
+  table, seat, counter, range, stores or berth its shape and its room say, filling the box;
+  `ShipDrawing` draws those boxes no more). A model is never
   read for the match, and nothing is placed where her data has nothing to carry it.
 - **The scene is code**: `Assets/Game/Editor/SceneAuthoring.cs` writes `Match.unity`, the
   paints in `Assets/Art/Materials/` — each a line: which scanned set, how many metres to a
@@ -447,6 +460,17 @@ transcripts (who goes out, when, where), not on hashes.
   `CaptureRun` poses it for its pictures (`MatchView.StagedArms`, shots 90 to 95).
   `--capsules` (`make capture CAPSULES=1`) draws the capsules instead, to time what the
   people cost.
+- **A brace scuffs the deck under it** (`BrawlMarks`, the Godot game's): while a seat's
+  entry has it bracing, grounded on a floor of her whole ship that is no stair and out of
+  the sea, a decal lies at its feet over the arc its brace covers — a dark smudge, skid
+  marks dragged toward the feet, a pale ragged crescent at the far edge, one picture worked
+  out in code —, turned by the seat's look and fitted short of a wall, a railing or the
+  floor's edge (`Surfaces`), again only as the body moves or turns. One to a seat, never
+  the seat looked out of; under her node, so it follows her pose; on the rendering layer
+  `MatchView.Trodden`, which only her body's meshes and the decks `StructureView` draws
+  carry, so it never lies on a person, a rail or a crate. Read off the snapshots alone,
+  and cleared as a replay is sought (`SinkingFx`); `CaptureRun`'s shot 96 is two bots
+  braced on her bridge.
 - The Godot game's `scenes/match/` is the reference for what a presenter reads from a
   snapshot; its art code is not ported.
 

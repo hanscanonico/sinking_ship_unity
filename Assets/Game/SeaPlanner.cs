@@ -76,6 +76,9 @@ namespace SinkingShip.Game
         /// </summary>
         public const double Overboard = 1.2;
 
+        /// <summary>The seconds of the plunge over which the spray blown over her gathers to its worst.</summary>
+        public const double RainGather = 8.0;
+
         /// <summary>How hard a breaking railing's splinters fly, as the ticks of stagger a landing that hard costs.</summary>
         public const double LandingSplinters = 20.0;
         public const int Wreckage = 6;
@@ -124,7 +127,7 @@ namespace SinkingShip.Game
         /// <summary>Whether a ship point stands out in the open air: in none of her cells.</summary>
         public bool Outdoors(Vec3 point)
         {
-            return _cells == null || _cells.CellAt(point) < 0;
+            return !_cells.Covered(point);
         }
 
         /// <summary>The cues of the step from one snapshot to the next, whose events that step raised.</summary>
@@ -188,6 +191,12 @@ namespace SinkingShip.Game
             {
                 Swallowing(now, tick, cues);
                 Gone(then, now, tick, cues);
+                if (!Sunk(now))
+                {
+                    // Spray blown over her from where the sea breaks over her, gathering till she is under.
+                    double since = (tick - plunged) / (double)Ticks.Rate;
+                    cues.Add(new FxCue(FxCue.Kind.Rain, tick, Vec3.Zero) { Strength = Math.Max(0.25, Math.Min(1.0, since / RainGather)) });
+                }
                 if ((tick - plunged) % AsternTicks == 0)
                 {
                     AsternBoils(now, (tick - plunged) / AsternTicks, tick, cues);
@@ -280,7 +289,7 @@ namespace SinkingShip.Game
         }
 
         /// <summary>A piece of wreckage leaving her at a point (ship space) along a way out (ship plane, unit): over the deck's edge onto the sea.</summary>
-        private void Throw(FxCue.Piece piece, Vec3 from, Vec3 outward, int tick, List<FxCue> cues)
+        public void Throw(FxCue.Piece piece, Vec3 from, Vec3 outward, int tick, List<FxCue> cues)
         {
             cues.Add(new FxCue(FxCue.Kind.Flotsam, tick, from)
             {
