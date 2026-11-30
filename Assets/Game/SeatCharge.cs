@@ -24,7 +24,7 @@ namespace SinkingShip.Game
         public static readonly Color Core = new Color(1f, 0.94f, 0.76f);
 
         /// <summary>How bright glowing hands, sparks and speed lines are on the screen at their fullest, before tonemapping, whatever the exposure.</summary>
-        public const float HandsBright = 1.6f;
+        public const float HandsBright = 3f;
         public const float SparksBright = 4f;
         public const float LinesBright = 1.2f;
 
@@ -40,6 +40,10 @@ namespace SinkingShip.Game
         public const float SparkRise = 0.6f;
         public const float SparkBack = 0.36f;
         public const float SparkWidth = 0.022f;
+
+        /// <summary>A spark's streak as a share of the Godot game's, and of that before a seat's own eye, its width too.</summary>
+        public const float Streak = 0.5f;
+        public const float OwnStreak = 0.25f;
 
         /// <summary>A spark's life, in seconds, at an empty charge and a full one.</summary>
         public const float SparkLife = 0.55f;
@@ -292,20 +296,24 @@ namespace SinkingShip.Game
             }
         }
 
+        /// <summary>Destroys what it made, whatever of it is not gone already with what it hung under.</summary>
         public void Destroy()
         {
-            if (!_own)
+            if (!_own && _holder != null)
             {
                 Gone(_holder.gameObject);
             }
-            else
+            else if (_own && _sparks != null)
             {
                 Gone(_sparks.gameObject);
             }
 
             foreach (MeshRenderer band in _bands)
             {
-                Gone(band.gameObject);
+                if (band != null)
+                {
+                    Gone(band.gameObject);
+                }
             }
         }
 
@@ -364,13 +372,14 @@ namespace SinkingShip.Game
                     position = at,
                     velocity = flight * 0.4f * speed,
                     startLifetime = life * (0.8f + (0.4f * (float)_random.NextDouble())),
-                    startSize = SparkWidth * (0.7f + (0.6f * (float)_random.NextDouble())),
+                    startSize = SparkWidth * (_own ? OwnStreak : 1f) * (0.7f + (0.6f * (float)_random.NextDouble())),
                 };
                 _sparks.Emit(spark, 1);
             }
 
-            // Its streak's length, as the Godot game's: longer as the charge fills.
-            _sparksDrawn.velocityScale = (0.03f + (0.04f * fill)) / (0.4f * speed);
+            // Its streak's length, half the Godot game's — a mote, not a bolt —, longer as the charge
+            // fills; and shorter still before the eye, where a spark is a hand's breadth away.
+            _sparksDrawn.velocityScale = (_own ? OwnStreak : Streak) * (0.03f + (0.04f * fill)) / (0.4f * speed);
             Bright(_sparksDrawn, Color.Lerp(Hot, Core, 0.25f * fill) * (SparksBright * (0.6f + (0.4f * fill))));
 
             if (_lines == null || _linesDrawn == null || _chest == null || moving <= 0.05f)

@@ -50,6 +50,12 @@ skid marks and a ragged crescent over the brace's arc, worked out in code as the
 (`BrawlMarks.Picture`), in the Godot game's two colours of wood dust — arithmetic, as her
 meshes are.
 
+`Figures/HandsGlow.png` is no picture of anything: where a person's hands lie on its skin's
+map, each face of the skin as white as the bones of a hand move its corners, worked out by
+`make scene` from the person's own weights (`FigureAuthoring.HandsGlow`); the skins glow by it
+as a shove comes (`SeatCharge`). A charge's sparks are a soft dot worked out in code
+(`SeatCharge.Dot`).
+
 `froth/froth_base.png` is no picture of anything either: the frayed white of the lip at a
 front of her first water running across a floor, its alpha two sums of eight sine waves that
 tile and the lace where they cross, worked out by `tools/fetch_textures.py` (`FROTH`).
