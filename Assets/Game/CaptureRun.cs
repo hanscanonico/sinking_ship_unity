@@ -154,6 +154,7 @@ namespace SinkingShip.Game
             new Shot("87_her_bow_awash", true, new Vec3(36.0, 2.4, 24.0), -3.0),
             new Shot("78_under_the_water_in_her_hold", false, new Vec3(7.0, -5.3125, -2.2), 60.0, 10.0, 150.0),
             new Shot("79_her_decks_soaked", true, new Vec3(12.6, 1.8, 0.5), 0.0, -32.0),
+            new Shot("111_spray_raining_over_her", true, new Vec3(-15.0, 1.8, 0.0), 0.0, 4.0),
             new Shot("97_steam_off_her_engine_room", false, new Vec3(12.0, 0.0, 2.0), 195.0, 8.0, 169.0),
             new Shot("98_soot_as_her_funnel_goes", true, new Vec3(-12.0, 3.0, 30.0), 6.0),
             new Shot("99_wreckage_on_the_sea", false, new Vec3(10.2, 0.0, 4.4), 95.0, -30.0, 186.0),

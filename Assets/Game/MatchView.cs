@@ -871,6 +871,10 @@ namespace SinkingShip.Game
             // The sea's underwater look is on only where the sim has the eye in the sea, in no
             // cell of hers: a cell's water is its own.
             sea.underWater = !InCell(EyeInShip);
+            if (_fx != null)
+            {
+                _fx.EyeOutOnDeck = !InCell(EyeInShip) && (Station != null || eyeSeat >= 0);
+            }
         }
 
         /// <summary>

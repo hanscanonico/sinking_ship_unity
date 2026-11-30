@@ -103,6 +103,44 @@ namespace SinkingShip.Tests
             Assert.That(cues.FindAll(cue => cue.What == FxCue.Kind.Flotsam), Has.Count.EqualTo(2), "and two of its planks thrown onto the sea");
         }
 
+        /// <summary>The plunge's spray rains over her every tick of it till she is under, gathering from a quarter to its worst over RainGather; never before it (the Godot game's _plunge_going_on).</summary>
+        [Test]
+        public void SprayRainsOverHerAllThroughThePlunge()
+        {
+            MatchSim sim = Sim();
+            SeaPlanner planner = new SeaPlanner(sim.Config.Ship, sim.Schedule);
+            int plunged = sim.Schedule.PlungeTick();
+            Assert.That(plunged, Is.GreaterThan(0), "she plunges");
+            List<FxCue> cues = new List<FxCue>();
+            Dictionary<string, object> before = new Dictionary<string, object> { { "tick", 0 }, { "seats", new List<Dictionary<string, object>>() } };
+            double last = 0.0;
+            int rained = 0;
+            for (int tick = plunged - 30; tick <= sim.Schedule.EndTick(); tick++)
+            {
+                Dictionary<string, object> now = new Dictionary<string, object> { { "tick", tick }, { "seats", new List<Dictionary<string, object>>() } };
+                before["tick"] = tick - 1;
+                cues.Clear();
+                planner.Plan(before, now, new SimEvent[0], cues);
+                List<FxCue> rain = cues.FindAll(cue => cue.What == FxCue.Kind.Rain);
+                bool under = planner.Sunk(sim.Schedule.PoseAt(tick));
+                bool whole = SinkingFx.Whole(sim.Schedule.PoseAt(tick));
+                if (tick < plunged || under || !whole)
+                {
+                    Assert.That(rain, Is.Empty, "no spray before the plunge or once she is under, at " + tick);
+                    continue;
+                }
+
+                Assert.That(rain, Has.Count.EqualTo(1), "one rain a tick of the plunge, at " + tick);
+                Assert.That(rain[0].Strength, Is.InRange(0.25, 1.0));
+                Assert.That(rain[0].Strength, Is.GreaterThanOrEqualTo(last), "gathering");
+                last = rain[0].Strength;
+                rained++;
+            }
+
+            Assert.That(rained, Is.GreaterThan(Ticks.Rate * (int)SeaPlanner.RainGather), "all through her plunge");
+            Assert.That(last, Is.EqualTo(1.0), "at its worst once it has gathered");
+        }
+
         [Test]
         public void HerSinkingWashesHerDecksAndThrowsSpray()
         {
@@ -132,7 +170,7 @@ namespace SinkingShip.Tests
                     sheets += cue.What == FxCue.Kind.Spray && cue.End != cue.Position ? 1 : 0;
                     boils += cue.What == FxCue.Kind.Bubbles && cue.Radius > 5.0 ? 1 : 0;
                     wrecks += cue.What == FxCue.Kind.Flotsam ? 1 : 0;
-                    if (cue.What == FxCue.Kind.Flotsam)
+                    if (cue.What == FxCue.Kind.Flotsam || cue.What == FxCue.Kind.Rain)
                     {
                         continue;
                     }
