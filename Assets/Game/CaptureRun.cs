@@ -639,25 +639,35 @@ namespace SinkingShip.Game
 
             if (engine != null && engineRoom != null)
             {
+                // From the clear spot of its room on a grid nearest as far off it as it is high, looking at its middle.
                 Rect2 area = engine.Blocker.Area;
                 Vec2 middle = area.GetCenter();
-                double reach = 0.5 * Math.Sqrt((area.Size.X * area.Size.X) + (area.Size.Y * area.Size.Y));
                 double height = engine.Blocker.Top - engine.Blocker.Bottom;
-                bool done = false;
-                foreach (double off in new[] { reach + (0.6 * height), reach + 3.0, reach + 1.5, reach + 0.6 })
+                double wanted = Math.Max(2.5, 0.6 * height);
+                Rect2 room = engineRoom.Room.Area;
+                Vec2? best = null;
+                double missed = double.PositiveInfinity;
+                for (double x = room.Position.X + 0.5; x < room.End.X; x += 0.5)
                 {
-                    foreach (Vec2 way in new[] { new Vec2(-0.7, -1.0), new Vec2(-0.7, 1.0), new Vec2(0.7, -1.0), new Vec2(0.7, 1.0), new Vec2(0.0, -1.0), new Vec2(0.0, 1.0), new Vec2(-1.0, 0.0), new Vec2(1.0, 0.0) })
+                    for (double z = room.Position.Y + 0.5; z < room.End.Y; z += 0.5)
                     {
-                        Vec2 spot = middle + (way.Normalized() * off);
-                        if (!done && Clear(engineRoom, spot))
+                        Vec2 spot = new Vec2(x, z);
+                        double off = Math.Max(Math.Max(area.Position.X - x, x - area.End.X), Math.Max(area.Position.Y - z, z - area.End.Y));
+                        if (off > 0.0 && Math.Abs(off - wanted) < missed && Clear(engineRoom, spot))
                         {
-                            Vec3 feet = new Vec3(spot.X, engineRoom.Room.FloorHeight, spot.Y);
-                            Vec3 at = new Vec3(middle.X, engineRoom.Room.FloorHeight, middle.Y);
-                            double rise = Math.Min(30.0, Math.Atan2(0.45 * (engine.Blocker.Top - engine.Blocker.Bottom) - 1.6, off) * 180.0 / Math.PI);
-                            placed.Add(new Shot("200_her_engine", false, feet, Yaw(at - feet), rise));
-                            done = true;
+                            missed = Math.Abs(off - wanted);
+                            best = spot;
                         }
                     }
+                }
+
+                if (best != null)
+                {
+                    Vec3 feet = new Vec3(best.Value.X, engineRoom.Room.FloorHeight, best.Value.Y);
+                    Vec3 at = new Vec3(middle.X, engineRoom.Room.FloorHeight, middle.Y);
+                    double distance = best.Value.DistanceTo(middle);
+                    double rise = Math.Min(30.0, Math.Atan2((0.55 * height) - 1.6, distance) * 180.0 / Math.PI);
+                    placed.Add(new Shot("200_her_engine", false, feet, Yaw(at - feet), rise));
                 }
             }
 
@@ -672,14 +682,15 @@ namespace SinkingShip.Game
                 Rect2 area = boiler.Blocker.Area;
                 Vec2 end = boiler.Fired[0];
                 double half = Math.Abs(end.Dot(area.Size)) * 0.5;
-                foreach (double off in new[] { 3.5, 2.5, 1.6 })
+                double breadth = Math.Abs(new Vec2(-end.Y, end.X).Dot(area.Size));
+                foreach (double off in new[] { 2.6, 2.2, 1.6 })
                 {
-                    Vec2 spot = area.GetCenter() + (end * (half + off)) + (new Vec2(-end.Y, end.X) * 0.8);
+                    Vec2 spot = area.GetCenter() + (end * (half + off)) + (new Vec2(-end.Y, end.X) * (breadth * 0.5));
                     if (Clear(space, spot))
                     {
                         Vec3 feet = new Vec3(spot.X, space.Room.FloorHeight, spot.Y);
                         Vec3 at = new Vec3(area.GetCenter().X, space.Room.FloorHeight, area.GetCenter().Y);
-                        placed.Add(new Shot("201_a_boiler_front", false, feet, Yaw(at - feet), 12.0));
+                        placed.Add(new Shot("201_a_boiler_front", false, feet, Yaw(at - feet), 4.0));
                         break;
                     }
                 }
