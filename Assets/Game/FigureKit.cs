@@ -34,13 +34,33 @@ namespace SinkingShip.Game
         [Tooltip("How tall the library's own figure stands against the person, hips over the ground: its strides are that much longer.")]
         private float libraryScale = 1f;
 
+        [SerializeField]
+        [Tooltip("A charge's sparks and speed lines: a soft dot added to what is behind it, glowing as each is told.")]
+        private Material charge = null!;
+
+        [SerializeField]
+        [Tooltip("A bonus's band round a chest, in its kind's colour as each is told.")]
+        private Material band = null!;
+
         public GameObject Person => person;
+
+        /// <summary>What a charge's sparks and lines are drawn in (SeatCharge).</summary>
+        public Material Charge => charge;
+
+        /// <summary>What a bonus's band is drawn in (SeatCharge).</summary>
+        public Material Band => band;
 
         public float LibraryScale => libraryScale;
 
         public AnimationClip? Clip(FigureMove move)
         {
             return (int)move < moves.Length ? moves[(int)move] : null;
+        }
+
+        /// <summary>Whether a material is one of the skins: what a hand glows on (SeatCharge).</summary>
+        public bool IsSkin(Material? material)
+        {
+            return material != null && Array.IndexOf(skins, material) >= 0;
         }
 
         /// <summary>The material of a slot of the person's, a body of that skin; null for a slot the kit has none for.</summary>

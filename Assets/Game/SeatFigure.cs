@@ -48,6 +48,7 @@ namespace SinkingShip.Game
 
         private readonly GameObject _root;
         private readonly Renderer[] _drawn;
+        private readonly SeatCharge _charge;
         private PlayableGraph _graph;
         private AnimationMixerPlayable _mixer;
         private readonly AnimationClipPlayable[] _clips = new AnimationClipPlayable[Moves];
@@ -67,7 +68,10 @@ namespace SinkingShip.Game
 
         public Transform Root => _root.transform;
 
-        public SeatFigure(FigureKit kit, FigureLook look, Transform parent, string named)
+        /// <summary>A shove coming and the bonuses worn, as drawn on it now (SeatCharge).</summary>
+        public SeatCharge Heat => _charge;
+
+        public SeatFigure(FigureKit kit, FigureLook look, Transform parent, string named, int seed = 0)
         {
             _root = UnityEngine.Object.Instantiate(kit.Person, parent, false);
             _root.name = named;
@@ -85,17 +89,18 @@ namespace SinkingShip.Game
             System.Collections.Generic.List<Renderer> drawn = new System.Collections.Generic.List<Renderer>();
             System.Collections.Generic.List<Renderer> near = new System.Collections.Generic.List<Renderer>();
             System.Collections.Generic.List<Renderer> far = new System.Collections.Generic.List<Renderer>();
+            System.Collections.Generic.List<SkinnedMeshRenderer> worn = new System.Collections.Generic.List<SkinnedMeshRenderer>();
             foreach (SkinnedMeshRenderer mesh in meshes)
             {
                 // A mesh named PART_LOD1 is PART again with fewer faces, for a figure further off.
                 bool thinned = mesh.name.EndsWith(Far, StringComparison.Ordinal);
                 string part = thinned ? mesh.name.Substring(0, mesh.name.Length - Far.Length) : mesh.name;
-                bool worn = part == "Body" || part == look.Outfit || part == look.Feet
+                bool wears = part == "Body" || part == look.Outfit || part == look.Feet
                     || part == (look.Cap ? "HairCapped" : "Hair")
                     || (part == "Cap" && look.Cap) || (part == "Braces" && look.Braces);
-                if (!worn)
+                if (!wears)
                 {
-                    UnityEngine.Object.Destroy(mesh.gameObject);
+                    Gone(mesh.gameObject);
                     continue;
                 }
 
@@ -107,9 +112,14 @@ namespace SinkingShip.Game
                 mesh.shadowCastingMode = ShadowCastingMode.On;
                 mesh.skinnedMotionVectors = true;
                 drawn.Add(mesh);
+                worn.Add(mesh);
             }
 
             _drawn = drawn.ToArray();
+
+            // A shove coming and the bonuses worn, read off the person as it stands at rest.
+            _charge = new SeatCharge(kit, parent, false, seed, named);
+            _charge.Track(animator, worn);
 
             // Near, every face; past a few metres the thinned meshes, and what has none — a cap, a pair of braces — as it is.
             foreach (Renderer whole in near)
@@ -175,12 +185,26 @@ namespace SinkingShip.Game
 
         public void Destroy()
         {
+            _charge.Destroy();
             if (_graph.IsValid())
             {
                 _graph.Destroy();
             }
 
-            UnityEngine.Object.Destroy(_root);
+            Gone(_root);
+        }
+
+        /// <summary>Destroys something made, at once outside play — in an edit-mode test — and at the frame's end in it.</summary>
+        private static void Gone(UnityEngine.Object made)
+        {
+            if (Application.isPlaying)
+            {
+                UnityEngine.Object.Destroy(made);
+            }
+            else
+            {
+                UnityEngine.Object.DestroyImmediate(made);
+            }
         }
 
         /// <summary>Whether it is drawn at all: a seat that is out, or the one looked out of, is not.</summary>
@@ -191,7 +215,27 @@ namespace SinkingShip.Game
                 _shown = shown;
                 _turned = false;
                 _root.SetActive(shown);
+                if (!shown)
+                {
+                    _charge.Hide();
+                }
             }
+        }
+
+        /// <summary>
+        /// Shows a shove coming on it — the action its seat is in, a charge of so many ticks
+        /// held, so full, going at a share of a charge's walk — and the bonuses it wears, of
+        /// the match's kinds; so many seconds on from the last frame (SeatCharge).
+        /// </summary>
+        public void Charge(SinkingShip.Core.PlayerState.PlayerAction action, int charge, float fill, float moving, float seconds)
+        {
+            _charge.Show(action, charge, fill, moving, seconds);
+        }
+
+        /// <summary>The bands of the bonuses its seat has, of the match's kinds (SeatCharge.Wear).</summary>
+        public void Wear(System.Collections.Generic.IEnumerable<int> held, System.Collections.Generic.IReadOnlyList<SinkingShip.Core.BonusKind> kinds)
+        {
+            _charge.Wear(held, kinds);
         }
 
         /// <summary>
@@ -301,6 +345,8 @@ namespace SinkingShip.Game
                 {
                     drawn.renderingLayerMask = layers;
                 }
+
+                _charge.Layers(layers);
             }
         }
 
