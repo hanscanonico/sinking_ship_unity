@@ -521,6 +521,12 @@ transcripts (who goes out, when, where), not on hashes.
   its stairs, lashing points, stiffeners, hose boxes and its notices, the Godot game's
   VehicleDeck). A model is never
   read for the match, and nothing is placed where her data has nothing to carry it.
+  Her hung lifeboats are the one fitting that moves (`HungBoats`, the Godot game's
+  lifeboat runs): a run of boats beside each open, unrailed long edge of a deck standing a
+  boat's headroom over the deck beneath, the boat model at a lifeboat's length under the
+  boat davit's model turned out over the side, each run swinging plumb about its davits'
+  heads as she lists, a lurch setting it going and her boats' list limit laying it in
+  against her (`BoatSwing`); `CaptureRun`'s shots 310 to 312.
 - **The scene is code**: `Assets/Game/Editor/SceneAuthoring.cs` writes `Match.unity`, the
   paints in `Assets/Art/Materials/` — each a line: which scanned set, how many metres to a
   tile, what tint —, the volume profiles `MatchSky` and `MatchIndoors`, the camera's frame
