@@ -194,6 +194,8 @@ namespace SinkingShip.Game
             new Shot("300_a_broken_railing", false, new Vec3(21.6, 1.8, 2.2), -125.0, -22.0, 205.0),
             new Shot("301_her_bridge_breaking_up", false, new Vec3(0.4, 5.4, 3.0), -135.0, -42.0, 320.2),
             new Shot("302_her_bridge_in_shards", false, new Vec3(0.4, 5.4, 3.0), -135.0, -42.0, 323.0),
+            new Shot("303_her_bridge_before", false, new Vec3(-2.5, 8.0, 3.5), -90.0, -65.0, 319.0),
+            new Shot("304_her_bridge_from_over", false, new Vec3(-2.5, 8.0, 3.5), -90.0, -65.0, 330.0),
             new Shot("87_her_bow_awash", true, new Vec3(36.0, 2.4, 24.0), -3.0),
             new Shot("78_under_the_water_in_her_hold", false, new Vec3(7.0, -5.3125, -2.2), 60.0, 10.0, 150.0),
             new Shot("79_her_decks_soaked", true, new Vec3(12.6, 1.8, 0.5), 0.0, -32.0),
