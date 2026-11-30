@@ -48,6 +48,12 @@
     color: rgb(222, 203, 160);
     margin-top: 10px;
     text-shadow: 1px 2px 4px rgba(10, 12, 16, 0.85);
+    /* Over a bright cloud the shadow alone leaves it unread: it stands on a dim band. */
+    align-self: flex-start;
+    padding: 2px 10px;
+    margin-left: -10px;
+    border-radius: 3px;
+    background-color: rgba(10, 12, 16, 0.45);
 }
 
 .plate {
@@ -85,6 +91,11 @@
 .field {
     width: 230px;
     margin: 2px 0;
+}
+
+/* A field whose choices are long words: the window modes, in any language. */
+.field.field-wide {
+    width: 300px;
 }
 
 .field > .unity-base-popup-field__input,
