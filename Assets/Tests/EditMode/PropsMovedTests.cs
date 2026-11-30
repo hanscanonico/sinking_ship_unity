@@ -36,5 +36,22 @@ namespace SinkingShip.Tests
             Assert.That(ShipDrawing.PropsMoved(lost, lost, 0.6f, seen), Is.True, "one lost where it stood");
             Assert.That(ShipDrawing.PropsMoved(lost, Props((0, Vec3.Zero)), 0.6f, seen), Is.True, "a different count of them");
         }
+
+        /// <summary>A run of them answers for itself alone: one sliding outside it leaves it as it was.</summary>
+        [Test]
+        public void ARunOfThemAnswersForItsOwn()
+        {
+            List<(int State, Vec3 At)> first = new List<(int State, Vec3 At)>();
+            List<(int State, Vec3 At)> second = new List<(int State, Vec3 At)>();
+            List<Dictionary<string, object>> still = Props((0, new Vec3(1.0, 0.0, 2.0)), (0, new Vec3(-3.0, 1.0, 0.5)), (0, new Vec3(4.0, 1.0, 0.5)));
+            Assert.That(ShipDrawing.PropsMoved(still, still, 0.5f, first, 0, 2), Is.True);
+            Assert.That(ShipDrawing.PropsMoved(still, still, 0.5f, second, 2, 3), Is.True);
+            Assert.That(first, Has.Count.EqualTo(2));
+            Assert.That(second, Has.Count.EqualTo(1));
+
+            List<Dictionary<string, object>> slid = Props((0, new Vec3(1.0, 0.0, 2.0)), (0, new Vec3(-3.0, 1.0, 0.5)), (0, new Vec3(4.5, 1.0, 0.5)));
+            Assert.That(ShipDrawing.PropsMoved(still, slid, 0.5f, first, 0, 2), Is.False, "the first run stood still");
+            Assert.That(ShipDrawing.PropsMoved(still, slid, 0.5f, second, 2, 3), Is.True, "the last one slid");
+        }
     }
 }

@@ -233,16 +233,11 @@ namespace SinkingShip.Game
             public readonly MeshBuilder RailingBuilder = new MeshBuilder(ShipDrawing.Paints);
             public readonly MeshBuilder RailingIndoorBuilder = new MeshBuilder(ShipDrawing.Paints);
             public readonly MeshBuilder RailingUnsea = new MeshBuilder(1);
-            public Mesh Props = null!;
-            public Mesh PropsIndoors = null!;
-            public Mesh? PropsUnsea;
-            public readonly MeshBuilder PropBuilder = new MeshBuilder(ShipDrawing.Paints);
+            /// <summary>Its props, PropsChunk to a mesh, each made again only when one of its own is drawn elsewhere.</summary>
+            public readonly List<PropChunk> PropChunks = new List<PropChunk>();
 
-            /// <summary>Where its props were drawn last (ShipDrawing.PropsMoved), and with which pieces standing.</summary>
-            public readonly List<(int State, Vec3 At)> PropsSeen = new List<(int State, Vec3 At)>();
+            /// <summary>The pieces standing when its props were last made.</summary>
             public int[] PropsStanding = Array.Empty<int>();
-            public readonly MeshBuilder PropIndoorBuilder = new MeshBuilder(ShipDrawing.Paints);
-            public readonly MeshBuilder PropUnsea = new MeshBuilder(1);
             public ShipLamps? Lamps;
             public InnerWater? Water;
             public CellMap? Cells;
@@ -461,29 +456,39 @@ namespace SinkingShip.Game
             Draw(holder, "Railings", piece.Railings, paints, OpenAir);
             piece.RailingsIndoors = new Mesh { name = "railings indoors" };
             Draw(holder, "Railings indoors", piece.RailingsIndoors, paints, Indoors);
-            piece.Props = new Mesh { name = "props" };
-            piece.Props.MarkDynamic();
-            Draw(holder, "Props", piece.Props, paints, OpenAir);
-            piece.PropsIndoors = new Mesh { name = "props indoors" };
-            piece.PropsIndoors.MarkDynamic();
-            Draw(holder, "Props indoors", piece.PropsIndoors, paints, Indoors);
+            Func<Vector3, bool>? inside = layout.Structure != null ? ShipDrawing.Indoors(layout) : null;
+            for (int from = 0; from < layout.Props.Count; from += PropsChunk)
+            {
+                PropChunk chunk = new PropChunk(from, Math.Min(layout.Props.Count, from + PropsChunk));
+                chunk.Props.MarkDynamic();
+                Draw(holder, "Props", chunk.Props, paints, OpenAir);
+                chunk.PropsIndoors.MarkDynamic();
+                Draw(holder, "Props indoors", chunk.PropsIndoors, paints, Indoors);
+                if (inside != null)
+                {
+                    // The sea is not drawn over what stands inside her either: a crate.
+                    chunk.Open.Indoors = inside;
+                    chunk.Open.Indoor = chunk.Indoor;
+                    chunk.Open.Excluder = chunk.Unsea;
+                    chunk.PropsUnsea = new Mesh { name = "props' sea excluder" };
+                    chunk.PropsUnsea.MarkDynamic();
+                    Draw(holder, "Props' sea excluder", chunk.PropsUnsea, new[] { excluder }, OpenAir).shadowCastingMode = ShadowCastingMode.Off;
+                }
+
+                piece.PropChunks.Add(chunk);
+            }
+
             if (layout.Structure != null)
             {
                 piece.Water = new InnerWater(layout.Structure);
                 piece.Cells = new CellMap(layout.Structure);
-                piece.PropBuilder.Indoors = ShipDrawing.Indoors(layout);
-                piece.PropBuilder.Indoor = piece.PropIndoorBuilder;
-                piece.RailingBuilder.Indoors = piece.PropBuilder.Indoors;
+                piece.RailingBuilder.Indoors = inside;
                 piece.RailingBuilder.Indoor = piece.RailingIndoorBuilder;
 
-                // The sea is not drawn over what stands inside her either: a rail, a crate.
+                // The sea is not drawn over what stands inside her either: a rail.
                 piece.RailingBuilder.Excluder = piece.RailingUnsea;
-                piece.PropBuilder.Excluder = piece.PropUnsea;
                 piece.RailingsUnsea = new Mesh { name = "railings' sea excluder" };
                 Draw(holder, "Railings' sea excluder", piece.RailingsUnsea, new[] { excluder }, OpenAir).shadowCastingMode = ShadowCastingMode.Off;
-                piece.PropsUnsea = new Mesh { name = "props' sea excluder" };
-                piece.PropsUnsea.MarkDynamic();
-                Draw(holder, "Props' sea excluder", piece.PropsUnsea, new[] { excluder }, OpenAir).shadowCastingMode = ShadowCastingMode.Off;
                 Draw(holder, "Inner water", piece.Water.Mesh, _waters, Indoors).shadowCastingMode = ShadowCastingMode.Off;
                 piece.Middle = Weather(layout.Structure, holder);
             }
@@ -569,31 +574,25 @@ namespace SinkingShip.Game
                 // Its crates: those over its stretch, while she is in pieces. Made again only
                 // when one of them is drawn elsewhere, or the pieces standing change.
                 int index = piece.Index;
+                List<Dictionary<string, object>> propsThen = (List<Dictionary<string, object>>)previous["props"];
                 List<Dictionary<string, object>> propsNow = (List<Dictionary<string, object>>)current["props"];
-                bool propsMoved = ShipDrawing.PropsMoved((List<Dictionary<string, object>>)previous["props"], propsNow, alpha, piece.PropsSeen);
-                if (!Same(piece.PropsStanding, _standing))
+                bool regrouped = !Same(piece.PropsStanding, _standing);
+                piece.PropsStanding = regrouped ? (int[])_standing.Clone() : piece.PropsStanding;
+                Func<Vec3, bool>? onPiece = spans == null ? null : (Func<Vec3, bool>)(at => Pieces.PieceIn(_standing, spans, at.X) == index);
+                foreach (PropChunk chunk in piece.PropChunks)
                 {
-                    piece.PropsStanding = (int[])_standing.Clone();
-                    propsMoved = true;
-                }
-
-                if (propsMoved)
-                {
-                    piece.PropBuilder.Clear();
-                    piece.PropIndoorBuilder.Clear();
-                    piece.PropUnsea.Clear();
-                    ShipDrawing.Props(
-                        piece.PropBuilder,
-                        piece.Layout,
-                        (List<Dictionary<string, object>>)previous["props"],
-                        (List<Dictionary<string, object>>)current["props"],
-                        alpha,
-                        spans == null ? null : (Func<Vec3, bool>)(at => Pieces.PieceIn(_standing, spans, at.X) == index));
-                    piece.PropBuilder.Into(piece.Props);
-                    piece.PropIndoorBuilder.Into(piece.PropsIndoors);
-                    if (piece.PropsUnsea != null)
+                    if (ShipDrawing.PropsMoved(propsThen, propsNow, alpha, chunk.Seen, chunk.From, chunk.To) || regrouped)
                     {
-                        piece.PropUnsea.Into(piece.PropsUnsea);
+                        chunk.Open.Clear();
+                        chunk.Indoor.Clear();
+                        chunk.Unsea.Clear();
+                        ShipDrawing.Props(chunk.Open, piece.Layout, propsThen, propsNow, alpha, onPiece, chunk.From, chunk.To);
+                        chunk.Open.Into(chunk.Props);
+                        chunk.Indoor.Into(chunk.PropsIndoors);
+                        if (chunk.PropsUnsea != null)
+                        {
+                            chunk.Unsea.Into(chunk.PropsUnsea);
+                        }
                     }
                 }
 
@@ -636,6 +635,31 @@ namespace SinkingShip.Game
             {
                 water.SetTextureOffset(BaseColorMap, RippleDrift * Time.time);
                 water.SetTextureOffset(DetailMap, RippleDriftOver * Time.time);
+            }
+        }
+
+        /// <summary>How many of her props share a mesh: few enough that one crate knocked about makes few again.</summary>
+        public const int PropsChunk = 32;
+
+        /// <summary>A run of her props' indices drawn as meshes of their own (Piece.PropChunks).</summary>
+        private sealed class PropChunk
+        {
+            public readonly int From;
+            public readonly int To;
+            public readonly MeshBuilder Open = new MeshBuilder(ShipDrawing.Paints);
+            public readonly MeshBuilder Indoor = new MeshBuilder(ShipDrawing.Paints);
+            public readonly MeshBuilder Unsea = new MeshBuilder(1);
+            public readonly Mesh Props = new Mesh { name = "props" };
+            public readonly Mesh PropsIndoors = new Mesh { name = "props indoors" };
+            public Mesh? PropsUnsea;
+
+            /// <summary>Where its props were drawn last (ShipDrawing.PropsMoved).</summary>
+            public readonly List<(int State, Vec3 At)> Seen = new List<(int State, Vec3 At)>();
+
+            public PropChunk(int from, int to)
+            {
+                From = from;
+                To = to;
             }
         }
 

@@ -299,9 +299,11 @@ namespace SinkingShip.Game
             List<Dictionary<string, object>> then,
             List<Dictionary<string, object>> now,
             float alpha,
-            Func<Vec3, bool>? on = null)
+            Func<Vec3, bool>? on = null,
+            int from = 0,
+            int to = int.MaxValue)
         {
-            for (int index = 0; index < now.Count && index < layout.Props.Count; index++)
+            for (int index = from; index < to && index < now.Count && index < layout.Props.Count; index++)
             {
                 ShipProp prop = layout.Props[index];
                 PropState.PropBody state = (PropState.PropBody)(int)now[index]["state"];
@@ -336,16 +338,20 @@ namespace SinkingShip.Game
             List<Dictionary<string, object>> then,
             List<Dictionary<string, object>> now,
             float alpha,
-            List<(int State, Vec3 At)> seen)
+            List<(int State, Vec3 At)> seen,
+            int from = 0,
+            int to = int.MaxValue)
         {
-            bool afresh = seen.Count != now.Count;
+            to = Math.Min(to, now.Count);
+            int count = Math.Max(0, to - from);
+            bool afresh = seen.Count != count;
             bool moved = afresh;
             if (afresh)
             {
                 seen.Clear();
             }
 
-            for (int index = 0; index < now.Count; index++)
+            for (int index = from; index < to; index++)
             {
                 int state = (int)now[index]["state"];
                 Vec3 at = ((Vec3)then[index]["pos"]).Lerp((Vec3)now[index]["pos"], alpha);
@@ -353,9 +359,9 @@ namespace SinkingShip.Game
                 {
                     seen.Add((state, at));
                 }
-                else if (seen[index].State != state || seen[index].At != at)
+                else if (seen[index - from].State != state || seen[index - from].At != at)
                 {
-                    seen[index] = (state, at);
+                    seen[index - from] = (state, at);
                     moved = true;
                 }
             }
