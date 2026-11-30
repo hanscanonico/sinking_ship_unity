@@ -78,24 +78,36 @@ namespace SinkingShip.Game
             // enough that her shell is all but straight from one corner to the next.
             int across = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max((b - a).magnitude, (c - d).magnitude) / FitStep));
             int along = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max((d - a).magnitude, (c - b).magnitude) / FitStep));
-            for (int row = 0; row < along; row++)
+
+            // Each corner of the cut fitted once, though four pieces share it.
+            int wide = across + 1;
+            if (_grid.Length < wide * (along + 1))
             {
-                float low = (float)row / along;
-                float high = (float)(row + 1) / along;
-                for (int column = 0; column < across; column++)
+                _grid = new Vector3[wide * (along + 1)];
+            }
+
+            for (int row = 0; row <= along; row++)
+            {
+                float share = (float)row / along;
+                for (int column = 0; column <= across; column++)
                 {
                     float left = (float)column / across;
-                    float right = (float)(column + 1) / across;
-                    Flat(
-                        paint,
-                        Fit(Vector3.Lerp(Vector3.Lerp(a, b, left), Vector3.Lerp(d, c, left), low)),
-                        Fit(Vector3.Lerp(Vector3.Lerp(a, b, right), Vector3.Lerp(d, c, right), low)),
-                        Fit(Vector3.Lerp(Vector3.Lerp(a, b, right), Vector3.Lerp(d, c, right), high)),
-                        Fit(Vector3.Lerp(Vector3.Lerp(a, b, left), Vector3.Lerp(d, c, left), high)),
-                        facing);
+                    _grid[(row * wide) + column] = Fit(Vector3.Lerp(Vector3.Lerp(a, b, left), Vector3.Lerp(d, c, left), share));
+                }
+            }
+
+            for (int row = 0; row < along; row++)
+            {
+                for (int column = 0; column < across; column++)
+                {
+                    int at = (row * wide) + column;
+                    Flat(paint, _grid[at], _grid[at + 1], _grid[at + wide + 1], _grid[at + wide], facing);
                 }
             }
         }
+
+        /// <summary>The fitted corners of the face Quad is cutting, row by row: kept between faces.</summary>
+        private Vector3[] _grid = new Vector3[64];
 
         /// <summary>A quad's corners as they are drawn, wound to be seen from the side facing points to.</summary>
         private void Flat(int paint, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 facing)
