@@ -124,7 +124,8 @@ namespace SinkingShip.Game
             }
 
             bool ready = Time.unscaledTime - _shownAt >= PressGuard;
-            _again!.SetEnabled(ready);
+            _again!.SetEnabled(ready && !loop.Baking);
+            Working(_results!.Q<Label>("hint"), loop.Baking);
             _quit!.SetEnabled(ready);
             _menu!.SetEnabled(ready);
             bool replayed = loop.LastReplay != null && loop.Rules != null && loop.LastReplay.Playable(loop.Rules);
@@ -141,6 +142,22 @@ namespace SinkingShip.Game
             else if (LocalInputSource.QuitPressed())
             {
                 Quit();
+            }
+        }
+
+        /// <summary>A plate's hint while the next match's sinking is being made: it says so, in place of the keys it names; its own words again after (UiWords keeps them).</summary>
+        private static void Working(Label hint, bool baking)
+        {
+            string working = Language.T(MainMenu.Working);
+            if (baking && hint.text != working)
+            {
+                hint.userData ??= hint.text;
+                hint.text = working;
+            }
+            else if (!baking && hint.userData is string kept)
+            {
+                hint.text = kept;
+                hint.userData = null;
             }
         }
 
@@ -190,7 +207,8 @@ namespace SinkingShip.Game
             // going over the side must not close it unseen.
             bool ready = Time.unscaledTime - _outAt >= PressGuard;
             _outWatch!.SetEnabled(ready);
-            _outRematch!.SetEnabled(ready);
+            _outRematch!.SetEnabled(ready && !loop.Baking);
+            Working(_out.Q<Label>("outHint"), loop.Baking);
             _outMenu!.SetEnabled(ready);
             if (ready && LocalInputSource.PausePressed())
             {
