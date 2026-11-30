@@ -268,6 +268,7 @@ namespace SinkingShip.Game
             /// <summary>The pieces standing when its props were last made.</summary>
             public int[] PropsStanding = Array.Empty<int>();
             public ShipLamps? Lamps;
+            public DeckLights? DeckLights;
             public InnerWater? Water;
             public InnerPours? Pours;
             public BrokenGlass? Glass;
@@ -635,6 +636,7 @@ namespace SinkingShip.Game
             piece.Lamps = new ShipLamps(layout, holder, globe, excluder, fittings);
             if (fittings != null)
             {
+                piece.DeckLights = new DeckLights(layout, loop.Sim != null ? loop.Sim.Config.Rules.RailingHeight : 1.0, holder, fittings);
                 ShipFittings.Dress(fittings);
                 fittings.Into(holder);
                 piece.Glass = new BrokenGlass(fittings.Aparts);
@@ -748,6 +750,11 @@ namespace SinkingShip.Game
                 if (piece.Lamps != null && lampsDue)
                 {
                     piece.Lamps.Show(pieceNow, (int)current["tick"] / (double)Ticks.Rate);
+                }
+
+                if (piece.DeckLights != null && lampsDue)
+                {
+                    piece.DeckLights.Show(pieceNow, (int)current["tick"] / (double)Ticks.Rate);
                 }
 
                 if (lampsDue)

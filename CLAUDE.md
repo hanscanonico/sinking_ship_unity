@@ -108,7 +108,7 @@ seat 0, a bot at every other, each a person of 1912 (Architecture below). Her ge
 CC0 materials at real size (`Assets/Art/Textures`, `Assets/Art/SOURCES.md`) and lit in
 HDRP's high-fidelity tier without ray tracing (Realistic look, below), and dressed with
 the first models (`Assets/Art/Models`, Architecture below): a lamp fitting to each room,
-her doors and their frames, her stairs, her portholes and deckhouse windows. Everything
+her deck lights, her doors and their frames, her stairs, her portholes and deckhouse windows. Everything
 else is still a box, a cylinder or her lofted shell. The HUD is the Godot game's `Hud` so
 far (`MatchHud` over `HudText`, `Assets/UI`: seats left, the clock, the countdown, the
 goal and the keys, the line once you are out) and its results (`MatchResults` over
@@ -472,7 +472,12 @@ transcripts (who goes out, when, where), not on hashes.
   excluder as her body's faces are. One family to a file, each taking the `ShipLayout` it
   dresses from the `Fittings` it is given and hanging under the node it is given — the
   whole ship's or a piece's: `LampPlaces` and `LampFittings` (a lamp under its deckhead or
-  on a wall, as `ShipLamps` makes it), `DoorFittings` (a doorway is a gap between two
+  on a wall, as `ShipLamps` makes it), `DeckLightPlaces` and `DeckLights` (the Godot
+  game's deck lights: a caged lamp over each door out onto an open deck, a helm's red and
+  green sidelights in their screen boards, a stern light on her taffrail; each a light in
+  lumens on the open air, burning as the cell it is wired from is lit, out once that
+  cell's water reaches it; `CaptureRun`'s shots 134 to 139 at a dusk staged for them),
+  `DoorFittings` (a doorway is a gap between two
   walls with a wall over it; steel to the weather and the working spaces, wood between
   rooms people live in, the watertight ones' leaves `StructureView`'s to slide),
   `StairFittings` (a stair to each ramp's rise, run and width), `PortFittings` (her
