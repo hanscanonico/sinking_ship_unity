@@ -3,6 +3,7 @@ using SinkingShip.Core;
 using SinkingShip.Core.Sinking;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace SinkingShip.Game
 {
@@ -12,7 +13,9 @@ namespace SinkingShip.Game
     /// hung across it falling along the world's down and arcing out (Pour.shadergraph), a
     /// second across a hole in a deck or edge-on to a porthole's jet, and froth where it lands;
     /// and the air a cell blows out through an opening as its water reaches the top, a burst of
-    /// bubbles on its water. Each sheet is a shared unit mesh under a piece of her, placed,
+    /// bubbles on its water; and her pockets' air (PocketPlan): bubbles over each pocket that
+    /// leaks, a wider burst where one goes free, and the sea's light cast up into the pocket the
+    /// eye is in. Each sheet is a shared unit mesh under a piece of her, placed,
     /// stretched and told how hard it pours and the room it is kept in through its own
     /// material: nothing is built on a frame, a sheet is made the first time its opening pours
     /// and kept, and a frame sets only what changed — the Titanic draws about 50 at once.
@@ -42,6 +45,10 @@ namespace SinkingShip.Game
         private static readonly int ToShip1 = Shader.PropertyToID("_ToShip1");
         private static readonly int ToShip2 = Shader.PropertyToID("_ToShip2");
 
+        /// <summary>The light the sea gives up through the water into a pocket: its colour (the Godot game's POCKET_LIGHT) and how bright, in lumens.</summary>
+        public static readonly Color PocketColour = new Color(0.42f, 0.78f, 0.82f);
+        public const float PocketLumens = 160f;
+
         private static Mesh? _fall;
         private static Mesh? _patch;
 
@@ -62,10 +69,22 @@ namespace SinkingShip.Game
         private readonly float[] _burstAges = new float[Bursts];
         private int _nextBurst;
 
+        private readonly PocketPlan? _pockets;
+        private readonly List<PocketPlan.Bubbles> _bubbles = new List<PocketPlan.Bubbles>();
+        private readonly Sheet?[] _leaks = new Sheet?[PocketPlan.Leaks];
+        private Light? _pocketLight;
+
+        /// <summary>The pose and the cells' water last drawn, and the ship as drawn: what the pocket's light is worked out from.</summary>
+        private ShipPose? _drawnPose;
+        private double[] _drawnLevels = System.Array.Empty<double>();
+        private Vec3 _drawnUp = Vec3.Up;
+        private double _drawnRise;
+
         /// <summary>The pours of a piece of her by its plan, hung under its node, each sheet in its own copy of the pour's material.</summary>
-        public InnerPours(PourPlan plan, Transform holder, Material material)
+        public InnerPours(PourPlan plan, Transform holder, Material material, PocketPlan? pockets = null)
         {
             _plan = plan;
+            _pockets = pockets;
             _holder = holder;
             _material = material;
             int count = plan.Openings.Count;
@@ -96,6 +115,11 @@ namespace SinkingShip.Game
             for (int burst = 0; burst < Bursts; burst++)
             {
                 shown += _burstAges[burst] >= 0f ? 1 : 0;
+            }
+
+            foreach (Sheet? leak in _leaks)
+            {
+                shown += leak != null && leak.Shown ? 1 : 0;
             }
 
             return shown;
@@ -150,6 +174,17 @@ namespace SinkingShip.Game
             List<int> swap = _showing;
             _showing = _shown;
             _shown = swap;
+
+            _drawnPose = now;
+            _drawnLevels = levels;
+            _drawnUp = up;
+            _drawnRise = rise;
+            if (_pockets != null)
+            {
+                _bubbles.Clear();
+                _pockets.Find(now, levels, up, rise, _bubbles, _blown);
+                Leak(up);
+            }
 
             foreach (PourPlan.Burst burst in _blown)
             {
@@ -231,11 +266,81 @@ namespace SinkingShip.Game
                 PourPlan.Burst blown = _burstAt[burst];
                 double height = (blown.Cell >= 0 && blown.Cell < levels.Length ? levels[blown.Cell] : blown.Level) + PourPlan.FrothLift;
                 Vec3 on = blown.At + (up * (height - (up.Dot(blown.At) + rise)));
-                float wide = (float)PourPlan.BurstWidth;
+                float wide = (float)blown.Width;
                 _bursts[burst].Place(Axes.Point(on), level, new Vector3(wide, 1f, wide));
                 _bursts[burst].Lay(new Vector2(wide, wide), 1f, _burstAges[burst] / BurstSeconds);
             }
         }
+
+        /// <summary>The bubbles over each pocket that leaks, laid flat on its water, and the rest hidden.</summary>
+        private void Leak(Vec3 up)
+        {
+            Quaternion level = Quaternion.FromToRotation(Vector3.up, Axes.Point(up));
+            float wide = (float)PocketPlan.Leak;
+            for (int index = 0; index < _leaks.Length; index++)
+            {
+                if (index >= _bubbles.Count)
+                {
+                    _leaks[index]?.Hide();
+                    continue;
+                }
+
+                PocketPlan.Bubbles bubbles = _bubbles[index];
+                Sheet leak = _leaks[index] ??= Make("Pocket's bubbles", Patch(), 1f);
+                leak.Place(Axes.Point(bubbles.At), level, new Vector3(wide, 1f, wide));
+                leak.Lay(new Vector2(wide, wide), (float)PocketPlan.LeakStrength, -1f);
+                leak.Keep(bubbles.Room);
+            }
+        }
+
+        /// <summary>
+        /// Lights the pocket a point of hers is in from under its water, as the sea's light comes
+        /// up through it, and puts the light out anywhere else (PocketPlan.Lit).
+        /// </summary>
+        public void LightPocket(Vec3 eye)
+        {
+            if (_pockets == null || _drawnPose == null)
+            {
+                return;
+            }
+
+            bool lit = _pockets.Lit(_drawnPose, _drawnLevels, _drawnUp, _drawnRise, eye, out Vec3 at, out double reach);
+            if (!lit)
+            {
+                if (_pocketLight != null && _pocketLight.enabled)
+                {
+                    _pocketLight.enabled = false;
+                }
+
+                return;
+            }
+
+            if (_pocketLight == null)
+            {
+                GameObject made = new GameObject("Pocket's light");
+                made.transform.SetParent(_holder, false);
+                _pocketLight = made.AddComponent<Light>();
+                HDAdditionalLightData data = made.AddComponent<HDAdditionalLightData>();
+                _pocketLight.type = LightType.Point;
+                _pocketLight.lightUnit = LightUnit.Lumen;
+                _pocketLight.intensity = PocketLumens;
+                _pocketLight.color = PocketColour;
+                _pocketLight.useColorTemperature = false;
+                _pocketLight.shadows = LightShadows.None;
+                data.affectsVolumetric = false;
+                data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
+            }
+
+            _pocketLight.transform.localPosition = Axes.Point(at);
+            _pocketLight.range = (float)reach;
+            if (!_pocketLight.enabled)
+            {
+                _pocketLight.enabled = true;
+            }
+        }
+
+        /// <summary>Whether the pocket's light is lit now.</summary>
+        public bool PocketLit => _pocketLight != null && _pocketLight.enabled;
 
         private Sheet Make(string named, Mesh mesh, float kind)
         {

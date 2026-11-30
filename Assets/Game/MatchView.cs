@@ -480,6 +480,42 @@ namespace SinkingShip.Game
             return sea.SeaDensity > 0.0 && sea.Gravity > 0.0 ? sea.AirPressure / (sea.SeaDensity * sea.Gravity) : 10.0;
         }
 
+        /// <summary>Every pane of hers that can break shown broken, whatever the pose has (BrokenGlass.Staged): CaptureRun's pictures of them.</summary>
+        public bool StagedGlass
+        {
+            set
+            {
+                foreach (Piece piece in _pieces)
+                {
+                    if (piece.Glass != null)
+                    {
+                        piece.Glass.Staged = value;
+                    }
+                }
+            }
+        }
+
+        /// <summary>How many of her panes that can break are shown broken now, and how many there are (BrokenGlass), and whether a pocket's light is lit: what a capture says of itself.</summary>
+        public string GlassAndPockets()
+        {
+            int broken = 0;
+            int panes = 0;
+            bool lit = false;
+            foreach (Piece piece in _pieces)
+            {
+                if (!piece.Holder.gameObject.activeSelf)
+                {
+                    continue;
+                }
+
+                broken += piece.Glass?.Broken ?? 0;
+                panes += piece.Glass?.Count ?? 0;
+                lit |= piece.Pours != null && piece.Pours.PocketLit;
+            }
+
+            return broken + " of " + panes + " panes broken" + (lit ? ", a pocket lit from under its water" : string.Empty);
+        }
+
         /// <summary>How many sheets of water pouring through her openings are drawn now, every piece's (InnerPours): what a capture says of itself.</summary>
         public int PoursShown()
         {
@@ -577,7 +613,7 @@ namespace SinkingShip.Game
                         failing = AirVents.Kept(failing, layout.Structure, span);
                     }
 
-                    piece.Pours = new InnerPours(new PourPlan(layout.Structure, passages, failing), holder, pour);
+                    piece.Pours = new InnerPours(new PourPlan(layout.Structure, passages, failing, layout), holder, pour, new PocketPlan(layout.Structure, passages, failing));
                 }
 
                 piece.Middle = Weather(layout.Structure, holder);
@@ -701,7 +737,9 @@ namespace SinkingShip.Game
                     piece.Glass?.Show(pieceNow);
                 }
 
-                piece.Lamps?.Shade(Axes.ToSim(piece.Holder.InverseTransformPoint(eyes.transform.position)));
+                Vec3 eyeOnPiece = Axes.ToSim(piece.Holder.InverseTransformPoint(eyes.transform.position));
+                piece.Lamps?.Shade(eyeOnPiece);
+                piece.Pours?.LightPocket(eyeOnPiece);
             }
 
             _kick.Strength = Station == null ? GameSettings.Current.viewKick : 0f;

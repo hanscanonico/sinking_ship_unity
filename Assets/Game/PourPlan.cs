@@ -33,7 +33,12 @@ namespace SinkingShip.Game
         public const double FlowFull = 2.0;
         public const double Thinnest = 0.15;
 
-        /// <summary>How far into the lower side a pour hangs off its opening, clear of the wall: a wall's half thickness and a little; for an opening in her shell, the shell and the lining inside it.</summary>
+        /// <summary>
+        /// How far into the lower side a pour hangs off its opening, clear of the wall: a wall's
+        /// half thickness and a little; for an opening in her shell, the shell and the lining
+        /// inside it — or, where her data lines the room further in (ShellLining), OffWall off
+        /// that lining's face, so the jet is seen from the room.
+        /// </summary>
         public const double OffWall = 0.12;
         public const double OffShell = 0.4;
 
@@ -97,18 +102,25 @@ namespace SinkingShip.Game
             public Aabb Room;
         }
 
-        /// <summary>Air blown out of a cell through an opening as its water reaches the top: the cell, the point of hers it breaks the water over, and where its water stands in the world.</summary>
+        /// <summary>
+        /// Air blown out of a cell through an opening as its water reaches the top, or a pocket's
+        /// as it goes free (PocketPlan): the cell whose water it breaks — Sea for the sea's —, the
+        /// point of hers it breaks the water over, where that water stands in the world, and how
+        /// wide the burst is.
+        /// </summary>
         public readonly struct Burst
         {
             public readonly int Cell;
             public readonly Vec3 At;
             public readonly double Level;
+            public readonly double Width;
 
-            public Burst(int cell, Vec3 at, double level)
+            public Burst(int cell, Vec3 at, double level, double width = BurstWidth)
             {
                 Cell = cell;
                 At = at;
                 Level = level;
+                Width = width;
             }
         }
 
@@ -121,6 +133,9 @@ namespace SinkingShip.Game
         private readonly double[] _reaches;
         private readonly bool[] _drawn;
         private readonly bool[] _shut;
+
+        /// <summary>Per opening, how far into her a pour in from the sea hangs off it (OffShell, or off her lining's face).</summary>
+        private readonly double[] _offShell;
 
         /// <summary>Per opening, whether it has ever been open: one shut until it fails pours from the first pose that has it given way.</summary>
         private readonly bool[] _opened;
@@ -142,9 +157,10 @@ namespace SinkingShip.Game
         /// <summary>
         /// The pours of a structure through the openings water can pass after the hit
         /// (SinkSchedule.Passages) and, once each gives way, those shut until it fails
-        /// (SinkSchedule.Failing): a ship's whole, or a piece's kept (AirVents.Kept).
+        /// (SinkSchedule.Failing): a ship's whole, or a piece's kept (AirVents.Kept); with her
+        /// layout, a pour in from the sea hangs off the lining of the room inside (ShellLining).
         /// </summary>
-        public PourPlan(ShipStructure structure, IList<ShipOpening> passages, IList<ShipOpening> failing)
+        public PourPlan(ShipStructure structure, IList<ShipOpening> passages, IList<ShipOpening> failing, ShipLayout? layout = null)
         {
             _structure = structure;
             List<ShipOpening> openings = new List<ShipOpening>(passages);
@@ -161,6 +177,7 @@ namespace SinkingShip.Game
             _shut = new bool[count];
             _opened = new bool[count];
             _lastHeads = new double[count * 2];
+            _offShell = new double[count];
             for (int index = 0; index < count; index++)
             {
                 ShipOpening opening = openings[index];
@@ -182,6 +199,14 @@ namespace SinkingShip.Game
                 for (int side = 0; side < 2; side++)
                 {
                     _rooms[(index * 2) + side] = RoomOf(structure, _sides[(index * 2) + side], _spans[index]);
+                }
+
+                _offShell[index] = OffShell;
+                int inside = _sides[index * 2] != Sea ? _sides[index * 2] : _sides[(index * 2) + 1];
+                if (layout != null && inside != Sea && opening.Facing() == 2)
+                {
+                    double inward = MiddleOf(inside, 2) - opening.Centre.Z;
+                    _offShell[index] = Math.Max(OffShell, ShellLining.Depth(layout, opening, inward) + OffWall);
                 }
             }
         }
@@ -234,6 +259,12 @@ namespace SinkingShip.Game
             Vec3 from = new Vec3(Math.Min(flood.Low.X, low.X), Math.Min(flood.Low.Y, low.Y), Math.Min(flood.Low.Z, low.Z));
             Vec3 to = new Vec3(Math.Max(flood.High.X, high.X), Math.Max(flood.High.Y, high.Y), Math.Max(flood.High.Z, high.Z));
             return new Aabb(from, to - from);
+        }
+
+        /// <summary>How far into her a pour in from the sea through an opening hangs off it.</summary>
+        public double OffShellOf(int index)
+        {
+            return _offShell[index];
         }
 
         /// <summary>The box a pour falling into side 0 or 1 of an opening is kept in.</summary>
@@ -448,7 +479,7 @@ namespace SinkingShip.Game
                 width = opening.Size[along] * open;
                 across = Unit(along);
                 normal = Unit(axis) * Math.Sign(MiddleOf(sideLow, axis) - centre[axis]);
-                centre += normal * (sideHigh == Sea ? OffShell : OffWall);
+                centre += normal * (sideHigh == Sea ? _offShell[index] : OffWall);
 
                 // A sliding door's opening is what its leaf has not covered.
                 centre += across * (opening.Size[along] * (1.0 - open) * 0.5);

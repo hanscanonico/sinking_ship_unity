@@ -11,7 +11,8 @@ namespace SinkingShip.Game
     /// height the pose has for it (ShipPose.Levels), a flat sheet level with the world
     /// however she lies, cut to the cell's box — where the level stands between its floor
     /// and its ceiling — and to her shell, in one of two paints: shallow where the cell holds
-    /// less than Shallow of it at its deepest, and deep. One sheet a cell, seen from above
+    /// less than Shallow of it at its deepest, and deep — and under a pocket of air, a third that
+    /// glows faintly with the sea's light coming up through it (PocketPaint). One sheet a cell, seen from above
     /// only, and while a cell's first water is still running across its floor only as far as
     /// its fronts have run (WaterFronts, FrontMask), never closer than Clear over its floor and
     /// with a lip of white water Lip wide at each front (the Godot game's inner_water); no pour
@@ -44,11 +45,14 @@ namespace SinkingShip.Game
         /// </summary>
         public const double Clear = 0.008;
 
-        /// <summary>The paints of the sheets: one material each, in this order — shallow, deep, a front's lip.</summary>
-        public const int Paints = 3;
+        /// <summary>The paints of the sheets: one material each, in this order — shallow, deep, a front's lip, under a pocket.</summary>
+        public const int Paints = 4;
 
         /// <summary>The paint of a front's lip.</summary>
         public const int LipPaint = 2;
+
+        /// <summary>The paint of a cell's water under a pocket of air (SH29): glowing faintly with the sea's light coming up through it.</summary>
+        public const int PocketPaint = 3;
 
         public readonly Mesh Mesh = new Mesh { name = "inner water" };
 
@@ -110,13 +114,14 @@ namespace SinkingShip.Game
                         level -= slope.Dot(middle);
                     }
 
+                    bool pocket = now != null && cell < now.Pockets.Length && now.Pockets[cell] > 0.0;
                     if (now != null && FrontMask.Of(now, then ?? now, alpha, cell, _rects, _reaches))
                     {
-                        Masked(cell, level, sheet);
+                        Masked(cell, level, sheet, pocket);
                     }
                     else
                     {
-                        Sheet(cell, level, sheet);
+                        Sheet(cell, level, sheet, pocket);
                     }
                 }
             }
@@ -125,12 +130,12 @@ namespace SinkingShip.Game
         }
 
         /// <summary>One cell's sheet: strips along her, each from where the water meets one side of the cell to the other.</summary>
-        private void Sheet(int cell, double level, Vector3 up)
+        private void Sheet(int cell, double level, Vector3 up, bool pocket)
         {
             Core.Aabb box = _cells.BoxOf(cell);
             int strips = Math.Max(1, (int)Math.Ceiling(box.Size.X / Step));
             bool joined = false;
-            int paint = Paint(box, level, up);
+            int paint = pocket ? PocketPaint : Paint(box, level, up);
             Vector3 beforePort = Vector3.zero;
             Vector3 beforeStarboard = Vector3.zero;
             for (int strip = 0; strip <= strips; strip++)
@@ -159,11 +164,11 @@ namespace SinkingShip.Game
         /// A spreading cell's sheet, only where its fronts have run (FrontMask), never closer
         /// than Clear over the lowest of its floor, and over its edge a front's lip.
         /// </summary>
-        private void Masked(int cell, double level, Vector3 up)
+        private void Masked(int cell, double level, Vector3 up, bool pocket)
         {
             Core.Aabb box = _cells.BoxOf(cell);
             level = Math.Max(level, Lowest(box, box.Position.Y + CellMap.Dry, up) + Clear);
-            Layer(box, level, up, Paint(box, level, up), 0.0);
+            Layer(box, level, up, pocket ? PocketPaint : Paint(box, level, up), 0.0);
             Layer(box, level, up, LipPaint, Lip);
         }
 
