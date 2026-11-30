@@ -63,6 +63,7 @@ namespace SinkingShip.Game
         public const string Working = "Her sinking is being worked out";
 
         private bool _bakingShown;
+        private BakeHold? _hold;
         private ReplaysMenu? _replays;
         private OnlineMenu? _online;
         private RoomScreen? _room;
@@ -133,6 +134,7 @@ namespace SinkingShip.Game
                 });
             };
             _plate = plate;
+            _hold = new BakeHold(_root);
             _room = new RoomScreen(_root);
             string dataRoot = loop.Rules.DataRoot;
             if (System.IO.File.Exists(System.IO.Path.Combine(dataRoot, ServerRules.RulesPath)))
@@ -321,7 +323,22 @@ namespace SinkingShip.Game
         /// <summary>The choices as they stand, played — or only watched — or what is wrong with them shown.</summary>
         private void Play(bool watched)
         {
-            MatchChoices picked = new MatchChoices
+            MatchChoices picked = Picked(watched);
+            List<string> problems = picked.Problems(loop.Rules!);
+            if (problems.Count != 0)
+            {
+                _problem!.text = string.Join("\n", problems);
+                _problem.RemoveFromClassList("hidden");
+                return;
+            }
+
+            loop.Play(picked);
+        }
+
+        /// <summary>The choices as the menu has them.</summary>
+        private MatchChoices Picked(bool watched)
+        {
+            return new MatchChoices
             {
                 Ship = PickedShip(),
                 Seats = PickedSeats(),
@@ -332,15 +349,6 @@ namespace SinkingShip.Game
                 Goal = _survival!.value ? MatchChoices.Survival : MatchChoices.LastStanding,
                 Watch = watched,
             };
-            List<string> problems = picked.Problems(loop.Rules!);
-            if (problems.Count != 0)
-            {
-                _problem!.text = string.Join("\n", problems);
-                _problem.RemoveFromClassList("hidden");
-                return;
-            }
-
-            loop.Play(picked);
         }
 
         private static void Quit()
@@ -380,6 +388,22 @@ namespace SinkingShip.Game
                 _problem!.text = _bakingShown ? Language.T(Working) : string.Empty;
                 _problem.EnableInClassList("working", _bakingShown);
                 _problem.EnableInClassList("hidden", !_bakingShown);
+            }
+
+            // The next match's sinking baked as the choices stand; once Play waits on it, the held countdown.
+            if (_plate != null && !_bakingShown && !_plate.ClassListContains("hidden"))
+            {
+                loop.AimNext(Picked(false));
+            }
+
+            if (_hold != null && _plate != null)
+            {
+                bool wasShown = _hold.Shown;
+                _hold.Show(loop.Rules?.Countdown ?? 0.0, loop.BakeWaited, loop.BakeProgress);
+                if (_hold.Shown != wasShown)
+                {
+                    _plate.EnableInClassList("hidden", _hold.Shown);
+                }
             }
 
             if (_replays != null && _replays.Up && LocalInputSource.BackPressed())

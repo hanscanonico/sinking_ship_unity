@@ -1,0 +1,199 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using SinkingShip.Core;
+
+namespace SinkingShip.Game
+{
+    /// <summary>
+    /// The next blank-seed match the menu or the results play (the Godot game's NextMatch and
+    /// SinkingBaker, R20): its seed drawn ahead on the choices that shape her sinking — ship,
+    /// scenario, hit and pace —, and its sinking baked on a worker thread while the menu or the
+    /// results show. A Play with a blank seed takes it, and the sinking made of it so far, the
+    /// rest of its choices — seats, tier, goal, bonuses, watching — its own; the match after
+    /// draws a seed of its own, so a blank seed is never played twice. Choices aimed at that
+    /// shape another sinking drop the one under way, which stops at its next step.
+    /// <para>
+    /// The bake is the sim's own (MatchConfig.BakeSome), a pure function of its config (D7),
+    /// made on choices and rules of its own loaded for it alone, so the worker shares nothing
+    /// with the scene's match; the match a Play takes is made from those, sharing that very
+    /// sinking (MatchConfig.ShareSinking), only once it is made. Only where and when it runs is
+    /// this class's: threads are the presentation's, never the sim's.
+    /// </para>
+    /// </summary>
+    public sealed class NextMatch
+    {
+        /// <summary>About as many steps as a match's bakes take, for the progress shown (the Godot game's SinkingBaker: SH27's census).</summary>
+        public const double TypicalSteps = 1400.0;
+
+        /// <summary>A sinking baked on a worker: the choices, rules and config it is made on, how far on it is, and whether it is to stop.</summary>
+        public sealed class Sinking
+        {
+            public readonly MatchChoices Choices;
+            public readonly string DataRoot;
+
+            /// <summary>Made on the worker, read once Done has finished: the choices of its own, its rules and its config; null where the choices have a problem.</summary>
+            public MatchChoices? Own { get; private set; }
+
+            public MatchRules? Rules { get; private set; }
+
+            public MatchConfig? Config { get; private set; }
+
+            /// <summary>The bake under way: true once the sinking is made, false where it was stopped or the choices make no match.</summary>
+            public Task<bool> Done { get; private set; } = Task.FromResult(false);
+
+            private long _steps;
+            private volatile bool _stopping;
+
+            public Sinking(MatchChoices choices, string dataRoot)
+            {
+                Choices = choices;
+                DataRoot = dataRoot;
+            }
+
+            /// <summary>The steps its bakes have taken so far.</summary>
+            public long Steps => Interlocked.Read(ref _steps);
+
+            /// <summary>How far on it looks, 0…1: its steps against a match's usual, never back; 1 once made.</summary>
+            public double Progress()
+            {
+                return Done.IsCompleted ? 1.0 : 1.0 - Math.Exp(-Steps / TypicalSteps);
+            }
+
+            /// <summary>Its bake set going on a worker thread.</summary>
+            public Sinking Start()
+            {
+                Done = Task.Run(Bake);
+                return this;
+            }
+
+            /// <summary>Stops the bake at its next step: what choices that sink otherwise do.</summary>
+            public void Stop()
+            {
+                _stopping = true;
+            }
+
+            /// <summary>The bake, run here: a step at a time, till made or stopped.</summary>
+            public bool Bake()
+            {
+                // Choices of its own: a copy made with WithSeed shares its ships and sinkings with the
+                // choices it was made from, which the scene's own match may hold.
+                MatchChoices own = new MatchChoices();
+                foreach (KeyValuePair<string, object> field in Choices.Fields())
+                {
+                    own.Set(field.Key, field.Value);
+                }
+
+                own.Fixtures = Choices.Fixtures;
+                MatchRules rules = MatchRules.Load(DataRoot);
+                if (own.Problems(rules).Count != 0)
+                {
+                    return false;
+                }
+
+                MatchConfig? config = own.Config(rules);
+                if (config == null || config.Problems().Count != 0)
+                {
+                    return false;
+                }
+
+                Own = own;
+                Rules = rules;
+                Config = config;
+                while (!_stopping)
+                {
+                    bool made = config.BakeSome(1);
+                    Interlocked.Exchange(ref _steps, config.BakeSteps());
+                    if (made)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
+            /// <summary>
+            /// The match played on choices that sink as these do, on this seed: their seats, tier,
+            /// goal, bonuses and watching, this very sinking, her shapes built ahead before
+            /// anything reads her (ShapeWarmer). To be asked once Done is true, and of one thread.
+            /// </summary>
+            public (MatchConfig Config, MatchSim Sim) Made(MatchChoices played)
+            {
+                MatchChoices choices = Own!.WithSeed(Own.SeedText);
+                foreach (KeyValuePair<string, object> field in played.Fields())
+                {
+                    if (field.Key != "seed_text")
+                    {
+                        choices.Set(field.Key, field.Value);
+                    }
+                }
+
+                MatchConfig config = choices.Config(Rules!, Config!.Scenario)!;
+                config.ShareSinking(Config);
+                MatchSim made = MatchSim.Create(config);
+                ShapeWarmer.Warm(made);
+                return (config, made);
+            }
+        }
+
+        /// <summary>The sinking drawn ahead, under way or made; null before any is aimed at or once taken.</summary>
+        private Sinking? _ahead;
+
+        /// <summary>The choices last aimed at, their seed blank: the sinking ahead's, or none where they make no match.</summary>
+        private MatchChoices? _aimed;
+
+        /// <summary>The sinking drawn ahead, for its tests; null for none.</summary>
+        public Sinking? Ahead => _ahead;
+
+        /// <summary>
+        /// Draws the next match on choices: one drawn ahead on choices that shape another
+        /// sinking is dropped, and a seed drawn anew (seed); none drawn while they make no match.
+        /// Choices that sink as those aimed at before change nothing, so they may be aimed at
+        /// every frame.
+        /// </summary>
+        public void Aim(MatchChoices choices, MatchRules rules, string dataRoot, Func<string> seed)
+        {
+            MatchChoices blank = choices.WithSeed(string.Empty);
+            if (_aimed != null && blank.SinksAlike(_aimed, rules))
+            {
+                return;
+            }
+
+            Drop();
+            _aimed = blank;
+            if (blank.Problems(rules).Count == 0)
+            {
+                _ahead = new Sinking(blank.WithSeed(seed()), dataRoot).Start();
+            }
+        }
+
+        /// <summary>
+        /// The sinking a Play on choices takes: the one drawn ahead when their seed is blank and
+        /// they sink as it does — aimed at them first —, else none. Taken, the next match draws
+        /// a seed of its own.
+        /// </summary>
+        public Sinking? Take(MatchChoices choices, MatchRules rules, string dataRoot, Func<string> seed)
+        {
+            if (choices.SeedText.Trim().Length != 0)
+            {
+                return null;
+            }
+
+            Aim(choices, rules, dataRoot, seed);
+            Sinking? taken = _ahead;
+            _ahead = null;
+            _aimed = null;
+            return taken;
+        }
+
+        /// <summary>Drops the sinking ahead, its bake stopped.</summary>
+        public void Drop()
+        {
+            _ahead?.Stop();
+            _ahead = null;
+            _aimed = null;
+        }
+    }
+}

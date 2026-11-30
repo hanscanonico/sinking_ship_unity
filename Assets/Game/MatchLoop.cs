@@ -154,7 +154,9 @@ namespace SinkingShip.Game
         /// <summary>
         /// A match's sinking made ahead on a worker thread (the Godot game's SinkingBaker, R20):
         /// Play and Play again bake the match they ask for while this scene goes on drawing — a
-        /// Titanic's bake is seconds —, and load the scene again only once it is made, on it. The
+        /// Titanic's bake is seconds —, and load the scene again only once it is made, on it; a
+        /// blank seed's is the next match's (NextMatch), drawn and baked while the menu or the
+        /// results showed, so it is often made already. The
         /// bake is the same bake, a pure function of its config, made on rules loaded for it
         /// alone, so the worker shares nothing with the scene's own match; only where it runs
         /// is this class's, and the clock nothing reads.
@@ -177,6 +179,19 @@ namespace SinkingShip.Game
 
         private static Baked? _baked;
         private System.Threading.Tasks.Task<Baked?>? _baking;
+
+        /// <summary>The next blank-seed match, drawn and baked ahead; kept across loads.</summary>
+        private static readonly NextMatch Next = new NextMatch();
+
+        /// <summary>The sinking the match asked for waits on, for its progress, and when it began.</summary>
+        private NextMatch.Sinking? _holding;
+        private float _holdingSince;
+
+        /// <summary>How far on the sinking the next match waits for looks, 0…1; 1 when none is waited for.</summary>
+        public double BakeProgress => _baking == null || _holding == null ? 1.0 : _holding.Progress();
+
+        /// <summary>How long the next match has waited for its sinking, in seconds; below zero when it waits for none.</summary>
+        public float BakeWaited => _baking == null ? -1f : Time.unscaledTime - _holdingSince;
 
         /// <summary>Whether the next match's sinking is being made: its screens say so, and press nothing again.</summary>
         public bool Baking => _baking != null;
@@ -443,7 +458,13 @@ namespace SinkingShip.Game
                 }
 
                 _baking = null;
+                _holding = null;
                 Reload();
+            }
+            else if (_baking == null && !_leaving && Replay == null && !InMenu && Runner != null && Runner.IsOver())
+            {
+                // The results show: the rematch's sinking is baked meanwhile.
+                AimNext(Choices.WithSeed(string.Empty));
             }
 
             if (Runner == null)
@@ -529,7 +550,7 @@ namespace SinkingShip.Game
             }
 
             _rematching = true;
-            BakeThenReload(Choices.WithSeed(FreshSeed()));
+            BakeThenReload(Choices.WithSeed(string.Empty));
         }
 
         /// <summary>Plays the menu's choices: the scene is loaded anew on them, a blank seed drawn fresh.</summary>
@@ -541,21 +562,52 @@ namespace SinkingShip.Game
             }
 
             _lastPlayed = choices;
-            BakeThenReload(choices.SeedText.Trim().Length != 0 ? choices : choices.WithSeed(FreshSeed()));
+            BakeThenReload(choices);
         }
 
-        /// <summary>The scene loaded again on choices whose seed is drawn, once their match's sinking is made on a worker thread; at once where there are no rules to make it with.</summary>
+        /// <summary>
+        /// The next blank-seed match drawn on choices, and its sinking baked on a worker thread
+        /// while the screen shows (NextMatch): the menu's as they stand, the results' rematch.
+        /// Nothing is drawn online, in a replay, or while a match is asked for.
+        /// </summary>
+        public void AimNext(MatchChoices choices)
+        {
+            if (Rules != null && Online == null && _baking == null && !_leaving)
+            {
+                Next.Aim(choices, Rules, BakeRoot(), FreshSeed);
+            }
+        }
+
+        /// <summary>
+        /// The scene loaded again on choices, once their match's sinking is made on a worker
+        /// thread: a blank seed's the next match's, drawn and maybe baked already; at once where
+        /// there are no rules to make it with.
+        /// </summary>
         private void BakeThenReload(MatchChoices choices)
         {
-            _pending = choices;
             if (_leaving || Rules == null)
             {
+                _pending = choices;
                 Reload();
                 return;
             }
 
-            string dataRoot = Arguments.Data.Length != 0 ? Arguments.Data : DataRoot();
-            _baking = System.Threading.Tasks.Task.Run(() => Bake(choices, dataRoot));
+            string dataRoot = BakeRoot();
+            NextMatch.Sinking? taken = Next.Take(choices, Rules, dataRoot, FreshSeed);
+            NextMatch.Sinking sinking = taken ?? new NextMatch.Sinking(choices, dataRoot).Start();
+            MatchChoices seeded = taken != null ? choices.WithSeed(taken.Choices.SeedText) : choices;
+            _pending = seeded;
+            _holding = sinking;
+            _holdingSince = Time.unscaledTime;
+            _baking = sinking.Done.ContinueWith(
+                done => done.Result ? From(seeded, sinking) : Bake(seeded, dataRoot),
+                System.Threading.Tasks.TaskScheduler.Default);
+        }
+
+        /// <summary>The Data folder bakes load their rules from: the command line's, else the game's.</summary>
+        private string BakeRoot()
+        {
+            return Arguments.Data.Length != 0 ? Arguments.Data : DataRoot();
         }
 
         /// <summary>A match made here, on the loading frame, its shapes built ahead before anything reads it (ShapeWarmer); one the menu shows is not played into her parting, and is left cold.</summary>
@@ -578,32 +630,15 @@ namespace SinkingShip.Game
         /// <summary>A match made from choices on rules loaded for it alone; null where they have a problem, which the load says as it always did.</summary>
         private static Baked? Bake(MatchChoices choices, string dataRoot)
         {
-            // Choices of its own: a copy made with WithSeed shares its ships and sinkings with the
-            // choices it was made from, which the scene's own match may hold.
-            MatchChoices own = new MatchChoices();
-            foreach (KeyValuePair<string, object> field in choices.Fields())
-            {
-                own.Set(field.Key, field.Value);
-            }
+            NextMatch.Sinking sinking = new NextMatch.Sinking(choices, dataRoot);
+            return sinking.Bake() ? From(choices, sinking) : null;
+        }
 
-            own.Fixtures = choices.Fixtures;
-            own.SeedText = choices.SeedText;
-            MatchRules rules = MatchRules.Load(dataRoot);
-            if (own.Problems(rules).Count != 0)
-            {
-                return null;
-            }
-
-            MatchConfig? config = own.Config(rules);
-            if (config == null || config.Problems().Count != 0)
-            {
-                return null;
-            }
-
-            // Her shapes built ahead on this worker, before anything else reads the match (ShapeWarmer): no tick of hers builds them as she parts or rolls.
-            MatchSim made = MatchSim.Create(config);
-            ShapeWarmer.Warm(made);
-            return new Baked(choices, rules, config, made);
+        /// <summary>The match choices play on a sinking made for choices that sink as they do, on its rules.</summary>
+        private static Baked From(MatchChoices choices, NextMatch.Sinking sinking)
+        {
+            (MatchConfig config, MatchSim made) = sinking.Made(choices);
+            return new Baked(choices, sinking.Rules!, config, made);
         }
 
         /// <summary>Leaves the match for the menu; online, leaves the room too, for the Online screen.</summary>
