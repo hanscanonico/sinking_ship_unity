@@ -4,6 +4,7 @@ using NUnit.Framework;
 using SinkingShip.Core;
 using SinkingShip.Core.Sinking;
 using SinkingShip.Game;
+using UnityEditor;
 using UnityEngine;
 
 namespace SinkingShip.Tests
@@ -128,6 +129,35 @@ namespace SinkingShip.Tests
             }
 
             Assert.That(drowned, Is.True, "her water reaches her deck lights as she goes");
+        }
+
+        /// <summary>The steamer's lights hung from her kit: one light and one glass to each place, lit as her cells are afloat, each glass standing where its place says.</summary>
+        [Test]
+        public void EachPlaceHangsALitLightAndItsGlass()
+        {
+            ModelKit? kit = AssetDatabase.LoadAssetAtPath<ModelKit>("Assets/Art/Models/ModelKit.asset");
+            Assume.That(kit, Is.Not.Null, "no ModelKit.asset: make scene");
+            MatchSim sim = Sim("steamer");
+            GameObject root = new GameObject("Deck lights test");
+            try
+            {
+                Fittings fittings = new Fittings(kit!, sim.Config.Ship);
+                DeckLights lights = new DeckLights(sim.Config.Ship, sim.Config.Rules.RailingHeight, root.transform, fittings);
+                lights.Show(sim.Schedule.PoseAt(1));
+                Light[] made = root.GetComponentsInChildren<Light>(true);
+                Assert.That(made, Has.Length.EqualTo(lights.Placed.Count), "a light to each place");
+                for (int index = 0; index < made.Length; index++)
+                {
+                    DeckLightPlaces.Light placed = lights.Placed[index];
+                    Assert.That(made[index].enabled, Is.True, placed.Kind + " lit afloat");
+                    Assert.That(Vector3.Distance(made[index].transform.position, Axes.Point(placed.Glass)), Is.LessThan(1e-4f), placed.Kind + " at its glass");
+                    Assert.That(made[index].GetComponentsInChildren<MeshRenderer>(true), Is.Not.Empty, placed.Kind + " drawn");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
         }
     }
 }

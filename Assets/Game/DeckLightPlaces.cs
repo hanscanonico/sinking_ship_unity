@@ -262,7 +262,7 @@ namespace SinkingShip.Game
             return true;
         }
 
-        /// <summary>The stern light on her taffrail: the railing across her decks' aft end across her middle line, standing on its rail at her middle line, facing aft.</summary>
+        /// <summary>The stern light on her taffrail: the railing across her decks' aft end across her middle line, standing on its rail at her middle line, facing aft, wired from her aftmost cell with rooms in it.</summary>
         private static void Stern(ShipLayout layout, double railingHeight, List<Light> found)
         {
             double end = double.PositiveInfinity;
@@ -283,7 +283,20 @@ namespace SinkingShip.Game
                 Vec3 mount = new Vec3(end, deck + railingHeight, 0.0);
                 Vec3 outward = new Vec3(-1.0, 0.0, 0.0);
                 Vec3 glass = mount + new Vec3(-((Lantern.Z + LanternGlass.Z) * 0.5), SternPlinth + (Lantern.Y * 0.5), 0.0);
-                found.Add(new Light(Kind.Stern, mount, outward, glass, new Vec3(end + Behind, deck - Behind, 0.0)));
+                // Wired from her aftmost cell with rooms in it, whose lamps burn as it is powered:
+                // the space right under her taffrail is often a tank or a store with none.
+                Vec3 behind = new Vec3(end + Behind, deck - Behind, 0.0);
+                double aft = double.PositiveInfinity;
+                foreach (FloodCell cell in layout.Structure!.Cells)
+                {
+                    if (cell.Rooms.Count != 0 && cell.Low.X < aft)
+                    {
+                        aft = cell.Low.X;
+                        behind = (cell.Low + cell.High) * 0.5;
+                    }
+                }
+
+                found.Add(new Light(Kind.Stern, mount, outward, glass, behind));
                 return;
             }
         }

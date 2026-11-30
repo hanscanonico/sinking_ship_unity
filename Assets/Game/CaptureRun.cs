@@ -358,11 +358,14 @@ namespace SinkingShip.Game
             new Shot("121_a_cabin_with_her_lamps_out", true, new Vec3(-12.6, -2.6, 1.1), 50.0, -6.0, 372.0),
 
             // Her deck lights at dusk (DeckLights, DuskShots), seed 1701 afloat: the lamps over her
-            // deckhouse doors and her helm's green sidelight from her starboard deck forward, the
-            // red from her port deck, and her stern light from her poop.
+            // deckhouse doors from her deck forward to starboard and to port, one of them close to,
+            // her stern light from off her stern, and her helm's sidelights from off either bow.
             new Shot("134_deck_lights_at_dusk_to_starboard", false, new Vec3(6.0, 0.0, 4.0), 188.0, 10.0, 3.0),
             new Shot("135_deck_lights_at_dusk_to_port", false, new Vec3(6.0, 0.0, -4.0), 172.0, 10.0, 3.0),
-            new Shot("136_her_stern_light_at_dusk", false, new Vec3(-15.0, 1.2, 1.0), 191.0, -5.0, 3.0),
+            new Shot("136_her_stern_light_at_dusk", false, new Vec3(-34.0, 3.0, 3.0), -2.0),
+            new Shot("137_her_green_sidelight_at_dusk", false, new Vec3(16.0, 6.0, 16.0), -6.0),
+            new Shot("138_a_door_lamp_at_dusk", false, new Vec3(0.4, 0.0, 5.4), -90.0, 14.0, 3.0),
+            new Shot("139_her_red_sidelight_at_dusk", false, new Vec3(16.0, 6.0, -16.0), -6.0),
 
             // The freighter parted (make capture SHIP=freighter SEED=1656700529 FAST=1 SHOTS=130,131,132,133):
             // her hull parts at 3:18.6, her bow piece under at once, her stern piece afloat till
@@ -385,8 +388,8 @@ namespace SinkingShip.Game
         /// match has no evening of its own, so her deck lights are seen as they are meant to be,
         /// and DuskSettle seconds more for the eye's exposure to come down to it.
         /// </summary>
-        private static readonly string[] DuskShots = { "134_", "135_", "136_" };
-        public const float DuskDeg = -4f;
+        private static readonly string[] DuskShots = { "134_", "135_", "136_", "137_", "138_", "139_" };
+        public const float DuskDeg = -2f;
         public const float DuskSettle = 6f;
 
         /// <summary>

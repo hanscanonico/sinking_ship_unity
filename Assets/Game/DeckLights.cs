@@ -26,8 +26,8 @@ namespace SinkingShip.Game
         /// <summary>A door's lamp: some thirty candlepower in a well glass, as warm as her rooms'.</summary>
         public const float DoorLumens = 380f;
 
-        /// <summary>A lantern's lamp, and the share of its light its coloured glass lets through.</summary>
-        public const float LanternLumens = 120f;
+        /// <summary>A lantern's lamp, and the share of its light its coloured glass lets through: some eight candelas out of its pane, which a sidelight of 1912 showed two miles off.</summary>
+        public const float LanternLumens = 300f;
         public const float Through = 0.35f;
 
         /// <summary>How far a door's lamp lights, and a lantern's.</summary>
@@ -153,7 +153,7 @@ namespace SinkingShip.Game
                     : (float)(DeckLightPlaces.LanternGlass.X * DeckLightPlaces.LanternGlass.Y);
                 float nits = lit == ShipPower.Power.Dark ? 0f : lumens * share / (4f * Mathf.PI) / area;
                 _block.Clear();
-                _block.SetColor(EmissiveColor, ColourOf(_placed[index].Kind).linear * nits);
+                _block.SetColor(EmissiveColor, ColourOf(_placed[index].Kind) * nits);
                 if (_tints[index] is Color tint)
                 {
                     _block.SetColor(BaseColor, tint);
