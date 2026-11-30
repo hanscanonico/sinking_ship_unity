@@ -108,7 +108,8 @@ seat 0, a bot at every other, each a person of 1912 (Architecture below). Her ge
 CC0 materials at real size (`Assets/Art/Textures`, `Assets/Art/SOURCES.md`) and lit in
 HDRP's high-fidelity tier without ray tracing (Realistic look, below), and dressed with
 the first models (`Assets/Art/Models`, Architecture below): a lamp fitting to each room,
-her deck lights, her doors and their frames, her stairs, her portholes and deckhouse windows. Everything
+her deck lights, her doors and their frames, her stairs, her portholes and deckhouse windows,
+her deck gear and what stands on her open decks. Everything
 else is still a box, a cylinder or her lofted shell. The HUD is the Godot game's `Hud` so
 far (`MatchHud` over `HudText`, `Assets/UI`: seats left, the clock, the countdown, the
 goal and the keys, the line once you are out) and its results (`MatchResults` over
@@ -486,7 +487,12 @@ transcripts (who goes out, when, where), not on hashes.
   `BrokenGlass` to show), `FurnitureFittings`
   (each low box `RoomFurniture` finds on a room's floor, by the Godot game's rule, as the
   table, seat, counter, range, stores or berth its shape and its room say, filling the box;
-  `ShipDrawing` draws those boxes no more). A model is never
+  `ShipDrawing` draws those boxes no more), `GearFittings` (each blocker her data names for
+  a piece of her gear — a capstan, a crane, a winch, the windlass, a cable holder, the docking
+  wheel — or a part of one, the part's model filling it, a crane's house facing its jib) and
+  `DeckFittings` (each low box `DeckFurniture` finds on an open deck, by the Godot game's
+  rule, as a hatch under its tarpaulin, a skylight, a seat locker, a bench or a towing post;
+  a long one so many bays). A model is never
   read for the match, and nothing is placed where her data has nothing to carry it.
 - **The scene is code**: `Assets/Game/Editor/SceneAuthoring.cs` writes `Match.unity`, the
   paints in `Assets/Art/Materials/` — each a line: which scanned set, how many metres to a
