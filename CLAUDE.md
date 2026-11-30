@@ -156,8 +156,12 @@ open decks round it and before the eye and its wreckage falling, and a lurch or 
 sliding loose gear down the deck the eye stands on (`CollapsePlanner`, `DeckDebris`) —, and a hull that parts piece by piece, each from its own cut layout
 and pose, open at its torn ends (`MatchView`, `HullShape`), and a cell's first water only as
 far across its floor as its fronts have run, a lip of froth at each (`InnerWater`,
-`FrontMask`), and the scuffs a bracing body's boots leave on her decks (`BrawlMarks`).
-Not drawn yet: water pouring through an opening.
+`FrontMask`), and water pouring through an opening wherever one side's stands higher —
+a sheet falling and arcing out of a door, over a wall, down a hatch, a jet through a
+porthole, froth where it lands, and a cell's air bursting out as its water reaches an
+opening's top (`PourPlan`, `InnerPours`, drawn by `Assets/Game/Shaders/Pour.shadergraph`,
+which `tools/shaders/pour_graph.py` writes, over `Pour.hlsl`) —, and the scuffs a bracing
+body's boots leave on her decks (`BrawlMarks`).
 `Assets/Tests/EditMode` plays the golden match under the editor's Mono
 (`make test-unity`) and holds it to the golden .NET is held to on Windows and on Linux,
 and works the table of the sim's maths and reads every number of `Data/` again, to the
@@ -418,7 +422,8 @@ transcripts (who goes out, when, where), not on hashes.
   Whatever else stands inside her needs its own copy in an excluder — her railings, her
   props, a body, a lamp's globe — or the sea is drawn over it once it is under the
   waterline. The water inside her is `InnerWater`'s: each cell's at the level the pose
-  has, from the sim and nothing else. As the eye goes into a cell the `Indoors` volume's
+  has, from the sim and nothing else; and `InnerPours`' through her openings, see-through
+  and writing no depth, so the excluder of the faces behind it keeps the sea off it. As the eye goes into a cell the `Indoors` volume's
   weight comes up (`MatchView`): indoors' exposure and white balance, over the open air's.
 - **A model dresses a form her data declares, and is placed by code from that data**
   (`Fittings`). `ModelKit` (an asset `make scene` writes) holds every mesh of every
