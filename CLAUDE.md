@@ -548,13 +548,22 @@ transcripts (who goes out, when, where), not on hashes.
   lifebelt, fire buckets over a head's height, and over each doorway out of one an enamel
   plate naming the room beyond in the player's language, lettered from `SignFont`, the
   glyphs of Playfair Display `make scene` bakes into `Assets/Art/Signs`: a quad a letter,
-  gathered with the rest in the `Letters` finish), and `PublicFittings` (her dining saloons,
+  gathered with the rest in the `Letters` finish), `PublicFittings` (her dining saloons,
   public rooms and grand staircase's landings, by the Godot game's LinerDining and
   LinerPublic and each room's name: pilasters from floor to deckhead, gilt capitals in the
   first-class saloon, sconces, gilt mirrors, a sideboard, a serving hatch, a clock, a notice
   board, glazed bookcases in the reading room, baskets of green in the café, the landings'
   carved clock panel, a chandelier round each of `LampPlaces`' lamps in a great room, and the
-  boat-deck landing's glass dome; the coffered deckheads are left to her beams). A model is never
+  boat-deck landing's glass dome; the coffered deckheads are left to her beams), and
+  `ServiceFittings` (her baths, squash court, rooms of service and wheelhouse, by the Godot
+  game's LinerBath, LinerSquash, LinerService and HelmDressing: the swimming bath's pool
+  drawn in its box — tiled sides, a rim, blue-tiled water, its steps' handles — and a blue
+  course of tile; the Turkish bath's blue dado in green borders, arched niches, a frieze and
+  a brass lantern round each lamp; the squash court's red lines and its gallery's front; a
+  galley's racks of pans, a dresser and fire buckets; a gymnasium's wall bars, mirror and
+  plaque; an office's pigeonholes and a post office's mail sacks; a wheelhouse's wheel
+  between binnacle and telegraph, voice pipes and a chart case; tiled in the `Faience` and
+  `Celadon` finishes). A model is never
   read for the match, and nothing is placed where her data has nothing to carry it.
   Her hung lifeboats are the one fitting that moves (`HungBoats`, the Godot game's
   lifeboat runs): a run of boats beside each open, unrailed long edge of a deck standing a
