@@ -29,16 +29,30 @@ serve:
 
 # TIMES=1 prints every test with the time it took, as CI does: what to split a job by.
 LOGGER := $(if $(TIMES),--logger "console;verbosity=normal")
+# ANALYZERS=0 builds without the analyzers, as CI's test jobs do: its gates job runs them
+# all (dotnet format), and the build is a fifth shorter without them on CI's two threads.
+NO_ANALYZERS := $(if $(filter 0,$(ANALYZERS)),-p:RunAnalyzers=false)
 
 test:
-	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) $(if $(FILTER),--filter "$(FILTER)") $(LOGGER)
+	"$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) $(NO_ANALYZERS) $(if $(FILTER),--filter "$(FILTER)") $(LOGGER)
 
 # The suite in the eight parts CI runs side by side, a test in the first of these its
 # categories name: the Titanic's bakes (Slow), the bots walked up her ladders and along her
 # shell (Walks), down her stairs and through her doorways (Stairs), their brains and
 # bonuses (Brains), whole matches played (Matches), a whole ship walked or linted (Long),
-# the bots' own (Bots), and the tests of no category (test-quick).
-T := "$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) $(LOGGER) --filter
+# the bots' own (Bots), and the tests of no category (test-quick). HALF=1 or HALF=2 runs
+# only the test classes whose names begin with a letter of that half of test-quick's or
+# test-slow's alphabet (QUICK_1 and QUICK_2, SLOW_1 and SLOW_2): CI runs each of the two as
+# two jobs. When one half grows past the other, move a letter across.
+T := "$(DOTNET)" test $(SLN) --nologo -c $(CONFIG) $(NO_ANALYZERS) $(LOGGER) --filter
+QUICK_1 := A B C D E F G H I J K L M N O P Q R
+QUICK_2 := S T U V W X Y Z
+SLOW_1 := A B C D E F G H I J K L M N O P Q R S
+SLOW_2 := T U V W X Y Z
+empty :=
+space := $(empty) $(empty)
+# The filter of the half HALF names: every class of the suite's one namespace whose name begins so.
+half = $(if $(HALF),&($(subst $(space),|,$(foreach letter,$($(1)_$(HALF)),FullyQualifiedName~Core.Tests.$(letter)))))
 NOT_SLOW := TestCategory!=Slow
 NOT_WALKS := $(NOT_SLOW)&TestCategory!=Walks
 NOT_STAIRS := $(NOT_WALKS)&TestCategory!=Stairs
@@ -47,7 +61,7 @@ NOT_MATCHES := $(NOT_BRAINS)&TestCategory!=Matches
 NOT_LONG := $(NOT_MATCHES)&TestCategory!=Long
 
 test-quick:
-	$(T) "$(NOT_LONG)&TestCategory!=Bots"
+	$(T) "$(NOT_LONG)&TestCategory!=Bots$(call half,QUICK)"
 
 test-bots:
 	$(T) "TestCategory=Bots&$(NOT_LONG)"
@@ -68,7 +82,7 @@ test-walks:
 	$(T) "TestCategory=Walks&$(NOT_SLOW)"
 
 test-slow:
-	$(T) "TestCategory=Slow"
+	$(T) "TestCategory=Slow$(call half,SLOW)"
 
 # The goldens (R6), sim/Core.Tests/Golden/NAME.txt, one file for every platform: a golden test
 # prints the text it worked out whenever none is recorded or it is not the golden's
