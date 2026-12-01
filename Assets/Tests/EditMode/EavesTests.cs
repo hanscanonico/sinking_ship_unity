@@ -86,6 +86,32 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>
+        /// Forward of that her A deck's promenade is screened, a wall along her side windowed to
+        /// the sea, and no room holds it either: the Godot game draws it in the open air as it
+        /// draws the rest of her promenade, and so is it drawn here, not black on the indoor
+        /// layer (#228) — her corridor's wall and the house's beyond the grand staircase look
+        /// out at it, and her corridor and the house are still indoors.
+        /// </summary>
+        [Test]
+        public void HerScreenedPromenadeIsTheOpenAir()
+        {
+            Func<Vector3, bool> indoors = ShipDrawing.Indoors(Ship("titanic"))!;
+            foreach (double x in new[] { 16.0, 20.0, 24.0 })
+            {
+                Assert.That(indoors(Axes.Point(x, 6.9, 4.725 + MeshBuilder.Probe)), Is.False, "her screened promenade at x " + x);
+                Assert.That(indoors(Axes.Point(x, 6.9, 3.5)), Is.True, "her A deck corridor at x " + x);
+                Assert.That(indoors(Axes.Point(x, 5.5 + MeshBuilder.Probe, 9.0)), Is.False, "her screened promenade's deck at x " + x);
+                Assert.That(indoors(Axes.Point(x, 8.375 - MeshBuilder.Probe, 9.0)), Is.False, "her screened promenade's deckhead at x " + x);
+            }
+
+            foreach (double x in new[] { 27.0, 31.0, 35.0 })
+            {
+                Assert.That(indoors(Axes.Point(x, 6.9, 8.663 + MeshBuilder.Probe)), Is.False, "the house's side on her screened promenade at x " + x);
+                Assert.That(indoors(Axes.Point(x, 6.9, 7.0)), Is.True, "in the house at x " + x);
+            }
+        }
+
+        /// <summary>
         /// Every wall of every ship, tried every half metre along it and up it: where what stands
         /// before it within Eaves.Reach is the open air (Outside), the face there is drawn in the
         /// open air; where a metre before it is one cell of hers and nothing else, it is drawn indoors.

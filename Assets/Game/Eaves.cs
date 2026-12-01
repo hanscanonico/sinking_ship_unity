@@ -13,7 +13,8 @@ namespace SinkingShip.Game
     /// between a wall of hers and a side of its cell no further apart than Reach, nothing of hers
     /// between it and the side, and past the side the open air (OpenAir) with nothing over it
     /// — or a promenade under a deck, open at its side to the sea (Promenade), the wall then as
-    /// much as PromenadeReach in from the side: the Titanic's A deck under her boat deck (#187).
+    /// much as PromenadeReach in from the side: the Titanic's A deck under her boat deck (#187),
+    /// screened forward of her lounge (#228).
     /// The inside of a room has no wall that near behind what it looks out at, even by a doorway.
     /// </summary>
     public sealed class Eaves
@@ -189,11 +190,13 @@ namespace SinkingShip.Game
         /// (#187): going on out the same way a Step at a time, in the open air (OpenAir) and through
         /// no blocker of hers standing at the point's height, it comes out from under every deck
         /// and roof of hers within PromenadeOut — and there no deck of hers lies under it, so it
-        /// has come out over her side, to the sea. A recess roofed over that opens onto an open
-        /// deck of hers, as under her B deck's overhang aft over her after well deck, is not one.
+        /// has come out over her side, to the sea. It may go through one wall on the way, a
+        /// screen along her side (#228). A recess roofed over that opens onto an open deck of
+        /// hers, as under her B deck's overhang aft over her after well deck, is not one.
         /// </summary>
         private bool Promenade(Vec3 point, Vec3 way, double far)
         {
+            ShipBlocker? screen = null;
             for (double onward = far + Past; onward <= far + PromenadeOut; onward += Step)
             {
                 Vec3 at = point + (way * onward);
@@ -204,6 +207,7 @@ namespace SinkingShip.Game
 
                 bool over = false;
                 bool under = false;
+                bool screened = false;
                 foreach (ShipBlocker blocker in _layout.Blockers)
                 {
                     if (!Holds(blocker, at))
@@ -211,9 +215,19 @@ namespace SinkingShip.Game
                         continue;
                     }
 
+                    // One wall at the point's height it goes through: a screen along her side, as
+                    // her A deck's forward of her lounge, windowed to the sea (#228) — so long as
+                    // past it, it comes out over the sea.
                     if (blocker.Bottom <= point.Y && blocker.Top > point.Y)
                     {
-                        return false;
+                        if ((screen != null && screen != blocker) || !RoomWalls.IsWall(blocker))
+                        {
+                            return false;
+                        }
+
+                        screen = blocker;
+                        screened = true;
+                        continue;
                     }
 
                     over |= blocker.Bottom > point.Y;
@@ -229,7 +243,7 @@ namespace SinkingShip.Game
                     }
                 }
 
-                if (!over)
+                if (!over && !screened)
                 {
                     return !under;
                 }
