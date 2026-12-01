@@ -80,7 +80,7 @@ namespace SinkingShip.Tests
             }
 
             // Her stern turns no screw.
-            HullShape shape = new HullShape(layout.Structure!);
+            HullShape shape = HullShape.Of(layout);
             Assert.That(SternGear.Of(layout, shape)!.Screw, Is.EqualTo(0.0));
         }
 

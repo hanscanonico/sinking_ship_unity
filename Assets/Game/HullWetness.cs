@@ -72,7 +72,7 @@ namespace SinkingShip.Game
                 return;
             }
 
-            HullShape shell = new HullShape(structure);
+            HullShape shell = HullShape.Of(layout);
             Aft = shell.Stations[0];
             Fore = shell.Stations[shell.Stations.Count - 1];
             Bottom = double.PositiveInfinity;

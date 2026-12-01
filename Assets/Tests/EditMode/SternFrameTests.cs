@@ -32,7 +32,7 @@ namespace SinkingShip.Tests
         public void HerRudderHangsOnAFrameDownToHerKeel(string name)
         {
             ShipLayout layout = Ship(name);
-            HullShape shape = new HullShape(layout.Structure!);
+            HullShape shape = HullShape.Of(layout);
             SternGear gear = SternGear.Of(layout, shape)!;
             MeshBuilder open = new MeshBuilder(ShipDrawing.Paints);
             ShipDrawing.Body(layout, open, new MeshBuilder(ShipDrawing.Paints), new MeshBuilder(1));

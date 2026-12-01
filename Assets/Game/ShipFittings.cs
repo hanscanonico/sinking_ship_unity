@@ -17,7 +17,7 @@ namespace SinkingShip.Game
             ShipStructure? structure = fittings.Layout.Structure;
             if (structure != null && structure.Sections.Count > 1)
             {
-                HullShape shell = new HullShape(structure);
+                HullShape shell = HullShape.Of(fittings.Layout);
                 SternGear.Of(fittings.Layout, shell)?.Dress(fittings);
                 HullGear.Of(fittings.Layout, shell)?.Dress(fittings);
             }

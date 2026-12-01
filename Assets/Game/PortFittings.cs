@@ -53,7 +53,7 @@ namespace SinkingShip.Game
                 return;
             }
 
-            HullShape? shell = structure.Sections.Count > 1 ? new HullShape(structure) : null;
+            HullShape? shell = structure.Sections.Count > 1 ? HullShape.Of(layout) : null;
             foreach (ShipOpening opening in structure.Openings)
             {
                 bool porthole = opening.Kind == ShipOpening.OpeningKind.Porthole;
