@@ -7,9 +7,10 @@ buttoned to the throat, whatever his class. So here:
 
   - the hand's shirt (a deckhand, a steerage man) loses its turned-down collar and is closed
     to a plain neckband — a collarless shirt —, and over it some wear a waistcoat of wool;
-  - the jacket (a lounge suit's) loses its patch pockets and its shirt's open collar: a
-    waistcoat of its own cloth fills its V to high on the chest, and above it a starched
-    collar stands round the neck with a tie knotted under it; white cuffs show at its sleeves;
+  - the jacket — its patch pockets kept, a Norfolk jacket's, as a second-class passenger or
+    a steward might wear — loses its shirt's open collar: a waistcoat of its own cloth fills
+    its V to high on the chest, and above it a starched collar stands round the neck with a
+    tie knotted under it; white cuffs show at its sleeves;
   - the suit (a first-class man's) has its deep V filled the same, to a waistcoat of its own
     cloth, a stiff wing collar and a dark tie over the pack's striped one, and over it a
     bowler where a man wears a hat.
@@ -213,15 +214,14 @@ REACH = 0.34
 UNDER_COAT = 0.003
 
 
-def shell(sources, thetas, hem, top, rows, offset, keep=None, envelope=0, ceiling=None, tuck=2):
+def shell(sources, thetas, hem, top, rows, offset, keep=None, envelope=0):
     """A layer of cloth over a garment, cast in toward the torso's axis onto it: a column of
     corners at each angle of thetas (0 to the front, a quarter turn to the figure's left),
     rows of them from hem(theta) up to top(theta), each lifted offset(theta, z) off the
     garment it lands on; keep(theta, z, point) may leave a corner out. With an envelope, it
     stands over the highest of what is within so many corners of it, smoothed — so it lies
-    over a fold or a collar's point under it as cloth would, not into it; under a ceiling (a
-    coat's BVH) it is kept a few millimetres under it wherever the coat is over it, and only
-    tuck corners in from where it shows, so it tucks in under the coat's edge. Returns the bmesh and its grid of corners."""
+    over a fold or a collar's point under it as cloth would, not into it. Returns the bmesh
+    and its grid of corners."""
     found = trees(sources)
     mesh = bmesh.new()
     reach = []
@@ -250,41 +250,22 @@ def shell(sources, thetas, hem, top, rows, offset, keep=None, envelope=0, ceilin
                 1 for c in range(max(0, at - 1), min(count, at + 2)) for r in range(max(0, row - 1), min(rows + 1, row + 2)) if highest[c][r] is not None
             ) for row, cell in enumerate(column)] for at, column in enumerate(highest)]
         reach = [[None if cell is None else (cell[0], max(cell[1], highest[at][row])) for row, cell in enumerate(column)] for at, column in enumerate(reach)]
-    # Under a coat: how far out the coat lies over each corner, where it lies over the garment.
-    over = [[None] * (rows + 1) for _ in thetas]
-    if ceiling is not None:
-        for at, (theta, column) in enumerate(zip(thetas, reach)):
-            out = Vector((math.sin(theta), -math.cos(theta), 0.0))
-            for row, cell in enumerate(column):
-                if cell is None:
-                    continue
-                hit = ceiling.ray_cast(Vector((0.0, AXIS_Y, cell[0])) + out * REACH, -out, REACH)
-                if hit[0] is not None and REACH - hit[3] > cell[1]:
-                    over[at][row] = REACH - hit[3]
     grid = []
-    for at, (theta, column) in enumerate(zip(thetas, reach)):
+    for theta, column in zip(thetas, reach):
         out = Vector((math.sin(theta), -math.cos(theta), 0.0))
         corners = []
-        for row, cell in enumerate(column):
+        for cell in column:
             if cell is None:
                 corners.append(None)
                 continue
             z, radial = cell
-            lifted = radial + offset(theta, z)
-            if over[at][row] is not None:
-                # Only a little way in under the coat from where it shows.
-                near = range(max(0, at - tuck), min(len(thetas), at + tuck + 1))
-                if all(over[c][row] is not None for c in near):
-                    corners.append(None)
-                    continue
-                lifted = max(min(lifted, over[at][row] - UNDER_COAT), radial + 0.0005)
-            point = Vector((0.0, AXIS_Y, z)) + out * lifted
+            point = Vector((0.0, AXIS_Y, z)) + out * (radial + offset(theta, z))
             corners.append(None if keep is not None and not keep(theta, z, point) else mesh.verts.new(point))
         grid.append(corners)
     return mesh, grid
 
 
-def faced(mesh, grid, wrap, outward=True):
+def faced(mesh, grid, wrap):
     """Quads between the corners of a shell's grid, every cell whose four corners are there."""
     faces = []
     count = len(grid)
@@ -515,20 +496,6 @@ def opened(obj, slots, low, wide):
     return len(gone)
 
 
-def panel(name, rig, materials, sources, worn, spread, hem, top, lift, coat=None, columns=33, rows=24, envelope=2):
-    """A panel of cloth over the front of the torso, from -spread to spread round it, from
-    hem(theta) up to top(theta): a shirt's front closed over an open neck, a waistcoat's
-    fronts in a coat's V. Under a coat (its BVH), tucked in under it. Moved by
-    the weights of what it lies on (worn)."""
-    thetas = [-spread + 2.0 * spread * step / (columns - 1) for step in range(columns)]
-    mesh, grid = shell(sources, thetas, hem, top, rows, lambda theta, z: lift, envelope=envelope, ceiling=coat)
-    faced(mesh, grid, wrap=False)
-    metres(mesh)
-    obj = made(name, mesh, materials, rig)
-    weighed(obj, worn)
-    return obj, grid
-
-
 def tie(name, rig, material, sources, worn, low, high, knot_at, width=(0.030, 0.044), lift=0.004, rows=16):
     """A four-in-hand tie: its blade from the knot down the shirt's front to under the
     waistcoat (low), as wide as width says at the knot and at its foot, lying on whatever
@@ -670,7 +637,7 @@ def strips(name, rig, materials, sources, worn, coat, rows, low, high, spans, li
     """Cloth in a coat's V, laid row by row: at each of rows + 1 heights from low to high,
     each span spans(z) gives — a (from, to) of angles round the torso — a row of corners
     from one to the other, cast in onto what is outermost (sources) and lifted, never out
-    past the coat over it (shell()'s ceiling). Its corners follow the coat's edge row by
+    past the coat over it (UNDER_COAT under it). Its corners follow the coat's edge row by
     row, so the edge is the coat's and not a staircase. Moved by the weights of worn."""
     found = trees(sources)
     mesh = bmesh.new()
