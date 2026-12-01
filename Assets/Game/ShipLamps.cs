@@ -550,6 +550,42 @@ namespace SinkingShip.Game
             }
         }
 
+        /// <summary>What of her lamps glows: each lamp's globe or bulb (FarCull leaves it drawn).</summary>
+        public HashSet<Renderer> Glowing()
+        {
+            HashSet<Renderer> glowing = new HashSet<Renderer>();
+            foreach (Renderer? globe in _globes)
+            {
+                if (globe != null)
+                {
+                    glowing.Add(globe);
+                }
+            }
+
+            return glowing;
+        }
+
+        /// <summary>
+        /// Each lamp casting a shadow now has its kept shadow drawn again: what was kept in it
+        /// has moved or gone (MatchView's props and railings inside her).
+        /// </summary>
+        public void Recache()
+        {
+            for (int index = 0; index < _lamps.Count; index++)
+            {
+                Recache(_lamps[index]);
+                Recache(_downs[index]);
+            }
+        }
+
+        private static void Recache(Light? lamp)
+        {
+            if (lamp != null && lamp.shadows != LightShadows.None && lamp.TryGetComponent(out HDAdditionalLightData data))
+            {
+                data.RequestShadowMapRendering();
+            }
+        }
+
         /// <summary>
         /// How many times a second a failing lamp may change its mind, and for how many seconds
         /// after its power drops it flickers between the two (the Godot game's ShipLamp).

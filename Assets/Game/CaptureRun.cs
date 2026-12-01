@@ -211,6 +211,9 @@ namespace SinkingShip.Game
         {
             new Shot("01_on_deck", false, 7, 0.0, 0.0),
             new Shot("02_along_the_deck", false, 5, 0.0, -4.0),
+            new Shot(BeamShot, false, new Vec3(0.0, 6.0, 80.0), -2.0),
+            new Shot(DeckWeighed, false, 5, 0.0, -4.0),
+            new Shot(RoomWeighed, false, new Vec3(-16.0, -3.1875, -1.0), 10.0, -8.0, 3.0),
             new Shot("03_over_the_side", false, 7, 90.0, -18.0),
             new Shot("04_below_decks", false, 0, 180.0, -5.0),
             new Shot("05_off_her_starboard_bow", false, new Vec3(36.0, 2.4, 24.0), -3.0),
@@ -2486,6 +2489,13 @@ namespace SinkingShip.Game
                 {
                     yield return ExcluderCost(told);
                 }
+                // --unweighed (or any --unshorten=, which is for pictures) takes the shots without the breakdown.
+                bool weighed = !Array.Exists(Environment.GetCommandLineArgs(), arg => arg == "--unweighed" || arg.StartsWith("--unshorten=", StringComparison.Ordinal));
+                if (weighed && (shot.Name == BeamShot || shot.Name == DeckWeighed || shot.Name == RoomWeighed))
+                {
+                    yield return Breakdown(told);
+                }
+
                 if (sun != null)
                 {
                     sun.transform.rotation = day;
@@ -2833,6 +2843,11 @@ namespace SinkingShip.Game
             told.Append("    the sun's shadows to " + (sunned.Count > 0 ? sunned[0].Distance : 0f).ToString("F0", plain) + " m " + Weighing(now) + (char)10
                 + "      to " + Shortened.ShadowMetres.ToString("F0", plain) + " m " + Weighing(then) + (char)10);
 
+            yield return Paired(() => view.FarCulling = false, () => view.FarCulling = true, now, then);
+            told.Append("    her rooms' far fittings and lamps culled (FarCull) " + Weighing(now) + (char)10 + "      all drawn " + Weighing(then) + (char)10);
+            yield return Paired(() => view.KeepingStill = false, () => view.KeepingStill = true, now, then);
+            told.Append("    her props and rails inside her kept in her lamps' shadows " + Weighing(now) + (char)10 + "      drawn into them every frame " + Weighing(then) + (char)10);
+
             List<(DecalProjector Decal, float Reach)> decals = new List<(DecalProjector, float)>();
             foreach (DecalProjector decal in FindObjectsByType<DecalProjector>(FindObjectsSortMode.None))
             {
@@ -2860,9 +2875,11 @@ namespace SinkingShip.Game
         /// <summary>
         /// A look this build shortened put back as it was for the shots, to hold the two side by
         /// side: --unshorten=sun (the sun's shadows to Shortened.ShadowMetres), decals (every
-        /// decal to Shortened.DecalMetres), comma-separated.
+        /// decal to Shortened.DecalMetres), far (her rooms' far fittings and lamps drawn,
+        /// FarCull), still (her props and rails inside her drawn into her lamps' shadows every
+        /// frame, MatchView.KeepingStill), comma-separated.
         /// </summary>
-        private static void Unshortened()
+        private void Unshortened()
         {
             string given = Array.Find(Environment.GetCommandLineArgs(), arg => arg.StartsWith("--unshorten=", StringComparison.Ordinal)) ?? string.Empty;
             if (given.Length == 0)
@@ -2871,6 +2888,16 @@ namespace SinkingShip.Game
             }
 
             string[] parts = given.Substring("--unshorten=".Length).Split(',');
+            if (Array.IndexOf(parts, "far") >= 0)
+            {
+                view.FarCulling = false;
+            }
+
+            if (Array.IndexOf(parts, "still") >= 0)
+            {
+                view.KeepingStill = false;
+            }
+
             if (Array.IndexOf(parts, "sun") >= 0)
             {
                 foreach (Volume volume in FindObjectsByType<Volume>(FindObjectsSortMode.None))
@@ -2892,6 +2919,254 @@ namespace SinkingShip.Game
                     decal.drawDistance = Shortened.DecalMetres;
                 }
             }
+        }
+
+        /// <summary>
+        /// The shots what a frame draws is broken down at (Breakdown): off her starboard beam,
+        /// 80 m out, where every room of hers is drawn behind her plating; along her deck; and
+        /// in her first-class dining saloon.
+        /// </summary>
+        public const string BeamShot = "1210_off_her_beam";
+        public const string DeckWeighed = "1211_along_her_deck_weighed";
+        public const string RoomWeighed = "1212_her_dining_saloon_weighed";
+
+        /// <summary>Frames a counter is read over once a change has settled: the counters are the same frame after frame while the match is held.</summary>
+        public const int CountedFrames = 12;
+
+        /// <summary>
+        /// What a frame draws at this eye, by family: each family's renderers, its triangles and
+        /// those that cast shadows, and what the frame's draw calls, shadow casters and triangles
+        /// fall by with the family hidden; then the same for the sun's shadows, the lamps'
+        /// shadows, everything inside her casting none, and the sea's excluders.
+        /// </summary>
+        private IEnumerator Breakdown(StringBuilder told)
+        {
+            CultureInfo plain = CultureInfo.InvariantCulture;
+            int vSync = QualitySettings.vSyncCount;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            Dictionary<string, List<Renderer>> families = new Dictionary<string, List<Renderer>>();
+            foreach (Renderer renderer in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (!renderer.enabled || !renderer.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                string family = Family(renderer);
+                if (!families.TryGetValue(family, out List<Renderer>? held))
+                {
+                    families[family] = held = new List<Renderer>();
+                }
+
+                held.Add(renderer);
+            }
+
+            float[] whole = new float[3];
+            yield return Counted(whole);
+            told.Append("    drawn here: " + Counts(whole) + (char)10);
+            List<(string Family, long Triangles, long Casting)> sized = new List<(string, long, long)>();
+            foreach (KeyValuePair<string, List<Renderer>> family in families)
+            {
+                long triangles = 0;
+                long casting = 0;
+                foreach (Renderer renderer in family.Value)
+                {
+                    long own = Triangles(renderer);
+                    triangles += own;
+                    casting += renderer.shadowCastingMode != ShadowCastingMode.Off ? own : 0;
+                }
+
+                sized.Add((family.Key, triangles, casting));
+            }
+
+            sized.Sort((a, b) => b.Triangles.CompareTo(a.Triangles));
+            float[] without = new float[3];
+            foreach ((string family, long triangles, long casting) in sized)
+            {
+                List<Renderer> held = families[family];
+                held.ForEach(renderer => renderer.enabled = false);
+                yield return Counted(without);
+                held.ForEach(renderer => renderer.enabled = true);
+                told.Append("      " + family + ": " + held.Count.ToString(plain) + " renderers, " + triangles.ToString("N0", plain) + " triangles ("
+                    + casting.ToString("N0", plain) + " casting) · hidden saves " + Saved(whole, without) + (char)10);
+            }
+
+            List<Light> lights = new List<Light>(FindObjectsByType<Light>(FindObjectsSortMode.None));
+            List<Light> sunlit = lights.FindAll(light => light.enabled && light.type == LightType.Directional && light.shadows != LightShadows.None);
+            List<Light> lamps = lights.FindAll(light => light.enabled && light.type != LightType.Directional && light.shadows != LightShadows.None);
+            List<Renderer> inside = new List<Renderer>();
+            List<Renderer> excluders = new List<Renderer>();
+            foreach (List<Renderer> held in families.Values)
+            {
+                foreach (Renderer renderer in held)
+                {
+                    if ((renderer.renderingLayerMask & MatchView.Inside) != 0 && renderer.shadowCastingMode != ShadowCastingMode.Off)
+                    {
+                        inside.Add(renderer);
+                    }
+
+                    if (Excluding(renderer))
+                    {
+                        excluders.Add(renderer);
+                    }
+                }
+            }
+
+            Dictionary<Light, LightShadows> shadowed = new Dictionary<Light, LightShadows>();
+            sunlit.ForEach(light => shadowed[light] = light.shadows);
+            lamps.ForEach(light => shadowed[light] = light.shadows);
+            Dictionary<Renderer, ShadowCastingMode> cast = new Dictionary<Renderer, ShadowCastingMode>();
+            inside.ForEach(renderer => cast[renderer] = renderer.shadowCastingMode);
+            List<(string Named, Action Off, Action On)> toggles = new List<(string, Action, Action)>
+            {
+                ("the sun's shadows", () => sunlit.ForEach(light => light.shadows = LightShadows.None), () => sunlit.ForEach(light => light.shadows = shadowed[light])),
+                ("the lamps' shadows (" + lamps.Count.ToString(plain) + ")", () => lamps.ForEach(light => light.shadows = LightShadows.None), () => lamps.ForEach(light => light.shadows = shadowed[light])),
+                ("everything inside her casting (" + inside.Count.ToString(plain) + ")", () => inside.ForEach(renderer => renderer.shadowCastingMode = ShadowCastingMode.Off), () => inside.ForEach(renderer => renderer.shadowCastingMode = cast[renderer])),
+                ("the sea's excluders (" + excluders.Count.ToString(plain) + ")", () => excluders.ForEach(renderer => renderer.enabled = false), () => excluders.ForEach(renderer => renderer.enabled = true)),
+            };
+            foreach ((string named, Action off, Action on) in toggles)
+            {
+                off();
+                yield return Counted(without);
+                on();
+                told.Append("      without " + named + " saves " + Saved(whole, without) + (char)10);
+            }
+
+            (int groups, int farCulled) = view.FarCulled();
+            told.Append("      far culling leaves " + farCulled.ToString(plain) + " of " + groups.ToString(plain) + " groups undrawn here (FarCull.Metres "
+                + FarCull.Metres.ToString("F0", plain) + ")" + (char)10);
+            float[] now = new float[4 + Weighed.Length];
+            float[] then = new float[4 + Weighed.Length];
+            yield return Paired(() => view.FarCulling = false, () => view.FarCulling = true, now, then);
+            told.Append("      far culled " + Weighing(now) + (char)10 + "        all drawn " + Weighing(then) + (char)10);
+            yield return Paired(() => view.KeepingStill = false, () => view.KeepingStill = true, now, then);
+            told.Append("      props and rails kept in the lamps' shadows " + Weighing(now) + (char)10 + "        drawn into them every frame " + Weighing(then) + (char)10);
+            yield return Paired(() => inside.ForEach(renderer => renderer.shadowCastingMode = ShadowCastingMode.Off), () => inside.ForEach(renderer => renderer.shadowCastingMode = cast[renderer]), now, then);
+            told.Append("      everything inside her casting " + Weighing(now) + (char)10 + "        nothing inside her casting " + Weighing(then) + (char)10);
+            QualitySettings.vSyncCount = vSync;
+        }
+
+        /// <summary>Whether a renderer draws only into the sea's excluder (its material HDRP's water exclusion).</summary>
+        private static bool Excluding(Renderer renderer)
+        {
+            Material? first = renderer.sharedMaterial;
+            return first != null && first.name.IndexOf("WaterExclusion", StringComparison.Ordinal) >= 0;
+        }
+
+        /// <summary>The family a renderer is counted in: the node under her piece it hangs from, a fitting's indoors or out, a figure, the sea's excluders apart.</summary>
+        private static string Family(Renderer renderer)
+        {
+            if (renderer is SkinnedMeshRenderer)
+            {
+                return "figures";
+            }
+
+            if (renderer is ParticleSystemRenderer)
+            {
+                return "particles";
+            }
+
+            Transform at = renderer.transform;
+            bool apart = false;
+            while (at.parent != null && at.parent.name != "Ship" && !at.parent.name.StartsWith("Piece ", StringComparison.Ordinal))
+            {
+                apart |= at.name.StartsWith("Apart ", StringComparison.Ordinal);
+                at = at.parent;
+            }
+
+            string family = at.name;
+            if (family.StartsWith("Lamp · ", StringComparison.Ordinal))
+            {
+                family = "lamps";
+            }
+
+            if (family == "Fittings")
+            {
+                family += (apart ? " apart" : string.Empty) + (renderer.name.Contains("' glass") ? "' glass" : string.Empty)
+                    + (renderer.name.Contains(" indoors") ? " indoors" : " outdoors");
+            }
+
+            if (at.parent == null)
+            {
+                family = "(not hers) " + family;
+            }
+
+            return family + (Excluding(renderer) ? " · sea excluder" : string.Empty);
+        }
+
+        /// <summary>A renderer's triangles, read off its mesh's index counts (which a mesh let go of in memory still has).</summary>
+        private static long Triangles(Renderer renderer)
+        {
+            Mesh? mesh = renderer is SkinnedMeshRenderer skinned ? skinned.sharedMesh : renderer.GetComponent<MeshFilter>()?.sharedMesh;
+            if (mesh == null)
+            {
+                return 0;
+            }
+
+            long triangles = 0;
+            for (int sub = 0; sub < mesh.subMeshCount; sub++)
+            {
+                triangles += (long)mesh.GetIndexCount(sub) / 3;
+            }
+
+            return triangles;
+        }
+
+        /// <summary>Each of Weighed's counters, the median of CountedFrames frames after CostSettleFrames.</summary>
+        private static IEnumerator Counted(float[] into)
+        {
+            for (int frame = 0; frame < 8; frame++)
+            {
+                yield return null;
+            }
+
+            ProfilerRecorder[] recorders = new ProfilerRecorder[Weighed.Length];
+            for (int at = 0; at < Weighed.Length; at++)
+            {
+                recorders[at] = ProfilerRecorder.StartNew(Weighed[at].Category, Weighed[at].Counter, CountedFrames);
+            }
+
+            for (int frame = 0; frame < CountedFrames; frame++)
+            {
+                yield return null;
+            }
+
+            for (int at = 0; at < Weighed.Length; at++)
+            {
+                List<long> values = new List<long>();
+                for (int sample = 0; recorders[at].Valid && sample < recorders[at].Count; sample++)
+                {
+                    values.Add(recorders[at].GetSample(sample).Value);
+                }
+
+                values.Sort();
+                into[at] = values.Count == 0 ? 0f : values[values.Count / 2];
+                recorders[at].Dispose();
+            }
+        }
+
+        private static string Counts(float[] counted)
+        {
+            CultureInfo plain = CultureInfo.InvariantCulture;
+            List<string> parts = new List<string>();
+            for (int at = 0; at < Weighed.Length; at++)
+            {
+                parts.Add(Weighed[at].Named + " " + counted[at].ToString("N0", plain));
+            }
+
+            return string.Join(" · ", parts);
+        }
+
+        private static string Saved(float[] whole, float[] without)
+        {
+            float[] saved = new float[whole.Length];
+            for (int at = 0; at < whole.Length; at++)
+            {
+                saved[at] = whole[at] - without[at];
+            }
+
+            return Counts(saved);
         }
 
         /// <summary>How many times each of a pair is timed, in turn.</summary>
