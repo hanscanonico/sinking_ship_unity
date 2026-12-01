@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
@@ -82,6 +83,49 @@ namespace SinkingShip.Tests
             // Her stern turns no screw.
             HullShape shape = HullShape.Of(layout);
             Assert.That(SternGear.Of(layout, shape)!.Screw, Is.EqualTo(0.0));
+        }
+
+        [Test]
+        public void HerSpankerBoomIsLowAndHerBowspritClearsHerRail()
+        {
+            ShipLayout layout = Ships().Layout("barque")!;
+            BrawlRules rules = Rules();
+            List<RigFittings.Line> lines = RigFittings.Lines(layout, rules);
+
+            // The boom swings a body's height and jump over the highest deck under it, a deckhouse's roof under it
+            // no reason to cock it up the mast (#222), and the gaff peaks up from over it.
+            RigFittings.Line boom = lines.Find(line => line.Kind == "spanker boom")!;
+            RigFittings.Line gaff = lines.Find(line => line.Kind == "gaff")!;
+            double poop = double.NegativeInfinity;
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                for (double along = 0.0; along <= 1.0; along += 0.05)
+                {
+                    Vec3 under = boom.From.Lerp(boom.To, along);
+                    if (platform.Height < under.Y && platform.Area.HasPoint(new Vec2(under.X, under.Z)))
+                    {
+                        poop = Math.Max(poop, platform.Height);
+                    }
+                }
+            }
+
+            Assert.That(boom.From.Y - poop, Is.LessThan(rules.BodyHeight + rules.JumpHeight + 1.5), "the boom's heel half up her mizzen");
+            Assert.That(gaff.From.Y, Is.GreaterThan(boom.From.Y + 2.0));
+            double peak = Math.Atan2(gaff.To.Y - gaff.From.Y, Math.Abs(gaff.To.X - gaff.From.X)) * 180.0 / Math.PI;
+            Assert.That(peak, Is.InRange(15.0, 45.0), "the gaff's peak");
+
+            // The bowsprit's heel stands over her forecastle's rail, never through it (#222).
+            RigFittings.Line bowsprit = lines.Find(line => line.Kind == "bowsprit")!;
+            double deck = double.NegativeInfinity;
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                if (platform.Area.HasPoint(new Vec2(bowsprit.From.X - 0.5, 0.0)))
+                {
+                    deck = Math.Max(deck, platform.Height);
+                }
+            }
+
+            Assert.That(bowsprit.From.Y - (SailRig.BowspritThick * 0.5), Is.GreaterThan(deck + rules.RailingHeight), "the bowsprit through her rail");
         }
 
         [Test]

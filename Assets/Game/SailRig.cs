@@ -69,10 +69,19 @@ namespace SinkingShip.Game
         public const double ChannelUp = 0.8;
         public const double ChannelHighest = 2.4;
 
-        /// <summary>How far under her deck a chain plate runs down her side from its deadeye, and how thick.</summary>
-        public const double ChainDown = 0.6;
+        /// <summary>
+        /// How far down her side a chain plate runs from its deadeye, and how thick; how far out
+        /// of her side the deadeyes stand on their channel, and how far the channel past them.
+        /// Spread so wide, a shroud is a body's height and jump over her deck at her rail with
+        /// her channel no higher than her bulwark's top, as a ship's are.
+        /// </summary>
+        public const double ChainDown = 1.5;
         public const double ChainThick = 0.04;
-        public const double DeadeyesOut = 0.22;
+        public const double DeadeyesOut = 0.5;
+        public const double ChannelPast = 0.1;
+
+        /// <summary>How far out of her side the channel part is made (sails.py, CHANNEL_OUT).</summary>
+        public const double ChannelMade = 0.35;
 
         /// <summary>How far apart ratlines are, and each line's thickness: a shroud, a stay, a ratline, a lift.</summary>
         public const double RatlineApart = 0.4;
@@ -95,6 +104,10 @@ namespace SinkingShip.Game
         public const double BowspritReach = 0.16;
         public const double JibBoomReach = 0.13;
         public const double BowspritThick = 0.42;
+
+        /// <summary>How far forward of her rail her knightheads stand either side of her bowsprit, and how thick.</summary>
+        public const double Knighthead = 0.3;
+        public const double KnightheadThick = 0.2;
         public const double JibBoomThick = 0.24;
 
         /// <summary>A part set down whole: its name and place.</summary>
@@ -423,7 +436,7 @@ namespace SinkingShip.Game
             {
                 Vector3 at = Axes.Point(new Vec3(aft, channel, centre.Y + (side * plank)));
                 Vector3 outward = Axes.Point(new Vec3(0.0, 0.0, side));
-                whole.Add(new Placed { Part = Channel, Place = Fittings.Stand(at, bow, outward, Vector3.up, new Vector3((float)(fore - aft), 1f, 1f)) });
+                whole.Add(new Placed { Part = Channel, Place = Fittings.Stand(at, bow, outward, Vector3.up, new Vector3((float)(fore - aft), (float)((DeadeyesOut + ChannelPast) / ChannelMade), 1f)) });
             }
 
             Vec3 Foot(double x)
@@ -438,8 +451,12 @@ namespace SinkingShip.Game
                 lines.Add(Make(foot, foot + up, DeadeyesThick, Deadeyes, "deadeyes", mast, outside));
                 lines.Add(Make(foot + up, head, ShroudThick, RigFittings.Wire, kind, mast, outside));
 
-                // Its chain plate down her side under the channel.
-                lines.Add(Make(foot, new Vec3(x, mast.Bottom - ChainDown, centre.Y + (side * (plank + 0.03))), ChainThick, RigFittings.Wire, "chain", mast, outside));
+                // Its chain plate in to her side under the channel's edge and down it, on her drawn plating.
+                double low = channel - ChainDown;
+                Vec3 edge = new Vec3(x, channel - 0.1, centre.Y + (side * (plank + 0.04)));
+                Vec3 bolt = new Vec3(x, low, centre.Y + (side * (HalfBreadth(layout, shell, x, low) + 0.03)));
+                lines.Add(Make(foot, edge, ChainThick, RigFittings.Wire, "chain", mast, outside));
+                lines.Add(Make(edge, bolt, ChainThick, RigFittings.Wire, "chain", mast, outside));
             }
 
             // The lower shrouds from under the top, a ratline across them every so often.
@@ -638,7 +655,9 @@ namespace SinkingShip.Game
             double steeve = Steeve * Math.PI / 180.0;
             Vec3 way = new Vec3(Math.Cos(steeve), Math.Sin(steeve), 0.0);
             double sheer = shell.Sheer(rail);
-            Vec3 heel = new Vec3(rail, Math.Max(deck, double.IsNaN(sheer) ? deck : sheer) + (BowspritThick * 0.5), 0.0);
+            // Its heel over her rail across her bow, not through it, held between knightheads.
+            double over = Math.Max(Math.Max(deck, double.IsNaN(sheer) ? deck : sheer), deck + rules.RailingHeight + 0.05);
+            Vec3 heel = new Vec3(rail, over + (BowspritThick * 0.5), 0.0);
             double reach = (stem + (length * BowspritReach) - rail) / way.X;
             Vec3 cap = heel + (way * reach);
             RigFittings.Line Spar(Vec3 from, Vec3 to, double thick, string part, string kind)
@@ -647,6 +666,15 @@ namespace SinkingShip.Game
             }
 
             lines.Add(Spar(heel, cap, BowspritThick, RigFittings.Boom, "bowsprit"));
+            double head = rail + Knighthead;
+            double foot = shell.Sheer(head);
+            foot = double.IsNaN(foot) ? deck : Math.Min(foot, heel.Y);
+            foreach (double side in new[] { -1.0, 1.0 })
+            {
+                double z = side * ((BowspritThick * 0.5) + (KnightheadThick * 0.5));
+                lines.Add(Spar(new Vec3(head, foot - 0.3, z), new Vec3(head, heel.Y + (BowspritThick * 0.5) + 0.15, z), KnightheadThick, RigFittings.Boom, "knighthead"));
+            }
+
             Vec3 lift = new Vec3(0.0, (BowspritThick + JibBoomThick) * 0.5, 0.0);
             Vec3 jibHeel = heel.Lerp(cap, 0.55) + lift;
             Vec3 jibEnd = cap + lift + (way * (length * JibBoomReach / way.X));

@@ -270,6 +270,7 @@ namespace SinkingShip.Game
                     continue;
                 }
 
+                _bulwarks[Stations[station]] = raise;
                 for (int side = 0; side < 2; side++)
                 {
                     Vec2[] line = Lines[side][station];
@@ -453,6 +454,14 @@ namespace SinkingShip.Game
             }
 
             return points.ToArray();
+        }
+
+        private readonly Dictionary<double, double> _bulwarks = new Dictionary<double, double>();
+
+        /// <summary>How high a ship under sail's waist bulwark stands over her data's sheer at a station of hers (Sail); 0 for none.</summary>
+        public double Bulwark(double station)
+        {
+            return _bulwarks.TryGetValue(station, out double raise) ? raise : 0.0;
         }
 
         /// <summary>Whether her stem sweeps up from her forefoot (Sail), and its edge's top.</summary>
