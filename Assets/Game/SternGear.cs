@@ -12,8 +12,12 @@ namespace SinkingShip.Game
     /// her bottom wherever it hangs under her; her propeller just forward of it, as large as her
     /// draft has it and no larger than her run leaves room for over her keel — or aft of her
     /// sternpost under her counter, where that leaves it twice the room —, its shaft forward to
-    /// her shell. Drawn from her drawn shell (HullShape), never read for the match: the rudder a
-    /// slab of her bottom's paint (Draw), the propeller tools/models/propeller.py's bronze screw
+    /// her shell. Unlike the Godot game's, they hang on a stern frame: her deadwood down from
+    /// her bottom to her keel line, from where her run comes down to it aft to her sternpost
+    /// just forward of the screw, and her sole piece aft from its foot under the screw to the
+    /// rudder's heel, so lifted clear of the sea they read as part of her. Drawn from her drawn
+    /// shell (HullShape), never read for the match: the rudder, deadwood and sole piece slabs
+    /// of her bottom's paint (Draw), the propeller tools/models/propeller.py's bronze screw
     /// (Dress). A piece torn at her aft end has none.
     /// </summary>
     public sealed class SternGear
@@ -88,7 +92,45 @@ namespace SinkingShip.Game
 
             HangRudder(fore, chord, head);
             ShaftTo = ClearTo(HubAt.Y + (Hub * Screw * 0.5));
+
+            // Her deadwood, from her keel aft to her sternpost just forward of the screw (or of
+            // the rudder, with none), and her sole piece aft from its foot under the screw to
+            // the rudder's heel: the stern frame the rudder hangs on and the shaft runs out of.
+            SkegFore = ClearTo(RudderFoot);
+            SkegAft = Screw > 0.0 ? HubAt.X + (Hub * 1.5 * Screw) : fore;
+            if (SkegFore > SkegAft + 1e-3)
+            {
+                double into = Into * Scale;
+                Skeg.Add(new Vec2(SkegAft, BottomAt(SkegAft) + into));
+                foreach (Vec2 point in _bottoms)
+                {
+                    if (point.X > SkegAft && point.X < SkegFore)
+                    {
+                        Skeg.Add(new Vec2(point.X, point.Y + into));
+                    }
+                }
+
+                Skeg.Add(new Vec2(SkegFore, BottomAt(SkegFore) + into));
+            }
+
+            SoleFrom = fore - (chord * SoleUnder);
         }
+
+        /// <summary>At the steamer's scale: how far her deadwood stands up into her past her bottom, how thick it is, and how deep her sole piece is.</summary>
+        public const double Into = 0.1;
+        public const double SkegThickness = 0.2;
+        public const double SoleDepth = 0.12;
+
+        /// <summary>How much of the rudder's chord, from its fore edge, stands on her sole piece.</summary>
+        public const double SoleUnder = 0.3;
+
+        /// <summary>Her deadwood's after edge — her sternpost — and where forward it meets her keel; its head aft to fore (x, y), up into her bottom, empty for none.</summary>
+        public readonly double SkegAft;
+        public readonly double SkegFore;
+        public readonly List<Vec2> Skeg = new List<Vec2>();
+
+        /// <summary>Where her sole piece starts aft, under the rudder's heel; it runs forward to her sternpost, its top at the rudder's foot.</summary>
+        public readonly double SoleFrom;
 
         /// <summary>Her gear where her shell is drawn whole at her stern; null for a piece torn there, or a ship with no sections to loft.</summary>
         public static SternGear? Of(ShipLayout layout, HullShape? shape)
@@ -99,20 +141,41 @@ namespace SinkingShip.Game
         /// <summary>The rudder, a slab of her bottom's paint between its foot and its head, and the propeller's shaft.</summary>
         public void Draw(MeshBuilder mesh)
         {
-            float half = (float)(RudderThickness * Scale * 0.5);
-            Vector3 side = Axes.Point(new Vec3(0.0, 0.0, half));
             int paint = (int)ShipPaint.HullBottom;
-            for (int index = 0; index + 1 < RudderHead.Count; index++)
+            Slab(mesh, paint, RudderFoot, RudderHead, (float)(RudderThickness * Scale * 0.5));
+            if (Skeg.Count > 1)
             {
-                Vec2 a = RudderHead[index];
-                Vec2 b = RudderHead[index + 1];
+                float thick = (float)(SkegThickness * Scale * 0.5);
+                Slab(mesh, paint, RudderFoot, Skeg, thick);
+                mesh.Box(
+                    paint,
+                    Axes.Point(SoleFrom, RudderFoot - (SoleDepth * Scale), -thick),
+                    Axes.Point(SkegAft + (Hub * Scale), RudderFoot, thick));
+            }
+
+            if (Screw > 0.0)
+            {
+                Vector3 hub = Axes.Point(HubAt.X, HubAt.Y, 0.0);
+                Vector3 shell = Axes.Point(ShaftTo, HubAt.Y, 0.0);
+                mesh.Rod((int)ShipPaint.Steel, hub, shell, (float)(Hub * Screw), 12);
+            }
+        }
+
+        /// <summary>A plate on her centreline so thick either side, from a foot up to its head aft to fore (x, y): its two sides and round its outline.</summary>
+        private static void Slab(MeshBuilder mesh, int paint, double foot, List<Vec2> head, float half)
+        {
+            Vector3 side = Axes.Point(new Vec3(0.0, 0.0, half));
+            for (int index = 0; index + 1 < head.Count; index++)
+            {
+                Vec2 a = head[index];
+                Vec2 b = head[index + 1];
                 if (b.X - a.X <= 1e-4)
                 {
                     continue;
                 }
 
-                Vector3 lowA = Axes.Point(a.X, RudderFoot, 0.0);
-                Vector3 lowB = Axes.Point(b.X, RudderFoot, 0.0);
+                Vector3 lowA = Axes.Point(a.X, foot, 0.0);
+                Vector3 lowB = Axes.Point(b.X, foot, 0.0);
                 Vector3 highA = Axes.Point(a.X, a.Y, 0.0);
                 Vector3 highB = Axes.Point(b.X, b.Y, 0.0);
                 foreach (Vector3 way in new[] { side, -side })
@@ -122,10 +185,10 @@ namespace SinkingShip.Game
             }
 
             // Round its outline from its foot's after end, up its fore edge and back along its head.
-            List<Vec2> ring = new List<Vec2> { new Vec2(RudderHead[0].X, RudderFoot), new Vec2(RudderHead[RudderHead.Count - 1].X, RudderFoot) };
-            for (int index = RudderHead.Count - 1; index >= 0; index--)
+            List<Vec2> ring = new List<Vec2> { new Vec2(head[0].X, foot), new Vec2(head[head.Count - 1].X, foot) };
+            for (int index = head.Count - 1; index >= 0; index--)
             {
-                ring.Add(RudderHead[index]);
+                ring.Add(head[index]);
             }
 
             for (int index = 0; index < ring.Count; index++)
@@ -141,13 +204,6 @@ namespace SinkingShip.Game
                 Vector3 b = Axes.Point(q.X, q.Y, 0.0);
                 Vector3 outward = Axes.Point(new Vec3(q.Y - p.Y, p.X - q.X, 0.0)).normalized;
                 mesh.Quad(paint, a - side, b - side, b + side, a + side, outward);
-            }
-
-            if (Screw > 0.0)
-            {
-                Vector3 hub = Axes.Point(HubAt.X, HubAt.Y, 0.0);
-                Vector3 shell = Axes.Point(ShaftTo, HubAt.Y, 0.0);
-                mesh.Rod((int)ShipPaint.Steel, hub, shell, (float)(Hub * Screw), 12);
             }
         }
 
