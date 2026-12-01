@@ -810,7 +810,7 @@ namespace SinkingShip.Game
                 return true;
             }
 
-            /// <summary>Whether nothing stands before a stretch of a wall from one height over its floor to another — no blocker, no stair, no door's leaf — and no pane is within reach of it.</summary>
+            /// <summary>Whether nothing stands before a stretch of a wall from one height over its floor to another — no blocker, no stair, no door's leaf, no screen a step before it — and no pane is within reach of it.</summary>
             private bool Clear(RoomWalls.Wall wall, double a, double b, double low, double high, List<CabinFittings.Pane> glass, double margin = PublicFittings.GlassClear)
             {
                 foreach (CabinFittings.Pane pane in glass)
@@ -825,7 +825,8 @@ namespace SinkingShip.Game
 
                 Rect2 strip = wall.Rect(a, b, 0.0, PublicFittings.FittingOut);
                 if (!_walls.Clear(strip, wall.Floor + low, wall.Floor + Math.Max(high, low + 0.1))
-                    || _walls.OverARamp(wall.Rect(a, b, 0.0, PublicFittings.Beside), wall.Floor - 0.01, wall.Floor + 2.5))
+                    || _walls.OverARamp(wall.Rect(a, b, 0.0, PublicFittings.Beside), wall.Floor - 0.01, wall.Floor + 2.5)
+                    || !_walls.Clear(wall.Rect(a, b, PublicFittings.FittingOut, PublicFittings.Screened), wall.Floor + 1.2, wall.Floor + 1.8))
                 {
                     return false;
                 }
