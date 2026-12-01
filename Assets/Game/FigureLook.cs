@@ -79,9 +79,12 @@ namespace SinkingShip.Game
         /// <summary>
         /// A man's heads of hair, each a mesh of his file (and the same again cut under a cap,
         /// CAPPED): the pack's short hair, a crop short at the back and sides, a side parting
-        /// slicked flat, and the crop gone bald over the crown, the fringe left round the back.
+        /// slicked flat; and none, a head gone bald.
         /// </summary>
-        public static readonly string[] HairStyles = { "Hair", "HairCrop", "HairSlick", "HairBald" };
+        public static readonly string[] HairStyles = { "Hair", "HairCrop", "HairSlick", Bald };
+
+        /// <summary>A bald man's head of hair: no mesh at all, under a cap or not.</summary>
+        public const string Bald = "Bald";
 
         /// <summary>What hair under a cap is cut to: the same hair less what the cap covers.</summary>
         public const string Capped = "Capped";
@@ -283,7 +286,7 @@ namespace SinkingShip.Game
         {
             bool suit = Outfit == "Suit";
             return part == "Body" || part == Dressed || part == Feet
-                || part == (Cap ? HairStyle + Capped : HairStyle)
+                || (HairStyle != Bald && part == (Cap ? HairStyle + Capped : HairStyle))
                 || (part == "Cap" && Cap && !IsWoman && !suit) || (part == Bowler && Cap && suit) || (part == "Hat" && Cap && IsWoman)
                 || (part == "Braces" && Braces) || (part == Skirt && IsWoman)
                 || IsPiece(part);

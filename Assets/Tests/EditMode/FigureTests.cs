@@ -223,7 +223,7 @@ namespace SinkingShip.Tests
 
                 Assert.That(meshes, Does.Contain(look.Outfit), "seat " + seat);
                 Assert.That(meshes, Does.Contain(look.Feet), "seat " + seat);
-                Assert.That(meshes, Does.Contain(look.Cap ? look.HairStyle + FigureLook.Capped : look.HairStyle), "seat " + seat);
+                Assert.That(look.HairStyle == FigureLook.Bald || meshes.Contains(look.Cap ? look.HairStyle + FigureLook.Capped : look.HairStyle), "seat " + seat + "'s hair");
                 int worn = 0;
                 foreach (string mesh in meshes)
                 {

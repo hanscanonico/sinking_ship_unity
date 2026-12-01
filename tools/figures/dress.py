@@ -254,29 +254,6 @@ def more_hair(tex, folder, write=True):
         hair.data.uv_layers.active.name = "UVMap"
 
 
-# A man going bald, as many of fifty were: the crop, cut away over his crown and back from his
-# brow, so what is left is a fringe round the back and over the ears. Its cut, a plane: this
-# high over the middle of the head, rising toward the back of it.
-BALD_AT = Vector((0.0, -0.03, 1.645))
-BALD_SLOPE = 0.5
-
-
-def balding():
-    """HairBald: the crop with its crown and front cut away."""
-    crop = bpy.data.objects["HairCrop"]
-    bald = crop.copy()
-    bald.data = crop.data.copy()
-    bald.name = "HairBald"
-    bald.data.name = "HairBald"
-    bpy.context.scene.collection.objects.link(bald)
-    mesh = bmesh.new()
-    mesh.from_mesh(bald.data)
-    over = [vert for vert in mesh.verts if vert.co.z > BALD_AT.z + BALD_SLOPE * (vert.co.y - BALD_AT.y)]
-    bmesh.ops.delete(mesh, geom=over, context="VERTS")
-    mesh.to_mesh(bald.data)
-    mesh.free()
-
-
 def join(into, others):
     bpy.ops.object.select_all(action="DESELECT")
     for obj in others:
@@ -782,7 +759,7 @@ def skirt(tex, rig, source):
 # faces, named NAME_LOD1 — its weights, its unwrap and its material slots kept.
 FAR = {
     "Body": 0.30, "Hair": 0.45, "HairCapped": 0.45, "HairCrop": 0.45, "HairCropCapped": 0.45, "HairSlick": 0.45,
-    "HairSlickCapped": 0.45, "HairBald": 0.45, "Suit": 0.33, "Hand": 0.30, "Jacket": 0.60, "Boots": 0.40, "Shoes": 0.45,
+    "HairSlickCapped": 0.45, "Suit": 0.33, "Hand": 0.30, "Jacket": 0.60, "Boots": 0.40, "Shoes": 0.45,
     "Blouse": 0.40, "Skirt": 0.50, "HandWaistcoat": 0.40, "HandVested": 0.30, "SuitWaistcoat": 0.50, "JacketWaistcoat": 0.50,
 }
 

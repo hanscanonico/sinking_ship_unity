@@ -319,8 +319,7 @@ def dress(rig, figure="person"):
         made.head(tex, own, pack, shared=None if mine else person, skins_of=None if mine else {})
         made.capped()
         made.more_hair(tex, own if mine else person, write=mine)
-        made.balding()
-        for name in made.MORE_HAIR + ("HairBald",):
+        for name in made.MORE_HAIR:
             made.capped(source=name)
         made.cap(tex, rig)
         # The cut of 1912 (tailor.py): every man buttoned to the throat, whatever his class.
