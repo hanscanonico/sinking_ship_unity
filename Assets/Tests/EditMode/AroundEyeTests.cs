@@ -41,6 +41,19 @@ namespace SinkingShip.Tests
             return grains;
         }
 
+        /// <summary>A splash's thrown water is drawn as drops, never as balls hung in the air: a burst drew its clumps whole, grey balls near and specks far off (#232).</summary>
+        [Test]
+        public void ASplashThrowsDropsNotBalls()
+        {
+            _fx.Play(new FxCue(FxCue.Kind.Splash, 1, new Vec3(0, 0, 0)) { Strength = 1.0, Rise = 2.0 }, _ship.transform, new Vector3(0f, 40f, 0f));
+            ParticleSystem.Particle[] grains = Grains("Water");
+            Assert.That(grains, Is.Not.Empty);
+            foreach (ParticleSystem.Particle grain in grains)
+            {
+                Assert.That(grain.startSize, Is.LessThanOrEqualTo((GashFx.MostDrop * GashFx.DropDrawn) + 1e-4f));
+            }
+        }
+
         /// <summary>The plunge's spray rains on an eye out on her decks, never on a station off her: it was long streaks across the sky far from her (#232).</summary>
         [Test]
         public void SprayRainsOnlyOnAnEyeOverHerDecks()

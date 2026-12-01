@@ -77,16 +77,27 @@ namespace SinkingShip.Game
         /// FxGrains.funnel_smoke): from her last funnel, none before the sinking starts, thicker
         /// in SmokeSteps steps of its progress, and none once the funnel is half down. Puffs
         /// rise off its top, slow, spread and drift downwind for SmokeLife seconds, growing
-        /// from SmokeBorn to SmokeGrown times their size; each fades in and out by its size,
+        /// from SmokeBorn to SmokeGrown times their size, blown SmokeBlown times SmokeWind; each fades out by its size,
         /// since HDRP's lit material takes no colour from a particle.
         /// </summary>
         public const double SmokeSteps = 12.0;
         public const float SmokeLife = 5.5f;
-        public const int SmokeGrains = 28;
-        public const float SmokeOpacity = 0.9f;
-        public const float SmokeBorn = 0.9f;
+        public const int SmokeGrains = 44;
+        public const float SmokeOpacity = 0.55f;
+        public const float SmokeBorn = 1.6f;
         public const float SmokeGrown = 3.0f;
         public const float SmokePuff = 1.8f;
+
+        /// <summary>How see-through the thinnest smoke is at most, as a share of SmokeOpacity; and how much the air slows a puff, a second.</summary>
+        public const float SmokeFaintest = 0.6f;
+        public const float SmokeDrag = 0.08f;
+
+        /// <summary>
+        /// How much harder than SmokeWind the funnel's smoke is blown: at SmokeWind alone its
+        /// puffs piled up over the funnel into one dark blob with a gap under it (#232); blown,
+        /// they stream off downwind as a plume.
+        /// </summary>
+        public const float SmokeBlown = 3f;
 
         /// <summary>The wind the smoke drifts in, in the sim's axes, as an acceleration.</summary>
         public static readonly Vec3 SmokeWind = new Vec3(-0.45, 0.1, 0.12);
@@ -419,18 +430,18 @@ namespace SinkingShip.Game
             ParticleSystem.ForceOverLifetimeModule force = system.forceOverLifetime;
             force.enabled = true;
             force.space = ParticleSystemSimulationSpace.World;
-            Vector3 wind = Axes.Point(SmokeWind);
+            Vector3 wind = Axes.Point(SmokeWind) * SmokeBlown;
             force.x = wind.x;
             force.y = wind.y;
             force.z = wind.z;
             ParticleSystem.LimitVelocityOverLifetimeModule drag = system.limitVelocityOverLifetime;
             drag.enabled = true;
-            drag.drag = 0.25f;
+            drag.drag = SmokeDrag;
             drag.limit = 100f;
 
-            // Grows from SmokeBorn to SmokeGrown of its size, and comes in and goes out by it.
+            // Born at SmokeBorn of its size right over the funnel, no gap under it, grows to SmokeGrown and goes out by it.
             AnimationCurve grows = new AnimationCurve(
-                new Keyframe(0f, 0f), new Keyframe(0.04f, SmokeBorn / SmokeGrown), new Keyframe(0.75f, 0.92f), new Keyframe(1f, 0f));
+                new Keyframe(0f, SmokeBorn / SmokeGrown), new Keyframe(0.5f, 0.9f), new Keyframe(1f, 0f));
             ParticleSystem.SizeOverLifetimeModule size = system.sizeOverLifetime;
             size.enabled = true;
             size.size = new ParticleSystem.MinMaxCurve(SmokeGrown, grows);
@@ -477,13 +488,16 @@ namespace SinkingShip.Game
                 funnel.Level = level;
                 float strength = (float)level;
                 ParticleSystem.MainModule main = funnel.Smoke.main;
-                main.startSpeed = new ParticleSystem.MinMaxCurve(1.3f + (strength * 1.2f), 2.0f + (strength * 2.0f));
+                main.startSpeed = new ParticleSystem.MinMaxCurve(0.6f + (strength * 0.6f), 1.0f + (strength * 1.0f));
                 main.startSize = new ParticleSystem.MinMaxCurve(SmokePuff * (0.3f + (strength * 1.1f)), SmokePuff * (0.5f + (strength * 1.9f)));
                 ParticleSystem.EmissionModule emission = funnel.Smoke.emission;
                 emission.rateOverTime = strength > 0f ? SmokeGrains / SmokeLife : 0f;
                 Material material = funnel.Smoke.GetComponent<ParticleSystemRenderer>().sharedMaterial;
                 Color colour = material.GetColor("_BaseColor");
-                colour.a = Mathf.Clamp01(strength * 1.4f) * SmokeOpacity;
+                // Thin smoke is fewer, smaller puffs, never fainter ones: at a faint share of its
+                // opacity a young puff over the funnel was not seen at all, only the grown ones
+                // piled up over it (#232).
+                colour.a = Mathf.Lerp(SmokeFaintest, 1f, Mathf.Clamp01(strength * 1.4f)) * SmokeOpacity;
                 material.SetColor("_BaseColor", colour);
             }
         }
