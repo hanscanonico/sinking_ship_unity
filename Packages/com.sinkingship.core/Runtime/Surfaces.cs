@@ -877,8 +877,24 @@ namespace SinkingShip.Core
         /// </summary>
         public bool Blocked(Vec3 fromPoint, Vec3 toPoint, double bodyHeight, double step)
         {
+            int hint = None;
+            return Blocked(fromPoint, toPoint, bodyHeight, step, ref hint);
+        }
+
+        /// <summary>
+        /// Blocked, trying first a blocker that stood across another line asked of (hint): one
+        /// that stands across this one is among those it would find along it, and it answers the
+        /// same, no sooner. The blocker it finds across the line, if any, is the next hint.
+        /// </summary>
+        private bool Blocked(Vec3 fromPoint, Vec3 toPoint, double bodyHeight, double step, ref int hint)
+        {
             Vec2 start = new Vec2(fromPoint.X, fromPoint.Z);
             Vec2 end = new Vec2(toPoint.X, toPoint.Z);
+            if (hint != None && Across(hint, start, end, fromPoint, toPoint, bodyHeight, step))
+            {
+                return true;
+            }
+
             double feet = SimMath.Min(fromPoint.Y, toPoint.Y) + step;
             double head = SimMath.Max(fromPoint.Y, toPoint.Y) + bodyHeight;
             if (Doors.Crossed(start, end, feet, head) || Fallen.Crossed(start, end, feet, head))
@@ -888,37 +904,42 @@ namespace SinkingShip.Core
 
             foreach (int surface in Grid.Along(start, end, feet, head))
             {
-                if (!IsBlockerTop(surface))
+                if (Across(surface, start, end, fromPoint, toPoint, bodyHeight, step))
                 {
-                    continue;
-                }
-
-                ShipBlocker blocker = BlockerOf(surface);
-                if (!PlaneShapes.Overlaps(fromPoint.Y, bodyHeight, step, blocker.Bottom, blocker.Top))
-                {
-                    continue;
-                }
-
-                if (!PlaneShapes.Overlaps(toPoint.Y, bodyHeight, step, blocker.Bottom, blocker.Top))
-                {
-                    continue;
-                }
-
-                if (blocker.Shape == ShipBlocker.BlockerShape.Cylinder)
-                {
-                    Vec2 nearest = Geometry2D.GetClosestPointToSegment(blocker.Centre, start, end);
-                    if (nearest.DistanceTo(blocker.Centre) < blocker.Radius)
-                    {
-                        return true;
-                    }
-                }
-                else if (PlaneShapes.SegmentMeetsRect(start, end, blocker.Area))
-                {
+                    hint = surface;
                     return true;
                 }
             }
 
             return false;
+        }
+
+        /// <summary>Whether a surface is a blocker standing across a line (Blocked) at a body's height from both its ends.</summary>
+        private bool Across(int surface, Vec2 start, Vec2 end, Vec3 fromPoint, Vec3 toPoint, double bodyHeight, double step)
+        {
+            if (!IsBlockerTop(surface))
+            {
+                return false;
+            }
+
+            ShipBlocker blocker = BlockerOf(surface);
+            if (!PlaneShapes.Overlaps(fromPoint.Y, bodyHeight, step, blocker.Bottom, blocker.Top))
+            {
+                return false;
+            }
+
+            if (!PlaneShapes.Overlaps(toPoint.Y, bodyHeight, step, blocker.Bottom, blocker.Top))
+            {
+                return false;
+            }
+
+            if (blocker.Shape == ShipBlocker.BlockerShape.Cylinder)
+            {
+                Vec2 nearest = Geometry2D.GetClosestPointToSegment(blocker.Centre, start, end);
+                return nearest.DistanceTo(blocker.Centre) < blocker.Radius;
+            }
+
+            return PlaneShapes.SegmentMeetsRect(start, end, blocker.Area);
         }
 
         /// <summary>
@@ -1287,10 +1308,18 @@ namespace SinkingShip.Core
         /// a surface nearest the swimmer — a ramp's, moved along it to the waterline — when that
         /// point stands within that reach above the sea and no deeper than stand_depth under it,
         /// and ClimbOut finds a way up there. A surface whose nearest point is out of reach is
-        /// passed over, even where another part of it is not. Null when there is none.
+        /// passed over, even where another part of it is not. Null when there is none. Tried,
+        /// a distance this question was asked within before, from these feet and under this
+        /// pose, and came to nothing: every way out nearer than that is known to fail, and is
+        /// not looked at again (BotSwim asks again further out).
         /// </summary>
-        public Climb? NearestClimb(Vec3 feet, ShipPose pose, BrawlRules rules, double within, double climbReach)
+        public Climb? NearestClimb(Vec3 feet, ShipPose pose, BrawlRules rules, double within, double climbReach, double tried = 0.0)
         {
+            if (tried >= within)
+            {
+                return null;
+            }
+
             Vec2 point = new Vec2(feet.X, feet.Z);
             List<Vec2> edges = new List<Vec2>();
             List<Vec2> towards = new List<Vec2>();
@@ -1341,19 +1370,22 @@ namespace SinkingShip.Core
             for (int index = 0; index < edges.Count; index++)
             {
                 double distance = point.DistanceTo(edges[index]);
-                if (distance < within)
+                if (distance < within && !(distance < tried))
                 {
                     order.Add(new Vec2(distance, index));
                 }
             }
 
             order.Sort(Vec2.Compare);
+
+            // Most of the ways out of a swimmer in her flooded rooms lie behind the same wall.
+            int across = None;
             foreach (Vec2 nearest in order)
             {
                 int index = (int)nearest.Y;
                 Vec2 touching = edges[index] - (towards[index] * rules.BodyRadius);
                 Vec3 from = new Vec3(touching.X, feet.Y, touching.Y);
-                if (!Blocked(feet, from, rules.BodyHeight, rules.StepHeight))
+                if (!Blocked(feet, from, rules.BodyHeight, rules.StepHeight, ref across))
                 {
                     Climb? climb = ClimbOut(from, towards[index], pose, rules, climbReach);
                     if (climb != null)

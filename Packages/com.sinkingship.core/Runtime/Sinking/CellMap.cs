@@ -30,6 +30,16 @@ namespace SinkingShip.Core.Sinking
         private readonly List<int[]> _slots = new List<int[]>();
 
         /// <summary>
+        /// Each slot's cells again by the band of Slot up her the point stands in: those of the
+        /// slot whose boxes reach into the band, a hair over, in the same order — what CellAt
+        /// tries, so a point is tried against the cells of its deck, not of every deck.
+        /// </summary>
+        private readonly List<int[][]> _bands = new List<int[][]>();
+
+        /// <summary>How far past a band a box is counted into it: more than a subtraction rounds by.</summary>
+        private const double BandSlack = 0.01;
+
+        /// <summary>
         /// Per cell, 1 where its box pokes outside her hull, so a point in it is checked
         /// against her shell — but for one no further out to port or starboard than her shell
         /// stands anywhere along the box, which is inside it for sure.
@@ -88,6 +98,24 @@ namespace SinkingShip.Core.Sinking
                 }
 
                 _slots.Add(reaching.ToArray());
+                int bands = SimMath.Max(SimMath.CeilToInt(_bounds.Size.Y / Slot), 1);
+                int[][] banded = new int[bands][];
+                for (int band = 0; band < bands; band++)
+                {
+                    double bottom = _bounds.Position.Y + (band * Slot);
+                    List<int> into = new List<int>();
+                    foreach (int index in reaching)
+                    {
+                        if (_low[index].Y < bottom + Slot + BandSlack && _high[index].Y > bottom - BandSlack)
+                        {
+                            into.Add(index);
+                        }
+                    }
+
+                    banded[band] = into.ToArray();
+                }
+
+                _bands.Add(banded);
             }
         }
 
@@ -113,7 +141,9 @@ namespace SinkingShip.Core.Sinking
             }
 
             int slot = SimMath.Min(SimMath.FloorToInt((shipPoint.X - from.X) / Slot), _slots.Count - 1);
-            foreach (int index in _slots[slot])
+            int[][] banded = _bands[slot];
+            int band = SimMath.Min(SimMath.FloorToInt((shipPoint.Y - from.Y) / Slot), banded.Length - 1);
+            foreach (int index in banded[band])
             {
                 Vec3 low = _low[index];
                 Vec3 high = _high[index];

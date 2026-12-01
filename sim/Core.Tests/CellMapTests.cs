@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using SinkingShip.Core.Sinking;
 
@@ -48,6 +49,55 @@ namespace SinkingShip.Core.Tests
 
             Assert.That(inside, Is.GreaterThan(tried / 10), "a fair share of the points are in her cells");
             Assert.That(differing, Is.EqualTo(0), "the same cell as the long way, at all " + tried + " points");
+        }
+
+        /// <summary>
+        /// Every ship, deck on deck: the slots along her, each banded up her by Slot (CellAt
+        /// tries only the cells of a point's band), find the cell the long way does — at seeded
+        /// points through the box round all her cells, and at points on every box's faces and
+        /// a hair either side of them, where a band's edge could part the two.
+        /// </summary>
+        [TestCaseSource(typeof(TestData), nameof(TestData.Structured))]
+        public void TheBandsUpHerFindTheCellTheLongWayDoes(string name)
+        {
+            ShipStructure structure = TestData.Structure(name);
+            CellMap cells = new CellMap(structure);
+            Aabb bounds = cells.BoxOf(0);
+            for (int cell = 1; cell < cells.Count(); cell++)
+            {
+                bounds = bounds.Merge(cells.BoxOf(cell));
+            }
+
+            List<Vec3> points = new List<Vec3>();
+            SimRng rng = new SimRng(17);
+            for (int i = 0; i < 40000; i++)
+            {
+                points.Add(bounds.Position + new Vec3(
+                    rng.Randf() * bounds.Size.X, (rng.Randf() * (bounds.Size.Y + 2.0)) - 1.0, rng.Randf() * bounds.Size.Z));
+            }
+
+            foreach (FloodCell cell in structure.Cells)
+            {
+                foreach (double y in new[] { cell.Low.Y, cell.High.Y })
+                {
+                    foreach (double off in new[] { -1e-9, 0.0, 1e-9 })
+                    {
+                        points.Add(new Vec3((cell.Low.X + cell.High.X) * 0.5, y + off, (cell.Low.Z + cell.High.Z) * 0.5));
+                    }
+                }
+            }
+
+            int differing = 0;
+            int inside = 0;
+            foreach (Vec3 point in points)
+            {
+                int found = cells.CellAt(point);
+                inside += found != CellMap.None ? 1 : 0;
+                differing += found != TheLongWay(structure, point) ? 1 : 0;
+            }
+
+            Assert.That(inside, Is.GreaterThan(points.Count / 10), "a fair share of the points are in her cells");
+            Assert.That(differing, Is.EqualTo(0), "the same cell as the long way, at all " + points.Count + " points");
         }
 
         /// <summary>
