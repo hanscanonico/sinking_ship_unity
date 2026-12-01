@@ -593,9 +593,23 @@ namespace SinkingShip.Game
             MeshBuilder indoor = body.Indoor;
             MeshBuilder unsea = body.Unsea;
             // Her body never moves within her: a lamp's shadow keeps it (ShipLamps.ShadowTurn).
-            Draw(holder, "Body", open.ToMesh("body"), paints, OpenAir | Weathered | Trodden).staticShadowCaster = true;
-            Draw(holder, "Body indoors", indoor.ToMesh("body indoors"), paints, Indoors | Trodden).staticShadowCaster = true;
-            Draw(holder, "Sea excluder", unsea.ToMesh("sea excluder"), new[] { excluder }, OpenAir).shadowCastingMode = ShadowCastingMode.Off;
+            // Drawn in stretches, as her fittings are, so what is out of sight or out of a
+            // shadow's reach is not drawn (MeshBuilder.ToChunks).
+            foreach (MeshRenderer drawn in Chunked(holder, "Body", open, paints, OpenAir | Weathered | Trodden))
+            {
+                drawn.staticShadowCaster = true;
+            }
+
+            foreach (MeshRenderer drawn in Chunked(holder, "Body indoors", indoor, paints, Indoors | Trodden))
+            {
+                drawn.staticShadowCaster = true;
+            }
+
+            foreach (MeshRenderer drawn in Chunked(holder, "Sea excluder", unsea, new[] { excluder }, OpenAir))
+            {
+                drawn.shadowCastingMode = ShadowCastingMode.Off;
+            }
+
             piece.Railings = new Mesh { name = "railings" };
             Draw(holder, "Railings", piece.Railings, paints, OpenAir);
             piece.RailingsIndoors = new Mesh { name = "railings indoors" };
@@ -1400,6 +1414,20 @@ namespace SinkingShip.Game
             }
 
             return found;
+        }
+
+        /// <summary>What a builder gathered, as a renderer to each stretch of her it lies in (Fittings.Along by Fittings.Deck) under a node of its own.</summary>
+        private static List<MeshRenderer> Chunked(Transform holder, string named, MeshBuilder built, Material[] materials, uint layers)
+        {
+            GameObject node = new GameObject(named);
+            node.transform.SetParent(holder, false);
+            List<MeshRenderer> drawn = new List<MeshRenderer>();
+            foreach ((Mesh mesh, Material[] used) in built.ToChunks(named.ToLowerInvariant(), Fittings.Along, Fittings.Deck, materials))
+            {
+                drawn.Add(Draw(node.transform, mesh.name, mesh, used, layers));
+            }
+
+            return drawn;
         }
 
         private static MeshRenderer Draw(Transform holder, string named, Mesh mesh, Material[] materials, uint layers)

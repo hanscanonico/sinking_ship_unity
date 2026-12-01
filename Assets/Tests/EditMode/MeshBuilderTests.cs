@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace SinkingShip.Tests
 {
-    /// <summary>How MeshBuilder cuts a face it fits onto her shell (MeshBuilder.Fit).</summary>
+    /// <summary>How MeshBuilder cuts a face it fits onto her shell (MeshBuilder.Fit), and what it gathered into stretches (ToChunks).</summary>
     public class MeshBuilderTests
     {
         /// <summary>
@@ -51,6 +51,48 @@ namespace SinkingShip.Tests
             foreach (Vector3 vertex in made.vertices)
             {
                 Assert.That(corners.Contains(vertex), Is.True, "a corner is a fitted point of the face: " + vertex.ToString("F5"));
+            }
+        }
+
+        /// <summary>
+        /// Cut into stretches, every triangle gathered is in the stretch its middle lies in, once,
+        /// with its paint's material, and no stretch has a submesh for a paint it lacks.
+        /// </summary>
+        [Test]
+        public void ChunksHoldEveryTriangleOnceInItsStretch()
+        {
+            MeshBuilder mesh = new MeshBuilder(3);
+            mesh.Quad(0, new Vector3(0f, 0f, 0f), new Vector3(1f, 0f, 0f), new Vector3(1f, 0f, 1f), new Vector3(0f, 0f, 1f), Vector3.up);
+            mesh.Quad(2, new Vector3(0f, 0f, 7f), new Vector3(1f, 0f, 7f), new Vector3(1f, 0f, 8f), new Vector3(0f, 0f, 8f), Vector3.up);
+            mesh.Quad(0, new Vector3(0f, 3f, 7f), new Vector3(1f, 3f, 7f), new Vector3(1f, 3f, 8f), new Vector3(0f, 3f, 8f), Vector3.up);
+            mesh.Quad(1, new Vector3(0f, 3f, 7.5f), new Vector3(1f, 3f, 7.5f), new Vector3(1f, 4f, 7.5f), new Vector3(0f, 4f, 7.5f), Vector3.back);
+            Material[] paints = { new Material(Shader.Find("Hidden/InternalErrorShader")), new Material(Shader.Find("Hidden/InternalErrorShader")), new Material(Shader.Find("Hidden/InternalErrorShader")) };
+            List<(Mesh Mesh, Material[] Materials)> chunks = mesh.ToChunks("body", 6f, 2.6f, paints);
+            Assert.That(chunks.Count, Is.EqualTo(3), "a stretch for the first quad, one for the second and one for the two over it");
+            int triangles = 0;
+            foreach ((Mesh chunk, Material[] materials) in chunks)
+            {
+                Assert.That(materials.Length, Is.EqualTo(chunk.subMeshCount));
+                for (int sub = 0; sub < chunk.subMeshCount; sub++)
+                {
+                    int[] corners = chunk.GetTriangles(sub);
+                    Assert.That(corners.Length, Is.GreaterThan(0), "no empty submesh");
+                    triangles += corners.Length / 3;
+                    for (int at = 0; at < corners.Length; at += 3)
+                    {
+                        Vector3 middle = (chunk.vertices[corners[at]] + chunk.vertices[corners[at + 1]] + chunk.vertices[corners[at + 2]]) / 3f;
+                        Assert.That(chunk.name, Is.EqualTo("body " + Mathf.FloorToInt(middle.z / 6f) + " " + Mathf.FloorToInt(middle.y / 2.6f)));
+                    }
+                }
+
+                Object.DestroyImmediate(chunk);
+            }
+
+            Assert.That(triangles, Is.EqualTo(8), "every triangle once");
+            Assert.That(System.Array.IndexOf(chunks[0].Materials, paints[0]), Is.GreaterThanOrEqualTo(0));
+            foreach (Material paint in paints)
+            {
+                Object.DestroyImmediate(paint);
             }
         }
     }

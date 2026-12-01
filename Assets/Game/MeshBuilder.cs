@@ -660,6 +660,105 @@ namespace SinkingShip.Game
             return mesh;
         }
 
+        /// <summary>
+        /// What was gathered, cut into meshes of a stretch of her each — Along of her length
+        /// (Unity's z) by Deck of her height —, every triangle in the stretch its middle lies in,
+        /// each mesh with a submesh only for each paint it has and those paints' materials: so a
+        /// camera or a light draws only the stretches it sees, where one mesh of the whole of
+        /// her is drawn whole whatever of her is seen.
+        /// </summary>
+        public List<(Mesh Mesh, Material[] Materials)> ToChunks(string name, float along, float deck, Material[] paints)
+        {
+            SortedDictionary<(int Along, int Up), List<int>[]> buckets = new SortedDictionary<(int Along, int Up), List<int>[]>();
+            for (int paint = 0; paint < _triangles.Length; paint++)
+            {
+                List<int> triangles = _triangles[paint];
+                for (int at = 0; at + 2 < triangles.Count; at += 3)
+                {
+                    Vector3 middle = (_points[triangles[at]] + _points[triangles[at + 1]] + _points[triangles[at + 2]]) / 3f;
+                    (int, int) key = (Mathf.FloorToInt(middle.z / along), Mathf.FloorToInt(middle.y / deck));
+                    if (!buckets.TryGetValue(key, out List<int>[]? bucket))
+                    {
+                        bucket = new List<int>[_triangles.Length];
+                        buckets[key] = bucket;
+                    }
+
+                    (bucket[paint] ??= new List<int>()).Add(at);
+                }
+            }
+
+            List<(Mesh Mesh, Material[] Materials)> made = new List<(Mesh Mesh, Material[] Materials)>();
+            int[] remap = new int[_points.Count];
+            int[] stamp = new int[_points.Count];
+            int stamped = 0;
+            List<Vector3> points = new List<Vector3>();
+            List<Vector3> normals = new List<Vector3>();
+            List<Vector2> places = new List<Vector2>();
+            List<Vector4> tangents = new List<Vector4>();
+            List<int> corners = new List<int>();
+            foreach (KeyValuePair<(int Along, int Up), List<int>[]> bucket in buckets)
+            {
+                stamped++;
+                points.Clear();
+                normals.Clear();
+                places.Clear();
+                tangents.Clear();
+                List<int> used = new List<int>();
+                List<int[]> subs = new List<int[]>();
+                for (int paint = 0; paint < bucket.Value.Length; paint++)
+                {
+                    List<int>? starts = bucket.Value[paint];
+                    if (starts == null)
+                    {
+                        continue;
+                    }
+
+                    corners.Clear();
+                    List<int> triangles = _triangles[paint];
+                    foreach (int start in starts)
+                    {
+                        for (int corner = 0; corner < 3; corner++)
+                        {
+                            int index = triangles[start + corner];
+                            if (stamp[index] != stamped)
+                            {
+                                stamp[index] = stamped;
+                                remap[index] = points.Count;
+                                points.Add(_points[index]);
+                                normals.Add(_normals[index]);
+                                places.Add(_places[index]);
+                                tangents.Add(_tangents[index]);
+                            }
+
+                            corners.Add(remap[index]);
+                        }
+                    }
+
+                    used.Add(paint);
+                    subs.Add(corners.ToArray());
+                }
+
+                Mesh mesh = new Mesh { name = name + " " + bucket.Key.Along + " " + bucket.Key.Up };
+                mesh.indexFormat = points.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+                mesh.SetVertices(points);
+                mesh.SetNormals(normals);
+                mesh.SetUVs(0, places);
+                mesh.SetTangents(tangents);
+                mesh.subMeshCount = used.Count;
+                Material[] materials = new Material[used.Count];
+                for (int sub = 0; sub < used.Count; sub++)
+                {
+                    mesh.SetTriangles(subs[sub], sub, false);
+                    materials[sub] = paints[Mathf.Min(used[sub], paints.Length - 1)];
+                }
+
+                mesh.RecalculateBounds();
+                made.Add((mesh, materials));
+            }
+
+            return made;
+        }
+
         /// <summary>Fills a mesh kept from frame to frame with what was gathered.</summary>
         public void Into(Mesh mesh)
         {
