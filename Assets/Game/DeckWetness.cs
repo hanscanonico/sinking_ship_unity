@@ -126,10 +126,14 @@ namespace SinkingShip.Game
                 for (int i = 0; i < deck.Along; i++)
                 {
                     // A row of patches lies across her, all on the piece its x is along.
+                    // Its height over the sea is its piece's WorldHeight, to the bit, with the
+                    // row of her pose's basis that gives it read once for the row.
                     ShipPose on = FxPieces.At(_schedule, pose, Patch(deck.Platform, deck.Along, deck.Across, i, 0));
+                    Vec3 up = on.Transform.Basis.Row1;
+                    double origin = on.Transform.Origin.Y;
                     for (int j = 0; j < deck.Across; j++)
                     {
-                        if (on.WorldHeight(Patch(deck.Platform, deck.Along, deck.Across, i, j)) <= Reach)
+                        if (up.Dot(Patch(deck.Platform, deck.Along, deck.Across, i, j)) + origin <= Reach)
                         {
                             deck.WetAt[(i * deck.Across) + j] = tick;
                         }
@@ -141,7 +145,9 @@ namespace SinkingShip.Game
             {
                 for (int index = 0; index < deck.WetAt.Length; index++)
                 {
-                    byte level = Level(deck.WetAt[index], tick);
+                    // A patch wet this very tick is soaked: most of a sunk deck, every tick.
+                    int wetAt = deck.WetAt[index];
+                    byte level = wetAt == tick ? (byte)Levels : Level(wetAt, tick);
                     if (level != deck.Shown[index])
                     {
                         deck.Shown[index] = level;

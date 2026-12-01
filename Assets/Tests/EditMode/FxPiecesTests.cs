@@ -170,7 +170,12 @@ namespace SinkingShip.Tests
             SinkSchedule schedule = sim.Schedule;
             int parted = PartedTick(schedule);
             DeckWetness wetness = new DeckWetness(sim.Config.Ship, schedule);
+            // Most of her pieces' decks are under the sea a minute after she parts and soaked
+            // again every tick — some twenty million patches in all —, so each is checked by
+            // hand and only the first that is not as its piece stands told: an NUnit assertion
+            // each took the editor's Mono minutes.
             int soaked = 0;
+            string? dry = null;
             for (int tick = parted; tick <= schedule.EndTick() && tick < parted + (Ticks.Rate * 60); tick++)
             {
                 wetness.Step(tick);
@@ -188,13 +193,18 @@ namespace SinkingShip.Tests
 
                             soaked++;
                             Vec3 patch = DeckWetness.Patch(deck.Platform, deck.Along, deck.Across, i, j);
-                            Assert.That(FxPieces.At(schedule, pose, patch).WorldHeight(patch), Is.LessThanOrEqualTo(DeckWetness.Reach), "soaked as its own piece stands");
+                            double over = FxPieces.At(schedule, pose, patch).WorldHeight(patch);
+                            if (dry == null && !(over <= DeckWetness.Reach))
+                            {
+                                dry = deck.Platform.Name + " (" + i + ", " + j + ") at tick " + tick + " stands " + over + " m over the sea as its piece stands";
+                            }
                         }
                     }
                 }
             }
 
             Assert.That(soaked, Is.GreaterThan(0), "the sea soaks her pieces' decks");
+            Assert.That(dry, Is.Null, "each patch soaked as its own piece stands");
         }
 
         /// <summary>A deck's wet picture over the stretch of it on a piece: the share of the picture that stretch is, along her.</summary>
