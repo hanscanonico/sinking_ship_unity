@@ -3,12 +3,15 @@ using UnityEngine;
 namespace SinkingShip.Game
 {
     /// <summary>
-    /// How one seat's figure is dressed, so eight seats are eight people of 1912 and no two
-    /// the same: a deckhand in shirt and braces, a steerage passenger in a short jacket, a
-    /// passenger in a lounge suit; a flat cap or none; a young, a grown or an old skin; the
-    /// hair's colour; and the seat's own colour, which the coat or the shirt is in — a brick
-    /// red, a navy, an ochre: the dyes of wool and flannel, so a seat is told from every side
-    /// by what any passenger might wear.
+    /// How one seat's figure is drawn, so the seats are people of 1912 and no two the same:
+    /// who it is — a man of middling build, a heavy man, a slight youth, or a woman —; a
+    /// man as a deckhand in shirt and braces, a steerage passenger in a short jacket or a
+    /// passenger in a lounge suit, with a flat cap or none; a woman in a blouse and a long
+    /// walking skirt, in a hat or with her hair put up; a young, a grown or an old skin; the
+    /// hair's colour; and the seat's own colour, which the coat, the shirt or the blouse is
+    /// in — a brick red, a navy, an ochre: the dyes of wool and flannel, so a seat is told
+    /// from every side by what any passenger might wear. All of it from the seat alone, and
+    /// nothing of it the sim's: every figure fills the one body the sim has.
     ///
     /// A part of the clothes the game tints is drawn in its own weave about a grey
     /// (tools/figures/textures.py, GREY): its tint is the colour wanted over that grey.
@@ -20,8 +23,23 @@ namespace SinkingShip.Game
 
         public const string SkinSlot = "Skin";
 
-        /// <summary>The sets of clothes, by their mesh's name in the person's file.</summary>
+        /// <summary>The figures of Assets/Art/Figures, by their folders' names: FigureKit holds one person each, in this order.</summary>
+        public static readonly string[] Figures = { "person", "woman", "stout", "slight" };
+
+        /// <summary>How many seats there are before a look comes round again: as many as a ship has at most.</summary>
+        public const int Round = 16;
+
+        public const int Man = 0;
+        public const int Woman = 1;
+        public const int Stout = 2;
+        public const int Slight = 3;
+
+        /// <summary>The sets of clothes a man may wear, by their mesh's name in his file.</summary>
         public static readonly string[] Outfits = { "Hand", "Jacket", "Suit" };
+
+        /// <summary>A woman's: her blouse, and the long skirt made for it.</summary>
+        public const string Blouse = "Blouse";
+        public const string Skirt = "Skirt";
 
         /// <summary>The seats' colours: the capsules' before them, each a dye of the time.</summary>
         public static readonly Color[] Colours =
@@ -29,6 +47,18 @@ namespace SinkingShip.Game
             new Color(0.55f, 0.16f, 0.12f), new Color(0.13f, 0.25f, 0.45f), new Color(0.62f, 0.50f, 0.18f),
             new Color(0.18f, 0.38f, 0.22f), new Color(0.42f, 0.22f, 0.45f), new Color(0.70f, 0.42f, 0.20f),
             new Color(0.25f, 0.45f, 0.50f), new Color(0.50f, 0.50f, 0.48f),
+        };
+
+        /// <summary>
+        /// Who each of sixteen seats is (the most a ship has), in Figures' order: of any eight
+        /// seats in a row, two or three women, a heavy man and a slight one, the rest of
+        /// middling build — and each seat past the eighth, whose colour comes round again, is
+        /// someone else than the seat eight before it.
+        /// </summary>
+        private static readonly int[] Who =
+        {
+            Man, Woman, Stout, Slight, Woman, Man, Man, Stout,
+            Woman, Slight, Man, Woman, Stout, Slight, Woman, Man,
         };
 
         private static readonly Color[] Hairs =
@@ -51,21 +81,41 @@ namespace SinkingShip.Game
             new Color(0.62f, 0.61f, 0.58f),
         };
 
+        /// <summary>A woman's hat: black felt, a brown, a navy, a dove grey.</summary>
+        private static readonly Color[] Felts =
+        {
+            new Color(0.06f, 0.055f, 0.05f), new Color(0.22f, 0.15f, 0.10f), new Color(0.10f, 0.12f, 0.20f),
+            new Color(0.40f, 0.39f, 0.37f),
+        };
+
         private static readonly int[] Skins = { 1, 2, 0, 0, 1, 2, 1, 0 };
         private static readonly bool[] Caps = { true, true, false, false, false, true, true, true };
+
+        /// <summary>
+        /// How tall each stands, as a share of the sim's body (1.70 m to the crown): nobody is
+        /// taller than that, and a woman of 1912 stood some 8 cm under a man (1.58 to 1.62 m).
+        /// </summary>
         private static readonly float[] Heights = { 1.0f, 0.975f, 0.99f, 0.965f, 1.0f, 0.98f, 0.97f, 0.99f };
+
+        private static readonly float[] Womens = { 0.94f, 0.93f, 0.955f, 0.945f, 0.935f, 0.95f, 0.94f, 0.93f };
+
+        /// <summary>Which of Figures it is, and whether that is a woman.</summary>
+        public readonly int Figure;
+        public readonly bool IsWoman;
 
         /// <summary>The mesh of its clothes, and of what is on its feet.</summary>
         public readonly string Outfit;
         public readonly string Feet;
+
+        /// <summary>Whether a man wears a flat cap, or a woman a hat.</summary>
         public readonly bool Cap;
         public readonly bool Braces;
 
-        /// <summary>Which skin: 0 young, 1 grown, 2 old.</summary>
+        /// <summary>Which skin of the kit's: 0 young, 1 grown, 2 old a man's, and 3 to 5 a woman's the same.</summary>
         public readonly int Skin;
         public readonly Color Hair;
 
-        /// <summary>The seat's colour as its coat or shirt has it, its trousers', its boots' and its cap's.</summary>
+        /// <summary>The seat's colour as its coat, its shirt or her blouse has it, its trousers' or her skirt's, its boots' and its cap's or her hat's.</summary>
         public readonly Color Upper;
         public readonly Color Lower;
         public readonly Color Shirt;
@@ -78,12 +128,14 @@ namespace SinkingShip.Game
         public FigureLook(int seat)
         {
             int at = ((seat % Colours.Length) + Colours.Length) % Colours.Length;
-            Outfit = Outfits[at % Outfits.Length];
+            Figure = Who[((seat % Round) + Round) % Round];
+            IsWoman = Figure == Woman;
+            Outfit = IsWoman ? Blouse : Outfits[at % Outfits.Length];
             bool suit = Outfit == "Suit";
             Feet = suit ? "Shoes" : "Boots";
             Cap = Caps[at];
             Braces = Outfit == "Hand";
-            Skin = Skins[at];
+            Skin = Skins[at] + (IsWoman ? 3 : 0);
             Hair = Hairs[at];
 
             // Cloth takes a dye duller than paint: the seat's colour drawn toward its own grey.
@@ -93,8 +145,17 @@ namespace SinkingShip.Game
             Lower = suit ? Upper : Trousers[at % Trousers.Length];
             Shirt = Shirts[at % Shirts.Length];
             Leather = suit ? new Color(0.20f, 0.11f, 0.06f) : new Color(0.07f, 0.06f, 0.055f);
-            Cloth = Trousers[(at + 1) % Trousers.Length];
-            Height = Heights[at];
+            Cloth = IsWoman ? Felts[at % Felts.Length] : Trousers[(at + 1) % Trousers.Length];
+            Height = IsWoman ? Womens[at] : Heights[at];
+        }
+
+        /// <summary>Whether a mesh of its figure's file, by its name less any _LOD1, is worn by it.</summary>
+        public bool Wears(string part)
+        {
+            return part == "Body" || part == Outfit || part == Feet
+                || part == (Cap ? "HairCapped" : "Hair")
+                || (part == "Cap" && Cap && !IsWoman) || (part == "Hat" && Cap && IsWoman)
+                || (part == "Braces" && Braces) || (part == Skirt && IsWoman);
         }
 
         /// <summary>The first word of a material slot's name: the set whose material it is drawn in.</summary>
@@ -115,6 +176,7 @@ namespace SinkingShip.Game
             switch (part)
             {
                 case "Coat":
+                case "Bodice":
                     return Over(Upper);
                 case "Shirt":
                     switch (SetOf(slot))
@@ -128,14 +190,25 @@ namespace SinkingShip.Game
                     }
 
                 case "Trousers":
+                case "Skirt":
                     return Over(Lower);
                 case "Leather":
                     return Over(Leather);
                 case "Hair":
+                case "HairUp":
                 case "Brows":
                     return Over(Hair);
                 case "Cap":
+                case "Hat":
                     return Over(Cloth);
+                case "Ribbon":
+                    // A plain silk with no weave of its own: the colour itself, a shade under the seat's.
+                    Color ribbon = Upper * 0.8f;
+                    ribbon.a = 1f;
+                    return ribbon;
+                case "Stockings":
+                    // Black lisle, drawn plain: the colour itself.
+                    return new Color(0.035f, 0.032f, 0.032f);
                 case "Braces":
                     return new Color(0.16f, 0.11f, 0.07f);
                 default:

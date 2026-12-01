@@ -27,7 +27,8 @@ from mathutils import Matrix, Vector
 
 FIGURE = "person"
 
-# The sim's body: BrawlRules.body_height, the crown of the bare head.
+# The sim's body: BrawlRules.body_height, the crown of the bare head. Every figure is made to
+# it, whatever its build: the game stands a figure a little shorter where its look says so.
 HEIGHT = 1.70
 
 # MakeHuman's macro targets: a man in his thirties of middling build.
@@ -51,13 +52,42 @@ SKIN = "skins/middleage_caucasian_male/middleage_caucasian_male.mhmat"
 # The three outfits, each with what is on its feet: the body keeps only what none of them hides.
 OUTFITS = (("Suit", "Shoes"), ("Hand", "Boots"), ("Jacket", "Boots"))
 
+# A woman: what is put on her, the pack's elegant suit giving its blouse (its pencil skirt is
+# taken off for a long one made here) over a man's boots, her hair pulled back and put up.
+WORN_WOMAN = {
+    "Eyes": ("Eyes", "eyes/low-poly/low-poly.mhclo"),
+    "Brows": ("Eyebrows", "eyebrows/eyebrow001/eyebrow001.mhclo"),
+    "Lashes": ("Eyelashes", "eyelashes/eyelashes01/eyelashes01.mhclo"),
+    "Hair": ("Hair", "hair/ponytail01/ponytail01.mhclo"),
+    "Blouse": ("Clothes", "clothes/female_elegantsuit01/female_elegantsuit01.mhclo"),
+    "Boots": ("Clothes", "clothes/shoes03/shoes03.mhclo"),
+}
+
+# Every figure of Assets/Art/Figures, by its folder's name: its build (MakeHuman's macro
+# targets over MACRO's), what it wears, and whether the maps of what it wears are its own —
+# the person writes those of the men's clothes, skins and hair, which the stout and the
+# slight man wear too.
+FIGURES = {
+    "person": dict(macro={}, worn=WORN, skin=SKIN, outfits=OUTFITS, own=True),
+    # A heavy man of fifty, broad in the middle.
+    "stout": dict(macro=dict(age=0.75, weight=1.0, muscle=0.35, proportions=0.35), worn=WORN, skin=SKIN, outfits=OUTFITS, own=False),
+    # A thin youth, narrow in the shoulder.
+    "slight": dict(macro=dict(age=0.42, weight=0.15, muscle=0.35, proportions=0.6), worn=WORN, skin=SKIN, outfits=OUTFITS, own=False),
+    # A woman in her thirties.
+    "woman": dict(
+        macro=dict(gender=0.0, age=0.52, muscle=0.45, weight=0.48),
+        worn=WORN_WOMAN, skin="skins/middleage_caucasian_female/middleage_caucasian_female.mhmat",
+        outfits=(("Blouse", "Boots"),), own=True,
+    ),
+}
+
 
 def repo():
     return globals().get("REPO") or os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
 
-def folder():
-    return os.path.join(repo(), "Assets", "Art", "Figures", FIGURE)
+def folder(figure=None):
+    return os.path.join(repo(), "Assets", "Art", "Figures", figure or FIGURE)
 
 
 def clear():
@@ -77,14 +107,16 @@ def only(obj):
     bpy.context.view_layer.objects.active = obj
 
 
-def body():
-    """The MakeHuman body, rigged, dressed in everything of WORN, in a T-pose at HEIGHT."""
+def body(figure="person"):
+    """The MakeHuman body of a figure of FIGURES, rigged, dressed in everything it wears, in a T-pose at HEIGHT."""
     from bl_ext.user_default.mpfb.services.humanservice import HumanService
     from bl_ext.user_default.mpfb.services.locationservice import LocationService
     from bl_ext.user_default.mpfb.services.rigservice import RigService
 
+    told = FIGURES[figure]
     pack = LocationService.get_user_data()
     macro = dict(MACRO)
+    macro.update(told["macro"])
     macro["race"] = dict(RACE)
     base = HumanService.create_human(
         mask_helpers=True, detailed_helpers=True, extra_vertex_groups=True, feet_on_ground=True, scale=0.1, macro_detail_dict=macro
@@ -93,8 +125,8 @@ def body():
     rig = HumanService.add_builtin_rig(base, "game_engine", import_weights=True)
     rig.name = "Rig"
     rig.data.name = "Rig"
-    HumanService.set_character_skin(os.path.join(pack, *SKIN.split("/")), base, skin_type="MAKESKIN", material_instances=False)
-    for name, (kind, path) in WORN.items():
+    HumanService.set_character_skin(os.path.join(pack, *told["skin"].split("/")), base, skin_type="MAKESKIN", material_instances=False)
+    for name, (kind, path) in told["worn"].items():
         worn = HumanService.add_mhclo_asset(
             os.path.join(pack, *path.split("/")), base, asset_type=kind, subdiv_levels=0, material_type="MAKESKIN"
         )
@@ -120,7 +152,7 @@ def body():
             base.modifiers.remove(modifier)
     index = {group.name: group.index for group in base.vertex_groups}
     helpers = {index["HelperGeometry"], index["JointCubes"]}
-    hides = [{index["Delete." + name] for name in outfit if "Delete." + name in index} for outfit in OUTFITS]
+    hides = [{index["Delete." + name] for name in outfit if "Delete." + name in index} for outfit in told["outfits"]]
     mesh = bmesh.new()
     mesh.from_mesh(base.data)
     layer = mesh.verts.layers.deform.verify()
@@ -161,27 +193,48 @@ def sibling(name):
     return module
 
 
-def dress(rig):
+def dress(rig, figure="person"):
     """The clothes sorted into their parts and their textures written, the head's meshes
-    joined into the body, and the cap and the braces made."""
+    joined into the body, and what is made here made: for a man the cap and the braces, for
+    a woman her long skirt, her hair put up and her hat."""
     from bl_ext.user_default.mpfb.services.locationservice import LocationService
 
     tex = sibling("textures")
     made = sibling("dress")
-    for name in made.CLOTHES:
-        print("dress:", name, made.clothes(tex, folder(), name))
-    made.head(tex, folder(), LocationService.get_user_data())
-    made.cap(tex, rig)
-    made.braces(tex, rig)
+    pack = LocationService.get_user_data()
+    own = folder(figure)
+    person = folder("person")
+    if figure == "woman":
+        print("dress: Blouse", made.clothes(tex, own, "Blouse"))
+        print("dress: Boots", made.clothes(tex, person, "Boots", write=False))
+        made.head(tex, own, pack, shared=person, skins_of=made.SKINS_WOMAN, hair_set="HairUp", legs_from=0.0)
+        made.stockings()
+        made.hair_up(rig)
+        made.skirt(tex, rig, "Blouse")
+        made.hat(tex, rig)
+        made.capped(made.HAT_CENTRE, made.HAT_SLOPE)
+    else:
+        mine = FIGURES[figure]["own"]
+        for name in ("Suit", "Hand", "Jacket", "Boots", "Shoes"):
+            print("dress:", name, made.clothes(tex, own if mine else person, name, write=mine))
+        made.head(tex, own, pack, shared=None if mine else person, skins_of=None if mine else {})
+        made.capped()
+        made.cap(tex, rig)
+        made.braces(tex, rig)
     print("dress: far", made.far(rig))
     for image in list(bpy.data.images):
         if image.users == 0:
             bpy.data.images.remove(image)
 
 
-def build():
+def build(figure="person"):
+    """Makes a figure of FIGURES from nothing; only the person carries the moves keyed here,
+    which the game plays on every figure through its humanoid."""
+    global FIGURE
+    FIGURE = figure
     clear()
-    rig = body()
-    dress(rig)
-    print("moves:", " ".join(sibling("moves").moves(rig)))
+    rig = body(figure)
+    dress(rig, figure)
+    if figure == "person":
+        print("moves:", " ".join(sibling("moves").moves(rig)))
     return rig

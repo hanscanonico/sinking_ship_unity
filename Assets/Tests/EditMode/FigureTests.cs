@@ -44,31 +44,51 @@ namespace SinkingShip.Tests
             return stood;
         }
 
+        /// <summary>
+        /// Every figure — the person, the woman, the heavy man and the slight one — is a humanoid
+        /// made to the sim's one body: the crown of its bare head at the body's height, its feet
+        /// on the ground, nothing it wears over a deckhead the body clears. A figure is stood
+        /// shorter only by its look's height, a share of that body.
+        /// </summary>
         [Test]
-        public void ThePersonIsAHumanoidOfTheSimsHeight()
+        public void EveryFigureIsAHumanoidOfTheSimsHeight()
         {
             FigureKit kit = Kit();
-            Animator animator = kit.Person.GetComponent<Animator>();
-            Assert.That(animator, Is.Not.Null);
-            Assert.That(animator.avatar.isValid && animator.avatar.isHuman, "the person's rig is no humanoid");
+            Assert.That(kit.Count, Is.EqualTo(FigureLook.Figures.Length), "a figure of every build");
+            Assert.That(kit.Figure(FigureLook.Man), Is.SameAs(kit.Person));
             double height = Rules().BodyHeight;
-
-            foreach (SkinnedMeshRenderer mesh in kit.Person.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            for (int figure = 0; figure < kit.Count; figure++)
             {
-                Bounds bounds = Stood(mesh);
-                if (mesh.name == "Body")
-                {
-                    // The crown of the bare head is the sim's body height, and the eyes the camera's.
-                    Assert.That(bounds.max.y, Is.EqualTo(height).Within(0.005), "the body's crown");
-                    Assert.That(Mathf.Abs(bounds.center.x), Is.LessThan(0.01f), "the body stands on its middle line");
-                }
+                GameObject person = kit.Figure(figure);
+                string named = FigureLook.Figures[figure];
+                Assert.That(person.name, Is.EqualTo(named));
+                Animator animator = person.GetComponent<Animator>();
+                Assert.That(animator, Is.Not.Null);
+                Assert.That(animator.avatar.isValid && animator.avatar.isHuman, named + "'s rig is no humanoid");
+                Assert.That(kit.LibraryScaleOf(figure), Is.InRange(0.8f, 1.3f), named + ": the library's figure against it");
 
-                if (mesh.name == "Boots" || mesh.name == "Shoes")
+                foreach (SkinnedMeshRenderer mesh in person.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 {
-                    Assert.That(bounds.min.y, Is.EqualTo(0.0).Within(0.03), mesh.name + " stand on the ground");
-                }
+                    Bounds bounds = Stood(mesh);
+                    if (mesh.name == "Body")
+                    {
+                        // The crown of the bare head is the sim's body height, and the eyes the camera's.
+                        Assert.That(bounds.max.y, Is.EqualTo(height).Within(0.005), named + ": the body's crown");
+                        Assert.That(Mathf.Abs(bounds.center.x), Is.LessThan(0.01f), named + ": the body stands on its middle line");
+                    }
 
-                Assert.That(bounds.max.y, Is.LessThan(height + 0.08), mesh.name + " stands under a deckhead a body clears");
+                    if (mesh.name == "Boots" || mesh.name == "Shoes")
+                    {
+                        Assert.That(bounds.min.y, Is.EqualTo(0.0).Within(0.03), named + ": " + mesh.name + " stand on the ground");
+                    }
+
+                    if (mesh.name == FigureLook.Skirt)
+                    {
+                        Assert.That(bounds.min.y, Is.InRange(0.05f, 0.2f), named + ": a skirt to the ankle, its hem off the ground");
+                    }
+
+                    Assert.That(bounds.max.y, Is.LessThan(height + 0.08), named + ": " + mesh.name + " stands under a deckhead a body clears");
+                }
             }
         }
 
@@ -83,33 +103,80 @@ namespace SinkingShip.Tests
             }
 
             Assert.That(kit.Clip(FigureMove.Walk)!.isLooping && kit.Clip(FigureMove.Run)!.isLooping && kit.Clip(FigureMove.Crawl)!.isLooping);
-            foreach (SkinnedMeshRenderer mesh in kit.Person.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            for (int figure = 0; figure < kit.Count; figure++)
             {
-                foreach (Material slot in mesh.sharedMaterials)
+                foreach (SkinnedMeshRenderer mesh in kit.Figure(figure).GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 {
-                    Assert.That(kit.Of(slot.name, 0), Is.Not.Null, "no material of " + mesh.name + "'s " + slot.name);
+                    foreach (Material slot in mesh.sharedMaterials)
+                    {
+                        Assert.That(kit.Of(slot.name, 0), Is.Not.Null, "no material of " + FigureLook.Figures[figure] + "'s " + mesh.name + "'s " + slot.name);
+                    }
                 }
+            }
+
+            for (int skin = 0; skin < 6; skin++)
+            {
+                Assert.That(kit.Of(FigureLook.SkinSlot, skin)!.name, Does.Contain(skin < 3 ? "Skin" : "SkinWoman"), "skin " + skin);
             }
         }
 
+        /// <summary>
+        /// Who a seat is drawn as comes of the seat alone, and every seat wears what its figure
+        /// has: of any eight seats in a row two or three are women, one a heavy man and one a
+        /// slight one; no two of sixteen look the same; nobody stands taller than the sim's body,
+        /// and a woman stands some 8 cm under a man.
+        /// </summary>
         [Test]
-        public void EverySeatWearsWhatThePersonHas()
+        public void EverySeatWearsWhatItsFigureHas()
         {
             FigureKit kit = Kit();
-            HashSet<string> meshes = new HashSet<string>();
-            foreach (SkinnedMeshRenderer mesh in kit.Person.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-            {
-                meshes.Add(mesh.name);
-            }
-
             HashSet<string> seen = new HashSet<string>();
-            for (int seat = 0; seat < 8; seat++)
+            for (int seat = 0; seat < FigureLook.Round; seat++)
             {
                 FigureLook look = new FigureLook(seat);
-                Assert.That(meshes, Does.Contain(look.Outfit));
-                Assert.That(meshes, Does.Contain(look.Feet));
+                FigureLook again = new FigureLook(seat + FigureLook.Round);
+                Assert.That(again.Figure == look.Figure && again.Outfit == look.Outfit && again.Skin == look.Skin, "seat " + seat + " is another person a round on");
+
+                HashSet<string> meshes = new HashSet<string>();
+                foreach (SkinnedMeshRenderer mesh in kit.Figure(look.Figure).GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    meshes.Add(mesh.name);
+                }
+
+                Assert.That(meshes, Does.Contain(look.Outfit), "seat " + seat);
+                Assert.That(meshes, Does.Contain(look.Feet), "seat " + seat);
+                Assert.That(meshes, Does.Contain(look.Cap ? "HairCapped" : "Hair"), "seat " + seat);
+                int worn = 0;
+                foreach (string mesh in meshes)
+                {
+                    worn += !mesh.EndsWith(SeatFigure.Far) && look.Wears(mesh) ? 1 : 0;
+                }
+
+                // Body, clothes, feet, hair, and what it wears besides: a cap, a hat, braces, a skirt.
+                Assert.That(worn, Is.InRange(4, 7), "seat " + seat + " wears " + worn + " meshes");
+                Assert.That(look.IsWoman, Is.EqualTo(look.Outfit == FigureLook.Blouse && meshes.Contains(FigureLook.Skirt)), "seat " + seat);
+                Assert.That(look.Skin, Is.InRange(look.IsWoman ? 3 : 0, look.IsWoman ? 5 : 2), "seat " + seat + "'s skin");
                 Assert.That(look.Height, Is.LessThanOrEqualTo(1f), "nobody is taller than the sim's body");
-                Assert.That(seen.Add(look.Outfit + look.Upper + look.Cap + look.Skin), "two seats look the same");
+                Assert.That(look.Height, look.IsWoman ? Is.InRange(0.92f, 0.96f) : Is.InRange(0.96f, 1f), "seat " + seat + "'s height");
+                Assert.That(seen.Add(look.Figure + look.Outfit + look.Upper + look.Cap + look.Skin), "two seats look the same: " + seat);
+            }
+
+            for (int first = 0; first + 8 <= FigureLook.Round; first++)
+            {
+                int women = 0;
+                int stout = 0;
+                int slight = 0;
+                for (int seat = first; seat < first + 8; seat++)
+                {
+                    int figure = new FigureLook(seat).Figure;
+                    women += figure == FigureLook.Woman ? 1 : 0;
+                    stout += figure == FigureLook.Stout ? 1 : 0;
+                    slight += figure == FigureLook.Slight ? 1 : 0;
+                }
+
+                Assert.That(women, Is.InRange(2, 3), "women of seats " + first + " on");
+                Assert.That(stout, Is.GreaterThanOrEqualTo(1), "a heavy man of seats " + first + " on");
+                Assert.That(slight, Is.GreaterThanOrEqualTo(1), "a slight man of seats " + first + " on");
             }
 
             // The tint of a part brings its grey map to the colour wanted.
@@ -128,9 +195,19 @@ namespace SinkingShip.Tests
         [Test]
         public void AFootOnTheGroundStaysWhereItIsPutDown()
         {
+            // A man of middling build, a woman, a heavy man and a slight one.
+            foreach (int seat in new[] { 0, 1, 2, 3 })
+            {
+                Strides(seat);
+            }
+        }
+
+        private static void Strides(int seat)
+        {
             FigureKit kit = Kit();
             GameObject parent = new GameObject("parent");
-            SeatFigure figure = new SeatFigure(kit, new FigureLook(0), parent.transform, "Figure 0", 0);
+            SeatFigure figure = new SeatFigure(kit, new FigureLook(seat), parent.transform, "Figure " + seat, seat);
+            string who = FigureLook.Figures[new FigureLook(seat).Figure];
             try
             {
                 Animator animator = figure.Root.GetComponent<Animator>();
@@ -168,10 +245,10 @@ namespace SinkingShip.Tests
                             }
                         }
 
-                        Assert.That(bearing, Is.GreaterThan(samples / 8), move + ": the " + bone + " is never down");
+                        Assert.That(bearing, Is.GreaterThan(samples / 8), who + "'s " + move + ": the " + bone + " is never down");
                         float rate = back / bearing;
-                        TestContext.WriteLine(move + " " + bone + ": " + rate.ToString("F2") + " m back a round, a stride of " + stride.ToString("F2"));
-                        Assert.That(rate / stride, Is.InRange(0.85f, 1.18f), move + ": the " + bone + " skates, going back " + rate + " m a round against a stride of " + stride);
+                        TestContext.WriteLine(who + " " + move + " " + bone + ": " + rate.ToString("F2") + " m back a round, a stride of " + stride.ToString("F2"));
+                        Assert.That(rate / stride, Is.InRange(0.85f, 1.18f), who + "'s " + move + ": the " + bone + " skates, going back " + rate + " m a round against a stride of " + stride);
                     }
                 }
             }
@@ -195,7 +272,8 @@ namespace SinkingShip.Tests
                 foreach (FigureMove move in new[] { FigureMove.Tread, FigureMove.Swim })
                 {
                     figure.Pose(new Vector3(0f, -1f, 0f), Quaternion.identity, MatchView.OpenAir, move, 0.5f, 1.4f);
-                    Assert.That(neck.position.y, Is.EqualTo(0.4f - SeatFigure.SwimLine).Within(0.01f), move + ": the collar against the sea, 0.4 m up");                }
+                    Assert.That(neck.position.y, Is.EqualTo(0.4f - SeatFigure.SwimLine).Within(0.01f), move + ": the collar against the sea, 0.4 m up");
+                }
             }
             finally
             {
