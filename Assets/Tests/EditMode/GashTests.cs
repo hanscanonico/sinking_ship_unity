@@ -318,5 +318,30 @@ namespace SinkingShip.Tests
                 Object.DestroyImmediate(ship);
             }
         }
+
+        /// <summary>
+        /// The sea jetting in through her gash streaks along its flight, inside her and out: a
+        /// cloud of round drops hung in her hold and never read as water coming in (#227).
+        /// </summary>
+        [Test]
+        public void TheSeaJettingInStreaks()
+        {
+            GameObject ship = new GameObject("ship");
+            Material spray = new Material(Shader.Find("HDRP/Lit"));
+            GashFx fx = GashFx.Make(ship.transform, spray, spray, null, 7);
+            try
+            {
+                foreach (string name in new[] { "Stream", "Stream inside" })
+                {
+                    ParticleSystemRenderer drawn = fx.transform.Find(name).GetComponent<ParticleSystemRenderer>();
+                    Assert.That(drawn.renderMode, Is.EqualTo(ParticleSystemRenderMode.Stretch), name + " streaks");
+                    Assert.That(drawn.velocityScale, Is.GreaterThan(0f), name + " along its flight");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(ship);
+            }
+        }
     }
 }

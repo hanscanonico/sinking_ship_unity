@@ -83,7 +83,11 @@ namespace SinkingShip.Game
         public const int Patches = Froths + GashPlanner.BoilsAlong + 8;
 
         /// <summary>Grains of the sea jetting in through a metre of the gash, a beat, at full.</summary>
-        public const int JetGrains = 110;
+        public const int JetGrains = 220;
+
+        /// <summary>A jet's drop drawn as a streak: so many seconds of its flight long, JetWidth of a sheet's drop across.</summary>
+        public const float JetStreak = 0.06f;
+        public const float JetWidth = 0.35f;
 
         /// <summary>How near the eyes no puff of the wash is thrown, in metres.</summary>
         public const float WashClear = 4f;
@@ -318,8 +322,13 @@ namespace SinkingShip.Game
             ParticleSystem.MainModule water = fx._water.main;
             water.gravityModifier = Gravity / Mathf.Max(0.01f, -Physics.gravity.y);
 
-            // Round drops, never streaks: a stretched drop drawn by HDRP reads as a white paper dart.
-            fx._stream = System(made.transform, "Stream", drops, WaterOpacity * 0.7f, 4000, ParticleSystemRenderMode.Billboard);
+            // Thin streaks along their flight, not round drops: a cloud of round drops hung in the
+            // air and never read as the sea jetting in (#227). Kept thin (JetWidth of a drop), so
+            // none reads as a white paper dart either.
+            fx._stream = System(made.transform, "Stream", drops, WaterOpacity * 0.7f, 8000, ParticleSystemRenderMode.Stretch);
+            ParticleSystemRenderer streaked = fx._stream.GetComponent<ParticleSystemRenderer>();
+            streaked.velocityScale = JetStreak;
+            streaked.lengthScale = 1f;
             ParticleSystem.MainModule stream = fx._stream.main;
             stream.gravityModifier = water.gravityModifier;
             Sized(fx._stream, new AnimationCurve(new Keyframe(0f, 0.7f), new Keyframe(0.2f, 1f), new Keyframe(1f, 0.5f)));
@@ -715,7 +724,7 @@ namespace SinkingShip.Game
                 Vector3 from = Vector3.Lerp(at, to, Next()) + (Vector3.up * (((Next() * 2f) - 1f) * thick * 0.5f));
                 grain.position = from;
                 grain.velocity = (Spread(toward, 8f) * (speed * Mathf.Lerp(0.6f, 1f, Next()))) + (Vector3.up * (Next() * 0.4f));
-                grain.startSize = Mathf.Lerp(LeastDrop, MostDrop, strength) * Mathf.Lerp(0.25f, 0.45f, Next()) * Shown(from);
+                grain.startSize = Mathf.Lerp(LeastDrop, MostDrop, strength) * Mathf.Lerp(0.25f, 0.45f, Next()) * JetWidth * Shown(from);
                 grain.startLifetime = Mathf.Clamp(flight * 1.3f, 0.3f, 1.6f);
                 grain.rotation = Next() * 360f;
                 (_inside ? _streamIn : _stream).Emit(grain, 1);
