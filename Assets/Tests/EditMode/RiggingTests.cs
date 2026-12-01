@@ -11,7 +11,8 @@ namespace SinkingShip.Tests
     /// Her rigging (RigFittings), held to her data and her rules: every line keeps a body's
     /// height and jump clear over what a body stands on under it, a mast carries a halyard
     /// either side, a stay runs from each mast to the next spar, a derrick works the steamer's
-    /// and the trawler's hatch, and each line's part is drawn from its one end to the other.
+    /// and the trawler's hatch — not the barque's, under sail (SailRig) —, and each line's part is
+    /// drawn from its one end to the other.
     /// </summary>
     public class RiggingTests
     {
@@ -34,7 +35,7 @@ namespace SinkingShip.Tests
 
         [TestCase("steamer", 1)]
         [TestCase("trawler", 1)]
-        [TestCase("barque", 1)]
+        [TestCase("barque", 0)]
         [TestCase("tug", 0)]
         [TestCase("titanic", 3)]
         public void EveryLineClearsABodyAndHerMastsAreRigged(string ship, int derricks)

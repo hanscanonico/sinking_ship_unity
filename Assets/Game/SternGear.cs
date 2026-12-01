@@ -63,7 +63,7 @@ namespace SinkingShip.Game
         private readonly double _keel;
         private readonly double _waterline;
 
-        public SternGear(ShipStructure structure, HullShape shape)
+        public SternGear(ShipStructure structure, HullShape shape, bool screwed = true)
         {
             _keel = structure.KeelY;
             _waterline = structure.WaterlineY;
@@ -80,9 +80,9 @@ namespace SinkingShip.Game
             double fore = Math.Min(stern + ((RudderGap + RudderChord) * Scale) - gap, ClearTo(head) - (Hang * Scale));
             RudderFoot = _keel + (0.1 * Scale);
             double post = fore + gap;
-            Screw = Largest(screw => Turns(post, screw));
+            Screw = screwed ? Largest(screw => Turns(post, screw)) : 0.0;
             HubAt = new Vec2(post + (Hub * Screw * 2.0), _keel + ((0.1 + BladeReach + Hub) * Screw));
-            double aft = Largest(UnderCounter);
+            double aft = screwed ? Largest(UnderCounter) : 0.0;
             if (aft > Screw * RunShort)
             {
                 Screw = aft;
@@ -132,10 +132,14 @@ namespace SinkingShip.Game
         /// <summary>Where her sole piece starts aft, under the rudder's heel; it runs forward to her sternpost, its top at the rudder's foot.</summary>
         public readonly double SoleFrom;
 
-        /// <summary>Her gear where her shell is drawn whole at her stern; null for a piece torn there, or a ship with no sections to loft.</summary>
+        /// <summary>
+        /// Her gear where her shell is drawn whole at her stern; null for a piece torn there, or a
+        /// ship with no sections to loft. A ship under sail (SailRig.UnderSail) turns no screw:
+        /// her rudder hangs on her sternpost, her deadwood run aft to it.
+        /// </summary>
         public static SternGear? Of(ShipLayout layout, HullShape? shape)
         {
-            return layout.Structure == null || shape == null || shape.TornAft ? null : new SternGear(layout.Structure, shape);
+            return layout.Structure == null || shape == null || shape.TornAft ? null : new SternGear(layout.Structure, shape, !SailRig.UnderSail(layout));
         }
 
         /// <summary>The rudder, a slab of her bottom's paint between its foot and its head, and the propeller's shaft.</summary>
