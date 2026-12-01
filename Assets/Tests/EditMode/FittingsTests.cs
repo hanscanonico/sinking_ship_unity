@@ -237,11 +237,29 @@ namespace SinkingShip.Tests
                 fittings.Into(holder.transform);
                 int daylight = 0;
                 int dark = 0;
-                foreach (MeshFilter drawn in holder.GetComponentsInChildren<MeshFilter>(true))
+                ModelKit kit = Kit();
+                Material daylit = kit.Materials[(int)Finish.Daylight];
+                Material unlit = kit.Materials[(int)Finish.Dark];
+                foreach (MeshRenderer drawn in holder.GetComponentsInChildren<MeshRenderer>(true))
                 {
-                    Mesh mesh = drawn.sharedMesh;
-                    int day = mesh.GetIndices((int)Finish.Daylight).Length;
-                    int pane = mesh.GetIndices((int)Finish.Dark).Length;
+                    // A gathered mesh has a submesh to each finish it has, in the order of
+                    // its renderer's materials, so a finish's triangles are found by its material.
+                    Mesh mesh = drawn.GetComponent<MeshFilter>().sharedMesh;
+                    Material[] materials = drawn.sharedMaterials;
+                    int day = 0;
+                    int pane = 0;
+                    for (int at = 0; at < materials.Length; at++)
+                    {
+                        if (materials[at] == daylit)
+                        {
+                            day += mesh.GetIndices(at).Length;
+                        }
+                        else if (materials[at] == unlit)
+                        {
+                            pane += mesh.GetIndices(at).Length;
+                        }
+                    }
+
                     daylight += day;
                     dark += pane;
                     if (!drawn.name.Contains("indoors"))

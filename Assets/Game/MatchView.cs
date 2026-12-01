@@ -1426,8 +1426,12 @@ namespace SinkingShip.Game
             {
                 drawn.Add(Draw(node.transform, mesh.name, mesh, used, layers));
 
-                // Nothing reads it again: its copy in memory is let go once it is on the card.
-                mesh.UploadMeshData(true);
+                // Nothing in a match reads it again: its copy in memory is let go once it is on the
+                // card. The edit-mode tests read what was drawn, so out of play it is kept.
+                if (Application.isPlaying)
+                {
+                    mesh.UploadMeshData(true);
+                }
             }
 
             return drawn;
