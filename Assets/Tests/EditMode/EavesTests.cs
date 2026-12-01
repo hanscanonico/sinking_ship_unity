@@ -65,6 +65,27 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>
+        /// Forward of her lounge her A deck's house steps in to her corridor's wall, five metres
+        /// inside her A deck's cell, and before it, as far forward as its screen, lies her
+        /// promenade, which no room holds: its
+        /// face is drawn in the open air, as the Godot game draws it (her rooms, not her cells,
+        /// say what is indoors over her weather deck; #204); her corridor behind it is indoors.
+        /// </summary>
+        [Test]
+        public void WhatNoRoomHoldsOnHerPromenadeIsTheOpenAir()
+        {
+            Func<Vector3, bool> indoors = ShipDrawing.Indoors(Ship("titanic"))!;
+            foreach (double x in new[] { 5.0, 9.0, 13.0 })
+            {
+                Assert.That(indoors(Axes.Point(x, 6.9, 4.725 + MeshBuilder.Probe)), Is.False, "her starboard promenade at x " + x);
+                Assert.That(indoors(Axes.Point(x, 6.9, 3.5)), Is.True, "her A deck corridor at x " + x);
+                Assert.That(indoors(Axes.Point(x, 5.5 + MeshBuilder.Probe, 7.0)), Is.False, "her promenade's deck at x " + x);
+                Assert.That(indoors(Axes.Point(x, 8.375 - MeshBuilder.Probe, 7.0)), Is.False, "her promenade's deckhead at x " + x);
+                Assert.That(indoors(Axes.Point(x, 5.5 + MeshBuilder.Probe, 9.6)), Is.False, "her promenade's deck by her cell's side at x " + x);
+            }
+        }
+
+        /// <summary>
         /// Every wall of every ship, tried every half metre along it and up it: where what stands
         /// before it within Eaves.Reach is the open air (Outside), the face there is drawn in the
         /// open air; where a metre before it is one cell of hers and nothing else, it is drawn indoors.
@@ -149,6 +170,7 @@ namespace SinkingShip.Tests
 
             private readonly CellMap _cells;
             private readonly HullShape _shell;
+            private readonly RoomSpace _rooms;
 
             /// <summary>Her blockers and decks by the square metre of her plan they reach into.</summary>
             private readonly Dictionary<(int, int), List<ShipBlocker>> _blockers = new Dictionary<(int, int), List<ShipBlocker>>();
@@ -156,6 +178,7 @@ namespace SinkingShip.Tests
 
             public Outside(ShipLayout layout)
             {
+                _rooms = new RoomSpace(layout);
                 _cells = new CellMap(layout.Structure!);
                 _shell = new HullShape(layout.Structure!);
                 foreach (ShipBlocker blocker in layout.Blockers)
@@ -229,7 +252,7 @@ namespace SinkingShip.Tests
                 return false;
             }
 
-            /// <summary>Whether all that stands before a point for a reach is one cell of hers, under cover.</summary>
+            /// <summary>Whether all that stands before a point for a reach is one cell of hers, under cover, and in her rooms where over her sheer.</summary>
             public bool InOneCell(Vec3 on, Vec3 normal, double reach)
             {
                 int cell = _cells.CellAt(on + (normal * Step));
@@ -242,6 +265,13 @@ namespace SinkingShip.Tests
                 {
                     Vec3 at = on + (normal * far);
                     if (_cells.CellAt(at) != cell || InBlocker(at, false) || !ShipDrawing.Within(_shell, Axes.Point(at), 0f))
+                    {
+                        return false;
+                    }
+
+                    // Over her sheer what no room of hers holds is the open air, as the Godot
+                    // game sorts it by her rooms: a promenade inside a cell's box (#204).
+                    if (Eaves.OverSheer(_shell, at) && !_rooms.Holds(at))
                     {
                         return false;
                     }
