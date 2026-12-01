@@ -469,8 +469,15 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
+        /// How far in from her shell her deck plating starts where a deck reaches it: past the
+        /// plate's thickness a deck is brought in by (ShipDrawing.ShellInset), under its edge.
+        /// </summary>
+        public const double Seam = ShipDrawing.ShellInset + 0.02;
+
+        /// <summary>
         /// Her deck plating out to her shell, either side, wherever her decks' rectangles at a
-        /// height stop short of it: planks over, white under.
+        /// height stop short of it, and across the seam where they reach it (Seam): planks
+        /// over, white under.
         /// </summary>
         private static void Plating(MeshBuilder mesh, ShipLayout layout, HullShape shape)
         {
@@ -510,18 +517,19 @@ namespace SinkingShip.Game
                             continue;
                         }
 
-                        if (shellAft < edge + HullShape.Level && shellFore < edge + HullShape.Level)
-                        {
-                            continue;
-                        }
-
+                        // Where the deck reaches her shell, it is drawn brought in a plate's
+                        // thickness inside it (ShipDrawing.Fitted): the plating closes that seam
+                        // too, or the sun shone down it onto the top of her side under the deck
+                        // in a serrated white line along the deckhead (#236).
+                        double inAft = Math.Min(edge, shellAft - Seam);
+                        double inFore = Math.Min(edge, shellFore - Seam);
                         mesh.Sheet(
                             (int)ShipPaint.Deck,
                             (int)ShipPaint.Ceiling,
-                            Axes.Point(from, y, edge * way),
-                            Axes.Point(to, y, edge * way),
-                            Axes.Point(to, y, Math.Max(edge, shellFore) * way),
-                            Axes.Point(from, y, Math.Max(edge, shellAft) * way),
+                            Axes.Point(from, y, inAft * way),
+                            Axes.Point(to, y, inFore * way),
+                            Axes.Point(to, y, Math.Max(inFore, shellFore) * way),
+                            Axes.Point(from, y, Math.Max(inAft, shellAft) * way),
                             Vector3.up);
                     }
                 }
