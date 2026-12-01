@@ -24,6 +24,29 @@ namespace SinkingShip.Game
         /// </summary>
         public const float Squash = 0.55f;
 
+        /// <summary>How far under the sea's face a swimmer's hands reach forward, in metres: deep enough for the water over them to show.</summary>
+        public const float UnderFace = 0.18f;
+
+        /// <summary>The most the arms are ever drawn at, a share of their size.</summary>
+        public const float Largest = 3f;
+
+        /// <summary>
+        /// The share of their size the arms are drawn at in a move, inside her or out, with the
+        /// eye so high over the sea's face: Squash, but a stroke in the open sea as large as
+        /// brings its hands reaching forward under the face. Drawn about the eye the
+        /// picture is the same at any size; only its depth changes — and nothing stands within
+        /// reach of a swimmer there, while at Squash the hands would lie on top of the sea.
+        /// </summary>
+        public static float SizeOf(ArmMove move, bool inside, float overSea)
+        {
+            if (move != ArmMove.Swim || inside || overSea <= 0f)
+            {
+                return Squash;
+            }
+
+            return Mathf.Clamp((overSea + UnderFace) / -StrokeOut.LeftHand.y, Squash, Largest);
+        }
+
         /// <summary>Where the middle of the shoulders is held: under the eye and a little ahead of it, out of view.</summary>
         public static readonly Vector3 Shoulders = new Vector3(0f, -0.26f, 0.05f);
 

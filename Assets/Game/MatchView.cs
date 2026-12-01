@@ -1279,6 +1279,13 @@ namespace SinkingShip.Game
             return EyeWater.UnderCell(cell, pose.WorldHeight(EyeInShip), pose.Levels);
         }
 
+        /// <summary>How high the eye stands over the drawn sea's face under it, in metres: what a swimmer's arms are sized by.</summary>
+        private float EyeOverSea()
+        {
+            Vector3 eye = eyes.transform.position;
+            return eye.y - SeaAt(eye);
+        }
+
         /// <summary>The lens's water, for a capture to hold; null where its shader is not there.</summary>
         public LensDrops? Lens => _lens;
 
@@ -1295,11 +1302,11 @@ namespace SinkingShip.Game
 
             if (Station != null && StagedArms is { } staged)
             {
-                _arms.Stage(StagedArmsSeat ?? Math.Max(loop.LocalSeat, 0), staged, 0.25f, Undercover(EyeInShip));
+                _arms.Stage(StagedArmsSeat ?? Math.Max(loop.LocalSeat, 0), staged, 0.25f, Undercover(EyeInShip), staged == ArmMove.Swim ? EyeOverSea() : 0f);
             }
             else if (Station == null && !loop.InMenu && eyeSeat >= 0 && eyeSeat < seatsNow.Count && !(bool)seatsNow[eyeSeat]["out"])
             {
-                _arms.Show(eyeSeat, seatsThen[eyeSeat], seatsNow[eyeSeat], alpha, Undercover(EyeInShip), Time.deltaTime);
+                _arms.Show(eyeSeat, seatsThen[eyeSeat], seatsNow[eyeSeat], alpha, Undercover(EyeInShip), Time.deltaTime, ArmPoses.Of(seatsNow[eyeSeat]) == ArmMove.Swim ? EyeOverSea() : 0f);
             }
             else
             {
