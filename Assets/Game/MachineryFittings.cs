@@ -132,7 +132,7 @@ namespace SinkingShip.Game
             }
 
             ShipStructure? structure = fittings.Layout.Structure;
-            HullShape? shell = structure != null && structure.Sections.Count > 1 ? new HullShape(structure) : null;
+            HullShape? shell = structure != null && structure.Sections.Count > 1 ? HullShape.Of(fittings.Layout) : null;
             fittings.Fit = shell != null ? point => ShipDrawing.Fitted(shell, point) : (Func<Vector3, Vector3>?)null;
             try
             {

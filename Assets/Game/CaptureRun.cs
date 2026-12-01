@@ -854,7 +854,7 @@ namespace SinkingShip.Game
 
             if (layout.Structure != null && layout.Structure.Sections.Count > 1)
             {
-                SternGear? gear = SternGear.Of(layout, new HullShape(layout.Structure));
+                SternGear? gear = SternGear.Of(layout, HullShape.Of(layout));
                 if (gear != null)
                 {
                     Vec3 hub = new Vec3(gear.HubAt.X, gear.HubAt.Y, 0.0);
@@ -941,6 +941,21 @@ namespace SinkingShip.Game
             Vec3 aft = new Vec3(mizzen.Centre.X - 4.0, poop != null ? poop.Height : mizzen.Bottom, mizzen.Centre.Y + 2.0);
             placed.Add(new Shot("1254_her_spanker_from_her_poop", false, aft, Yaw(new Vec3(mizzen.Centre.X, 0.0, mizzen.Centre.Y) - aft), 30.0));
             placed.Add(new Shot("1255_her_rig_off_her_port_bow", false, new Vec3(fore.Centre.X + 45.0, 4.0, -45.0), 6.0));
+
+            // Her lines (HullShape.Sail): her counter off her starboard quarter, her clipper
+            // stem and head off her starboard bow, low over the sea, and the whole of her side.
+            if (layout.Structure != null && layout.Structure.Sections.Count > 1)
+            {
+                HullShape shell = HullShape.Of(layout);
+                double low = layout.Structure.WaterlineY + 1.0;
+                double stern = shell.Stations[0];
+                double stem = shell.Stations[shell.Stations.Count - 1];
+                Vec3 quarter = new Vec3(stern - 9.0, low, 7.0);
+                placed.Add(new Shot("1256_her_counter", false, quarter, Yaw(new Vec3(stern, 0.0, 0.0) - quarter), 4.0));
+                Vec3 bowOff = new Vec3(stem + 9.0, low, 7.0);
+                placed.Add(new Shot("1257_her_clipper_bow", false, bowOff, Yaw(new Vec3(stem, 0.0, 0.0) - bowOff), 4.0));
+                placed.Add(new Shot("1258_her_lines_off_her_beam", false, new Vec3((stern + stem) * 0.5, low, 40.0), -90.0, 4.0));
+            }
         }
 
         /// <summary>

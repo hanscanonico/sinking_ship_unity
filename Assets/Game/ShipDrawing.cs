@@ -81,7 +81,7 @@ namespace SinkingShip.Game
             (RoomLining Linings, CellMap Cells)? lined = null;
             if (layout.Structure != null && layout.Structure.Sections.Count > 1)
             {
-                HullShape shell = new HullShape(layout.Structure);
+                HullShape shell = HullShape.Of(layout);
                 shape = shell;
                 mesh.Indoors = Indoors(layout);
                 lined = Line(layout, mesh);
@@ -136,6 +136,7 @@ namespace SinkingShip.Game
                 mesh.Outdoors = true;
                 SternGear.Of(layout, shape)?.Draw(mesh);
                 HullGear.Of(layout, shape)?.Draw(mesh);
+                HeadKnee.Draw(mesh, shape, layout.Structure!.WaterlineY);
                 mesh.Outdoors = false;
             }
         }
@@ -163,7 +164,7 @@ namespace SinkingShip.Game
                 return;
             }
 
-            HullShape shell = new HullShape(layout.Structure);
+            HullShape shell = HullShape.Of(layout);
             open.Indoors = Indoors(layout);
             Line(layout, open);
             open.Indoor = indoor;
@@ -228,7 +229,7 @@ namespace SinkingShip.Game
 
             ShipStructure structure = layout.Structure;
             CellMap cells = new CellMap(structure);
-            HullShape shell = new HullShape(structure);
+            HullShape shell = HullShape.Of(layout);
             Eaves eaves = new Eaves(layout, cells, shell);
             return point =>
             {
@@ -313,7 +314,7 @@ namespace SinkingShip.Game
 
             ShipStructure structure = layout.Structure;
             CellMap cells = new CellMap(structure);
-            HullShape shell = new HullShape(structure);
+            HullShape shell = HullShape.Of(layout);
             RoomLining linings = new RoomLining(layout);
             mesh.Coat = (point, normal, paint, top) =>
             {
