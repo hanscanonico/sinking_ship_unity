@@ -41,7 +41,7 @@ namespace SinkingShip.Tests
             CellMap cells = new CellMap(layout.Structure!);
             List<DeckLightPlaces.Light> doors = Of(DeckLightPlaces.All(layout, config.Rules.RailingHeight), DeckLightPlaces.Kind.Door);
             Assert.That(doors, Is.Not.Empty, ship + " has doors out onto her decks");
-            HullShape shell = new HullShape(layout.Structure!);
+            HullShape shell = HullShape.Of(layout);
             foreach (DeckLightPlaces.Light lamp in doors)
             {
                 // Never out of a gap in the walls along her side, over the sea: inside her drawn shell wherever it stands.

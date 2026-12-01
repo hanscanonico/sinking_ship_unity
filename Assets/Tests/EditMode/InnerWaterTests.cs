@@ -84,6 +84,45 @@ namespace SinkingShip.Tests
             }
         }
 
+        /// <summary>
+        /// Her water stays inside her shell as it is drawn: none of her aft peak's under her
+        /// counter, where her data's hull goes on down into the sea and her drawn one does not
+        /// (HullShape.Counter).
+        /// </summary>
+        [Test]
+        public void NoWaterStandsPastHerCounter()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            ShipLayout layout = new Fleet(Path.Combine(root, "Data")).Layout("barque")!;
+            ShipStructure structure = layout.Structure!;
+            HullShape shell = HullShape.Of(layout);
+            double[] levels = new double[structure.Cells.Count];
+            for (int cell = 0; cell < levels.Length; cell++)
+            {
+                FloodCell flooded = structure.Cells[cell];
+                levels[cell] = flooded.Name == "aft_peak" ? flooded.High.Y - 0.5 : -1000.0;
+            }
+
+            Assert.That(Past(new InnerWater(structure), levels, shell), Is.GreaterThan(0), "her data's hull holds water under her counter");
+            Assert.That(Past(new InnerWater(structure, shell), levels, shell), Is.EqualTo(0), "her water past her drawn counter");
+        }
+
+        /// <summary>How many corners of the water drawn stand under her drawn keel or out past her drawn side.</summary>
+        private static int Past(InnerWater water, double[] levels, HullShape shell)
+        {
+            water.Show(levels, Vector3.zero, Quaternion.identity);
+            int past = 0;
+            foreach (Vector3 corner in water.Mesh.vertices)
+            {
+                Vec3 at = Axes.ToSim(corner);
+                double keel = shell.Keel(at.X);
+                double breadth = shell.Breadth(at.X, at.Y, at.Z >= 0.0 ? 1 : -1);
+                past += at.Y < keel - 0.01 || (!double.IsNaN(breadth) && System.Math.Abs(at.Z) > breadth + 0.01) ? 1 : 0;
+            }
+
+            return past;
+        }
+
         [Test]
         public void ASpreadingCellIsDrawnOnlyWhereItsFrontsHaveRun()
         {

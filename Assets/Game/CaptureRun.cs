@@ -898,6 +898,7 @@ namespace SinkingShip.Game
             }
 
             Rigged(layout, placed);
+            Ended(layout, placed);
             Furnished(layout, placed);
             Decked(layout, placed);
             Machined(layout, placed);
@@ -915,6 +916,41 @@ namespace SinkingShip.Game
             }
 
             return placed;
+        }
+
+        /// <summary>
+        /// Her ends as drawn (HullShape: faired, her counter cut up under her decks): her stern
+        /// off her starboard quarter and her stem off her starboard bow, low over the sea and
+        /// as far off as her breadth asks; and her stern again late.
+        /// </summary>
+        private static void Ended(ShipLayout layout, List<Shot> placed)
+        {
+            if (layout.Structure == null || layout.Structure.Sections.Count < 2)
+            {
+                return;
+            }
+
+            HullShape shell = HullShape.Of(layout);
+            double breadth = 0.0;
+            foreach (HullSection section in layout.Structure.Sections)
+            {
+                foreach (Vec2 point in section.Outline)
+                {
+                    breadth = Math.Max(breadth, Math.Abs(point.X));
+                }
+            }
+
+            double off = Math.Max(9.0, 2.5 * breadth);
+            double low = layout.Structure.WaterlineY + 1.0;
+            double stern = shell.Stations[0];
+            double stem = shell.Stations[shell.Stations.Count - 1];
+            Vec3 quarter = new Vec3(stern - off, low, off * 0.8);
+            placed.Add(new Shot("1260_her_stern_off_her_quarter", false, quarter, Yaw(new Vec3(stern + 1.0, low, 0.0) - quarter), 3.0));
+            Vec3 bow = new Vec3(stem + off, low, off * 0.8);
+            placed.Add(new Shot("1261_her_stem_off_her_bow", false, bow, Yaw(new Vec3(stem - 1.0, low, 0.0) - bow), 3.0));
+
+            // Her stern again late, as her cells aft flood: no water of theirs past her counter (InnerWater).
+            placed.Add(new Shot("1262_her_stern_off_her_quarter_late", true, quarter, Yaw(new Vec3(stern + 1.0, low, 0.0) - quarter), 3.0));
         }
 
         /// <summary>

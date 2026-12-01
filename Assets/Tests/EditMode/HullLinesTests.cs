@@ -8,17 +8,17 @@ using UnityEngine;
 namespace SinkingShip.Tests
 {
     /// <summary>
-    /// A ship under sail drawn with a ship's lines (HullShape.Sail): her counter rises out of
-    /// the sea to a taffrail under her poop, her stem sweeps forward up from her forefoot,
-    /// her waist has a bulwark; and all of it inside her data's shell but that bulwark, her
-    /// decks and rails within it. A steamer's shell is as her data has it.
+    /// Every ship drawn with a ship's lines: where her stern stands square, a counter rising
+    /// out of the sea to a taffrail (HullShape.Counter); a ship under sail's stem sweeping
+    /// forward up from her forefoot and her waist bulwarked too (HullShape.Sail); and all of
+    /// it inside her data's shell but that bulwark, her decks and rails within it.
     /// </summary>
     public class HullLinesTests
     {
         /// <summary>
         /// How far a station put in between two of hers may stand past the breadth read off
-        /// her two lines at its height: it is blended along their lengths, as her loft is
-        /// drawn, not height by height.
+        /// her two lines at its height: her loft between rings is drawn along their lengths,
+        /// not height by height.
         /// </summary>
         private const double Loft = 0.15;
 
@@ -33,7 +33,7 @@ namespace SinkingShip.Tests
         {
             ShipLayout layout = Ship("barque");
             ShipStructure structure = layout.Structure!;
-            HullShape plain = new HullShape(structure);
+            HullShape plain = new HullShape(structure, plain: true);
             HullShape lines = HullShape.Of(layout);
             double aft = lines.Stations[0];
             double fore = lines.Stations[lines.Stations.Count - 1];
@@ -49,7 +49,32 @@ namespace SinkingShip.Tests
             // Her waist: a bulwark over her main deck, no higher than her poop.
             Assert.That(lines.Sheer(2.0), Is.EqualTo(plain.Sheer(2.0) + HullShape.SailBulwark).Within(1e-6));
 
-            // Nothing of her drawn shell stands outside her data's, under her data's sheer.
+            Inside(layout, plain, lines);
+        }
+
+        [TestCase("steamer")]
+        [TestCase("freighter")]
+        [TestCase("trawler")]
+        [TestCase("tug")]
+        [TestCase("ferry")]
+        [TestCase("titanic")]
+        public void HerSternStandsOverTheSeaInsideHerData(string name)
+        {
+            ShipLayout layout = Ship(name);
+            ShipStructure structure = layout.Structure!;
+            HullShape plain = new HullShape(structure, plain: true);
+            HullShape lines = HullShape.Of(layout);
+            double aft = lines.Stations[0];
+            Assert.That(lines.Keel(aft), Is.GreaterThan(structure.WaterlineY), "a transom down into the sea");
+            Inside(layout, plain, lines);
+        }
+
+        /// <summary>Nothing of her drawn shell stands outside her data's, under her data's sheer; her decks and rails stand within it.</summary>
+        private static void Inside(ShipLayout layout, HullShape plain, HullShape lines)
+        {
+            ShipStructure structure = layout.Structure!;
+            double aft = lines.Stations[0];
+            double fore = lines.Stations[lines.Stations.Count - 1];
             for (double x = aft + 0.05; x < fore; x += 0.25)
             {
                 // Under the lower of her data's two sheers about x: over it, at a step, her waist's bulwark stands.
@@ -60,7 +85,7 @@ namespace SinkingShip.Tests
                     foreach (int way in new[] { -1, 1 })
                     {
                         double drawn = lines.Breadth(x, y, way);
-                        double data = System.Math.Max(plain.Breadth(x, y, way), Between(plain, next, x, y, way));
+                        double data = System.Math.Max(plain.Breadth(x, y, way), Envelope(plain, next, y, way));
                         // Where her data's side stops at a step in her sheer, the waist's bulwark stands over it.
                         // In a bay her stem closes, her drawn station fore of x cut away at y, the shell runs in onto the stem.
                         int drawnNext = lines.Stations.FindIndex(station => station >= x);
@@ -93,33 +118,19 @@ namespace SinkingShip.Tests
             }
         }
 
-        // Her data's two sections about x, blended height by height, as her drawn ends are refined.
-        private static double Between(HullShape shape, int next, double x, double y, int way)
+        // The further out of her data's two sections about x at a height: her ends are faired between them, never past it (HullShape.Fair).
+        private static double Envelope(HullShape shape, int next, double y, int way)
         {
             int side = way > 0 ? 0 : 1;
             double aft = HullShape.At(shape.Lines[side][next - 1], y, way);
             double fore = HullShape.At(shape.Lines[side][next], y, way);
-            double share = (x - shape.Stations[next - 1]) / (shape.Stations[next] - shape.Stations[next - 1]);
-            return (double.IsNaN(aft) ? 0.0 : aft) + ((double.IsNaN(fore) ? 0.0 : fore) - (double.IsNaN(aft) ? 0.0 : aft)) * share;
+            return System.Math.Max(double.IsNaN(aft) ? 0.0 : aft, double.IsNaN(fore) ? 0.0 : fore);
         }
 
         private static double Top(HullShape shape, int station)
         {
             Vec2[] line = shape.Lines[0][station];
             return line[line.Length - 1].Y;
-        }
-
-        [TestCase("steamer")]
-        [TestCase("trawler")]
-        [TestCase("tug")]
-        [TestCase("titanic")]
-        public void ASteamerIsDrawnAsHerDataHasHer(string name)
-        {
-            ShipLayout layout = Ship(name);
-            HullShape plain = new HullShape(layout.Structure!);
-            HullShape drawn = HullShape.Of(layout);
-            Assert.That(drawn.Stations, Is.EqualTo(plain.Stations));
-            Assert.That(drawn.Keel(drawn.Stations[0]), Is.EqualTo(plain.Keel(plain.Stations[0])));
         }
     }
 }
