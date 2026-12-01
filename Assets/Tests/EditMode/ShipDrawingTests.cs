@@ -21,6 +21,55 @@ namespace SinkingShip.Tests
             return MatchRules.Load(Path.Combine(root, "Data")).Ship!;
         }
 
+        /// <summary>
+        /// The rim over the Titanic's deckhouse forward of her second funnel (a 0.2 m slab at
+        /// 10.8 m on walls up to 11 m, flush with their faces) stands proud of them, so it no
+        /// longer fights them for their plane in teeth along her roof edge (#188); a hatch on a
+        /// deck and a wall are no rims.
+        /// </summary>
+        [Test]
+        public void ARoofsRimStandsProudOfTheWallsUnderIt()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            ShipLayout titanic = new Fleet(Path.Combine(root, "Data")).Layout("titanic")!;
+            ShipBlocker? rim = null;
+            ShipBlocker? wall = null;
+            foreach (ShipBlocker blocker in titanic.Blockers)
+            {
+                bool here = blocker.Shape == ShipBlocker.BlockerShape.Box && System.Math.Abs(blocker.Area.Position.X + 36.6) < 0.001
+                    && System.Math.Abs(blocker.Area.Position.Y + 6.7875) < 0.001;
+                if (here && System.Math.Abs(blocker.Bottom - 10.8) < 0.001)
+                {
+                    rim = blocker;
+                }
+                else if (here && System.Math.Abs(blocker.Bottom - 8.375) < 0.001)
+                {
+                    wall = blocker;
+                }
+            }
+
+            Assert.That(rim, Is.Not.Null);
+            Assert.That(wall, Is.Not.Null);
+            Assert.That(ShipDrawing.Rim(titanic, rim!), Is.True, "the deckhouse's rim");
+            Assert.That(ShipDrawing.Rim(titanic, wall!), Is.False, "a wall");
+            ShipLayout steamer = Steamer();
+            int gear = 0;
+            foreach (ShipBlocker blocker in steamer.Blockers)
+            {
+                foreach (ShipPlatform platform in steamer.Platforms)
+                {
+                    if (blocker.Shape == ShipBlocker.BlockerShape.Box && System.Math.Abs(platform.Height - blocker.Bottom) < 0.01 && platform.Area.Intersects(blocker.Area))
+                    {
+                        gear++;
+                        Assert.That(ShipDrawing.Rim(steamer, blocker), Is.False, "what stands on a deck is no rim");
+                        break;
+                    }
+                }
+            }
+
+            Assert.That(gear, Is.GreaterThan(10));
+        }
+
         [Test]
         public void TheSteamerIsDrawnWithinHerData()
         {
