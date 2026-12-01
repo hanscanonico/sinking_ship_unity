@@ -250,11 +250,12 @@ by a unit in the last place being enough. What keeps the answer one:
 - **A double cast to a whole number must be in its range**: out of it, the answer is the
   processor's and the runtime's.
 - **A 32-bit float is made in doubles.** `SimMath.RoundToSingle` casts nothing to `float`:
-  it divides by the float's last place (a power of two, so exactly), rounds a half to the
-  even whole number with `Floor`, and multiplies back, so a runtime that keeps a `float`
-  wider than 32 bits as it works (Mono has) has nothing to keep wide. The sim holds no
-  `float` anywhere. Held to `(double)(float)x` to the bit over 200,000 numbers under .NET,
-  and to the table under Mono.
+  it cuts the double's significand to the float's 24 bits as a whole number, a half rounded
+  to the even one, and writes the bits back, so a runtime that keeps a `float` wider than
+  32 bits as it works (Mono has) has nothing to keep wide, and nothing is divided — the
+  bots' floor searches ask it hundreds of thousands of times a think. The sim holds no
+  `float` anywhere. Held to `(double)(float)x` to the bit over 200,000 numbers and at every
+  float's edges under .NET, and to the table under Mono.
 - **No fused multiply-add.** `a * b + c` is a product rounded and a sum rounded; a compiler
   that fuses the two gives another last bit, and `ExactMath`'s polynomials are all of that
   shape. `make check` refuses `Math.FusedMultiplyAdd` and the vector types.

@@ -142,6 +142,7 @@ namespace SinkingShip.Core.Ai
         private double[] _cost = System.Array.Empty<double>();
         private int[] _came = System.Array.Empty<int>();
         private byte[] _done = System.Array.Empty<byte>();
+        private double[] _off = System.Array.Empty<double>();
         private int _search = 0;
         private readonly WalkGraph.OpenSet _open = new WalkGraph.OpenSet();
 
@@ -585,7 +586,8 @@ namespace SinkingShip.Core.Ai
         /// body could stand on with its feet at the point's height (Stands, keep), eight
         /// ways — never across a corner — as points from the middle of its first square on to
         /// the end; empty when the search settles Most squares, or all it can reach, before it
-        /// comes within a square and a half of the end. Fine, over squares Finer of
+        /// comes within a square and a half of the end — and with no shortBy, at once when no
+        /// square that near stands (Ends): the search could only settle all it can reach. Fine, over squares Finer of
         /// Cell across, as many more of them as cover as much floor. With shortBy over 0, a
         /// search that ends so gives the way to the square it settled nearest the end — the
         /// first such — when that is at least shortBy metres nearer it than the point:
@@ -618,6 +620,14 @@ namespace SinkingShip.Core.Ai
             Fresh(first);
             stands[first] = 1;
             cost[first] = 0.0;
+            if (shortBy <= 0.0 && !Ends(first, origin, width, height, side, goal, from.Y, keep))
+            {
+                // No square round the end that the search could settle: it would settle every
+                // one it can reach and give no way, as long a search as there is.
+                _settled = 0;
+                return new List<Vec3>();
+            }
+
             WalkGraph.OpenSet open = _open;
             open.Clear();
             open.Push(Apart(start, goal), first);
@@ -635,7 +645,7 @@ namespace SinkingShip.Core.Ai
 
                 done[cell] = 1;
                 settled += 1;
-                double off = Apart(Middle(cell, origin, width, side), goal);
+                double off = OffOf(cell, origin, width, side, goal);
                 if (off <= side * 1.5)
                 {
                     reached = cell;
@@ -682,7 +692,7 @@ namespace SinkingShip.Core.Ai
                         {
                             cost[next] = through;
                             came[next] = cell;
-                            open.Push(through + Apart(Middle(next, origin, width, side), goal), next);
+                            open.Push(through + OffOf(next, origin, width, side, goal), next);
                         }
                     }
                 }
@@ -717,6 +727,44 @@ namespace SinkingShip.Core.Ai
         }
 
         /// <summary>
+        /// Whether a search from a first square could ever end (Find): the first square is within
+        /// a square and a half of the goal, or another there that a body could stand on. A search
+        /// settles the first square and only squares a body stands on, and ends at the first it
+        /// settles within that reach: with none, it ends only once it has settled every square it
+        /// can reach. Those within it are a square or two either side of the goal's, asked as the
+        /// search asks them (Square).
+        /// </summary>
+        private bool Ends(int first, Vec2 origin, int width, int height, double side, Vec2 goal, double feet, List<int> keep)
+        {
+            double reach = side * 1.5;
+            if (OffOf(first, origin, width, side, goal) <= reach)
+            {
+                return true;
+            }
+
+            Vec2 at = ((goal - origin).Held() / side).Held().Floor();
+            int x = (int)at.X;
+            int z = (int)at.Y;
+            for (int row = SimMath.Max(z - Around, 0); row <= SimMath.Min(z + Around, height - 1); row++)
+            {
+                for (int column = SimMath.Max(x - Around, 0); column <= SimMath.Min(x + Around, width - 1); column++)
+                {
+                    int cell = (row * width) + column;
+                    Fresh(cell);
+                    if (OffOf(cell, origin, width, side, goal) <= reach && Square(cell, origin, width, side, feet, keep))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>How many squares either side of the goal's Ends looks over: more than the square and a half it asks of, for the rounding.</summary>
+        private const int Around = 3;
+
+        /// <summary>
         /// Whether a body could stand on a square of the grid from an origin,
         /// so many squares wide, each side across, with its feet at a height
         /// (Stands): asked once, then read from stands.
@@ -749,6 +797,7 @@ namespace SinkingShip.Core.Ai
                 _cost = new double[cells];
                 _came = new int[cells];
                 _done = new byte[cells];
+                _off = new double[cells];
                 _search = 0;
             }
 
@@ -774,7 +823,24 @@ namespace SinkingShip.Core.Ai
                 _cost[cell] = double.PositiveInfinity;
                 _came[cell] = -1;
                 _done[cell] = 0;
+                _off[cell] = double.NaN;
             }
+        }
+
+        /// <summary>
+        /// How far a square's middle is from the goal (Apart), worked once a search: a square
+        /// is weighed as often as a neighbour of it settles.
+        /// </summary>
+        private double OffOf(int cell, Vec2 origin, int width, double side, Vec2 goal)
+        {
+            double off = _off[cell];
+            if (double.IsNaN(off))
+            {
+                off = Apart(Middle(cell, origin, width, side), goal);
+                _off[cell] = off;
+            }
+
+            return off;
         }
 
         private static double Flat(Vec3 a, Vec3 b)
