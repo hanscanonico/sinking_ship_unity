@@ -147,6 +147,13 @@ namespace SinkingShip.Game
         public float CutOver { get; set; } = float.NaN;
 
         /// <summary>
+        /// While set, each corner of what is set down is brought where it gives, in her ship
+        /// space in Unity's axes: her machinery brought in onto her drawn shell where her
+        /// data's boxes stand past it (MachineryFittings). Null for none.
+        /// </summary>
+        public Func<Vector3, Vector3>? Fit { get; set; }
+
+        /// <summary>
         /// Where a door's leaf lies open against a wall, each a rectangle of her plan and the
         /// height of its sill: what stands on a wall there is behind a door (PortFittings).
         /// </summary>
@@ -258,14 +265,15 @@ namespace SinkingShip.Game
                 if (stretched)
                 {
                     Triangles -= piece.Corners.Length / 3;
-                    Triangles += Stretched(into, corners, piece, place, turned, scale, mirrored, CutUnder, CutOver);
+                    Triangles += Stretched(into, corners, piece, place, turned, scale, mirrored, CutUnder, CutOver, Fit);
                     continue;
                 }
 
                 int first = into.Points.Count;
                 for (int index = 0; index < piece.Points.Length; index++)
                 {
-                    into.Points.Add(place.MultiplyPoint3x4(piece.Points[index]));
+                    Vector3 point = place.MultiplyPoint3x4(piece.Points[index]);
+                    into.Points.Add(Fit != null ? Fit(point) : point);
                     into.Normals.Add(turned.MultiplyVector(piece.Normals[index]).normalized);
                     Vector4 tangent = piece.Tangents[index];
                     Vector3 along = place.MultiplyVector(tangent).normalized;
@@ -330,7 +338,8 @@ namespace SinkingShip.Game
             Vector3 scale,
             bool mirrored,
             float under,
-            float over)
+            float over,
+            Func<Vector3, Vector3>? fit)
         {
             int drawn = 0;
             List<Corner> face = new List<Corner>(8);
@@ -387,7 +396,7 @@ namespace SinkingShip.Game
                 int first = into.Points.Count;
                 foreach (Corner corner in face)
                 {
-                    into.Points.Add(corner.Point);
+                    into.Points.Add(fit != null ? fit(corner.Point) : corner.Point);
                     into.Normals.Add(corner.Normal);
                     into.Tangents.Add(corner.Tangent);
                     into.Places.Add(corner.Place);

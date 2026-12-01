@@ -192,7 +192,7 @@ namespace SinkingShip.Game
         /// A corner brought in onto her shell, a plate's thickness inside it, where it stands
         /// past it: up onto her keel, and in onto her side. A corner past her ends stays.
         /// </summary>
-        private static Vector3 Fitted(HullShape shell, Vector3 point)
+        public static Vector3 Fitted(HullShape shell, Vector3 point)
         {
             double keel = shell.Keel(point.z);
             if (double.IsNaN(keel))

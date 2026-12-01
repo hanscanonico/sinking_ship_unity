@@ -532,7 +532,8 @@ transcripts (who goes out, when, where), not on hashes.
   else not drawn; the one family `MatchView` dresses with her rules) and `MachineryFittings`
   (each machinery box `Machinery` finds in an engine room, a stokehold or a boiler room, by
   the Godot game's EngineRoom and LinerBoiler: an engine in cylinders' bays, a condenser, a
-  pump, a Scotch boiler fired from its aisles; boilers set in a stokehold's forward
+  pump, a Scotch boiler fired from its aisles, every corner brought in onto her drawn shell
+  where her data's box stands past it (`Fittings.Fit`, `ShipDrawing.Fitted`); boilers set in a stokehold's forward
   bulkhead — each front's furnaces glowing in the `Fire` finish and throwing one warm,
   wavering, shadowless spot into its stokehold, dimmed and put out as the water of its cell
   comes up to its grate, with a puff of steam (`Furnaces`, `FurnaceFires`,

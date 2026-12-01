@@ -115,6 +115,43 @@ namespace SinkingShip.Tests
             }
         }
 
+        [TestCase("steamer")]
+        [TestCase("freighter")]
+        [TestCase("titanic")]
+        public void NoMachineryIsDrawnOutThroughHerShell(string ship)
+        {
+            ModelKit kit = Kit();
+            ShipLayout layout = Ship(ship);
+            HullShape shell = new HullShape(layout.Structure!);
+            Fittings fittings = new Fittings(kit, layout);
+            MachineryFittings.Dress(fittings);
+            GameObject holder = new GameObject("machinery");
+            try
+            {
+                fittings.Into(holder.transform);
+                int points = 0;
+                foreach (MeshFilter drawn in holder.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    foreach (Vector3 point in drawn.sharedMesh.vertices)
+                    {
+                        points++;
+                        if (double.IsNaN(shell.Keel(point.z)))
+                        {
+                            continue;
+                        }
+
+                        Assert.That(ShipDrawing.Within(shell, point, ShipDrawing.ShellInset - Tolerance), Is.True, ship + ": machinery drawn out through her shell at " + point);
+                    }
+                }
+
+                Assert.That(points, Is.GreaterThan(0), ship + " has no machinery drawn");
+            }
+            finally
+            {
+                Object.DestroyImmediate(holder);
+            }
+        }
+
         [Test]
         public void AnEngineFillsItsBoxInBaysAlongIt()
         {
