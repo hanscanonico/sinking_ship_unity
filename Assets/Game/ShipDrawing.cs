@@ -77,12 +77,13 @@ namespace SinkingShip.Game
         {
             MeshBuilder mesh = open;
             HullShape? shape = null;
+            (RoomLining Linings, CellMap Cells)? lined = null;
             if (layout.Structure != null && layout.Structure.Sections.Count > 1)
             {
                 HullShape shell = new HullShape(layout.Structure);
                 shape = shell;
                 mesh.Indoors = Indoors(layout);
-                Line(layout, mesh);
+                lined = Line(layout, mesh);
                 mesh.Indoor = indoor;
                 mesh.Excluder = excluder;
                 mesh.Fit = point => Fitted(shell, point);
@@ -94,6 +95,12 @@ namespace SinkingShip.Game
                 {
                     Platform(mesh, platform);
                 }
+            }
+
+            if (lined != null)
+            {
+                DeckheadBeams.Draw(mesh, DeckheadBeams.Of(layout, lined.Value.Linings, lined.Value.Cells, apart));
+                Cornices.Draw(mesh, Cornices.Of(layout, lined.Value.Linings, lined.Value.Cells, mesh.Indoors, apart));
             }
 
             foreach (ShipRamp ramp in layout.Ramps)
@@ -219,14 +226,15 @@ namespace SinkingShip.Game
         /// Sets a builder to paint each face inside her in the lining of the room it looks into
         /// (RoomLining) — a deck's planks, a wall's or a deckhead's white become that room's floor,
         /// walls and deckhead —, a wall under its room's dado rail in its dado and cut along the
-        /// rail; in no room, the lining of the cell it looks into. Her iron and her stairs keep
-        /// their own.
+        /// rail, with the rail along the cut in the dado's paint; in no room, the lining of the
+        /// cell it looks into. Her iron and her stairs keep their own. Returns the rooms'
+        /// linings and her cells, or null for a ship with no cells to line.
         /// </summary>
-        public static void Line(ShipLayout layout, MeshBuilder mesh)
+        public static (RoomLining Linings, CellMap Cells)? Line(ShipLayout layout, MeshBuilder mesh)
         {
             if (layout.Structure == null || layout.Structure.Sections.Count < 2)
             {
-                return;
+                return null;
             }
 
             ShipStructure structure = layout.Structure;
@@ -269,6 +277,24 @@ namespace SinkingShip.Game
 
                 return (float)linings.DadoAt(at, structure.Cells[cell].Kind);
             };
+            mesh.DadoRail = (point, paint) =>
+            {
+                if (paint != (int)ShipPaint.Deck && paint != (int)ShipPaint.Ceiling && paint != (int)ShipPaint.House)
+                {
+                    return -1;
+                }
+
+                Vec3 at = Axes.ToSim(point);
+                int cell = cells.CellAt(at);
+                if (cell == CellMap.None || structure.Cells[cell].Kind == FloodCell.CellKind.OpenWell)
+                {
+                    return -1;
+                }
+
+                ShipPaint? dado = linings.At(at, structure.Cells[cell].Kind).Dado;
+                return dado == null ? -1 : (int)dado.Value;
+            };
+            return (linings, cells);
         }
 
         /// <summary>

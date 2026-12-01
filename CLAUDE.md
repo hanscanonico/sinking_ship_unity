@@ -465,8 +465,13 @@ transcripts (who goes out, when, where), not on hashes.
   and boiler rooms, rough timber in a hold, worn steel in a tank, white glazed tile over a
   quarry or chequered floor in a bath or a room of her service, mahogany, walnut or oak
   panelling in her public rooms, cream over a panelled dado on boards or carpet where
-  people live, a wall cut along its dado rail; in no room, her cell's), and copies it
-  into the sea's excluder, so the HDRP ocean is not drawn inside her.
+  people live, a wall cut along its dado rail and railed along the cut — her shell too,
+  where it is a lined room's wall (`MeshBuilder.DadoRail`, `MeshBuilder.Curved`); in no
+  room, her cell's), beams under each room's deckhead at its frames as its kind makes them
+  — steel, timber in a hold, cased in her fine rooms — and never within a head's height
+  of a floor or tread (`DeckheadBeams`), and a cornice where a fine room's walls meet its
+  deckhead (`Cornices`; a room's neighbours by `Neighbourhood`; `CaptureRun`'s shots 600
+  to 609), and copies it into the sea's excluder, so the HDRP ocean is not drawn inside her.
   Whatever else stands inside her needs its own copy in an excluder — her railings, her
   props, a body, a lamp's globe — or the sea is drawn over it once it is under the
   waterline. The water inside her is `InnerWater`'s: each cell's at the level the pose

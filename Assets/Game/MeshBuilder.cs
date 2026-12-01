@@ -48,6 +48,12 @@ namespace SinkingShip.Game
         /// </summary>
         public Func<Vector3, float>? Dado;
 
+        /// <summary>
+        /// The paint of the rail a wall cut at its dado carries along the cut, by the point the
+        /// wall looks at and the paint it was given; -1 for none. Null to draw no rail.
+        /// </summary>
+        public Func<Vector3, int, int>? DadoRail;
+
         /// <summary>While set, every face is this builder's own whatever it looks at: her shell's outside.</summary>
         public bool Outdoors;
 
@@ -98,17 +104,32 @@ namespace SinkingShip.Game
                 _rows.Add((float)row / along);
             }
 
+            float rail = float.NaN;
+            bool upward = false;
             if (Dado != null && Mathf.Abs(facing.normalized.y) < DadoSlope)
             {
-                CutAtDado(a, b, c, d, facing);
+                rail = CutAtDado(a, b, c, d, facing, out upward);
             }
 
             if (Fit == null && _columns.Count == 2 && _rows.Count == 2)
             {
                 Flat(paint, a, b, c, d, facing);
-                return;
+            }
+            else
+            {
+                Gridded(paint, a, b, c, d, facing);
             }
 
+            // After the face: the rail is drawn in faces of its own, which cut afresh.
+            if (!float.IsNaN(rail) && DadoRail != null)
+            {
+                RailAcross(paint, a, b, c, d, facing, rail, upward);
+            }
+        }
+
+        /// <summary>The face Quad is drawing, in the pieces its cuts make, each corner fitted.</summary>
+        private void Gridded(int paint, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 facing)
+        {
             // Each corner of the cut fitted once, though four pieces share it.
             int wide = _columns.Count;
             int high = _rows.Count;
@@ -148,28 +169,31 @@ namespace SinkingShip.Game
         private readonly List<float> _columns = new List<float>();
         private readonly List<float> _rows = new List<float>();
 
-        /// <summary>A cut along the dado rail of the room a wall looks into, where the rail crosses it.</summary>
-        private void CutAtDado(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 facing)
+        /// <summary>
+        /// A cut along the dado rail of the room a wall looks into, where the rail crosses it:
+        /// the share of the way from a to d (upward) or from a to b it lies at, NaN for none.
+        /// </summary>
+        private float CutAtDado(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 facing, out bool upward)
         {
+            // The rail runs along whichever pair of the face's edges is level.
+            upward = Mathf.Abs((d - a).y) >= Mathf.Abs((b - a).y);
             float line = Dado!(((a + b + c + d) * 0.25f) + (facing.normalized * Probe));
             if (float.IsNaN(line))
             {
-                return;
+                return float.NaN;
             }
 
-            // The rail runs along whichever pair of the face's edges is level.
-            bool upward = Mathf.Abs((d - a).y) >= Mathf.Abs((b - a).y);
             Vector3 rise = upward ? d - a : b - a;
             if (Mathf.Abs(rise.y) < DadoSliver * 2f)
             {
-                return;
+                return float.NaN;
             }
 
             float share = (line - a.y) / rise.y;
             float margin = DadoSliver / Mathf.Abs(rise.y);
             if (share <= margin || share >= 1f - margin)
             {
-                return;
+                return float.NaN;
             }
 
             List<float> cuts = upward ? _rows : _columns;
@@ -181,11 +205,108 @@ namespace SinkingShip.Game
                 if (near != 0 && near != cuts.Count - 1)
                 {
                     cuts[near] = share;
-                    return;
+                    return share;
                 }
             }
 
             cuts.Insert(at, share);
+            return share;
+        }
+
+        /// <summary>
+        /// The dado rail along the cut a share of the way up a wall Quad drew, where its room's
+        /// lining has a rail (DadoRail) and the wall stands a wall's height over it — not a
+        /// counter's side the rail happens to cross.
+        /// </summary>
+        private void RailAcross(int paint, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 facing, float share, bool upward)
+        {
+            float top = Mathf.Max(Mathf.Max(a.y, b.y), Mathf.Max(c.y, d.y));
+            float bottom = Mathf.Min(Mathf.Min(a.y, b.y), Mathf.Min(c.y, d.y));
+            Vector3 from = upward ? Vector3.Lerp(a, d, share) : Vector3.Lerp(a, b, share);
+            Vector3 to = upward ? Vector3.Lerp(b, c, share) : Vector3.Lerp(d, c, share);
+            float line = (from.y + to.y) * 0.5f;
+            if (top < line + RailWall || bottom > line - RailFloor)
+            {
+                return;
+            }
+
+            int rail = DadoRail!(((a + b + c + d) * 0.25f) + (facing.normalized * Probe), paint);
+            if (rail >= 0)
+            {
+                Moulding(rail, from, to, facing, RailProfile, RailAnchor, true);
+            }
+        }
+
+        /// <summary>A rail along a dado cut is drawn on a wall at least this high over it and this deep under it.</summary>
+        public const float RailWall = 0.8f;
+        public const float RailFloor = 0.5f;
+
+        /// <summary>
+        /// A dado rail's moulding, from the wall under the rail round to the wall over it, as
+        /// (how far proud of the wall, how far over the rail's line): a square fillet under a
+        /// rounded nose, chamfered back to the wall over it. 55 mm high, 22 mm proud.
+        /// </summary>
+        public static readonly Vector2[] RailProfile =
+        {
+            new Vector2(0f, -0.028f), new Vector2(0.016f, -0.028f), new Vector2(0.022f, -0.016f),
+            new Vector2(0.022f, 0.006f), new Vector2(0.012f, 0.018f), new Vector2(0f, 0.027f),
+        };
+
+        private static readonly Vector2 RailAnchor = Vector2.zero;
+
+        /// <summary>
+        /// A moulding run along a wall from one point to another: its profile — points across it
+        /// as (how far out of the wall, how far up it) — swept between them, each facet facing
+        /// away from the anchor, a point of the profile on the wall; its ends closed, when
+        /// capped, by a fan from the anchor. Never cut at a dado itself.
+        /// </summary>
+        public void Moulding(int paint, Vector3 from, Vector3 to, Vector3 outward, Vector2[] profile, Vector2 anchor, bool capped)
+        {
+            Vector3 along = to - from;
+            if (along.sqrMagnitude < 1e-8f)
+            {
+                return;
+            }
+
+            along.Normalize();
+            Vector3 outOf = (outward - (along * Vector3.Dot(outward, along))).normalized;
+            Vector3 up = Vector3.Cross(outOf, along);
+            if (up.y < 0f)
+            {
+                up = -up;
+            }
+
+            Func<Vector3, float>? dado = Dado;
+            Func<Vector3, int, int>? rail = DadoRail;
+            Dado = null;
+            DadoRail = null;
+            for (int point = 0; point + 1 < profile.Length; point++)
+            {
+                Vector2 one = profile[point];
+                Vector2 other = profile[point + 1];
+                Vector2 run = other - one;
+                Vector2 normal = new Vector2(run.y, -run.x);
+                if (Vector2.Dot(normal, ((one + other) * 0.5f) - anchor) < 0f)
+                {
+                    normal = -normal;
+                }
+
+                Vector3 near = (outOf * one.x) + (up * one.y);
+                Vector3 far = (outOf * other.x) + (up * other.y);
+                Quad(paint, from + near, to + near, to + far, from + far, (outOf * normal.x) + (up * normal.y));
+            }
+
+            for (int point = 0; capped && point + 1 < profile.Length; point++)
+            {
+                Vector3 root = (outOf * anchor.x) + (up * anchor.y);
+                Vector3 near = (outOf * profile[point].x) + (up * profile[point].y);
+                Vector3 far = (outOf * profile[point + 1].x) + (up * profile[point + 1].y);
+                Triangle(paint, from + root, from + near, from + far, -along);
+                Triangle(paint, to + root, to + near, to + far, along);
+            }
+
+            Dado = dado;
+            DadoRail = rail;
         }
 
         /// <summary>The fitted corners of the face Quad is cutting, row by row: kept between faces.</summary>
@@ -269,10 +390,72 @@ namespace SinkingShip.Game
                 (ub, uc) = (uc, ub);
             }
 
+            if (Dado != null && !Outdoors && Mathf.Abs(normal.y) < DadoSlope
+                && CutCurved(paint, normal, a, b, c, na, nb, nc, ua, ub, uc))
+            {
+                return;
+            }
+
             Sorted((a + b + c) / 3f, normal, Mathf.Max(Mathf.Max(a.y, b.y), c.y), ref paint, out MeshBuilder into, out MeshBuilder? copy);
             into.Add(paint, a, b, c, na, nb, nc, ua, ub, uc);
             Vector3 lift = normal * Proud;
             copy?.Add(0, normal, a + lift, b + lift, c + lift);
+        }
+
+        /// <summary>
+        /// A triangle of a curved skin the dado rail of the room it looks into crosses — her
+        /// shell where it is a lined room's wall —, in the pieces under the rail and over it,
+        /// each its own corners' normals and places, and the rail along the cut. False, drawing
+        /// nothing, where no rail crosses it.
+        /// </summary>
+        private bool CutCurved(
+            int paint, Vector3 normal, Vector3 a, Vector3 b, Vector3 c, Vector3 na, Vector3 nb, Vector3 nc, Vector2 ua, Vector2 ub, Vector2 uc)
+        {
+            Vector3 probe = ((a + b + c) / 3f) + (normal * Probe);
+            float line = Dado!(probe);
+            if (float.IsNaN(line)
+                || line <= Mathf.Min(a.y, Mathf.Min(b.y, c.y)) + DadoSliver
+                || line >= Mathf.Max(a.y, Mathf.Max(b.y, c.y)) - DadoSliver)
+            {
+                return false;
+            }
+
+            // The corner alone on its side of the rail first, the order round kept.
+            bool under = a.y < line;
+            if ((b.y < line) == under)
+            {
+                (a, b, c) = (c, a, b);
+                (na, nb, nc) = (nc, na, nb);
+                (ua, ub, uc) = (uc, ua, ub);
+            }
+            else if ((c.y < line) == under)
+            {
+                (a, b, c) = (b, c, a);
+                (na, nb, nc) = (nb, nc, na);
+                (ua, ub, uc) = (ub, uc, ua);
+            }
+
+            float toB = (line - a.y) / (b.y - a.y);
+            float toC = (line - a.y) / (c.y - a.y);
+            Vector3 ab = Vector3.Lerp(a, b, toB);
+            Vector3 ac = Vector3.Lerp(a, c, toC);
+            Vector3 nab = Vector3.Lerp(na, nb, toB).normalized;
+            Vector3 nac = Vector3.Lerp(na, nc, toC).normalized;
+            Vector2 uab = Vector2.Lerp(ua, ub, toB);
+            Vector2 uac = Vector2.Lerp(ua, uc, toC);
+            Func<Vector3, float>? dado = Dado;
+            Dado = null;
+            Curved(paint, a, ab, ac, na, nab, nac, ua, uab, uac);
+            Curved(paint, ab, b, c, nab, nb, nc, uab, ub, uc);
+            Curved(paint, ab, c, ac, nab, nc, nac, uab, uc, uac);
+            Dado = dado;
+            int rail = DadoRail == null ? -1 : DadoRail(probe, paint);
+            if (rail >= 0)
+            {
+                Moulding(rail, ab, ac, normal, RailProfile, RailAnchor, false);
+            }
+
+            return true;
         }
 
         /// <summary>A quad seen from both sides, each in its own paint.</summary>
