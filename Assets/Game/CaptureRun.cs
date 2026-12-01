@@ -702,7 +702,7 @@ namespace SinkingShip.Game
             // A door plate over a B deck bathroom's doorway off her passage, from the passage and from
             // inside the bathroom: lettered toward the passage only, over the door's frame (#233;
             // make capture SHIP=titanic SHOTS=1065,1066).
-            new Shot("1065_a_door_plate_from_the_passage", false, new Vec3(-6.4, 2.75, 0.06), 0.0, 10.0, 3.0),
+            new Shot("1065_a_door_plate_from_the_passage", false, new Vec3(-6.05, 2.75, 0.06), 0.0, 30.0, 3.0),
             new Shot("1066_a_door_plate_from_behind", false, new Vec3(-3.4, 2.75, 0.06), 180.0, 10.0, 3.0),
 
             // The time of day (SkyClock), early and late, to hold the afternoon against the dusk
