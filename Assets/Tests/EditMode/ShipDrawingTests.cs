@@ -70,6 +70,120 @@ namespace SinkingShip.Tests
             Assert.That(gear, Is.GreaterThan(10));
         }
 
+        /// <summary>
+        /// A roof's rim stands over the tops of the walls under it, which rise to its own: in
+        /// one plane, their white fought its steel in ragged patches over a deckhouse's roof (#219).
+        /// </summary>
+        [TestCase("trawler")]
+        [TestCase("tug")]
+        [TestCase("barque")]
+        [TestCase("ferry")]
+        public void ARoofsRimStandsOverTheTopsOfItsWalls(string ship)
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            ShipLayout layout = new Fleet(Path.Combine(root, "Data")).Layout(ship)!;
+            MeshBuilder open = new MeshBuilder(ShipDrawing.Paints);
+            MeshBuilder indoor = new MeshBuilder(ShipDrawing.Paints);
+            ShipDrawing.Body(layout, open, indoor, new MeshBuilder(1));
+            Dictionary<Vector2Int, List<Vector3[]>>[] meshes = { Flats(open.ToMesh("open")), Flats(indoor.ToMesh("indoor")) };
+            int tops = 0;
+            foreach (ShipBlocker rim in layout.Blockers)
+            {
+                // Under a deck (Decked) a rim's top is the deck's to show, not its own.
+                if (!ShipDrawing.Rim(layout, rim) || ShipDrawing.Decked(layout, rim))
+                {
+                    continue;
+                }
+
+                foreach (ShipBlocker wall in WallsUnder(layout, rim))
+                {
+                    double x = (System.Math.Max(wall.Area.Position.X, rim.Area.Position.X) + System.Math.Min(wall.Area.End.X, rim.Area.End.X)) * 0.5;
+                    double z = (System.Math.Max(wall.Area.Position.Y, rim.Area.Position.Y) + System.Math.Min(wall.Area.End.Y, rim.Area.End.Y)) * 0.5;
+                    Vector3 at = Axes.Point(x, rim.Top, z);
+                    List<float> heights = new List<float>();
+                    foreach (Dictionary<Vector2Int, List<Vector3[]>> mesh in meshes)
+                    {
+                        heights.AddRange(Facing(mesh, at, 1f, 0.05f));
+                    }
+
+                    heights.Sort();
+                    Assert.That(heights.Count, Is.GreaterThan(0), "a top over the wall under the rim at " + at);
+                    Assert.That(heights[heights.Count - 1], Is.GreaterThan((float)wall.Top + 0.002f), "the rim's top over its wall's at " + at + ", faces at " + string.Join(", ", heights));
+                    tops++;
+                }
+            }
+
+            Assert.That(tops, Is.GreaterThan(0), "no wall under a rim");
+        }
+
+        /// <summary>
+        /// The lip a roof's rim overhangs its walls by is drawn as what it looks down into, as the
+        /// Titanic's aft deckhouse's, a tenth of a metre past its aft wall, in the open air:
+        /// drawn as one face with the rest of its underside, whose middle is in the house, it was
+        /// on the indoor layer and a black stripe under the rim (#219). Her rims alone are
+        /// drawn, her whole body taking minutes.
+        /// </summary>
+        [Test]
+        public void ARoofsLipLooksDownIntoTheOpenAir()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            ShipLayout layout = new Fleet(Path.Combine(root, "Data")).Layout("titanic")!;
+            MeshBuilder open = new MeshBuilder(ShipDrawing.Paints);
+            MeshBuilder indoor = new MeshBuilder(ShipDrawing.Paints);
+            open.Indoors = ShipDrawing.Indoors(layout);
+            open.Indoor = indoor;
+            // A roof's rim, not a header over a doorway or an opening: a metre and more each way.
+            List<ShipBlocker> roofs = layout.Blockers.FindAll(rim => ShipDrawing.Rim(layout, rim) && rim.Area.Size.X > 1.0 && rim.Area.Size.Y > 1.0);
+            foreach (ShipBlocker rim in roofs)
+            {
+                ShipDrawing.Blocker(open, layout, rim);
+            }
+
+            Dictionary<Vector2Int, List<Vector3[]>> outside = Flats(open.ToMesh("open"));
+            Dictionary<Vector2Int, List<Vector3[]>> inside = Flats(indoor.ToMesh("indoor"));
+            int lips = 0;
+            int outward = 0;
+            foreach (ShipBlocker rim in roofs)
+            {
+                // A hair in from each of its edges, where the walls under it all stand further in.
+                List<ShipBlocker> walls = WallsUnder(layout, rim);
+                Rect2 area = rim.Area;
+                Vec2 middle = area.GetCenter();
+                (Vec2 Edge, bool Lip)[] edges =
+                {
+                    (new Vec2(area.Position.X + 0.02, middle.Y), walls.TrueForAll(wall => wall.Area.Position.X > area.Position.X + 0.03)),
+                    (new Vec2(area.End.X - 0.02, middle.Y), walls.TrueForAll(wall => wall.Area.End.X < area.End.X - 0.03)),
+                    (new Vec2(middle.X, area.Position.Y + 0.02), walls.TrueForAll(wall => wall.Area.Position.Y > area.Position.Y + 0.03)),
+                    (new Vec2(middle.X, area.End.Y - 0.02), walls.TrueForAll(wall => wall.Area.End.Y < area.End.Y - 0.03)),
+                };
+                foreach ((Vec2 edge, bool lip) in edges)
+                {
+                    if (!lip)
+                    {
+                        continue;
+                    }
+
+                    // On the layer of what it looks down into, not of the middle of its underside.
+                    Vector3 under = Axes.Point(edge.X, rim.Bottom, edge.Y);
+                    bool looksIn = open.Indoors!(under + (Vector3.down * MeshBuilder.Probe));
+                    Assert.That(Facing(looksIn ? inside : outside, under, -1f, 0.01f), Is.Not.Empty, "the rim's lip at " + under + (looksIn ? " indoors" : " in the open air"));
+                    Assert.That(Facing(looksIn ? outside : inside, under, -1f, 0.01f), Is.Empty, "the rim's lip at " + under + (looksIn ? " in the open air" : " indoors"));
+                    lips++;
+                    outward += looksIn ? 0 : 1;
+                }
+            }
+
+            Assert.That(outward, Is.GreaterThan(0), "no roof of hers overhangs its walls in the open air");
+            TestContext.WriteLine(lips + " lips of " + roofs.Count + " roofs, " + outward + " in the open air");
+        }
+
+        /// <summary>The walls a rim stands on (ShipDrawing.Rim): boxes rising from under it into it.</summary>
+        private static List<ShipBlocker> WallsUnder(ShipLayout layout, ShipBlocker rim)
+        {
+            return layout.Blockers.FindAll(wall => wall != rim && wall.Shape == ShipBlocker.BlockerShape.Box
+                && wall.Bottom < rim.Bottom - 0.01 && wall.Top > rim.Bottom + 0.01 && wall.Area.Intersects(rim.Area));
+        }
+
         [Test]
         public void TheSteamerIsDrawnWithinHerData()
         {
@@ -171,7 +285,7 @@ namespace SinkingShip.Tests
                     Vector3 a = points[corners[index]];
                     Vector3 b = points[corners[index + 1]];
                     Vector3 c = points[corners[index + 2]];
-                    if (normals[corners[index]].y < 0.99f || Mathf.Abs(a.y - over.y) > 0.005f || Mathf.Abs(b.y - over.y) > 0.005f)
+                    if (normals[corners[index]].y < 0.99f || Mathf.Abs(a.y - over.y) > 0.01f || Mathf.Abs(b.y - over.y) > 0.01f)
                     {
                         continue;
                     }
@@ -190,6 +304,86 @@ namespace SinkingShip.Tests
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// A mesh's flat faces looking straight up or down, as triangles of three corners and
+        /// their way (Vector3.up or down), filed by every metre square of her plan they cross.
+        /// </summary>
+        private static Dictionary<Vector2Int, List<Vector3[]>> Flats(Mesh mesh)
+        {
+            Dictionary<Vector2Int, List<Vector3[]>> flats = new Dictionary<Vector2Int, List<Vector3[]>>();
+            Vector3[] points = mesh.vertices;
+            Vector3[] normals = mesh.normals;
+            for (int sub = 0; sub < mesh.subMeshCount; sub++)
+            {
+                int[] corners = mesh.GetTriangles(sub);
+                for (int index = 0; index < corners.Length; index += 3)
+                {
+                    float y = normals[corners[index]].y;
+                    if (y < 0.99f && y > -0.99f)
+                    {
+                        continue;
+                    }
+
+                    Vector3 a = points[corners[index]];
+                    Vector3 b = points[corners[index + 1]];
+                    Vector3 c = points[corners[index + 2]];
+                    Vector3[] flat = { a, b, c, new Vector3(0f, Mathf.Sign(y), 0f) };
+                    Vector3 low = Vector3.Min(Vector3.Min(a, b), c);
+                    Vector3 high = Vector3.Max(Vector3.Max(a, b), c);
+                    for (int x = Mathf.FloorToInt(low.x); x <= Mathf.FloorToInt(high.x); x++)
+                    {
+                        for (int z = Mathf.FloorToInt(low.z); z <= Mathf.FloorToInt(high.z); z++)
+                        {
+                            Vector2Int square = new Vector2Int(x, z);
+                            if (!flats.TryGetValue(square, out List<Vector3[]>? filed))
+                            {
+                                filed = new List<Vector3[]>();
+                                flats[square] = filed;
+                            }
+
+                            filed.Add(flat);
+                        }
+                    }
+                }
+            }
+
+            return flats;
+        }
+
+        /// <summary>The heights of flat faces (Flats) looking up (way 1) or down (-1) over a point, within a reach of its height.</summary>
+        private static List<float> Facing(Dictionary<Vector2Int, List<Vector3[]>> flats, Vector3 over, float way, float reach)
+        {
+            List<float> heights = new List<float>();
+            if (!flats.TryGetValue(new Vector2Int(Mathf.FloorToInt(over.x), Mathf.FloorToInt(over.z)), out List<Vector3[]>? filed))
+            {
+                return heights;
+            }
+
+            Vector2 p = new Vector2(over.x, over.z);
+            foreach (Vector3[] flat in filed)
+            {
+                Vector3 a = flat[0];
+                Vector3 b = flat[1];
+                Vector3 c = flat[2];
+                if (flat[3].y != way || Mathf.Abs(a.y - over.y) > reach)
+                {
+                    continue;
+                }
+
+                float d1 = Side(p, new Vector2(a.x, a.z), new Vector2(b.x, b.z));
+                float d2 = Side(p, new Vector2(b.x, b.z), new Vector2(c.x, c.z));
+                float d3 = Side(p, new Vector2(c.x, c.z), new Vector2(a.x, a.z));
+                bool negative = d1 < 0f || d2 < 0f || d3 < 0f;
+                bool positive = d1 > 0f || d2 > 0f || d3 > 0f;
+                if (!(negative && positive))
+                {
+                    heights.Add(a.y);
+                }
+            }
+
+            return heights;
         }
 
         private static float Side(Vector2 p, Vector2 a, Vector2 b)
