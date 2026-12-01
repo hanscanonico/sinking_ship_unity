@@ -11,7 +11,9 @@ namespace SinkingShip.Game
     /// front's glowing slots and ashpits — its model's Fire finish, which MachineryFittings
     /// leaves out of what it gathers — a mesh of its own, and one warm light thrown out of the
     /// front into its stokehold, the light of all three furnaces of it together: a spot so it
-    /// never lights through the boiler behind it, with no shadow, lit only near the eye. Both
+    /// never lights through the boiler behind it, with no shadow, lit only near the eye; and a
+    /// second, smaller, thrown back onto the front from before it, so the front stands in its
+    /// own fire's light and not black round its slots (#231). All three
     /// waver as a fire does, and dim and go out as the water in its cell comes up to the grate,
     /// as the pose has it. Presentation only.
     /// </summary>
@@ -27,8 +29,18 @@ namespace SinkingShip.Game
         public const float Angle = 130f;
         public const float Range = 9f;
 
-        /// <summary>How bright the slots and ashpits glow at full fire, in nits: under SceneAuthoring's Fire paint, which a front drawn apart showed white-hot.</summary>
-        public const float Nits = 50f;
+        /// <summary>
+        /// How bright the slots and ashpits glow at full fire, in nits: a coal fire's orange in a
+        /// dark stokehold whose exposure opens to it, where 50 clipped white (#231).
+        /// </summary>
+        public const float Nits = 8f;
+
+        /// <summary>The light a front's fire throws back onto it: in lumens, how far before its mouth and under it it stands, how wide its cone and how far it reaches.</summary>
+        public const float WashLumens = 450f;
+        public const double WashOut = 1.2;
+        public const double WashDown = 0.3;
+        public const float WashAngle = 120f;
+        public const float WashRange = 3f;
 
         /// <summary>How far from the eye a fire still wavers and is lit at all: as far as her lamps (ShipLamps.Reach).</summary>
         public const float Reach = ShipLamps.Reach;
@@ -38,6 +50,7 @@ namespace SinkingShip.Game
 
         private readonly List<Furnaces.Fire> _fires;
         private readonly List<Light> _lights = new List<Light>();
+        private readonly List<Light> _washes = new List<Light>();
         private readonly List<Renderer?> _glows = new List<Renderer?>();
         private readonly MaterialPropertyBlock _glow = new MaterialPropertyBlock();
 
@@ -59,24 +72,44 @@ namespace SinkingShip.Game
                 made.transform.SetParent(ship, false);
                 made.transform.localPosition = Axes.Point(fire.Mouth);
                 made.transform.localRotation = Quaternion.LookRotation(Axes.Point(fire.Out), Vector3.up);
-                Light light = made.AddComponent<Light>();
-                HDAdditionalLightData data = made.AddComponent<HDAdditionalLightData>();
-                light.type = LightType.Spot;
-                light.lightUnit = LightUnit.Lumen;
-                light.spotAngle = Angle;
-                light.innerSpotAngle = Angle * 0.2f;
-                light.range = Range;
-                light.useColorTemperature = false;
-                light.color = Colour;
-                light.shadows = LightShadows.None;
-                light.intensity = Lumens;
-                data.enableSpotReflector = true;
-                data.fadeDistance = Reach;
-                data.affectsVolumetric = false;
-                data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
-                _lights.Add(light);
+                _lights.Add(Spot(made, Lumens, Angle, Range));
+                GameObject wash = new GameObject("Furnace wash · " + fire.Room.Name);
+                wash.transform.SetParent(ship, false);
+                wash.transform.localPosition = Axes.Point(Washes(fire));
+                wash.transform.localRotation = Quaternion.LookRotation(-Axes.Point(fire.Out), Vector3.up);
+                _washes.Add(Spot(wash, WashLumens, WashAngle, WashRange));
                 _glows.Add(kit != null ? Glowing(kit, fire.Place, ship, made.name) : null);
             }
+        }
+
+        /// <summary>Where the light a fire throws back onto its front stands: before its mouth and a little under it, ship space, the sim's axes.</summary>
+        public static Vec3 Washes(Furnaces.Fire fire)
+        {
+            return fire.Mouth + (fire.Out * WashOut) - new Vec3(0.0, WashDown, 0.0);
+        }
+
+        /// <summary>The light a fire throws onto its own front.</summary>
+        public Light Wash(int fire) => _washes[fire];
+
+        /// <summary>A warm, shadowless spot of a fire's on a made object, lit only on what is inside her and only near the eye.</summary>
+        private static Light Spot(GameObject made, float lumens, float angle, float range)
+        {
+            Light light = made.AddComponent<Light>();
+            HDAdditionalLightData data = made.AddComponent<HDAdditionalLightData>();
+            light.type = LightType.Spot;
+            light.lightUnit = LightUnit.Lumen;
+            light.spotAngle = angle;
+            light.innerSpotAngle = angle * 0.2f;
+            light.range = range;
+            light.useColorTemperature = false;
+            light.color = Colour;
+            light.shadows = LightShadows.None;
+            light.intensity = lumens;
+            data.enableSpotReflector = true;
+            data.fadeDistance = Reach;
+            data.affectsVolumetric = false;
+            data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
+            return light;
         }
 
         /// <summary>How many fires she has, and how much of its light one gives as last shown.</summary>
@@ -109,6 +142,8 @@ namespace SinkingShip.Game
                 Light light = _lights[index];
                 light.enabled = near && level > 0f;
                 light.intensity = Lumens * level;
+                _washes[index].enabled = light.enabled;
+                _washes[index].intensity = WashLumens * level;
                 _glow.SetColor(EmissiveColor, Glow.linear * (Nits * level));
                 _glows[index]?.SetPropertyBlock(_glow);
             }

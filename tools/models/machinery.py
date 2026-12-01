@@ -12,8 +12,8 @@ the wall's face as Y = 0 and stands out of it toward -Y no deeper than given.
   engine_bay      a bay of an inverted triple-expansion engine, one cylinder's: its bedplate,
                   its crankcase with an inspection door on either face, four columns at its
                   corners with the piston rod, crosshead, guides and connecting rod bright
-                  between them, the cylinder block, and on it the cylinder in teak lagging,
-                  banded, under its bright cover, its valve chest at +Y (2.0 by 2.0, 3.0); an
+                  between them, the cylinder block, and on it the cylinder in its lagging
+                  under painted sheet steel, banded in brass, under its bright cover, its valve chest at +Y (2.0 by 2.0, 3.0); an
                   engine is so many bays along its length
   engine_controls the driver's station on an engine's after face: a gauge board of three
                   gauges, the starting wheel and the reversing lever (1.0 wide, 1.0 high, 0.1 out)
@@ -128,7 +128,7 @@ def bands(l, d, z0, z1, depth=0.03):
 def engine_bay(at):
     owner = part("engine_bay", at)
     l, d, h = 2.0, 2.0, 3.0
-    iron, bright, wood, brass = [], [], [], []
+    iron, bright, brass = [], [], []
     case_top, columns_top, block_top = 0.24 * h, 0.55 * h, 0.63 * h
     # The bedplate, the crankcase on it, a bright band round its top.
     iron.append(slab(-l / 2, l / 2, -d / 2, d / 2, 0.0, 0.14, 0.01))
@@ -162,10 +162,11 @@ def engine_bay(at):
     # The cylinder block, a bright cornice round its top.
     iron.append(slab(-l / 2, l / 2, -d / 2, d / 2, columns_top, block_top - 0.04, 0.01))
     bright += bands(l, d, block_top - 0.04, block_top)
-    # The cylinder in its teak lagging, a brass band round it, under its bright cover.
+    # The cylinder in its lagging under painted sheet steel (#231: never the saloon's mahogany),
+    # a brass band round it, under its bright cover.
     radius = 0.43 * d
     cover = h - 0.07
-    wood.append(cylinder(radius, cover - block_top, 32, "Z", 0.0, block_top))
+    iron.append(cylinder(radius, cover - block_top, 32, "Z", 0.0, block_top))
     for z in (block_top + (cover - block_top) * 0.3, block_top + (cover - block_top) * 0.75):
         brass.append(cylinder(radius + 0.012, 0.03, 32, "Z", 0.0, z))
     bright.append(cylinder(radius + 0.03, 0.04, 32, "Z", 0.008, cover))
@@ -178,7 +179,6 @@ def engine_bay(at):
     bright.append(slab(-0.34, 0.34, radius - 0.12, d / 2 - 0.01, block_top + (h - block_top) * 0.7 - 0.03, block_top + (h - block_top) * 0.7, 0.006))
     mesh(owner, "Iron", join(*iron), 35.0)
     mesh(owner, "Bright", join(*bright), 35.0)
-    mesh(owner, "Wood", join(*wood), 35.0)
     mesh(owner, "Brass", join(*brass), 35.0)
     return owner
 
@@ -288,7 +288,8 @@ def boiler_front(at):
     out = -FRONT_DEPTH
     # The end plate's seam round its edge.
     iron.append(ring_y(r - 0.1, r, 0.0, -0.02, 0.0, cz, 48))
-    # Three furnaces: a ring round each mouth, its door shut, the fire through its air slots.
+    # Three furnaces: a ring round each mouth, its door shut, the fire through its air slots,
+    # each slot sunk in its register's frame, so the fire is seen down a bore (#231).
     furnace_z = 1.5
     for x in (-1.25, 0.0, 1.25):
         iron.append(ring_y(0.45, 0.58, 0.0, -0.05, x, furnace_z, 20))
@@ -296,7 +297,10 @@ def boiler_front(at):
         for k in range(5):
             sx = x - 0.24 + 0.12 * k
             fire.append(slab(sx - 0.03, sx + 0.03, -0.061, -0.058, furnace_z - 0.2, furnace_z - 0.02))
-            iron.append(slab(sx - 0.045, sx + 0.045, -0.075, -0.06, furnace_z - 0.21, furnace_z - 0.17, 0.003))
+            for side in (-1.0, 1.0):
+                iron.append(slab(sx + side * 0.03 - 0.012, sx + side * 0.03 + 0.012, -0.09, -0.06, furnace_z - 0.21, furnace_z - 0.01, 0.002))
+        iron.append(slab(x - 0.3, x + 0.3, -0.09, -0.06, furnace_z - 0.02, furnace_z + 0.01, 0.003))
+        iron.append(slab(x - 0.3, x + 0.3, -0.09, -0.06, furnace_z - 0.23, furnace_z - 0.2, 0.003))
         brass.append(slab(x - 0.16, x + 0.16, -0.09, -0.06, furnace_z + 0.18, furnace_z + 0.22, 0.008))
         bright.append(move(cylinder(0.035, 0.05, 10, "-Y"), (x + 0.36, -0.06, furnace_z)))
         # The ashpit under it, its door a grate the embers glow through.

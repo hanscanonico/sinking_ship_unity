@@ -158,6 +158,51 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>Her fire's shots, placed from her sinking, take numbers of their own among the rest of a sweep's (CaptureOrderTests).</summary>
+        [TestCase("steamer")]
+        [TestCase("titanic")]
+        public void AFrontStandsInItsOwnFiresLight(string ship)
+        {
+            // Lit only from before it into its stokehold, a front was black round its slots (#231).
+            ShipLayout layout = Ship(ship);
+            GameObject holder = new GameObject("ship");
+            try
+            {
+                FurnaceFires drawn = new FurnaceFires(layout, holder.transform, null);
+                List<Furnaces.Fire> fires = Furnaces.Of(layout);
+                Assert.That(drawn.Count, Is.EqualTo(fires.Count).And.GreaterThan(0));
+                for (int index = 0; index < fires.Count; index++)
+                {
+                    Furnaces.Fire fire = fires[index];
+                    Light wash = drawn.Wash(index);
+                    Assert.That(wash.type, Is.EqualTo(LightType.Spot));
+                    Assert.That(Vector3.Dot(wash.transform.forward, Axes.Point(fire.Out)), Is.LessThan(-0.99f), fire.Room.Name + ": thrown back onto its front");
+                    Vec3 front = fire.Mouth - (fire.Out * Furnaces.Proud);
+                    Vector3 from = wash.transform.localPosition;
+                    Assert.That(Vector3.Distance(from, Axes.Point(front)), Is.LessThan(wash.range * 0.6f), fire.Room.Name + ": the front well within its reach");
+                    Vec3 stands = FurnaceFires.Washes(fire);
+                    Assert.That(fire.Room.Area.Grow(0.05).HasPoint(new Vec2(stands.X, stands.Z)), Is.True, fire.Room.Name + ": standing in its stokehold");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(holder);
+            }
+        }
+
+        [Test]
+        public void AnEngineCylinderIsNeverPanelled()
+        {
+            // Its lagging was drawn in the saloons' mahogany (#231): painted sheet steel over it.
+            ModelKit? kit = UnityEditor.AssetDatabase.LoadAssetAtPath<ModelKit>("Assets/Art/Models/ModelKit.asset");
+            Assert.That(kit, Is.Not.Null, "make scene writes the kit");
+            IReadOnlyList<ModelKit.Piece> bay = kit!.Part(MachineryFittings.EngineBay);
+            Assert.That(bay, Is.Not.Empty);
+            foreach (ModelKit.Piece piece in bay)
+            {
+                Assert.That(piece.Finish, Is.Not.EqualTo(Finish.Wood), "an engine bay in joinery");
+            }
+        }
+
         [Test]
         public void AFiresShotsHaveNumbersOfTheirOwn()
         {

@@ -550,8 +550,8 @@ namespace SinkingShip.Game.Editor
             return material;
         }
 
-        /// <summary>How bright a furnace's fire glows through its door's slots, in nits.</summary>
-        private const float FireNits = 350f;
+        /// <summary>How bright a furnace's fire glows through its door's slots, in nits: FurnaceFires' full fire, which it wavers under.</summary>
+        private const float FireNits = FurnaceFires.Nits;
 
         /// <summary>A dull surface that glows of itself, a colour at so many nits: a furnace's fire.</summary>
         private static Material Fire(string named, Color colour, float nits)
