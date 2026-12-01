@@ -80,6 +80,9 @@ namespace SinkingShip.Game.Editor
         /// <summary>How many metres a tile of the ice is: its scan of snow laid at the width it was taken (Iceberg lays the ice out in metres).</summary>
         private const float IceMetres = 3.0f;
 
+        /// <summary>How deep the snow scan's relief is drawn on the ice: its prints and dents at full strength read as dark worms on a berg (#232).</summary>
+        private const float IceRelief = 0.25f;
+
         /// <summary>How many metres a tile of the ripples on the water inside her is, and of the second layer over them.</summary>
         private const float RippleMetres = 2.3f;
         private const float RippleOverMetres = 0.9f;
@@ -492,7 +495,7 @@ namespace SinkingShip.Game.Editor
                 Paint("Pane", new Color(0.012f, 0.016f, 0.02f), 0.96f),
                 paints[(int)ShipPaint.EngineFloor],
                 Surface("Canvas", "canvas", 1.0f, new Color(0.86f, 0.82f, 0.70f), 1f, 0.3f),
-                Surface("Ice", "ice", IceMetres, new Color(0.86f, 0.93f, 1.0f), 0.8f, 0f),
+                Surface("Ice", "ice", IceMetres, new Color(0.86f, 0.93f, 1.0f), IceRelief, 0f),
                 Surface("Linen", "canvas", 0.6f, new Color(1f, 0.99f, 0.95f), 0.6f, 0f),
                 Surface("Baize", "canvas", 0.4f, new Color(0.13f, 0.36f, 0.17f), 0.5f, 0f),
                 Surface("Upholstery", "tweed", 0.25f, new Color(0.42f, 0.07f, 0.08f), 0.7f, 0f),

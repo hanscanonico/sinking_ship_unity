@@ -270,6 +270,22 @@ namespace SinkingShip.Tests
         }
 
         [Test]
+        public void AGrowlerFloatsAwashNotOnTopOfTheSea()
+        {
+            // Riding on the sea's face, a growler stood almost wholly out of it, a white ball (#232).
+            ModelKit kit = Kit();
+            IcebergPlanner planner = Planner(Ship("steamer"), 1);
+            Assert.That(planner.Floating, Is.Not.Empty);
+            foreach (IcebergPlanner.Growler growler in planner.Floating)
+            {
+                IcebergPlanner.Model model = Iceberg.ModelOf(kit, growler.Model);
+                double top = growler.At.Y + (model.Most.Y * growler.Size);
+                double foot = growler.At.Y + (model.Least.Y * growler.Size);
+                Assert.That(top / (top - foot), Is.EqualTo(IcebergPlanner.GrowlerFreeboard).Within(1e-9), growler.Model + ": its share over the sea");
+            }
+        }
+
+        [Test]
         public void ItsGrowlersFloatClearOfItOnItsSideAwayFromHer()
         {
             IcebergPlanner planner = Planner(Ship("steamer"), 1);

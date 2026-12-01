@@ -72,6 +72,9 @@ namespace SinkingShip.Game
         public const double GrowlerArcDeg = 80.0;
         public const double SpreadMost = 0.85;
 
+        /// <summary>How much of a growler's height stands over the sea: ice floats with nearly all of itself under, a growler a low hump awash (#232).</summary>
+        public const double GrowlerFreeboard = 0.2;
+
         /// <summary>How far a growler rocks on the swell, in degrees, how often, in hertz, and how much faster or slower one rocks than the next, at most, as a share.</summary>
         public const double GrowlerRockDeg = 4.0;
         public const double GrowlerRockHz = 0.2;
@@ -216,7 +219,7 @@ namespace SinkingShip.Game
             _bladeLow = Math.Max(deepest - BladeUnder, -Depth * 0.85);
             _bladeHigh = Math.Max(Math.Min(shallowest + BladeOver, BladeTop), _bladeLow + 0.2);
             Build(model, standoff + Clear);
-            FloatGrowlers(matchSeed);
+            FloatGrowlers(matchSeed, models);
         }
 
         /// <summary>The berg of a schedule's hit on her layout in the match of a seed, along the gash it struck; null when nothing strikes her.</summary>
@@ -384,7 +387,7 @@ namespace SinkingShip.Game
         }
 
         /// <summary>Floats its growlers round its foot as the seed has them, each on its side away from her, out past the most a berg spreads, and none crowding another: a stream of their own.</summary>
-        private void FloatGrowlers(long matchSeed)
+        private void FloatGrowlers(long matchSeed, Func<string, Model> models)
         {
             SimRng rng = SeedStreams.Derive(matchSeed, "growlers");
             int count = rng.RandiRange(GrowlerCountLeast, GrowlerCountMost);
@@ -398,7 +401,10 @@ namespace SinkingShip.Game
                 growler.Size = scale * rng.RandfRange(GrowlerSizeLeast, GrowlerSizeMost);
                 double bearing = rng.RandfRange(-arc, arc);
                 double out_ = spread * rng.RandfRange(GrowlerOutLeast, GrowlerOutMost);
-                growler.At = new Vec3(Math.Sin(bearing) * out_, 0.0, -Math.Cos(bearing) * out_);
+                Model shape = models(growler.Model);
+                double tall = (shape.Most.Y - shape.Least.Y) * growler.Size;
+                double over = (GrowlerFreeboard * tall) - (shape.Most.Y * growler.Size);
+                growler.At = new Vec3(Math.Sin(bearing) * out_, over, -Math.Cos(bearing) * out_);
                 growler.Yaw = rng.RandfRange(0.0, 2.0 * Math.PI);
                 growler.PhaseX = rng.RandfRange(0.0, 2.0 * Math.PI);
                 growler.PhaseZ = rng.RandfRange(0.0, 2.0 * Math.PI);

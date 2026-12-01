@@ -1094,6 +1094,28 @@ namespace SinkingShip.Game
             return cells != null && cells.CellAt(point) != CellMap.None;
         }
 
+        /// <summary>How high over a deck an eye still stands on it, in metres: a body's eyes, or a station's over her rail.</summary>
+        public const double OnDeckHeadroom = 4.0;
+
+        /// <summary>Whether a point in the space of a piece of her stands over one of its decks, within OnDeckHeadroom of it: an eye out on her, not off her.</summary>
+        public static bool OnDeck(ShipLayout? layout, Vec3 point)
+        {
+            if (layout == null)
+            {
+                return false;
+            }
+
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                if (point.Y >= platform.Height - 0.5 && point.Y <= platform.Height + OnDeckHeadroom && platform.Area.HasPoint(new Vec2(point.X, point.Z)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>Whether a point in the space of the piece the eyes look from is under cover (Cover): lit indoors, at indoors' exposure.</summary>
         private bool Undercover(Vec3 point)
         {
@@ -1279,7 +1301,9 @@ namespace SinkingShip.Game
             sea.underWater = !InCell(EyeInShip);
             if (_fx != null)
             {
-                _fx.EyeOutOnDeck = !Undercover(EyeInShip) && (Station != null || eyeSeat >= 0);
+                // A station off her sees no spray rained on her decks (#232): only an eye over one.
+                _fx.EyeOutOnDeck = !Undercover(EyeInShip) && (Station != null || eyeSeat >= 0)
+                    && OnDeck(_eyePiece < _pieces.Count ? _pieces[_eyePiece].Layout : null, EyeInShip);
             }
 
             ShowEyeWater();

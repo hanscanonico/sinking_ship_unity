@@ -1,4 +1,6 @@
+using System.IO;
 using NUnit.Framework;
+using SinkingShip.Core;
 using SinkingShip.Game;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
@@ -37,6 +39,20 @@ namespace SinkingShip.Tests
             ParticleSystem.Particle[] grains = new ParticleSystem.Particle[system.particleCount];
             system.GetParticles(grains);
             return grains;
+        }
+
+        /// <summary>The plunge's spray rains on an eye out on her decks, never on a station off her: it was long streaks across the sky far from her (#232).</summary>
+        [Test]
+        public void SprayRainsOnlyOnAnEyeOverHerDecks()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            ShipLayout layout = new Fleet(Path.Combine(root, "Data")).Layout("trawler")!;
+            ShipPlatform deck = layout.Platforms[0];
+            Vector2 middle = new Vector2((float)deck.Area.GetCenter().X, (float)deck.Area.GetCenter().Y);
+            Assert.That(MatchView.OnDeck(layout, new Vec3(middle.x, deck.Height + 1.6, middle.y)), Is.True, "a body's eyes on her deck");
+            Assert.That(MatchView.OnDeck(layout, new Vec3(middle.x, deck.Height + 30.0, middle.y)), Is.False, "a station high over her");
+            Assert.That(MatchView.OnDeck(layout, new Vec3(middle.x + 200.0, deck.Height + 1.6, middle.y)), Is.False, "a station off her");
+            Assert.That(MatchView.OnDeck(null, Vec3.Zero), Is.False);
         }
 
         /// <summary>A collapse behind the eye blows its grit on past it, the way from the collapse, and none of it is drawn bigger than a speck near the eye.</summary>
