@@ -567,15 +567,16 @@ namespace SinkingShip.Game
             return false;
         }
 
-        /// <summary>How far a roof's rim stands proud of the walls under it, in metres: past their faces, so the two never share a plane.</summary>
+        /// <summary>How far a roof's rim stands proud of the walls under it, in metres: past their faces and over their tops, so the two never share a plane.</summary>
         public const float RimProud = 0.005f;
 
         /// <summary>
         /// Whether a blocker is the rim of a roof borne on walls (#188): a box no thicker than a
         /// slab (RoomWalls.WallMax), standing on no deck of hers but on walls that rise to it,
-        /// their faces flush with its sides. Drawn RimProud wider, so its sides stand clear of
-        /// the walls' faces under it — sharing the plane, the two fought for it, and the rim's
-        /// dark steel showed through the white walls in teeth along a deckhouse's roof edge.
+        /// their faces flush with its sides. Drawn RimProud wider and higher (RimBox), so its
+        /// sides stand clear of the walls' faces under it — sharing the plane, the two fought
+        /// for it, and the rim's dark steel showed through the white walls in teeth along a
+        /// deckhouse's roof edge.
         /// </summary>
         public static bool Rim(ShipLayout layout, ShipBlocker blocker)
         {
@@ -605,7 +606,86 @@ namespace SinkingShip.Game
             return false;
         }
 
-        private static void Blocker(MeshBuilder mesh, ShipLayout layout, ShipBlocker blocker)
+        /// <summary>
+        /// A roof's rim (Rim), RimProud proud of its walls every way: out past their faces, and
+        /// up over their tops, which rise to its own — sharing its top's plane, their white
+        /// fought its steel in ragged patches over a deckhouse's roof (#219). Its underside is
+        /// cut where the outermost wall under it stands, so the lip it overhangs its walls by is
+        /// sorted as the open air it looks down into, not with the rest of it into the house's
+        /// cell: one face, it was on the indoor layer, a black stripe under the rim (#219).
+        /// Painted as the Godot game paints a slab over a room (ShipArt._blocker): its sides and
+        /// underside the house's white of the walls it stands on, a roof's top planked as a
+        /// deck, a doorway's head white all over — not the dark steel of gear on a deck, a black
+        /// band round a deckhouse's top at dusk.
+        /// </summary>
+        private static void RimBox(MeshBuilder mesh, ShipLayout layout, ShipBlocker blocker, float bottom, float top)
+        {
+            int paint = (int)ShipPaint.House;
+            int topPaint = RoomWalls.IsWall(blocker) ? paint : (int)ShipPaint.Deck;
+            Rect2 area = blocker.Area.Grow(RimProud);
+            top += RimProud;
+            List<float> alongX = RimCuts(layout, blocker, area.Position.X, area.End.X, true);
+            List<float> alongZ = RimCuts(layout, blocker, area.Position.Y, area.End.Y, false);
+            float x0 = (float)area.Position.X;
+            float x1 = (float)area.End.X;
+            float z0 = (float)area.Position.Y;
+            float z1 = (float)area.End.Y;
+            Vector3 up = Vector3.up;
+            Vector3 bow = Axes.Point(1.0, 0.0, 0.0);
+            Vector3 starboard = Axes.Point(0.0, 0.0, 1.0);
+            mesh.Quad(topPaint, Axes.Point(x0, top, z0), Axes.Point(x1, top, z0), Axes.Point(x1, top, z1), Axes.Point(x0, top, z1), up);
+            mesh.Quad(paint, Axes.Point(x0, bottom, z0), Axes.Point(x0, top, z0), Axes.Point(x0, top, z1), Axes.Point(x0, bottom, z1), -bow);
+            mesh.Quad(paint, Axes.Point(x1, bottom, z0), Axes.Point(x1, bottom, z1), Axes.Point(x1, top, z1), Axes.Point(x1, top, z0), bow);
+            mesh.Quad(paint, Axes.Point(x0, bottom, z0), Axes.Point(x1, bottom, z0), Axes.Point(x1, top, z0), Axes.Point(x0, top, z0), -starboard);
+            mesh.Quad(paint, Axes.Point(x0, bottom, z1), Axes.Point(x0, top, z1), Axes.Point(x1, top, z1), Axes.Point(x1, bottom, z1), starboard);
+            for (int i = 1; i < alongX.Count; i++)
+            {
+                for (int j = 1; j < alongZ.Count; j++)
+                {
+                    float xa = alongX[i - 1];
+                    float xb = alongX[i];
+                    float za = alongZ[j - 1];
+                    float zb = alongZ[j];
+                    mesh.Quad(paint, Axes.Point(xa, bottom, za), Axes.Point(xa, bottom, zb), Axes.Point(xb, bottom, zb), Axes.Point(xb, bottom, za), -up);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Where a rim's underside is cut along one of her axes (x, or z): at its own ends and at
+        /// the outermost face of the walls under it toward each, where that stands in from it.
+        /// </summary>
+        private static List<float> RimCuts(ShipLayout layout, ShipBlocker rim, double from, double to, bool alongX)
+        {
+            double first = to;
+            double last = from;
+            foreach (ShipBlocker wall in layout.Blockers)
+            {
+                if (wall != rim && wall.Shape == ShipBlocker.BlockerShape.Box && wall.Bottom < rim.Bottom - 0.01
+                    && wall.Top > rim.Bottom + 0.01 && wall.Area.Intersects(rim.Area))
+                {
+                    first = Math.Min(first, alongX ? wall.Area.Position.X : wall.Area.Position.Y);
+                    last = Math.Max(last, alongX ? wall.Area.End.X : wall.Area.End.Y);
+                }
+            }
+
+            List<float> cuts = new List<float> { (float)from };
+            if (first > from + RimProud && first < to)
+            {
+                cuts.Add((float)first);
+            }
+
+            if (last < to - RimProud && last > cuts[cuts.Count - 1])
+            {
+                cuts.Add((float)last);
+            }
+
+            cuts.Add((float)to);
+            return cuts;
+        }
+
+        /// <summary>A blocker of hers as a box or a cylinder (a funnel in her colours), in the builder given.</summary>
+        public static void Blocker(MeshBuilder mesh, ShipLayout layout, ShipBlocker blocker)
         {
             float top = (float)blocker.Top - (Decked(layout, blocker) ? BlockerShort : 0f);
             float bottom = (float)blocker.Bottom;
@@ -616,8 +696,14 @@ namespace SinkingShip.Game
 
             if (blocker.Shape == ShipBlocker.BlockerShape.Box)
             {
-                Rect2 area = Rim(layout, blocker) ? blocker.Area.Grow(RimProud) : blocker.Area;
+                if (Rim(layout, blocker))
+                {
+                    RimBox(mesh, layout, blocker, bottom, top);
+                    return;
+                }
+
                 int paint = top - bottom < GearHeight && bottom > -0.01f ? (int)ShipPaint.Steel : (int)ShipPaint.House;
+                Rect2 area = blocker.Area;
                 Vector3 low = Axes.Point(area.Position.X, bottom, area.Position.Y);
                 Vector3 high = Axes.Point(area.End.X, top, area.End.Y);
                 mesh.Box(paint, Vector3.Min(low, high), Vector3.Max(low, high));
