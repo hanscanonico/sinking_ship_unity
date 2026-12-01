@@ -54,6 +54,7 @@ namespace SinkingShip.Game
             }
 
             HullShape? shell = structure.Sections.Count > 1 ? HullShape.Of(layout) : null;
+            CellMap cells = new CellMap(structure);
             foreach (ShipOpening opening in structure.Openings)
             {
                 bool porthole = opening.Kind == ShipOpening.OpeningKind.Porthole;
@@ -74,11 +75,11 @@ namespace SinkingShip.Game
                     ShipBlocker? wall = Wall(layout, port, alongX);
                     if (porthole && alongX && shell != null && port.Joins.Contains(ShipOpening.Sea))
                     {
-                        OnHerSide(fittings, shell, port, wall);
+                        OnHerSide(fittings, shell, cells, port, wall);
                     }
                     else if (wall != null)
                     {
-                        OnAWall(fittings, port, wall, alongX, porthole);
+                        OnAWall(fittings, cells, port, wall, alongX, porthole);
                     }
                 }
             }
@@ -120,7 +121,7 @@ namespace SinkingShip.Game
         }
 
         /// <summary>A porthole through her side: its rim on her shell, turned as her plating lies there, and the port inside.</summary>
-        private static void OnHerSide(Fittings fittings, HullShape shell, ShipOpening opening, ShipBlocker? wall)
+        private static void OnHerSide(Fittings fittings, HullShape shell, CellMap cells, ShipOpening opening, ShipBlocker? wall)
         {
             Vec3 centre = opening.Centre;
             int side = centre.Z >= 0.0 ? 1 : -1;
@@ -165,11 +166,12 @@ namespace SinkingShip.Game
                 Matrix4x4 inner = Fittings.Stand(within + (inward * Proud), Vector3.Cross(inward, up), inward, up, sized);
                 fittings.Add(Inner, inner, true, glazed: Finish.Daylight);
                 Broken(fittings, opening, InnerBroken, inner, true);
+                Lit(fittings, cells, Outer, outer, outward, Axes.ToSim(within + (inward * 0.1f)));
             }
         }
 
         /// <summary>A window, or a porthole, in a wall: on each face of it that no door's leaf lies over.</summary>
-        private static void OnAWall(Fittings fittings, ShipOpening opening, ShipBlocker wall, bool alongX, bool porthole)
+        private static void OnAWall(Fittings fittings, CellMap cells, ShipOpening opening, ShipBlocker wall, bool alongX, bool porthole)
         {
             Vec3 centre = opening.Centre;
             float wide = (float)(alongX ? opening.Size.X : opening.Size.Z);
@@ -198,11 +200,19 @@ namespace SinkingShip.Game
 
                 // Seen from inside her with the open air on the wall's other face, the pane shows the day.
                 Finish? glazed = inside && !indoors[1 - which] ? Finish.Daylight : (Finish?)null;
+                // Seen from the open air with a room inside her on the wall's other face, it glows as that room is lit.
+                bool lamplit = !inside && indoors[1 - which];
+                Vec3 room = Face(opening, wall, alongX, 1 - which, 0.2);
                 if (!porthole)
                 {
                     Matrix4x4 frame = Fittings.Stand(at, across, outward, Vector3.up, new Vector3(wide / Wide, 1f, high / High));
                     fittings.Add(Window, frame, inside, glazed: glazed);
                     Broken(fittings, opening, WindowBroken, frame, inside);
+                    if (lamplit)
+                    {
+                        Lit(fittings, cells, Window, frame, outward, room);
+                    }
+
                     continue;
                 }
 
@@ -210,6 +220,10 @@ namespace SinkingShip.Game
                 Matrix4x4 place = Fittings.Stand(at, across, outward, Vector3.up, Vector3.one * (Mathf.Max(wide, high) / Glass));
                 fittings.Add(part, place, inside, glazed: glazed);
                 Broken(fittings, opening, part == Inner ? InnerBroken : OuterBroken, place, inside);
+                if (lamplit)
+                {
+                    Lit(fittings, cells, part, place, outward, room);
+                }
             }
         }
 
@@ -231,6 +245,24 @@ namespace SinkingShip.Game
             {
                 fittings.Apart(opening.Name).Add(part, place, inside);
             }
+        }
+
+        /// <summary>
+        /// A pane seen from the open air with a room of hers behind it, at a ship point in that
+        /// room: its pane alone again, a hair proud of the dark one, glowing (Finish.Lamplit),
+        /// set down apart with the rest of that room's cell's (LitPanes.Key) for LitPanes to
+        /// light as the cell is lit.
+        /// </summary>
+        private static void Lit(Fittings fittings, CellMap cells, string part, Matrix4x4 place, Vector3 outward, Vec3 room)
+        {
+            int cell = cells.CellAt(room);
+            if (cell == CellMap.None)
+            {
+                return;
+            }
+
+            Matrix4x4 proud = Matrix4x4.Translate(outward.normalized * LitPanes.Proud) * place;
+            fittings.Apart(LitPanes.Key(cell)).Add(part, proud, false, glazed: Finish.Lamplit, only: Finish.Dark);
         }
 
         /// <summary>Whether a point just off a wall is where a door's leaf lies open against it.</summary>

@@ -402,5 +402,6 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 4ff04165345772e4fb9ef45405ed6f05, type: 2}
   - {fileID: 2100000, guid: d182eeed9d5f3ec47a8a6ccb326486ea, type: 2}
   - {fileID: 2100000, guid: e22500544ff2b854eaaeccff2e7e5e34, type: 2}
+  - {fileID: 2100000, guid: 5a379a11c97b4be4abead13dd9a8a6ff, type: 2}
   excluder: {fileID: 2100000, guid: 1e520c84f7fd17c46af5586f6632155c, type: 2}
   letters: {fileID: 11400000, guid: e7dd45d28fef1f84bb15a20a78753b05, type: 2}

@@ -106,5 +106,12 @@ namespace SinkingShip.Game
 
         /// <summary>A laid table's white damask, its figure woven in, shown by its sheen. Never a model's own: FurnitureFittings has a cloth's Linen drawn in it.</summary>
         Damask,
+
+        /// <summary>
+        /// A pane seen from outside her with a lit room behind it, which glows warm as that room's
+        /// lamps light it (LitPanes, LitPanes.Nits), the sky mirrored over it. Never a model's own:
+        /// PortFittings sets it down apart, a hair proud of a pane's Dark, for each cell behind one.
+        /// </summary>
+        Lamplit,
     }
 }

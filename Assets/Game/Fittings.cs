@@ -239,7 +239,7 @@ namespace SinkingShip.Game
         /// any finish recoated in another, as told: a hatch's canvas tarred, a mess table's cloth
         /// scrubbed deal.
         /// </summary>
-        public void Add(string part, Matrix4x4 place, bool inside, Finish? but = null, Finish? painted = null, Finish? covered = null, Finish? glazed = null, IReadOnlyList<(Finish From, Finish To)>? recoated = null)
+        public void Add(string part, Matrix4x4 place, bool inside, Finish? but = null, Finish? painted = null, Finish? covered = null, Finish? glazed = null, IReadOnlyList<(Finish From, Finish To)>? recoated = null, Finish? only = null)
         {
             IReadOnlyList<ModelKit.Piece> pieces = _kit.Part(part);
             if (pieces.Count == 0)
@@ -265,7 +265,7 @@ namespace SinkingShip.Game
             int level = Mathf.FloorToInt(at.y / Deck);
             foreach (ModelKit.Piece piece in pieces)
             {
-                if (piece.Finish == but)
+                if (piece.Finish == but || (only != null && piece.Finish != only))
                 {
                     continue;
                 }
