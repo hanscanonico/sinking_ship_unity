@@ -92,10 +92,12 @@ namespace SinkingShip.Game
         }
 
         /// <summary>Each group drawn or not by how far the eye is from it, in the world.</summary>
-        public void Show(Vector3 eye)
+        /// <returns>Whether any group was drawn or left undrawn anew: her lamps keep their shadows, which then need drawing again.</returns>
+        public bool Show(Vector3 eye)
         {
             Vector3 here = _holder.InverseTransformPoint(eye);
             int culled = 0;
+            bool changed = false;
             for (int index = 0; index < _held.Count; index++)
             {
                 (Renderer[] drawn, Vector3 middle, float radius) = _held[index];
@@ -107,6 +109,7 @@ namespace SinkingShip.Game
                 }
 
                 _off[index] = off;
+                changed = true;
                 foreach (Renderer renderer in drawn)
                 {
                     renderer.forceRenderingOff = off;
@@ -114,6 +117,7 @@ namespace SinkingShip.Game
             }
 
             Culled = culled;
+            return changed;
         }
     }
 }

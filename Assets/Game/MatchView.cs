@@ -909,7 +909,11 @@ namespace SinkingShip.Game
                     piece.Lamps?.Recache();
                 }
 
-                piece.Far?.Show(eyes.transform.position);
+                // A lamp's kept shadow drawn while a group was undrawn lacks it: drawn again as it comes back.
+                if (piece.Far != null && piece.Far.Show(eyes.transform.position))
+                {
+                    piece.Lamps?.Recache();
+                }
 
                 if (piece.DeckLights != null && lampsDue)
                 {
@@ -989,7 +993,10 @@ namespace SinkingShip.Game
                     if (piece.Far != null)
                     {
                         piece.Far.On = value;
-                        piece.Far.Show(eyes.transform.position);
+                        if (piece.Far.Show(eyes.transform.position))
+                        {
+                            piece.Lamps?.Recache();
+                        }
                     }
                 }
             }
