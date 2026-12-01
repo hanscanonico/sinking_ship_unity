@@ -162,9 +162,34 @@ namespace SinkingShip.Tests
                 for (int index = 0; index < made.Length; index++)
                 {
                     DeckLightPlaces.Light placed = lights.Placed[index];
-                    Assert.That(made[index].enabled, Is.True, placed.Kind + " lit afloat");
-                    Assert.That(Vector3.Distance(made[index].transform.position, Axes.Point(placed.Glass)), Is.LessThan(1e-4f), placed.Kind + " at its glass");
-                    Assert.That(made[index].GetComponentsInChildren<MeshRenderer>(true), Is.Not.Empty, placed.Kind + " drawn");
+                    Light light = made[index];
+                    Transform node = placed.Kind == DeckLightPlaces.Kind.Door ? light.transform : light.transform.parent;
+                    Assert.That(light.enabled, Is.True, placed.Kind + " lit afloat");
+                    Assert.That(Vector3.Distance(light.transform.position, Axes.Point(placed.Glass)), Is.LessThan(1e-4f), placed.Kind + " at its glass");
+                    Assert.That(node.GetComponentsInChildren<MeshRenderer>(true), Is.Not.Empty, placed.Kind + " drawn");
+                    if (placed.Kind == DeckLightPlaces.Kind.Door)
+                    {
+                        Assert.That(light.type, Is.EqualTo(LightType.Point), "a door's lamp lights every way");
+                        continue;
+                    }
+
+                    // A lantern shows only across its arc (#235).
+                    Assert.That(light.type, Is.EqualTo(LightType.Spot), placed.Kind + " shows across its arc");
+                    Vector3 beam = root.transform.InverseTransformDirection(light.transform.forward);
+                    float half = light.spotAngle * 0.5f;
+                    Vector3 ahead = Axes.Point(new Vec3(1.0, 0.0, 0.0));
+                    if (placed.Kind == DeckLightPlaces.Kind.Stern)
+                    {
+                        Assert.That(Vector3.Angle(beam, -ahead), Is.LessThan(1f), "the stern light shows right astern");
+                        Assert.That(light.spotAngle, Is.EqualTo(DeckLights.SternArc));
+                        continue;
+                    }
+
+                    Vector3 side = Axes.Point(new Vec3(0.0, 0.0, placed.Kind == DeckLightPlaces.Kind.Starboard ? 1.0 : -1.0));
+                    Assert.That(Vector3.Angle(beam, ahead), Is.LessThanOrEqualTo(half + 0.01f), placed.Kind + " seen from right ahead");
+                    Assert.That(Vector3.Angle(beam, (side * Mathf.Cos(22.5f * Mathf.Deg2Rad)) - (ahead * Mathf.Sin(22.5f * Mathf.Deg2Rad))), Is.LessThanOrEqualTo(half + 0.01f), placed.Kind + " seen from two points abaft its beam");
+                    Assert.That(Vector3.Angle(beam, -ahead), Is.GreaterThan(half + 10f), placed.Kind + " hidden from astern");
+                    Assert.That(Vector3.Angle(beam, -side), Is.GreaterThan(half + 10f), placed.Kind + " lights nothing across her, inboard of it");
                 }
             }
             finally
