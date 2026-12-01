@@ -175,8 +175,9 @@ checksum; `tools/export_figure.py` writes `person.fbx`):
 - A flat cap and a pair of braces, modelled by `dress.py`; the hair cut along the cap's band
   for a head that wears one; every mesh again at a third of its faces for a figure further
   off (`_LOD1`).
-- The moves the library has not (`moves.py`), keyed pose by pose: a wind-up, a shove, a
-  brace, a stagger (stills the game holds), a crawl and a climb (rounds of eight poses).
+- The moves the library has not (`moves.py`), keyed pose by pose: a wind-up, a shove and a
+  brace (stills the game holds), a stagger (four poses gone through once, eased), standing
+  easy, a crawl and a climb (rounds of sixteen poses).
 
 Not verified beyond what is quoted: that MakeHuman's own textures were themselves made from
 sources its authors had the right to release; the project's statement is taken as it stands.
