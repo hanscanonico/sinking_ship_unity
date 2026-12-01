@@ -254,6 +254,86 @@ def more_hair(tex, folder, write=True):
         hair.data.uv_layers.active.name = "UVMap"
 
 
+# A moustache, as most men of 1912 wore one: hair cards — narrow strips, each a few hairs
+# of his own head's texture, their free ends in its wisps — laid over his upper lip from under
+# his nose, combed out and down to either side and drooping past the corners of his mouth,
+# two layers deep. Its cards, how far over the lip each is rooted, how far past its top each
+# hangs, how far out at the corners it droops, how wide a card is, how far either side of
+# the middle it is parted, and how far off the skin
+# its root and its tip stand, in metres; and where on the hair's texture a card is cut from
+# (u across, v from the root to the tip): the strands of the sideburn's tip, thinning to wisps.
+MOUSTACHE_CARDS = 9
+MOUSTACHE_ROOT = 0.011
+MOUSTACHE_HANG = 0.003
+MOUSTACHE_DROOP = 0.009
+MOUSTACHE_WIDE = 0.013
+MOUSTACHE_PART = 0.0015
+MOUSTACHE_OFF = (0.0012, 0.0035)
+MOUSTACHE_U = (0.49, 0.52)
+MOUSTACHE_CUT = 0.022
+MOUSTACHE_V = (0.63, 0.54)
+
+
+def moustache(tex, rig, folder, lips):
+    """Moustache: hair cards over the upper lip (MOUSTACHE_*), on the head's bone, its
+    corners marked as the skin under them so the face's blend shapes carry it."""
+    body = bpy.data.objects["Body"]
+    count = len(body.data.vertices)
+    marks = [0] * count
+    body.data.attributes["mh"].data.foreach_get("value", marks)
+    lip = [vert for vert in body.data.vertices if marks[vert.index] - 1 in lips]
+    top = max(vert.co.z for vert in lip)
+    half = max(abs(vert.co.x) for vert in lip)
+    skin = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
+    near = KDTree(count)
+    for vert in body.data.vertices:
+        near.insert(vert.co, vert.index)
+    near.balance()
+
+    def on(x, z, off):
+        hit = skin.ray_cast(Vector((x, -0.5, z)), Vector((0.0, 1.0, 0.0)))
+        return hit[0] + hit[1] * off, hit[1]
+
+    mesh = bmesh.new()
+    layer = mesh.loops.layers.uv.new("UVMap")
+    for depth, short in enumerate((1.0, 0.75)):
+        cards = MOUSTACHE_CARDS - depth
+        for card in range(cards):
+            share = (card + 0.5) / cards * 2.0 - 1.0
+            x = share * (half + 0.004)
+            out = abs(share)
+            rows = []
+            for row, along in enumerate((0.0, 0.5, 1.0)):
+                # Parted at the middle, combed out from it, and down past the lip toward the corners.
+                rx = x * (1.0 + 0.25 * along) + math.copysign(MOUSTACHE_PART, x)
+                rz = top + MOUSTACHE_ROOT - along * (MOUSTACHE_ROOT + MOUSTACHE_HANG * short + MOUSTACHE_DROOP * out * out)
+                off = MOUSTACHE_OFF[0] + (MOUSTACHE_OFF[1] - MOUSTACHE_OFF[0]) * along + 0.001 * depth
+                point, normal = on(rx, rz, off)
+                across = Vector((1.0, 0.0, 0.0))
+                # Narrow at its root, full over the lip, thinning to its ends.
+                across = (across - normal * across.dot(normal)).normalized() * (MOUSTACHE_WIDE * (0.6 + 1.45 * along - 1.3 * along * along) * 0.5)
+                rows.append([mesh.verts.new(point - across), mesh.verts.new(point + across)])
+            u = MOUSTACHE_U[0] + ((card * 7 + depth * 3) % 5) / 4.0 * (MOUSTACHE_U[1] - MOUSTACHE_U[0])
+            for row in range(2):
+                face = mesh.faces.new((rows[row][0], rows[row + 1][0], rows[row + 1][1], rows[row][1]))
+                face.smooth = True
+                v = (MOUSTACHE_V[0] + (MOUSTACHE_V[1] - MOUSTACHE_V[0]) * row * 0.5, MOUSTACHE_V[0] + (MOUSTACHE_V[1] - MOUSTACHE_V[0]) * (row + 1) * 0.5)
+                for loop, uv in zip(face.loops, ((u, v[0]), (u, v[1]), (u + MOUSTACHE_CUT, v[1]), (u + MOUSTACHE_CUT, v[0]))):
+                    loop[layer].uv = uv
+    mesh.normal_update()
+    data = bpy.data.meshes.new("Moustache")
+    mesh.to_mesh(data)
+    mesh.free()
+    obj = bpy.data.objects.new("Moustache", data)
+    bpy.context.scene.collection.objects.link(obj)
+    data.materials.append(tex.material("Moustache", bpy.data.images.load(os.path.join(folder, "Textures", "hair_base.png"), check_existing=True), None, (0.12, 0.08, 0.05), 0.7, clip=True))
+    # Each corner moved by the face as the skin nearest it is (person.py's faced()).
+    mh = data.attributes.new("mh", "INT", "POINT")
+    mh.data.foreach_set("value", [marks[near.find(vert.co)[1]] for vert in data.vertices])
+    rigged(obj, rig, "head")
+    return len(data.polygons)
+
+
 def join(into, others):
     bpy.ops.object.select_all(action="DESELECT")
     for obj in others:
