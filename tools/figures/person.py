@@ -10,8 +10,9 @@ game-engine rig and its weights, three skins, the eyes, eyebrows, eyelashes and 
 hair, three sets of clothes and two pairs of shoes. What is made here: the body brought to
 a T-pose at the sim's height and cut down to what shows, the clothes sorted into the parts
 a seat's colours go on, a flat cap and a pair of braces, every texture packed for HDRP
-(clothes as their own weave under a tint the game gives), and the moves the animation
-library does not have (moves()).
+(clothes as their own weave under a tint the game gives), the men's clothes cut to 1912
+(tailor.py: a collarless shirt, waistcoats, starched collars and ties, cuffs, a bowler),
+and the moves the animation library does not have (moves()).
 
 build() makes the file from nothing; tools/export_figure.py writes the .fbx the game reads.
 """
@@ -220,7 +221,15 @@ def dress(rig, figure="person"):
         made.head(tex, own, pack, shared=None if mine else person, skins_of=None if mine else {})
         made.capped()
         made.cap(tex, rig)
-        made.braces(tex, rig)
+        # The cut of 1912 (tailor.py): every man buttoned to the throat, whatever his class.
+        cut = sibling("tailor")
+        print("tailor: Hand", cut.collarless(tex, rig))
+        made.braces(tex, rig, over=(bpy.data.objects["HandFront"], bpy.data.objects["HandBand"]))
+        print("tailor: HandWaistcoat", len(cut.waistcoat(tex, rig).data.polygons))
+        for coated in ("Suit", "Jacket"):
+            print("tailor:", coated, cut.coated(tex, rig, coated))
+        print("tailor: JacketCuffs", len(cut.cuffs(tex, rig).data.polygons))
+        print("tailor: Bowler", len(cut.bowler(tex, rig, made.CAP_CENTRE + Vector((0.0, 0.0, -0.008)), -0.05).data.polygons))
     print("dress: far", made.far(rig))
     for image in list(bpy.data.images):
         if image.users == 0:

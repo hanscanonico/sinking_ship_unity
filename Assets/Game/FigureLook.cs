@@ -5,13 +5,16 @@ namespace SinkingShip.Game
     /// <summary>
     /// How one seat's figure is drawn, so the seats are people of 1912 and no two the same:
     /// who it is — a man of middling build, a heavy man, a slight youth, or a woman —; a
-    /// man as a deckhand in shirt and braces, a steerage passenger in a short jacket or a
-    /// passenger in a lounge suit, with a flat cap or none; a woman in a blouse and a long
-    /// walking skirt, in a hat or with her hair put up; a young, a grown or an old skin; the
-    /// hair's colour; and the seat's own colour, which the coat, the shirt or the blouse is
-    /// in — a brick red, a navy, an ochre: the dyes of wool and flannel, so a seat is told
-    /// from every side by what any passenger might wear. All of it from the seat alone, and
-    /// nothing of it the sim's: every figure fills the one body the sim has.
+    /// man, buttoned to the throat whatever his class, as a deckhand or a steerage man in a
+    /// collarless shirt under a waistcoat or braces and a flat cap, a second-class passenger
+    /// in a Norfolk jacket over a waistcoat, a starched collar and a tie, or a first-class
+    /// one in a dark three-piece suit with a stiff wing collar, a black tie and a bowler or
+    /// none (tools/figures/tailor.py); a woman in a blouse and a long walking skirt, in a hat
+    /// or with her hair put up; a young, a grown or an old skin; the hair's colour; and the
+    /// seat's own colour, which the coat, the shirt or the blouse is in — a brick red, a
+    /// navy, an ochre: the dyes of wool and flannel, so a seat is told from every side by
+    /// what any passenger might wear. All of it from the seat alone, and nothing of it the
+    /// sim's: every figure fills the one body the sim has.
     ///
     /// A part of the clothes the game tints is drawn in its own weave about a grey
     /// (tools/figures/textures.py, GREY): its tint is the colour wanted over that grey.
@@ -36,6 +39,27 @@ namespace SinkingShip.Game
 
         /// <summary>The sets of clothes a man may wear, by their mesh's name in his file.</summary>
         public static readonly string[] Outfits = { "Hand", "Jacket", "Suit" };
+
+        /// <summary>
+        /// What each of a man's outfits is buttoned up with, each a mesh named for its outfit
+        /// and the piece (HandFront, SuitCollar): the hand's placket and neckband, a coat's
+        /// starched front, its collar, its tie and the waistcoat of its own cloth in its V, and
+        /// the white cuffs at the jacket's sleeves. The hand's waistcoat is worn by some.
+        /// </summary>
+        public static readonly string[] Pieces = { "Front", "Band", "Collar", "Tie", "Waistcoat", "Cuffs" };
+
+        /// <summary>What a first-class man wears where another wears a flat cap.</summary>
+        public const string Bowler = "Bowler";
+
+        /// <summary>
+        /// The hand's shirt and trousers again with the shirt cut away where a waistcoat covers
+        /// it (HandVested), worn in their place by a hand in a waistcoat: nothing of the shirt
+        /// is left under the waistcoat to show through it as the body moves.
+        /// </summary>
+        public const string Vested = "Vested";
+
+        /// <summary>The mesh of its outfit a figure is drawn in: its outfit, or a hand's in a waistcoat cut for it.</summary>
+        public string Dressed => Waistcoat ? Outfit + Vested : Outfit;
 
         /// <summary>A woman's: her blouse, and the long skirt made for it.</summary>
         public const string Blouse = "Blouse";
@@ -88,8 +112,25 @@ namespace SinkingShip.Game
             new Color(0.40f, 0.39f, 0.37f),
         };
 
+        /// <summary>A working man's waistcoat, in a dark wool whose weave shows: a brown, a charcoal, a navy, a moleskin.</summary>
+        private static readonly Color[] Waistcoats =
+        {
+            new Color(0.22f, 0.15f, 0.10f), new Color(0.20f, 0.20f, 0.21f), new Color(0.11f, 0.13f, 0.22f),
+            new Color(0.30f, 0.26f, 0.20f),
+        };
+
+        /// <summary>A second-class man's tie: a maroon, a navy, a black, a bottle green.</summary>
+        private static readonly Color[] Ties =
+        {
+            new Color(0.20f, 0.05f, 0.06f), new Color(0.06f, 0.08f, 0.18f), new Color(0.03f, 0.03f, 0.03f),
+            new Color(0.05f, 0.13f, 0.08f),
+        };
+
         private static readonly int[] Skins = { 1, 2, 0, 0, 1, 2, 1, 0 };
         private static readonly bool[] Caps = { true, true, false, false, false, true, true, true };
+
+        /// <summary>Which of the hands wear a waistcoat over the shirt; the others braces.</summary>
+        private static readonly bool[] Vests = { true, false, false, false, false, false, true, false };
 
         /// <summary>
         /// How tall each stands, as a share of the sim's body (1.70 m to the crown): nobody is
@@ -107,9 +148,12 @@ namespace SinkingShip.Game
         public readonly string Outfit;
         public readonly string Feet;
 
-        /// <summary>Whether a man wears a flat cap, or a woman a hat.</summary>
+        /// <summary>Whether a man wears a flat cap or a bowler, or a woman a hat.</summary>
         public readonly bool Cap;
         public readonly bool Braces;
+
+        /// <summary>Whether a hand wears a waistcoat over his shirt (in place of braces showing).</summary>
+        public readonly bool Waistcoat;
 
         /// <summary>Which skin of the kit's: 0 young, 1 grown, 2 old a man's, and 3 to 5 a woman's the same.</summary>
         public readonly int Skin;
@@ -121,6 +165,10 @@ namespace SinkingShip.Game
         public readonly Color Shirt;
         public readonly Color Leather;
         public readonly Color Cloth;
+
+        /// <summary>A hand's waistcoat's wool, and a man's tie's silk.</summary>
+        public readonly Color Vest;
+        public readonly Color Tie;
 
         /// <summary>How tall it stands, as a share of the sim's body: nobody is taller than that.</summary>
         public readonly float Height;
@@ -134,7 +182,8 @@ namespace SinkingShip.Game
             bool suit = Outfit == "Suit";
             Feet = suit ? "Shoes" : "Boots";
             Cap = Caps[at];
-            Braces = Outfit == "Hand";
+            Waistcoat = Outfit == "Hand" && Vests[at];
+            Braces = Outfit == "Hand" && !Waistcoat;
             Skin = Skins[at] + (IsWoman ? 3 : 0);
             Hair = Hairs[at];
 
@@ -145,17 +194,43 @@ namespace SinkingShip.Game
             Lower = suit ? Upper : Trousers[at % Trousers.Length];
             Shirt = Shirts[at % Shirts.Length];
             Leather = suit ? new Color(0.20f, 0.11f, 0.06f) : new Color(0.07f, 0.06f, 0.055f);
-            Cloth = IsWoman ? Felts[at % Felts.Length] : Trousers[(at + 1) % Trousers.Length];
+            Cloth = IsWoman ? Felts[at % Felts.Length] : suit ? Felts[at % 2] : Trousers[(at + 1) % Trousers.Length];
+            Vest = Waistcoats[at % Waistcoats.Length];
+            Tie = suit ? new Color(0.025f, 0.025f, 0.03f) : Ties[at % Ties.Length];
             Height = IsWoman ? Womens[at] : Heights[at];
         }
 
         /// <summary>Whether a mesh of its figure's file, by its name less any _LOD1, is worn by it.</summary>
         public bool Wears(string part)
         {
-            return part == "Body" || part == Outfit || part == Feet
+            bool suit = Outfit == "Suit";
+            return part == "Body" || part == Dressed || part == Feet
                 || part == (Cap ? "HairCapped" : "Hair")
-                || (part == "Cap" && Cap && !IsWoman) || (part == "Hat" && Cap && IsWoman)
-                || (part == "Braces" && Braces) || (part == Skirt && IsWoman);
+                || (part == "Cap" && Cap && !IsWoman && !suit) || (part == Bowler && Cap && suit) || (part == "Hat" && Cap && IsWoman)
+                || (part == "Braces" && Braces) || (part == Skirt && IsWoman)
+                || IsPiece(part);
+        }
+
+        /// <summary>Whether a mesh is one of the pieces its outfit is buttoned up with (Pieces): a hand's waistcoat only on a hand who wears one.</summary>
+        public bool IsPiece(string part)
+        {
+            if (IsWoman || !part.StartsWith(Outfit, System.StringComparison.Ordinal) || part.Length == Outfit.Length)
+            {
+                return false;
+            }
+
+            string piece = part.Substring(Outfit.Length);
+            return System.Array.IndexOf(Pieces, piece) >= 0 && (piece != "Waistcoat" || Outfit != "Hand" || Waistcoat);
+        }
+
+        /// <summary>
+        /// Whether a mesh of its figure is drawn on its own arms before its eyes
+        /// (FirstPersonArms): its body, its outfit and the cuffs at its sleeves; nothing at its
+        /// neck or on its chest, which the eyes never see.
+        /// </summary>
+        public bool OnArms(string part)
+        {
+            return part == "Body" || part == Dressed || (part == Outfit + "Cuffs" && IsPiece(part));
         }
 
         /// <summary>The first word of a material slot's name: the set whose material it is drawn in.</summary>
@@ -209,6 +284,20 @@ namespace SinkingShip.Game
                 case "Stockings":
                     // Black lisle, drawn plain: the colour itself.
                     return new Color(0.035f, 0.032f, 0.032f);
+                case "Waistcoat":
+                    return Over(Vest);
+                case "Bowler":
+                    return Over(Cloth);
+                case "Collar":
+                    // Starched linen, drawn plain: the colour itself, a white a little off.
+                    return new Color(0.80f, 0.79f, 0.76f);
+                case "Tie":
+                    return Tie;
+                case "Hatband":
+                    return new Color(0.02f, 0.02f, 0.02f);
+                case "Buttons":
+                    // Horn and bone, drawn plain.
+                    return new Color(0.06f, 0.05f, 0.04f);
                 case "Braces":
                     return new Color(0.16f, 0.11f, 0.07f);
                 default:

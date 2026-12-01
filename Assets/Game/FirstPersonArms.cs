@@ -256,7 +256,7 @@ namespace SinkingShip.Game
             _head.localScale = Vector3.one * NoHead;
         }
 
-        /// <summary>The person dressed as a look has it, only its body and its coat kept, and the pass that poses its arms.</summary>
+        /// <summary>The person dressed as a look has it, only its body, its coat and its cuffs kept (FigureLook.OnArms), and the pass that poses its arms.</summary>
         private void Make(FigureLook look)
         {
             if (_graph.IsValid())
@@ -282,7 +282,7 @@ namespace SinkingShip.Game
             root.localRotation = Quaternion.identity;
             foreach (SkinnedMeshRenderer mesh in _root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
-                if (mesh.name != "Body" && mesh.name != look.Outfit)
+                if (!look.OnArms(mesh.name))
                 {
                     Gone(mesh.gameObject);
                     continue;

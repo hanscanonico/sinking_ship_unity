@@ -195,7 +195,7 @@ namespace SinkingShip.Tests
                             continue;
                         }
 
-                        Assert.That(mesh.name == "Body" || mesh.name == look.Outfit, mesh.name + " is drawn on the arms");
+                        Assert.That(look.OnArms(mesh.name), mesh.name + " is drawn on the arms");
                         Assert.That(mesh.shadowCastingMode, Is.EqualTo(UnityEngine.Rendering.ShadowCastingMode.Off));
                         worn++;
                         GameObject other = Object.Instantiate(kit.Figure(look.Figure));
@@ -220,7 +220,8 @@ namespace SinkingShip.Tests
                         }
                     }
 
-                    Assert.That(worn, Is.EqualTo(2), "the body and its coat");
+                    // A jacket's white cuffs show past its sleeves.
+                    Assert.That(worn, Is.EqualTo(look.Outfit == "Jacket" ? 3 : 2), "the body and its coat");
                     if (look.IsWoman)
                     {
                         // Her own sleeves: the blouse is drawn, and in her seat's colour.

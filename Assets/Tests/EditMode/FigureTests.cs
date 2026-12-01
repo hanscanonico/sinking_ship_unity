@@ -126,6 +126,84 @@ namespace SinkingShip.Tests
         /// slight one; no two of sixteen look the same; nobody stands taller than the sim's body,
         /// and a woman stands some 8 cm under a man.
         /// </summary>
+        /// <summary>
+        /// Every man is buttoned to the throat as in 1912, whatever his class: a hand in a
+        /// collarless shirt closed to its neckband, under a waistcoat or braces and never both;
+        /// a coat over a starched front, a stand collar, a tie and a waistcoat of its own cloth
+        /// in its V; white cuffs at a jacket's sleeves; a bowler, not a flat cap, on a suit.
+        /// Each piece is in the file of every man's build, skinned to the rig and with a
+        /// material in the kit; no woman wears any.
+        /// </summary>
+        [Test]
+        public void EveryManIsButtonedToTheThroat()
+        {
+            FigureKit kit = Kit();
+            int vests = 0;
+            int braces = 0;
+            int bowlers = 0;
+            for (int seat = 0; seat < FigureLook.Round; seat++)
+            {
+                FigureLook look = new FigureLook(seat);
+                Dictionary<string, SkinnedMeshRenderer> meshes = new Dictionary<string, SkinnedMeshRenderer>();
+                foreach (SkinnedMeshRenderer mesh in kit.Figure(look.Figure).GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    meshes[mesh.name] = mesh;
+                }
+
+                HashSet<string> worn = new HashSet<string>();
+                foreach (string mesh in meshes.Keys)
+                {
+                    if (!mesh.EndsWith(SeatFigure.Far) && look.Wears(mesh))
+                    {
+                        worn.Add(mesh);
+                    }
+                }
+
+                if (look.IsWoman)
+                {
+                    Assert.That(worn.Overlaps(new[] { "HandBand", "SuitCollar", "JacketCollar", "SuitTie", FigureLook.Bowler }), Is.False, "seat " + seat + ": a woman in a man's collar");
+                    continue;
+                }
+
+                string outfit = look.Outfit;
+                Assert.That(worn, Does.Contain(outfit + "Front"), "seat " + seat + ": " + outfit + " open at the neck");
+                Assert.That(worn, Does.Contain(outfit + (outfit == "Hand" ? "Band" : "Collar")), "seat " + seat + ": no collar or neckband");
+                if (outfit == "Hand")
+                {
+                    Assert.That(look.Waistcoat ^ look.Braces, "seat " + seat + ": a waistcoat or braces, one of them");
+                    Assert.That(worn.Contains("HandWaistcoat"), Is.EqualTo(look.Waistcoat), "seat " + seat);
+                    Assert.That(worn.Contains("HandVested"), Is.EqualTo(look.Waistcoat), "seat " + seat + ": a waistcoat over the whole shirt");
+                    Assert.That(worn.Contains("Hand"), Is.EqualTo(!look.Waistcoat), "seat " + seat + ": two shirts");
+                    Assert.That(worn.Contains("Braces"), Is.EqualTo(look.Braces), "seat " + seat);
+                    vests += look.Waistcoat ? 1 : 0;
+                    braces += look.Braces ? 1 : 0;
+                }
+                else
+                {
+                    Assert.That(worn, Does.Contain(outfit + "Tie").And.Contain(outfit + "Waistcoat"), "seat " + seat + ": a coat without its tie and waistcoat");
+                    Assert.That(worn.Contains("JacketCuffs"), Is.EqualTo(outfit == "Jacket"), "seat " + seat);
+                }
+
+                Assert.That(worn.Contains(FigureLook.Bowler), Is.EqualTo(look.Cap && outfit == "Suit"), "seat " + seat + ": a bowler");
+                Assert.That(worn.Contains("Cap"), Is.EqualTo(look.Cap && outfit != "Suit"), "seat " + seat + ": a flat cap");
+                bowlers += worn.Contains(FigureLook.Bowler) ? 1 : 0;
+                foreach (string piece in worn)
+                {
+                    SkinnedMeshRenderer mesh = meshes[piece];
+                    Assert.That(mesh.bones.Length, Is.GreaterThan(0), piece + " is not skinned to the rig");
+                    Assert.That(mesh.sharedMesh.boneWeights.Length, Is.EqualTo(mesh.sharedMesh.vertexCount), piece + ": a corner no bone moves");
+                    foreach (Material slot in mesh.sharedMaterials)
+                    {
+                        Assert.That(kit.Of(slot.name, look.Skin), Is.Not.Null, piece + "'s " + slot.name + " has no material in the kit");
+                    }
+                }
+            }
+
+            Assert.That(vests, Is.GreaterThan(0), "no hand in a waistcoat");
+            Assert.That(braces, Is.GreaterThan(0), "no hand in braces");
+            Assert.That(bowlers, Is.GreaterThan(0), "no bowler");
+        }
+
         [Test]
         public void EverySeatWearsWhatItsFigureHas()
         {
@@ -152,8 +230,9 @@ namespace SinkingShip.Tests
                     worn += !mesh.EndsWith(SeatFigure.Far) && look.Wears(mesh) ? 1 : 0;
                 }
 
-                // Body, clothes, feet, hair, and what it wears besides: a cap, a hat, braces, a skirt.
-                Assert.That(worn, Is.InRange(4, 7), "seat " + seat + " wears " + worn + " meshes");
+                // Body, clothes, feet, hair, and what it wears besides: a cap, a hat, braces, a skirt,
+                // and a man's collar or neckband, the front it closes, a tie and a waistcoat.
+                Assert.That(worn, Is.InRange(4, 10), "seat " + seat + " wears " + worn + " meshes");
                 Assert.That(look.IsWoman, Is.EqualTo(look.Outfit == FigureLook.Blouse && meshes.Contains(FigureLook.Skirt)), "seat " + seat);
                 Assert.That(look.Skin, Is.InRange(look.IsWoman ? 3 : 0, look.IsWoman ? 5 : 2), "seat " + seat + "'s skin");
                 Assert.That(look.Height, Is.LessThanOrEqualTo(1f), "nobody is taller than the sim's body");

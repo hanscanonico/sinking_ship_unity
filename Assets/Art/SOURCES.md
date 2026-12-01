@@ -161,7 +161,7 @@ Mixamo's, a store's or a generator's.
 | MPFB 2.0.18 (MakeHuman Plugin For Blender), the tool | [extensions.blender.org/add-ons/mpfb](https://extensions.blender.org/add-ons/mpfb/), `add-on-mpfb-v2.0.18.zip`, sha256 `c075b3e9…28a2dad` | Code `SPDX:GPL-3.0-or-later` (its manifest). It is a tool run in Blender and no part of the game. Of what it makes, [static.makehumancommunity.org/about/license.html](http://static.makehumancommunity.org/about/license.html): "All core assets are shared under Creative Commons, CC0 … You do not need to pay anything, include any copyright notices nor give attribution." | The base mesh shaped by MakeHuman's targets (a man in his thirties, a heavy man of fifty, a slight youth, a woman in her thirties), the `game_engine` rig and its weights, its T-pose |
 | MakeHuman system assets | [makehuman_system_assets](http://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html), `makehuman_system_assets_cc0.zip`, sha256 `b542127a…28a0107` | CC0. The pack's page lists every asset as CC0, and every `.mhmat`, `.mhclo` and `.proxy` in it opens on: "This asset was explicitly released as CC0 in september 2020." (copyright holders then: Data Collection AB, Joel Palmius, Jonas Hauquier) | Skins `young_`, `middleage_` and `old_caucasian_male`; eyes `low-poly` with `brown`; `eyebrow001`; `eyelashes01`; hair `short02`; clothes `male_casualsuit01` (the hand's shirt and trousers), `male_casualsuit05` (the jacket), `male_elegantsuit01` (the suit); `shoes03` (boots), `shoes04` (shoes). For a woman (added 2026-12-01, each `.mhclo` and `.mhmat` read for the same CC0 line): skins `young_`, `middleage_` and `old_caucasian_female`; hair `ponytail01` (put up); clothes `female_elegantsuit01` (its blouse; its pencil skirt is taken off) |
 | Universal Animation Library, Standard, v3.0 (2026-06-16), by Quaternius | [quaternius.itch.io/universal-animation-library](https://quaternius.itch.io/universal-animation-library) ([quaternius.com](https://quaternius.com/packs/universalanimationlibrary.html)), `Universal Animation Library[Standard].zip`, sha256 `cc73fc4e…a537724`; of it `Unity/UAL1_Standard.fbx`, sha256 `21b32d91…f1dcc2`, committed as it came | CC0. Its `License.txt` (beside the file here): "CC0 1.0 Universal (CC0 1.0) Public Domain Dedication"; the itch.io page: "Asset license: Creative Commons Zero v1.0 Universal" | The clips `Idle_Loop`, `Walk_Loop`, `Jog_Fwd_Loop`, `Jump_Start`, `Jump_Loop`, `Jump_Land`, `Swim_Idle_Loop`, `Swim_Fwd_Loop`, retargeted by Unity's humanoid rig. Only the free Standard part was taken; the paid parts were not. |
-| `tweed` | Poly Haven [poly_wool_herringbone](https://polyhaven.com/a/poly_wool_herringbone), 1K, base colour as luminance | CC0 | The flat cap and the braces, a woman's long skirt and, laid finer, her hat's felt; under a crimson tint, the plush of her settees and armchairs |
+| `tweed` | Poly Haven [poly_wool_herringbone](https://polyhaven.com/a/poly_wool_herringbone), 1K, base colour as luminance | CC0 | The flat cap and the braces, a woman's long skirt and, laid finer, her hat's felt and a bowler's; a working man's waistcoat; under a crimson tint, the plush of her settees and armchairs |
 
 Made here, in Blender, by `tools/figures/` (`person.py` builds the file from nothing in a
 Blender with MPFB and the pack, which `tools/fetch_figures.py` fetches by pinned address and
@@ -184,6 +184,17 @@ checksum; `tools/export_figure.py` writes `person.fbx`):
   from the pack's pencil skirt at the hips, carried down to the ankle, weighted from the hips
   onto the legs so a stride opens it —, her hair put up (the ponytail cut off and a bun wound
   of its strands), and a wide-brimmed hat with a ribbon band, also modelled here.
+- The men's clothes cut to 1912 by `tailor.py` (added 2026-12-01), out of the same pack and
+  nothing new: the hand's shirt has its turned-down collar and open neck cut away and is
+  closed again by a placket and a neckband laid on its own cloth — a collarless shirt —,
+  over it for some a working man's waistcoat in the scanned tweed — fitted to a smoothed
+  copy of the torso, its V ending mid-chest, five buttons, two welt pockets, its edges turned
+  in, the shirt under it cut away (`HandVested`) — and braces for the rest; the
+  jacket and the suit have their open shirts closed by a starched front under a high stand
+  collar (a wing collar on the suit) and a tie, and their V filled to high on the chest by a
+  waistcoat laid on the coat's own cloth; the jacket shows white cuffs past its sleeves; a
+  first-class man wears a bowler. Each piece is cast onto what it lies on and takes the
+  weights of its nearest corners, so every move carries it.
 - The moves the library has not (`moves.py`), keyed pose by pose: a wind-up, a shove and a
   brace (stills the game holds), a stagger (four poses gone through once, eased), standing
   easy, a crawl and a climb (rounds of sixteen poses).

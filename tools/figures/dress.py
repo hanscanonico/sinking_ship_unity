@@ -327,20 +327,29 @@ def cap(tex, rig):
     return obj
 
 
-def braces(tex, rig):
+def braces(tex, rig, over=()):
     """A pair of braces over the hand's shirt: two straps up his front, over his shoulders
-    and down his back, where they come together. Each lies on the shirt it is cast onto,
-    and moves with it — every corner takes the weights of the shirt's nearest."""
+    and down his back, where they come together. Each lies on the shirt it is cast onto —
+    and on what is over it (over: the placket closing its neck) —, and moves with it: every
+    corner takes the weights of the shirt's nearest."""
     shirt = bpy.data.objects["Hand"]
     graph = bpy.context.evaluated_depsgraph_get()
     tree = BVHTree.FromObject(shirt, graph)
+    if over:
+        corners, faces = [], []
+        for obj in (shirt,) + tuple(over):
+            base = len(corners)
+            corners.extend(vert.co.copy() for vert in obj.data.vertices)
+            faces.extend(tuple(base + index for index in polygon.vertices) for polygon in obj.data.polygons)
+        tree = BVHTree.FromPolygons(corners, faces)
     near = KDTree(len(shirt.data.vertices))
     for vert in shirt.data.vertices:
         near.insert(vert.co, vert.index)
     near.balance()
 
     waist, chest = 1.045, 1.30
-    width, lift = 0.034, 0.005
+    # Over a placket they stand further off, clear of the folds it is laid over.
+    width, lift = 0.034, 0.009 if over else 0.005
     mesh = bmesh.new()
     layer = mesh.loops.layers.uv.new("UVMap")
     weights = []
@@ -683,7 +692,7 @@ def skirt(tex, rig, source):
 # faces, named NAME_LOD1 — its weights, its unwrap and its material slots kept.
 FAR = {
     "Body": 0.30, "Hair": 0.45, "HairCapped": 0.45, "Suit": 0.33, "Hand": 0.30, "Jacket": 0.60, "Boots": 0.40, "Shoes": 0.45,
-    "Blouse": 0.40, "Skirt": 0.50,
+    "Blouse": 0.40, "Skirt": 0.50, "HandWaistcoat": 0.40, "HandVested": 0.30, "SuitWaistcoat": 0.50, "JacketWaistcoat": 0.50,
 }
 
 

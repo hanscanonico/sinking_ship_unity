@@ -55,6 +55,12 @@ MonoBehaviour:
   - Hat
   - Ribbon
   - Stockings
+  - Waistcoat
+  - Bowler
+  - Hatband
+  - Collar
+  - Tie
+  - Buttons
   materials:
   - {fileID: 2100000, guid: 8e44e96f5ce28664d9cd4c12a4071ae9, type: 2}
   - {fileID: 2100000, guid: 903f59e389dd19143a1d41b749d8ad3a, type: 2}
@@ -72,6 +78,12 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 780f23528432c664585ce278e125c3f1, type: 2}
   - {fileID: 2100000, guid: 4237136031131474892503aeffdcc9e4, type: 2}
   - {fileID: 2100000, guid: 88323bfdfcdea7a40b1520b7b0920dc1, type: 2}
+  - {fileID: 2100000, guid: 47737204fc5c51741a07d8d41b159fc8, type: 2}
+  - {fileID: 2100000, guid: 60434d0bf76f4e74b9c9ec431227fc79, type: 2}
+  - {fileID: 2100000, guid: a4d840142b6b02f448ad7079091910c1, type: 2}
+  - {fileID: 2100000, guid: 5583f5fdbf697974685739439c33679c, type: 2}
+  - {fileID: 2100000, guid: 1f24cff17918adb47a14a98388b8adc5, type: 2}
+  - {fileID: 2100000, guid: 5c015c0dc78680d4884e413a692cc907, type: 2}
   skins:
   - {fileID: 2100000, guid: b7d6df40ef594e0459da9705d821f349, type: 2}
   - {fileID: 2100000, guid: 95a555fe7acc1cb44a8fbab897b3db5d, type: 2}
