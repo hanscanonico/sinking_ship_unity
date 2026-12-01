@@ -157,7 +157,7 @@ namespace SinkingShip.Tests
             public Outside(ShipLayout layout)
             {
                 _cells = new CellMap(layout.Structure!);
-                _shell = new HullShape(layout.Structure!);
+                _shell = HullShape.Of(layout);
                 foreach (ShipBlocker blocker in layout.Blockers)
                 {
                     bool box = blocker.Shape == ShipBlocker.BlockerShape.Box;

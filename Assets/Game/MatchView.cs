@@ -667,7 +667,7 @@ namespace SinkingShip.Game
 
             if (layout.Structure != null)
             {
-                piece.Water = new InnerWater(layout.Structure);
+                piece.Water = new InnerWater(layout.Structure, HullShape.Of(layout));
                 piece.Cells = new CellMap(layout.Structure);
                 piece.RailingBuilder.Indoors = inside;
                 piece.RailingBuilder.Indoor = piece.RailingIndoorBuilder;

@@ -243,7 +243,8 @@ namespace SinkingShip.Tests
 
             // Her counter and her bow stand as high as the whole section inboard of them: a
             // poop and a forecastle over them, not a pod past a cut-off hull.
-            Vec2[] counter = shape.Lines[0][1];
+            // A fifth of the way round her counter's quarter circle in plan (HullShape.RoundSteps).
+            Vec2[] counter = shape.Lines[0][2];
             Vec2[] bow = shape.Lines[0][last - 1];
             Assert.That(counter[counter.Length - 1].Y, Is.EqualTo(1.2).Within(1e-6));
             Assert.That(bow[bow.Length - 1].Y, Is.EqualTo(1.8).Within(1e-6));

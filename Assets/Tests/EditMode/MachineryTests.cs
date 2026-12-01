@@ -122,7 +122,7 @@ namespace SinkingShip.Tests
         {
             ModelKit kit = Kit();
             ShipLayout layout = Ship(ship);
-            HullShape shell = new HullShape(layout.Structure!);
+            HullShape shell = HullShape.Of(layout);
             Fittings fittings = new Fittings(kit, layout);
             MachineryFittings.Dress(fittings);
             GameObject holder = new GameObject("machinery");

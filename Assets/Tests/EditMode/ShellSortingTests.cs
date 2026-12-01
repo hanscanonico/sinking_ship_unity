@@ -34,7 +34,7 @@ namespace SinkingShip.Tests
             Mesh drawn = open.ToMesh("drawn");
             Vector3[] points = drawn.vertices;
             int[] inside = drawn.GetTriangles((int)ShipPaint.Ceiling);
-            HullShape shell = new HullShape(layout.Structure!);
+            HullShape shell = HullShape.Of(layout);
 
             // Her plates where her forefoot fans in to her stem, within a hand of her keel, aside.
             List<string> outdoors = new List<string>();

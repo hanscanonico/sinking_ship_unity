@@ -91,9 +91,13 @@ namespace SinkingShip.Game
         private List<double> _before = new List<double>();
         private List<double> _after = new List<double>();
 
-        public InnerWater(ShipStructure structure)
+        /// <summary>Her shell as it is drawn, which her water is held inside of too: none under her counter or past her stem.</summary>
+        private readonly HullShape? _shell;
+
+        public InnerWater(ShipStructure structure, HullShape? shell = null)
         {
             _structure = structure;
+            _shell = shell;
             _cells = new CellMap(structure);
             _slosh = new CellSlosh(_cells);
             Mesh.MarkDynamic();
@@ -405,6 +409,28 @@ namespace SinkingShip.Game
             if (shellStarboard > 0.0)
             {
                 starboard = Math.Min(starboard, shellStarboard - Inset);
+            }
+
+            // Inside her shell as drawn too, which brings her ends in onto a ship's lines (HullShape).
+            if (_shell != null)
+            {
+                double keel = _shell.Keel(bow);
+                if (!double.IsNaN(keel) && height < keel)
+                {
+                    return false;
+                }
+
+                double drawnPort = _shell.Breadth(bow, height, -1);
+                double drawnStarboard = _shell.Breadth(bow, height, 1);
+                if (!double.IsNaN(drawnPort))
+                {
+                    port = Math.Max(port, Inset - drawnPort);
+                }
+
+                if (!double.IsNaN(drawnStarboard))
+                {
+                    starboard = Math.Min(starboard, drawnStarboard - Inset);
+                }
             }
 
             return starboard - port > Inset;
