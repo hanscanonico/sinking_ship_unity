@@ -915,8 +915,8 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// Shots of her baths, her squash court, her rooms of service and her wheelhouse
-        /// (ServiceFittings): across her Turkish bath's cooling room, her swimming bath, her
-        /// squash court, her galley and her gymnasium, and before her wheel.
+        /// (ServiceFittings): across her swimming bath, her
+        /// squash court, her galley and her gymnasium, and before her wheel and a niche of her Turkish bath.
         /// </summary>
         private static void Served(ShipLayout layout, List<Shot> placed)
         {
@@ -929,7 +929,7 @@ namespace SinkingShip.Game
 
             foreach ((string name, string room) in new[]
             {
-                ("710_her_turkish_baths_cooling_room", "Turkish bath, cooling room"), ("711_her_swimming_bath", "swimming bath"),
+                ("711_her_swimming_bath", "swimming bath"),
                 ("712_her_squash_court", "squash court"), ("713_her_galley", "galley"), ("715_her_gymnasium", "gymnasium"),
             })
             {
@@ -955,6 +955,14 @@ namespace SinkingShip.Game
             foreach (ServiceFittings.Placed each in parts)
             {
                 if (each.Part == ServiceFittings.Wheel && Before(walls, each.Room, each.Place, "714_her_wheel", 1.1, placed))
+                {
+                    break;
+                }
+            }
+
+            foreach (ServiceFittings.Placed each in parts)
+            {
+                if (each.Part == ServiceFittings.Niche && Before(walls, each.Room, each.Place, "710_her_turkish_baths_niches", 1.0, placed))
                 {
                     break;
                 }
