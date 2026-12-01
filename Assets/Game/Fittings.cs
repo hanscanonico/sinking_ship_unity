@@ -41,8 +41,14 @@ namespace SinkingShip.Game
                 }
             }
 
-            public Mesh? ToMesh(string name)
+            /// <summary>
+            /// The mesh of what is gathered, a submesh to each finish it has and no more — a
+            /// renderer's every material is a draw the engine prepares, empty or not —, and the
+            /// materials of those finishes in order; null for nothing gathered.
+            /// </summary>
+            public Mesh? ToMesh(string name, Material[] kit, out Material[] materials)
             {
+                materials = Array.Empty<Material>();
                 if (Points.Count == 0)
                 {
                     return null;
@@ -54,10 +60,21 @@ namespace SinkingShip.Game
                 mesh.SetNormals(Normals);
                 mesh.SetTangents(Tangents);
                 mesh.SetUVs(0, Places);
-                mesh.subMeshCount = Corners.Length;
+                List<int> used = new List<int>();
                 for (int finish = 0; finish < Corners.Length; finish++)
                 {
-                    mesh.SetTriangles(Corners[finish], finish);
+                    if (Corners[finish].Count != 0)
+                    {
+                        used.Add(finish);
+                    }
+                }
+
+                mesh.subMeshCount = used.Count;
+                materials = new Material[used.Count];
+                for (int at = 0; at < used.Count; at++)
+                {
+                    mesh.SetTriangles(Corners[used[at]], at);
+                    materials[at] = kit[used[at]];
                 }
 
                 mesh.RecalculateBounds();
@@ -501,7 +518,7 @@ namespace SinkingShip.Game
 
         private void Draw(Transform parent, string named, Gathered gathered, uint layers, bool shadows, bool inside)
         {
-            Mesh? mesh = gathered.ToMesh(named);
+            Mesh? mesh = gathered.ToMesh(named, _kit.Materials, out Material[] materials);
             if (mesh == null)
             {
                 return;
@@ -511,7 +528,7 @@ namespace SinkingShip.Game
             made.transform.SetParent(parent, false);
             made.GetComponent<MeshFilter>().sharedMesh = mesh;
             MeshRenderer drawn = made.GetComponent<MeshRenderer>();
-            drawn.sharedMaterials = _kit.Materials;
+            drawn.sharedMaterials = materials;
             drawn.renderingLayerMask = layers;
             drawn.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
 
