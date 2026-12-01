@@ -243,6 +243,14 @@ def normal_node(name, x, y):
     add(node)
 
 
+def view_node(name, x, y):
+    vector_slot(name + "/out", 3, 0, "Out", True)
+    node = node_common(name, "UnityEditor.ShaderGraph.ViewDirectionNode", "View Direction", [name + "/out"], x, y, 1)
+    node["synonyms"] = ["eye direction"]
+    node["m_Space"] = 2
+    add(node)
+
+
 def uv_node(name, x, y):
     vector_slot(name + "/out", 4, 0, "Out", True)
     node = node_common(name, "UnityEditor.ShaderGraph.UVNode", "UV", [name + "/out"], x, y)
@@ -272,13 +280,15 @@ def function_node(name, function, inputs, outputs, x, y):
     add(node)
 
 
-# The pane's place in the world (absolute, not the camera's), and the way it faces in the world.
+# The pane's place in the world (absolute, not the camera's), the way it faces in the world,
+# and the way from it back to the eye.
 position_node("fragment/position", -700.0, 0.0, 4)
 normal_node("fragment/normal", -700.0, 140.0)
+view_node("fragment/view", -700.0, 280.0)
 function_node(
     "fragment/pane",
     "PaneSurface",
-    [("Position", 3), ("Normal", 3)],
+    [("Position", 3), ("Normal", 3), ("View", 3)],
     [("BaseColor", 3), ("Smoothness", 1), ("Emission", 3)],
     -400.0,
     50.0,
@@ -300,6 +310,7 @@ def edge(from_node, from_slot, to_node, to_slot):
 edges = [
     edge("fragment/position", "fragment/position/out", "fragment/pane", "fragment/pane/in/Position"),
     edge("fragment/normal", "fragment/normal/out", "fragment/pane", "fragment/pane/in/Normal"),
+    edge("fragment/view", "fragment/view/out", "fragment/pane", "fragment/pane/in/View"),
     edge("fragment/pane", "fragment/pane/out/BaseColor", "block/SurfaceDescription.BaseColor", "slot/SurfaceDescription.BaseColor"),
     edge("fragment/pane", "fragment/pane/out/Smoothness", "block/SurfaceDescription.Smoothness", "slot/SurfaceDescription.Smoothness"),
     edge("fragment/pane", "fragment/pane/out/Emission", "block/SurfaceDescription.Emission", "slot/SurfaceDescription.Emission"),
