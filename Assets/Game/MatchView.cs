@@ -868,7 +868,7 @@ namespace SinkingShip.Game
                 if (lampsDue)
                 {
                     piece.Glass?.Show(pieceNow);
-                    piece.LitPanes?.Show(pieceNow);
+                    piece.LitPanes?.Show(pieceNow, DaylightNits());
                     piece.Fires?.Show(pieceNow);
                 }
 

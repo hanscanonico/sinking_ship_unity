@@ -304,15 +304,19 @@ namespace SinkingShip.Tests
                 LitPanes lit = new LitPanes(fittings.Aparts, holder.transform);
                 Assert.That(lit.Count, Is.EqualTo(groups));
                 int cells = layout.Structure!.Cells.Count;
-                ShipPose pose = new ShipPose(0.0, 0.0, 0.0, Transform3D.Identity) { Levels = new double[cells], Lit = new byte[cells] };
+                // Held well out of the sea, which puts out a pane under it.
+                ShipPose pose = new ShipPose(0.0, 0.0, 0.0, new Transform3D(Basis.Identity, new Vec3(0.0, 50.0, 0.0))) { Levels = new double[cells], Lit = new byte[cells] };
                 for (int cell = 0; cell < cells; cell++)
                 {
                     pose.Levels[cell] = -100.0;
                     pose.Lit[cell] = (byte)ShipPower.Power.Main;
                 }
 
-                lit.Show(pose);
-                Assert.That(lit.Shown, Is.EqualTo(groups), "every lit room's panes glow");
+                lit.Show(pose, WindowDaylight.Nits(WindowDaylight.HighSun));
+                Assert.That(lit.Shown, Is.Zero, "in the afternoon's day her panes are dark glass");
+
+                lit.Show(pose, 0f);
+                Assert.That(lit.Shown, Is.EqualTo(groups), "after sunset every lit room's panes glow");
 
                 pose.Lit[0] = (byte)ShipPower.Power.Dark;
                 for (int cell = 1; cell < cells; cell++)
@@ -320,7 +324,7 @@ namespace SinkingShip.Tests
                     pose.Levels[cell] = 100.0;
                 }
 
-                lit.Show(pose);
+                lit.Show(pose, 0f);
                 Assert.That(lit.Shown, Is.Zero, "a dark room's panes and a flooded one's glow no more");
             }
             finally
