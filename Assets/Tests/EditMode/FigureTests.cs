@@ -172,6 +172,8 @@ namespace SinkingShip.Tests
                 {
                     Assert.That(look.Waistcoat ^ look.Braces, "seat " + seat + ": a waistcoat or braces, one of them");
                     Assert.That(worn.Contains("HandWaistcoat"), Is.EqualTo(look.Waistcoat), "seat " + seat);
+                    Assert.That(worn.Contains("HandVested"), Is.EqualTo(look.Waistcoat), "seat " + seat + ": a waistcoat over the whole shirt");
+                    Assert.That(worn.Contains("Hand"), Is.EqualTo(!look.Waistcoat), "seat " + seat + ": two shirts");
                     Assert.That(worn.Contains("Braces"), Is.EqualTo(look.Braces), "seat " + seat);
                     vests += look.Waistcoat ? 1 : 0;
                     braces += look.Braces ? 1 : 0;

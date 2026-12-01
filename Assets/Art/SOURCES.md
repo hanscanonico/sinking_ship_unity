@@ -187,7 +187,9 @@ checksum; `tools/export_figure.py` writes `person.fbx`):
 - The men's clothes cut to 1912 by `tailor.py` (added 2026-12-01), out of the same pack and
   nothing new: the hand's shirt has its turned-down collar and open neck cut away and is
   closed again by a placket and a neckband laid on its own cloth — a collarless shirt —,
-  over it a waistcoat of wool for some (the scanned tweed) and braces for the rest; the
+  over it for some a working man's waistcoat in the scanned tweed — fitted to a smoothed
+  copy of the torso, its V ending mid-chest, five buttons, two welt pockets, its edges turned
+  in, the shirt under it cut away (`HandVested`) — and braces for the rest; the
   jacket and the suit have their open shirts closed by a starched front under a high stand
   collar (a wing collar on the suit) and a tie, and their V filled to high on the chest by a
   waistcoat laid on the coat's own cloth; the jacket shows white cuffs past its sleeves; a

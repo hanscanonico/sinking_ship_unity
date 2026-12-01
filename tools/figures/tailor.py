@@ -128,9 +128,8 @@ def made(name, mesh, materials, rig):
 def weighed(obj, sources, nearest=4, bones=None):
     """Every corner of a mesh made here takes the weights of the nearest corners of what it
     lies on (sources, each a mesh of the rig's), each by how near: so it moves as they move.
-    Only the bones named in bones, when it is given, the rest's share given to them: a
-    waistcoat is carried by the torso and never by an arm, a cuff by the forearm and never by
-    the hand."""
+    Only the bones named in bones, when it is given, the rest's share given to them: a cuff
+    is carried by the forearm and never by the hand."""
     bones = {bone.name for bone in obj.parent.data.bones} & (set(bones) if bones is not None else {bone.name for bone in obj.parent.data.bones})
     points = []
     for source in sources:
@@ -350,44 +349,210 @@ def table(points):
     return at
 
 
-# The bones a waistcoat is carried by, and a cuff.
-TORSO = ("pelvis", "spine_01", "spine_02", "spine_03", "clavicle_l", "clavicle_r", "neck_01")
+# The bones a cuff is carried by.
 FOREARMS = ("lowerarm_l", "lowerarm_r", "lowerarm_twist_01_l", "lowerarm_twist_01_r")
 
 
-# A waistcoat over the hand's shirt: where its top runs round the torso — a V to high on the
-# chest, over the shoulders, a deep armhole each side, across the back under the collar —
-# and its hem, at the trousers' waistband all round and down to two points in front.
-WAISTCOAT_TOP = ((0.0, 1.25), (0.38, 1.37), (0.58, 1.425), (0.78, 1.435), (0.98, 1.35), (1.14, 1.215), (1.95, 1.215), (2.15, 1.37), (2.35, 1.43), (math.pi, 1.435))
+# A waistcoat over the hand's shirt: where its top runs round the torso — a modest V whose
+# foot is at the middle of the chest, over the shoulders, a deep armhole each side, across
+# the back under the collar — and its hem, at the trousers' waistband all round and down to
+# two points in front.
+WAISTCOAT_TOP = ((0.0, 1.30), (0.20, 1.36), (0.40, 1.415), (0.56, 1.445), (0.78, 1.45), (0.98, 1.36), (1.14, 1.22), (1.95, 1.22), (2.15, 1.37), (2.35, 1.435), (math.pi, 1.44))
 WAISTCOAT_HEM = ((0.0, 0.93), (0.07, 0.905), (0.35, 0.925), (0.75, 0.955), (math.pi, 0.955))
+WAISTCOAT_COLUMNS = 80
+WAISTCOAT_ROWS = 32
 WAISTCOAT_BUTTONS = 5
+# How far clear of the shirt it stands at the least — more over the chest and shoulders,
+# where the shirt bunches as the arms come down —, and how deep its edge is turned in.
+WAISTCOAT_CLEAR = lambda z: 0.004 + 0.007 * smoothstep(1.22, 1.36, z)
+WAISTCOAT_TURN = 0.005
+# Its welt pockets, one each side: the angle round from the front, the height, the width.
+WAISTCOAT_WELTS = ((0.62, 1.075, 0.085),)
+
+
+def fitted_torso(sources, times=24):
+    """A copy of what a waistcoat is fitted over (sources, as trees() takes them), its folds
+    and creases smoothed away: the torso's own shape, which the cloth follows."""
+    mesh = bmesh.new()
+    for obj, _ in sources:
+        mesh.from_mesh(obj.data)
+    for _ in range(times):
+        bmesh.ops.smooth_vert(mesh, verts=mesh.verts, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    tree = BVHTree.FromBMesh(mesh)
+    mesh.free()
+    return tree
 
 
 def waistcoat(tex, rig, outfit="Hand"):
-    """A waistcoat of wool over the hand's shirt, its own cloth, buttoned up its front: cast
-    round the torso onto the shirt and the trousers' waistband (shell()), a few millimetres
-    off them and more at the waistband, and moved by the shirt's weights, the torso's bones
-    only."""
+    """A working man's waistcoat of wool over the hand's shirt, fitted to his torso: a grid
+    round it from the hem to the top, shrunk onto a smoothed copy of the shirt
+    (fitted_torso), so it follows the chest, the waist and the back and not the shirt's
+    folds, smoothed as cloth and kept a few millimetres clear of the shirt itself, more at
+    the waistband; its edges turned in, a row of buttons up its front to the V's foot and a
+    welt pocket each side. Moved by the shirt's weights, so it goes where the shirt goes."""
     worn = bpy.data.objects[outfit]
-    body = bpy.data.objects["Body"]
-    thetas = [2.0 * math.pi * step / 56 - math.pi for step in range(56)]
-    top, hem = table(WAISTCOAT_TOP), table(WAISTCOAT_HEM)
-    lift = lambda theta, z: 0.007 + 0.006 * smoothstep(1.0, 0.95, z) + 0.012 * smoothstep(1.30, 1.43, z)
     over = tuple((bpy.data.objects[name], None) for name in (outfit + "Front",) if name in bpy.data.objects)
-    mesh, grid = shell(((worn, None), (body, None)) + over, thetas, hem, top, 30, lift, envelope=1)
+    smooth = fitted_torso(((worn, None),) + over)
+    raw = trees(((worn, None),) + over)
+    top, hem = table(WAISTCOAT_TOP), table(WAISTCOAT_HEM)
+    lift = lambda z: 0.002 + WAISTCOAT_CLEAR(z) + 0.005 * smoothstep(1.0, 0.95, z)
+    thetas = [2.0 * math.pi * step / WAISTCOAT_COLUMNS - math.pi for step in range(WAISTCOAT_COLUMNS)]
+    rows = WAISTCOAT_ROWS
+    count = len(thetas)
+    outs = [Vector((math.sin(theta), -math.cos(theta), 0.0)) for theta in thetas]
+    # Each corner stays on its own line out from the torso's axis, at its angle and height,
+    # so the cloth can never fold: only how far out it stands is worked out. At least the
+    # smoothed torso and its lift, and at least clear of the outermost of the shirt itself
+    # (a fold, a pocket's flap); then eased as cloth over its neighbours, never in past either.
+    heights = [[hem(theta) + (top(theta) - hem(theta)) * row / rows for row in range(rows + 1)] for theta in thetas]
+
+    def reach_of(tree, out, z):
+        hit = tree.ray_cast(Vector((0.0, AXIS_Y, z)) + out * REACH, -out, REACH)
+        return None if hit[0] is None else REACH - hit[3]
+
+    fitted = [[reach_of(smooth, out, z) for z in heights[at]] for at, out in enumerate(outs)]
+    shirt = [[reach_of(raw, out, z) for z in heights[at]] for at, out in enumerate(outs)]
+    need = []
+    for at in range(count):
+        column = []
+        for row, z in enumerate(heights[at]):
+            # The shirt's outermost about this corner, not only on its line: a placket's foot or
+            # a pocket's edge between two lines is covered too; never more than a hand's breadth
+            # of the fitted shape out, where a ray at the armpit finds the sleeve.
+            about = [shirt[(at + step) % count][r] for step in (-1, 0, 1) for r in (row - 1, row, row + 1) if 0 <= r <= rows]
+            about = [value for value in about if value is not None]
+            base = fitted[at][row]
+            least = [] if base is None else [base + lift(z)]
+            if about:
+                over = max(about) + WAISTCOAT_CLEAR(z)
+                least.append(over if base is None else min(over, base + 0.03))
+            column.append(max(least) if least else None)
+        need.append(column)
+    # A corner whose rays found nothing is bridged from those above and below it.
+    for column in need:
+        found = [row for row, value in enumerate(column) if value is not None]
+        for row in range(len(column)):
+            below = [r for r in found if r < row]
+            above = [r for r in found if r > row]
+            if column[row] is None and below and above:
+                a, b = below[-1], above[0]
+                column[row] = column[a] + (column[b] - column[a]) * (row - a) / (b - a)
+    radial = [list(column) for column in need]
+    for _ in range(12):
+        eased = [list(column) for column in radial]
+        for at in range(count):
+            for row in range(rows + 1):
+                if radial[at][row] is None:
+                    continue
+                around = [radial[(at + 1) % count][row], radial[at - 1][row]]
+                around += [radial[at][r] for r in (row - 1, row + 1) if 0 <= r <= rows]
+                around = [value for value in around if value is not None]
+                if around:
+                    eased[at][row] = max(need[at][row], radial[at][row] * 0.5 + sum(around) / len(around) * 0.5)
+        radial = eased
+    where = [
+        [None if value is None else Vector((0.0, AXIS_Y, z)) + out * value for value, z in zip(column, heights[at])]
+        for at, (column, out) in enumerate(zip(radial, outs))
+    ]
+    mesh = bmesh.new()
+    grid = [[None if point is None else mesh.verts.new(point) for point in column] for column in where]
     faced(mesh, grid, wrap=True)
     metres(mesh)
-    # Its buttons down the front, from the V's foot to above the points.
-    front = trees(((worn, None), (body, None)) + over)
+    # Its edges turned in, so a cut edge shows the cloth's thickness and not a paper rim.
+    mesh.normal_update()
+    rim = [edge for edge in mesh.edges if edge.is_boundary]
+    turned = bmesh.ops.extrude_edge_only(mesh, edges=rim)
+    made_verts = [item for item in turned["geom"] if isinstance(item, bmesh.types.BMVert)]
+    for vert in made_verts:
+        # In toward the axis, along the line the corner stands on.
+        vert.co = vert.co - Vector((vert.co.x, vert.co.y - AXIS_Y, 0.0)).normalized() * WAISTCOAT_TURN
+    for face in (item for item in turned["geom"] if isinstance(item, bmesh.types.BMFace)):
+        face.smooth = True
+    mesh.normal_update()
+    surface = BVHTree.FromBMesh(mesh)
+    # Its buttons up the front, from above the points to the V's foot.
     points = []
     for step in range(WAISTCOAT_BUTTONS):
-        z = WAISTCOAT_TOP[0][1] - 0.025 - (WAISTCOAT_TOP[0][1] - 0.025 - 0.975) * step / (WAISTCOAT_BUTTONS - 1)
-        hit = front.ray_cast(Vector((0.0, -REACH, z)), Vector((0.0, 1.0, 0.0)), REACH * 2.0)
+        z = 0.985 + (WAISTCOAT_TOP[0][1] - 0.022 - 0.985) * step / (WAISTCOAT_BUTTONS - 1)
+        hit = surface.ray_cast(Vector((0.0, -REACH, z)), Vector((0.0, 1.0, 0.0)), REACH * 2.0)
         if hit[0] is not None:
-            points.append(hit[0] + Vector((0.0, -1.0, 0.0)) * lift(0.0, z))
-    buttons(mesh, 1, points, lambda point: Vector((0.0, -1.0, 0.0)))
-    obj = made(outfit + "Waistcoat", mesh, (tex.material("Waistcoat", None, None, (0.10, 0.09, 0.08), 0.85), button_material(tex)), rig)
-    weighed(obj, (worn,), bones=TORSO)
+            points.append(hit[0])
+    buttons(mesh, 1, points, lambda point: Vector((0.0, -1.0, 0.0)), radius=0.0075, lift=0.001)
+    # A welt pocket each side: a strip of the cloth laid along it, a dark slit along its top,
+    # each a few pieces following the cloth's curve.
+    layer = mesh.loops.layers.uv.verify()
+    for angle, z, width in WAISTCOAT_WELTS:
+        for side in (1.0, -1.0):
+            out = Vector((math.sin(angle * side), -math.cos(angle * side), 0.0))
+            hit = surface.ray_cast(Vector((0.0, AXIS_Y, z)) + out * REACH, -out, REACH)
+            if hit[0] is None:
+                continue
+            normal = hit[1] if hit[1].dot(out) > 0.0 else -hit[1]
+            across = Vector((0.0, 0.0, 1.0)).cross(normal).normalized()
+            up = normal.cross(across).normalized()
+
+            def on_cloth(along, height, rise):
+                guess = hit[0] + across * along + up * (height + 0.004 * side * along / width * 2.0)
+                near = surface.find_nearest(guess)
+                place = near[0] if near[0] is not None else guess
+                facing = near[1] if near[0] is not None and near[1].dot(normal) > 0.0 else normal
+                return place + facing * rise
+
+            steps = 6
+            for low, high, slot, rise in ((-0.006, 0.006, 0, 0.0018), (0.006, 0.0085, 1, 0.0012)):
+                lower = [mesh.verts.new(on_cloth(width * (k / steps - 0.5), low, rise)) for k in range(steps + 1)]
+                upper = [mesh.verts.new(on_cloth(width * (k / steps - 0.5), high, rise)) for k in range(steps + 1)]
+                for k in range(steps):
+                    face = mesh.faces.new((lower[k], lower[k + 1], upper[k + 1], upper[k]))
+                    face.material_index = slot
+                    face.smooth = True
+                    face.normal_update()
+                    if face.normal.dot(normal) < 0.0:
+                        face.normal_flip()
+                    for loop in face.loops:
+                        loop[layer].uv = ((loop.vert.co - hit[0]).dot(across), loop.vert.co.z)
+    obj = made(outfit + "Waistcoat", mesh, (tex.material("Waistcoat", None, None, (0.16, 0.11, 0.075), 0.85), button_material(tex)), rig)
+    weighed(obj, (worn,))
+    vested(worn, obj)
+    return obj
+
+
+def vested(worn, coat, margin=0.025):
+    """The outfit again, NAMEVested, for a man who wears the waistcoat (coat): its shirt cut
+    away wherever the waistcoat covers it by more than margin from its edges, so nothing of
+    the shirt is left under the cloth to show through it as he moves; the trousers, the
+    sleeves and what shows at the V and the armholes kept. FigureLook.Dressed draws it."""
+    obj = worn.copy()
+    obj.data = worn.data.copy()
+    obj.name = obj.data.name = worn.name + "Vested"
+    for collection in worn.users_collection:
+        collection.objects.link(obj)
+    shell = bmesh.new()
+    shell.from_mesh(coat.data)
+    bmesh.ops.delete(shell, geom=[face for face in shell.faces if face.material_index != 0], context="FACES")
+    edges = [vert.co.copy() for vert in shell.verts if any(edge.is_boundary for edge in vert.link_edges)]
+    cover = BVHTree.FromBMesh(shell)
+    shell.free()
+    rim = KDTree(len(edges))
+    for index, point in enumerate(edges):
+        rim.insert(point, index)
+    rim.balance()
+    shirt = {index for index, material in enumerate(obj.data.materials) if material is not None and material.name.endswith("Shirt")}
+
+    def covered(point):
+        out = Vector((point.x, point.y - AXIS_Y, 0.0))
+        if out.length < 1e-4:
+            return False
+        hit = cover.ray_cast(point, out.normalized(), 0.05)
+        return hit[0] is not None and rim.find(hit[0])[2] > margin
+
+    mesh = bmesh.new()
+    mesh.from_mesh(obj.data)
+    hidden = [face for face in mesh.faces if face.material_index in shirt and all(covered(vert.co) for vert in face.verts)]
+    bmesh.ops.delete(mesh, geom=hidden, context="FACES")
+    mesh.to_mesh(obj.data)
+    mesh.free()
+    print("tailor:", obj.name, "less", len(hidden), "faces of shirt")
     return obj
 
 

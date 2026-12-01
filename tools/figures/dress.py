@@ -692,7 +692,7 @@ def skirt(tex, rig, source):
 # faces, named NAME_LOD1 — its weights, its unwrap and its material slots kept.
 FAR = {
     "Body": 0.30, "Hair": 0.45, "HairCapped": 0.45, "Suit": 0.33, "Hand": 0.30, "Jacket": 0.60, "Boots": 0.40, "Shoes": 0.45,
-    "Blouse": 0.40, "Skirt": 0.50, "HandWaistcoat": 0.40, "SuitWaistcoat": 0.50, "JacketWaistcoat": 0.50,
+    "Blouse": 0.40, "Skirt": 0.50, "HandWaistcoat": 0.40, "HandVested": 0.30, "SuitWaistcoat": 0.50, "JacketWaistcoat": 0.50,
 }
 
 

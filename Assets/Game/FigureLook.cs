@@ -51,6 +51,16 @@ namespace SinkingShip.Game
         /// <summary>What a first-class man wears where another wears a flat cap.</summary>
         public const string Bowler = "Bowler";
 
+        /// <summary>
+        /// The hand's shirt and trousers again with the shirt cut away where a waistcoat covers
+        /// it (HandVested), worn in their place by a hand in a waistcoat: nothing of the shirt
+        /// is left under the waistcoat to show through it as the body moves.
+        /// </summary>
+        public const string Vested = "Vested";
+
+        /// <summary>The mesh of its outfit a figure is drawn in: its outfit, or a hand's in a waistcoat cut for it.</summary>
+        public string Dressed => Waistcoat ? Outfit + Vested : Outfit;
+
         /// <summary>A woman's: her blouse, and the long skirt made for it.</summary>
         public const string Blouse = "Blouse";
         public const string Skirt = "Skirt";
@@ -102,11 +112,11 @@ namespace SinkingShip.Game
             new Color(0.40f, 0.39f, 0.37f),
         };
 
-        /// <summary>A working man's waistcoat: black, a brown, a charcoal, a dark moleskin.</summary>
+        /// <summary>A working man's waistcoat, in a dark wool whose weave shows: a brown, a charcoal, a navy, a moleskin.</summary>
         private static readonly Color[] Waistcoats =
         {
-            new Color(0.09f, 0.085f, 0.08f), new Color(0.20f, 0.14f, 0.09f), new Color(0.15f, 0.15f, 0.16f),
-            new Color(0.24f, 0.21f, 0.17f),
+            new Color(0.22f, 0.15f, 0.10f), new Color(0.20f, 0.20f, 0.21f), new Color(0.11f, 0.13f, 0.22f),
+            new Color(0.30f, 0.26f, 0.20f),
         };
 
         /// <summary>A second-class man's tie: a maroon, a navy, a black, a bottle green.</summary>
@@ -194,7 +204,7 @@ namespace SinkingShip.Game
         public bool Wears(string part)
         {
             bool suit = Outfit == "Suit";
-            return part == "Body" || part == Outfit || part == Feet
+            return part == "Body" || part == Dressed || part == Feet
                 || part == (Cap ? "HairCapped" : "Hair")
                 || (part == "Cap" && Cap && !IsWoman && !suit) || (part == Bowler && Cap && suit) || (part == "Hat" && Cap && IsWoman)
                 || (part == "Braces" && Braces) || (part == Skirt && IsWoman)
@@ -220,7 +230,7 @@ namespace SinkingShip.Game
         /// </summary>
         public bool OnArms(string part)
         {
-            return part == "Body" || part == Outfit || (part == Outfit + "Cuffs" && IsPiece(part));
+            return part == "Body" || part == Dressed || (part == Outfit + "Cuffs" && IsPiece(part));
         }
 
         /// <summary>The first word of a material slot's name: the set whose material it is drawn in.</summary>
