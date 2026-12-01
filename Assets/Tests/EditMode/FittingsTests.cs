@@ -242,6 +242,93 @@ namespace SinkingShip.Tests
             }
         }
 
+        /// <summary>
+        /// A smooth face inside her — a lounge's mirror, a pane — mirrors next to none of the sky
+        /// (#189): under an eye opened for her lamps, the sky at IndoorSky's share was brighter
+        /// than the room it hung in.
+        /// </summary>
+        [Test]
+        public void AMirrorInsideHerShowsNoSky()
+        {
+            UnityEngine.Rendering.VolumeProfile? sky = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.VolumeProfile>("Assets/Settings/MatchSky.asset");
+            Assert.That(sky, Is.Not.Null, "no MatchSky.asset: make scene");
+            Assert.That(sky!.TryGet(out UnityEngine.Rendering.HighDefinition.IndirectLightingController indirect), Is.True);
+            Assert.That(indirect.reflectionLightingMultiplier.overrideState, Is.True);
+            Assert.That(indirect.reflectionLightingMultiplier.value, Is.LessThanOrEqualTo(0.001f), "the sky's share in what a face inside her mirrors");
+            Assert.That(((uint)indirect.reflectionLightingLayers.GetValue<UnityEngine.Rendering.HighDefinition.RenderingLayerMask>() & MatchView.Inside) != 0, Is.True, "it is the faces inside her that mirror none");
+        }
+
+        /// <summary>
+        /// A pane of hers seen from the open air with a room behind it glows as that room is lit
+        /// (#195): set down apart by the cell behind it, only its glass, glowing, and shown
+        /// while the pose has the cell lit and dry to it, hidden once it is dark or flooded.
+        /// </summary>
+        [Test]
+        public void HerLitRoomsGlowThroughHerPanesFromOutside()
+        {
+            ShipLayout layout = Steamer();
+            Fittings fittings = new Fittings(Kit(), layout);
+            GameObject holder = new GameObject("lit panes under test");
+            try
+            {
+                PortFittings.Dress(fittings);
+                fittings.Into(holder.transform);
+                Material lamplit = Kit().Of(Finish.Lamplit);
+                int groups = 0;
+                foreach (KeyValuePair<string, GameObject> apart in fittings.Aparts)
+                {
+                    if (!LitPanes.Is(apart.Key))
+                    {
+                        continue;
+                    }
+
+                    groups++;
+                    foreach (MeshRenderer drawn in apart.Value.GetComponentsInChildren<MeshRenderer>(true))
+                    {
+                        foreach (Material material in drawn.sharedMaterials)
+                        {
+                            Assert.That(material, Is.EqualTo(lamplit), apart.Key + ": a lit pane is its glass alone");
+                        }
+
+                        Assert.That(drawn.name.Contains("indoors"), Is.False, apart.Key + " is seen from the open air");
+                    }
+                }
+
+                Assert.That(groups, Is.GreaterThan(3), "no room of hers glows through her panes");
+                Assert.That(LitPanes.Others(fittings.Aparts).Count + groups, Is.EqualTo(fittings.Aparts.Count));
+                foreach (string name in LitPanes.Others(fittings.Aparts).Keys)
+                {
+                    Assert.That(LitPanes.Is(name), Is.False);
+                }
+
+                LitPanes lit = new LitPanes(fittings.Aparts, holder.transform);
+                Assert.That(lit.Count, Is.EqualTo(groups));
+                int cells = layout.Structure!.Cells.Count;
+                ShipPose pose = new ShipPose(0.0, 0.0, 0.0, Transform3D.Identity) { Levels = new double[cells], Lit = new byte[cells] };
+                for (int cell = 0; cell < cells; cell++)
+                {
+                    pose.Levels[cell] = -100.0;
+                    pose.Lit[cell] = (byte)ShipPower.Power.Main;
+                }
+
+                lit.Show(pose);
+                Assert.That(lit.Shown, Is.EqualTo(groups), "every lit room's panes glow");
+
+                pose.Lit[0] = (byte)ShipPower.Power.Dark;
+                for (int cell = 1; cell < cells; cell++)
+                {
+                    pose.Levels[cell] = 100.0;
+                }
+
+                lit.Show(pose);
+                Assert.That(lit.Shown, Is.Zero, "a dark room's panes and a flooded one's glow no more");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(holder);
+            }
+        }
+
         [Test]
         public void HerPanesShowTheDayFromInsideHerOnly()
         {

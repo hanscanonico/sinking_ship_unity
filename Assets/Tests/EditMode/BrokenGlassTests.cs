@@ -136,7 +136,7 @@ namespace SinkingShip.Tests
                 }
 
                 Assert.That(breakable, Is.EqualTo(52), "the steamer's 36 ports and 16 windows");
-                Assert.That(fittings.Aparts.Count, Is.EqualTo(breakable));
+                Assert.That(LitPanes.Others(fittings.Aparts).Count, Is.EqualTo(breakable), "every broken look is an opening's, the lit panes (LitPanes) apart");
             }
             finally
             {

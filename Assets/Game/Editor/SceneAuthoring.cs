@@ -64,6 +64,13 @@ namespace SinkingShip.Game.Editor
         /// <summary>How much of the sky's light reaches a face inside her, and the rendering layer such a face is on.</summary>
         private const float IndoorSky = 0.004f;
 
+        /// <summary>
+        /// How much of the sky a smooth face inside her mirrors: next to nothing, as a room sees
+        /// no sky. At IndoorSky, a mirror or a pane of hers indoors, under an eye opened for her
+        /// lamps, showed the sky's clouds over the sea brighter than the room (#189).
+        /// </summary>
+        public const float IndoorReflection = 0.0003f;
+
         /// <summary>The sun's width in the sky, in degrees.</summary>
         private const float SunDegrees = 0.53f;
 
@@ -506,6 +513,7 @@ namespace SinkingShip.Game.Editor
                 SignAuthoring.Inked("RedLetters", SignAuthoring.Red),
                 Surface("Tarpaulin", "canvas", 0.5f, new Color(0.3f, 0.3f, 0.25f), 1.5f, 0.6f),
                 Surface("Damask", "damask", 0.28f, new Color(1f, 0.99f, 0.96f), 1.6f, 0f),
+                Lamplit(),
             };
             SerializedObject fields = new SerializedObject(kit);
             SerializedProperty list = fields.FindProperty("meshes");
@@ -521,6 +529,25 @@ namespace SinkingShip.Game.Editor
             fields.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(kit);
             return kit;
+        }
+
+        /// <summary>
+        /// A pane with a lit room behind it, seen from outside her (Finish.Lamplit): dark glass
+        /// that mirrors the sky, glowing at LitPanes.Nits in her lamps' colour, which LitPanes
+        /// dims or puts out as the room's power goes.
+        /// </summary>
+        private static Material Lamplit()
+        {
+            Material material = Lit("Lamplit");
+            material.SetColor("_BaseColor", new Color(0.012f, 0.016f, 0.02f));
+            material.SetFloat("_Metallic", 0f);
+            material.SetFloat("_Smoothness", 0.96f);
+            HDMaterial.SetUseEmissiveIntensity(material, true);
+            HDMaterial.SetEmissiveIntensity(material, LitPanes.Nits, EmissiveIntensityUnit.Nits);
+            HDMaterial.SetEmissiveColor(material, Mathf.CorrelatedColorTemperatureToRGB(ShipLamps.Kelvin));
+            HDMaterial.ValidateMaterial(material);
+            EditorUtility.SetDirty(material);
+            return material;
         }
 
         /// <summary>How bright a furnace's fire glows through its door's slots, in nits.</summary>
@@ -970,7 +997,7 @@ namespace SinkingShip.Game.Editor
             IndirectLightingController indirect = Add<IndirectLightingController>(profile);
             Set(indirect.indirectDiffuseLightingMultiplier, IndoorSky);
             Set(indirect.indirectDiffuseLightingLayers, (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside);
-            Set(indirect.reflectionLightingMultiplier, IndoorSky);
+            Set(indirect.reflectionLightingMultiplier, IndoorReflection);
             Set(indirect.reflectionLightingLayers, (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside);
 
             // The eye's own: metered over the whole view, never opened further than a bright
