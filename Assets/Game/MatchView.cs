@@ -857,8 +857,13 @@ namespace SinkingShip.Game
                 {
                     if (ShipDrawing.PropsMoved(propsThen, propsNow, alpha, chunk.Seen, chunk.From, chunk.To) || regrouped)
                     {
+                        // Its first making is no move, but her lamps may have kept their shadows
+                        // before it stood there: they draw them again, with it in them.
                         chunk.MovedAt = Time.unscaledTime;
-                        if (chunk.Still)
+                        bool first = !chunk.Made;
+                        chunk.Made = true;
+                        piece.Recache |= first;
+                        if (chunk.Still && !first)
                         {
                             chunk.Still = false;
                             chunk.Kept.ForEach(drawn => drawn.staticShadowCaster = false);
@@ -1050,6 +1055,7 @@ namespace SinkingShip.Game
             /// <summary>Its renderers inside her, kept in her lamps' shadows while Still.</summary>
             public readonly List<MeshRenderer> Kept = new List<MeshRenderer>();
             public bool Still = true;
+            public bool Made;
             public float MovedAt;
 
             /// <summary>Where its props were drawn last (ShipDrawing.PropsMoved).</summary>
