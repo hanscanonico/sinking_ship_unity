@@ -98,6 +98,8 @@ namespace SinkingShip.Game.Editor
                 ("Cap", Tweed("FigureCap", 0.16f)),
                 ("Braces", Tweed("FigureBraces", 0.05f)),
                 ("HairUp", Flat("FigureHairUp", "hair_up", Color.white, 0.32f, true)),
+                ("HairCrop", Flat("FigureHairCrop", "hair_crop", Color.white, 0.32f, true)),
+                ("HairSlick", Flat("FigureHairSlick", "hair_slick", Color.white, 0.45f, true)),
                 ("Blouse", Cloth("FigureBlouse", "blouse")),
                 ("Skirt", Tweed("FigureSkirt", 0.22f, true)),
                 ("Hat", Tweed("FigureHat", 0.04f)),

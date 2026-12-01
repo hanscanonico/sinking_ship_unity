@@ -215,13 +215,13 @@ def head(tex, folder, pack, shared=None, skins_of=None, hair_set="Hair", legs_fr
     join(body, (eyes, brows, lashes))
 
 
-def capped(centre=CAP_CENTRE, slope=CAP_SLOPE):
+def capped(centre=CAP_CENTRE, slope=CAP_SLOPE, source="Hair"):
     """Under a cap or a hat the hair is only what shows below its band: the same hair, cut along it."""
-    hair = bpy.data.objects["Hair"]
+    hair = bpy.data.objects[source]
     capped = hair.copy()
     capped.data = hair.data.copy()
-    capped.name = "HairCapped"
-    capped.data.name = "HairCapped"
+    capped.name = source + "Capped"
+    capped.data.name = source + "Capped"
     bpy.context.scene.collection.objects.link(capped)
     mesh = bmesh.new()
     mesh.from_mesh(capped.data)
@@ -229,6 +229,29 @@ def capped(centre=CAP_CENTRE, slope=CAP_SLOPE):
     bmesh.ops.delete(mesh, geom=over, context="VERTS")
     mesh.to_mesh(capped.data)
     mesh.free()
+
+
+# A man's other heads of hair (person.py's WORN), each in a material of its own name over a map
+# of its own, written as head() writes the person's: its strands' shading about the grey.
+MORE_HAIR = ("HairCrop", "HairSlick")
+
+
+def more_hair(tex, folder, write=True):
+    """The maps and materials of MORE_HAIR: written into folder, or read from it."""
+    for name in MORE_HAIR:
+        hair = bpy.data.objects[name]
+        file = "hair_" + name[len("Hair"):].lower() + "_base"
+        if write:
+            strands = tex.shrink(tex.read(tex.source_image(hair, "diffuse")), 1024)
+            shown = strands[:, :, 3] > 0.5
+            mean = float(tex.luminance(strands)[shown].mean())
+            grey = tex.encoded(tex.GREY * (tex.luminance(strands) / mean) ** 0.8)
+            made = tex.write(folder, np.dstack((grey, grey, grey, strands[:, :, 3])), file, alpha=True)
+        else:
+            made = written(folder, file)
+        hair.data.materials.clear()
+        hair.data.materials.append(tex.material(name, made, None, (0.12, 0.08, 0.05), 0.6, clip=True))
+        hair.data.uv_layers.active.name = "UVMap"
 
 
 def join(into, others):
@@ -735,7 +758,8 @@ def skirt(tex, rig, source):
 # What a figure seen from further off is drawn as: each mesh again at this share of its
 # faces, named NAME_LOD1 — its weights, its unwrap and its material slots kept.
 FAR = {
-    "Body": 0.30, "Hair": 0.45, "HairCapped": 0.45, "Suit": 0.33, "Hand": 0.30, "Jacket": 0.60, "Boots": 0.40, "Shoes": 0.45,
+    "Body": 0.30, "Hair": 0.45, "HairCapped": 0.45, "HairCrop": 0.45, "HairCropCapped": 0.45, "HairSlick": 0.45,
+    "HairSlickCapped": 0.45, "Suit": 0.33, "Hand": 0.30, "Jacket": 0.60, "Boots": 0.40, "Shoes": 0.45,
     "Blouse": 0.40, "Skirt": 0.50, "HandWaistcoat": 0.40, "HandVested": 0.30, "SuitWaistcoat": 0.50, "JacketWaistcoat": 0.50,
 }
 

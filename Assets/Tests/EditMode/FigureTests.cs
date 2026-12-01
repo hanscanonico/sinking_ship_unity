@@ -223,7 +223,7 @@ namespace SinkingShip.Tests
 
                 Assert.That(meshes, Does.Contain(look.Outfit), "seat " + seat);
                 Assert.That(meshes, Does.Contain(look.Feet), "seat " + seat);
-                Assert.That(meshes, Does.Contain(look.Cap ? "HairCapped" : "Hair"), "seat " + seat);
+                Assert.That(look.HairStyle == FigureLook.Bald || meshes.Contains(look.Cap ? look.HairStyle + FigureLook.Capped : look.HairStyle), "seat " + seat + "'s hair");
                 int worn = 0;
                 foreach (string mesh in meshes)
                 {
@@ -280,6 +280,50 @@ namespace SinkingShip.Tests
         /// a foot low enough to bear goes back by a stride for each whole round of the clip —
         /// SeatFigure plays a round for each stride of ground it covers.
         /// </summary>
+        /// <summary>
+        /// No two seats of a build wear the same face: every figure's body carries every shape
+        /// of FigureLook.Faces, and the seats drawn as one build each take a face, a head of
+        /// hair of their own.
+        /// </summary>
+        [Test]
+        public void NoTwoSeatsOfABuildHaveOneFace()
+        {
+            FigureKit kit = Kit();
+            for (int figure = 0; figure < kit.Count; figure++)
+            {
+                SkinnedMeshRenderer? body = null;
+                foreach (SkinnedMeshRenderer mesh in kit.Figure(figure).GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    body = mesh.name == "Body" ? mesh : body;
+                }
+
+                Assert.That(body, Is.Not.Null, FigureLook.Figures[figure]);
+                foreach (string[] group in FigureLook.Faces)
+                {
+                    foreach (string shape in group)
+                    {
+                        Assert.That(body!.sharedMesh.GetBlendShapeIndex(shape), Is.GreaterThanOrEqualTo(0), FigureLook.Figures[figure] + " has no " + shape);
+                    }
+                }
+            }
+
+            HashSet<string> seen = new HashSet<string>();
+            for (int seat = 0; seat < FigureLook.Round; seat++)
+            {
+                FigureLook look = new FigureLook(seat);
+                string face = look.Figure + look.HairStyle;
+                foreach (string[] group in FigureLook.Faces)
+                {
+                    foreach (string shape in group)
+                    {
+                        face += look.Face(shape) > 0f ? shape : "";
+                    }
+                }
+
+                Assert.That(seen.Add(face), "seat " + seat + " has the face of another of its build: " + face);
+            }
+        }
+
         [Test]
         public void AFootOnTheGroundStaysWhereItIsPutDown()
         {

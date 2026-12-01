@@ -216,6 +216,13 @@ namespace SinkingShip.Game
 
             mesh.sharedMaterials = given;
             mesh.updateWhenOffscreen = false;
+
+            // Its face: the blend shapes of its body, each as its look has it.
+            Mesh? shape = mesh.sharedMesh;
+            for (int index = 0; shape != null && index < shape.blendShapeCount; index++)
+            {
+                mesh.SetBlendShapeWeight(index, look.Face(shape.GetBlendShapeName(index)) * 100f);
+            }
         }
 
         public void Destroy()

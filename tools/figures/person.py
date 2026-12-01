@@ -41,7 +41,11 @@ WORN = {
     "Eyes": ("Eyes", "eyes/low-poly/low-poly.mhclo"),
     "Brows": ("Eyebrows", "eyebrows/eyebrow001/eyebrow001.mhclo"),
     "Lashes": ("Eyelashes", "eyelashes/eyelashes01/eyelashes01.mhclo"),
-    "Hair": ("Hair", "hair/short02/short02.mhclo"),
+"Hair": ("Hair", "hair/short02/short02.mhclo"),
+    # Two more of the pack's heads of hair a man of 1912 wore (each CC0, its .mhclo says so):
+    # a crop short at the back and sides, and a side parting slicked down flat.
+    "HairCrop": ("Hair", "hair/short01/short01.mhclo"),
+    "HairSlick": ("Hair", "hair/short04/short04.mhclo"),
     "Suit": ("Clothes", "clothes/male_elegantsuit01/male_elegantsuit01.mhclo"),
     "Hand": ("Clothes", "clothes/male_casualsuit01/male_casualsuit01.mhclo"),
     "Jacket": ("Clothes", "clothes/male_casualsuit05/male_casualsuit05.mhclo"),
@@ -63,6 +67,28 @@ WORN_WOMAN = {
     "Blouse": ("Clothes", "clothes/female_elegantsuit01/female_elegantsuit01.mhclo"),
     "Boots": ("Clothes", "clothes/shoes03/shoes03.mhclo"),
 }
+
+# The faces a seat's figure may take, each a blend shape on its body (Faces, FigureLook): the
+# sum of some of MakeHuman's own face targets (CC0, MPFB's data/targets), by their paths
+# there. Only the jaw, the chin, the nose and the cheeks: nothing that moves the brows, the
+# eyes or the scalp, which carry meshes of their own.
+FACES = {
+    "JawWide": ("chin/chin-width-incr", "chin/chin-bones-incr"),
+    "JawNarrow": ("chin/chin-width-decr", "chin/chin-bones-decr"),
+    "ChinOut": ("chin/chin-prominent-incr", "chin/chin-height-incr"),
+    "NoseLong": ("nose/nose-scale-vert-incr", "nose/nose-hump-incr"),
+    "NoseBroad": ("nose/nose-scale-horiz-incr", "nose/nose-flaring-incr"),
+    "NoseSmall": ("nose/nose-scale-vert-decr", "nose/nose-point-up"),
+    "CheekBones": ("cheek/l-cheek-bones-incr", "cheek/r-cheek-bones-incr"),
+    "Gaunt": ("cheek/l-cheek-volume-decr", "cheek/r-cheek-volume-decr"),
+    "Jowls": ("cheek/l-cheek-volume-incr", "cheek/r-cheek-volume-incr", "mouth/mouth-laugh-lines-out"),
+}
+
+# What each face moves of the base mesh, by its vertex's index there (the "mh" attribute
+# keeps it through what the build cuts away), in the world as the human was made; and how
+# much bigger that world was made after (body()).
+MOVES = {}
+GROWN = [1.0]
 
 # Every figure of Assets/Art/Figures, by its folder's name: its build (MakeHuman's macro
 # targets over MACRO's), what it wears, and whether the maps of what it wears are its own —
@@ -137,6 +163,7 @@ def body(figure="person"):
         mask_helpers=True, detailed_helpers=True, extra_vertex_groups=True, feet_on_ground=True, scale=0.1, macro_detail_dict=macro
     )
     base.name = "Body"
+    faces_of(base)
     rig = HumanService.add_builtin_rig(base, "game_engine", import_weights=True)
     rig.name = "Rig"
     rig.data.name = "Rig"
@@ -188,6 +215,7 @@ def body(figure="person"):
     # The sim's height, to the crown of the bare head.
     crown = max((base.matrix_world @ vert.co).z for vert in base.data.vertices)
     scale = HEIGHT / crown
+    GROWN[0] = scale
     bpy.ops.object.select_all(action="DESELECT")
     rig.scale = (scale, scale, scale)
     rig.select_set(True)
@@ -196,6 +224,57 @@ def body(figure="person"):
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     return rig
+
+
+def faces_of(base):
+    """Marks each vertex of the base mesh with its index, and reads what each of FACES moves
+    of it, at full weight, before any of the build's own cutting and baking."""
+    from bl_ext.user_default.mpfb.services.locationservice import LocationService
+    from bl_ext.user_default.mpfb.services.targetservice import TargetService
+
+    count = len(base.data.vertices)
+    marks = base.data.attributes.new("mh", "INT", "POINT")
+    marks.data.foreach_set("value", list(range(1, count + 1)))
+    turn = base.matrix_world.to_3x3()
+    targets = LocationService.get_mpfb_data("targets")
+    MOVES.clear()
+    for face, paths in FACES.items():
+        moved = {}
+        for path in paths:
+            key = TargetService.load_target(base, os.path.join(targets, *path.split("/")) + ".target.gz", weight=1.0, name="face_" + face)
+            rest = key.relative_key
+            for index in range(count):
+                delta = key.data[index].co - rest.data[index].co
+                if delta.length_squared > 1e-12:
+                    moved[index] = moved.get(index, Vector()) + turn @ delta
+            base.shape_key_remove(key)
+        MOVES[face] = moved
+        print("faces:", face, len(moved), "vertices")
+
+
+def faced(rig):
+    """Gives each mesh made of the base mesh — the body — a blend shape for each of FACES,
+    from its vertices' marks."""
+    for obj in rig.children:
+        if obj.type != "MESH" or "mh" not in obj.data.attributes:
+            continue
+        if obj.name.endswith("_LOD1"):
+            obj.data.attributes.remove(obj.data.attributes["mh"])
+            continue
+        marks = [0] * len(obj.data.vertices)
+        obj.data.attributes["mh"].data.foreach_get("value", marks)
+        if not any(marks):
+            continue
+        back = obj.matrix_world.inverted().to_3x3()
+        if obj.data.shape_keys is None:
+            obj.shape_key_add(name="Basis", from_mix=False)
+        for face, moved in MOVES.items():
+            key = obj.shape_key_add(name=face, from_mix=False)
+            for index, mark in enumerate(marks):
+                delta = moved.get(mark - 1) if mark else None
+                if delta is not None:
+                    key.data[index].co = key.data[index].co + back @ (delta * GROWN[0])
+        obj.data.attributes.remove(obj.data.attributes["mh"])
 
 
 def sibling(name):
@@ -239,6 +318,9 @@ def dress(rig, figure="person"):
             print("dress:", name, made.clothes(tex, own if mine else person, name, write=mine))
         made.head(tex, own, pack, shared=None if mine else person, skins_of=None if mine else {})
         made.capped()
+        made.more_hair(tex, own if mine else person, write=mine)
+        for name in made.MORE_HAIR:
+            made.capped(source=name)
         made.cap(tex, rig)
         # The cut of 1912 (tailor.py): every man buttoned to the throat, whatever his class.
         cut = sibling("tailor")
@@ -250,6 +332,7 @@ def dress(rig, figure="person"):
         print("tailor: JacketCuffs", len(cut.cuffs(tex, rig).data.polygons))
         print("tailor: Bowler", len(cut.bowler(tex, rig, made.CAP_CENTRE + Vector((0.0, 0.0, -0.008)), -0.05).data.polygons))
     print("dress: far", made.far(rig))
+    faced(rig)
     for image in list(bpy.data.images):
         if image.users == 0:
             bpy.data.images.remove(image)
