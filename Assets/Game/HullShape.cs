@@ -839,11 +839,7 @@ namespace SinkingShip.Game
                 return double.NaN;
             }
 
-            int fore = 1;
-            while (fore < Stations.Count - 1 && Stations[fore] < x)
-            {
-                fore++;
-            }
+            int fore = Fore(x);
 
             int side = way > 0 ? 0 : 1;
             double aftReach = At(Lines[side][fore - 1], y, way);
@@ -866,11 +862,7 @@ namespace SinkingShip.Game
                 return double.NaN;
             }
 
-            int fore = 1;
-            while (fore < Stations.Count - 1 && Stations[fore] < x)
-            {
-                fore++;
-            }
+            int fore = Fore(x);
 
             double top = double.NegativeInfinity;
             foreach (List<Vec2[]> side in Lines)
@@ -892,16 +884,38 @@ namespace SinkingShip.Game
                 return double.NaN;
             }
 
-            int fore = 1;
-            while (fore < Stations.Count - 1 && Stations[fore] < x)
-            {
-                fore++;
-            }
+            int fore = Fore(x);
 
             double aftKeel = Lines[0][fore - 1][0].Y;
             double foreKeel = Lines[0][fore][0].Y;
             double span = Stations[fore] - Stations[fore - 1];
             return aftKeel + ((foreKeel - aftKeel) * (span > 0.0 ? (x - Stations[fore - 1]) / span : 0.0));
+        }
+
+        /// <summary>
+        /// The station forward of x, of the two about it: the first from the second on that
+        /// stands at x or forward of it, else the last — found by halves, her stations running
+        /// aft to forward (a long ship has hundreds, and her shell is asked of at every point
+        /// sorted indoors or out).
+        /// </summary>
+        private int Fore(double x)
+        {
+            int low = 1;
+            int high = Stations.Count - 1;
+            while (low < high)
+            {
+                int middle = (low + high) / 2;
+                if (Stations[middle] < x)
+                {
+                    low = middle + 1;
+                }
+                else
+                {
+                    high = middle;
+                }
+            }
+
+            return low;
         }
 
         /// <summary>The outermost a side's line stands at a height; NaN where it does not reach it.</summary>

@@ -55,6 +55,12 @@ namespace SinkingShip.Core.Ai
         private List<WalkGraph.Portal> _legs = new List<WalkGraph.Portal>();
         private int _leaving = -1;
 
+        /// <summary>
+        /// For each point Round tries, the distance its last ask for a way out was made within:
+        /// a second Round of the same look, further out, asks only past it.
+        /// </summary>
+        private readonly double[] _tried = new double[Probes * 3];
+
         /// <summary>The highest over the water the swimmer climbs onto, as the last look had its rules.</summary>
         private double _climbReach;
 
@@ -139,7 +145,7 @@ namespace SinkingShip.Core.Ai
                 return;
             }
 
-            if (Round(reach, nowPos, pose))
+            if (Round(reach, nowPos, pose, false))
             {
                 return;
             }
@@ -150,7 +156,7 @@ namespace SinkingShip.Core.Ai
                 return;
             }
 
-            if (Round(_rules.ColdMeter * _rules.SwimSpeed, nowPos, pose))
+            if (Round(_rules.ColdMeter * _rules.SwimSpeed, nowPos, pose, true))
             {
                 return;
             }
@@ -168,9 +174,10 @@ namespace SinkingShip.Core.Ai
         /// <summary>
         /// Whether a way out within a swim of within lies by way of a point of open
         /// water a leg or a few off a point that nothing hides from it: the nearest such
-        /// found, into WayOut and Via.
+        /// found, into WayOut and Via. Again, the same look's second Round, further out than a
+        /// first that found none: each point asks only past where the first asked (_tried).
         /// </summary>
-        private bool Round(double within, Vec3 nowPos, ShipPose pose)
+        private bool Round(double within, Vec3 nowPos, ShipPose pose, bool again)
         {
             Vec3 eye = Vec3.Up * _eyeHeight;
             double best = double.PositiveInfinity;
@@ -192,8 +199,12 @@ namespace SinkingShip.Core.Ai
                         continue;
                     }
 
+                    // Asked again further out, each point's ways out within the first reach are known to fail.
                     double leg = nowPos.DistanceTo(point);
-                    Surfaces.Climb? climb = _surfaces.NearestClimb(point, pose, _rules, within - leg, _climbReach);
+                    int probe = ((ring - 1) * Probes) + index;
+                    double tried = again ? _tried[probe] : 0.0;
+                    Surfaces.Climb? climb = _surfaces.NearestClimb(point, pose, _rules, within - leg, _climbReach, tried);
+                    _tried[probe] = SimMath.Max(tried, within - leg);
                     if (climb == null || leg + point.DistanceTo(climb.Stand) >= best)
                     {
                         continue;

@@ -90,74 +90,132 @@ namespace SinkingShip.Tests
         /// before it within Eaves.Reach is the open air (Outside), the face there is drawn in the
         /// open air; where a metre before it is one cell of hers and nothing else, it is drawn indoors.
         /// </summary>
-        [Test]
-        public void EveryWallLooksIntoWhatStandsBeforeIt()
+        [TestCaseSource(nameof(Ships))]
+        public void EveryWallLooksIntoWhatStandsBeforeIt(string name)
         {
+            ShipLayout layout = Ship(name);
+            Assert.That(ShipDrawing.Indoors(layout), Is.Not.Null, name + " has cells");
+            List<ShipBlocker> walls = layout.Blockers.FindAll(
+                wall => wall.Shape == ShipBlocker.BlockerShape.Box && wall.Top - wall.Bottom >= ShipDrawing.GearHeight);
+
+            // The walls shared out in turn between workers, each with its own sorting and its own
+            // Outside — nothing of either is shared —, and their answers read back in the walls' order.
+            Tried[] tried = new Tried[walls.Count];
+            int workers = Math.Max(1, Math.Min(Environment.ProcessorCount, Workers));
+            System.Threading.Tasks.Parallel.For(0, workers, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = workers }, worker =>
+            {
+                Func<Vector3, bool> indoors = ShipDrawing.Indoors(layout)!;
+                Outside outside = new Outside(layout);
+                for (int index = worker; index < walls.Count; index += workers)
+                {
+                    tried[index] = Try(walls[index], outside, indoors);
+                }
+            });
+
             List<string> wrong = new List<string>();
             int outward = 0;
             int inward = 0;
-            foreach (string name in new Fleet(DataRoot()).Names())
+            int shown = 0;
+            foreach (Tried one in tried)
             {
-                ShipLayout layout = Ship(name);
-                Func<Vector3, bool>? indoors = ShipDrawing.Indoors(layout);
-                if (indoors == null)
+                outward += one.Outward;
+                inward += one.Inward;
+                foreach (string what in one.Wrong)
                 {
-                    continue;
-                }
-
-                Outside outside = new Outside(layout);
-                int shown = 0;
-                foreach (ShipBlocker wall in layout.Blockers)
-                {
-                    if (wall.Shape != ShipBlocker.BlockerShape.Box || wall.Top - wall.Bottom < ShipDrawing.GearHeight)
+                    if (shown++ < 20)
                     {
-                        continue;
+                        wrong.Add(name + ": " + what);
                     }
-
-                    Vec2 low = wall.Area.Position;
-                    Vec2 high = wall.Area.End;
-                    foreach ((Vec3 from, Vec3 along, Vec3 normal, double length) in new[]
-                        {
-                            (new Vec3(low.X, 0.0, low.Y), new Vec3(0.0, 0.0, 1.0), new Vec3(-1.0, 0.0, 0.0), high.Y - low.Y),
-                            (new Vec3(high.X, 0.0, low.Y), new Vec3(0.0, 0.0, 1.0), new Vec3(1.0, 0.0, 0.0), high.Y - low.Y),
-                            (new Vec3(low.X, 0.0, low.Y), new Vec3(1.0, 0.0, 0.0), new Vec3(0.0, 0.0, -1.0), high.X - low.X),
-                            (new Vec3(low.X, 0.0, high.Y), new Vec3(1.0, 0.0, 0.0), new Vec3(0.0, 0.0, 1.0), high.X - low.X),
-                        })
-                    {
-                        for (double across = Spacing * 0.5; across < length; across += Spacing)
-                        {
-                            for (double up = wall.Bottom + (Spacing * 0.5); up < wall.Top - ShipDrawing.BlockerShort; up += Spacing)
-                            {
-                                Vec3 on = from + (along * across) + new Vec3(0.0, up, 0.0);
-                                Vec3 probe = on + (normal * MeshBuilder.Probe);
-                                bool looksOut = outside.Seen(on, normal, Eaves.Reach);
-                                bool looksIn = !looksOut && outside.InOneCell(on, normal, 1.0);
-                                if (!looksOut && !looksIn)
-                                {
-                                    continue;
-                                }
-
-                                outward += looksOut ? 1 : 0;
-                                inward += looksIn ? 1 : 0;
-                                if (indoors(Axes.Point(probe)) == looksOut && shown++ < 20)
-                                {
-                                    wrong.Add(name + ": the wall at " + on + " looking " + normal + (looksOut ? " at the open air is drawn indoors" : " into her is drawn in the open air"));
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (shown > 20)
-                {
-                    wrong.Add(name + ": " + shown + " in all");
                 }
             }
 
-            Assert.That(outward, Is.GreaterThan(1000), "walls tried facing the open air");
-            Assert.That(inward, Is.GreaterThan(1000), "walls tried facing into her");
+            if (shown > 20)
+            {
+                wrong.Add(name + ": " + shown + " in all");
+            }
+
+            TestContext.Out.WriteLine(name + ": " + outward + " tried facing the open air, " + inward + " facing into her");
+            Assert.That(outward, Is.GreaterThan(Least[name].Outward), "walls tried facing the open air");
+            Assert.That(inward, Is.GreaterThan(Least[name].Inward), "walls tried facing into her");
             Assert.That(wrong, Is.Empty, string.Join("\n", wrong));
         }
+
+        /// <summary>How many threads at the most share a ship's walls out between them.</summary>
+        private const int Workers = 8;
+
+        /// <summary>What one wall was tried at: how many of its points look each way, and where it is drawn wrong.</summary>
+        private sealed class Tried
+        {
+            public int Outward;
+            public int Inward;
+            public readonly List<string> Wrong = new List<string>();
+        }
+
+        /// <summary>
+        /// One wall tried every half metre along each face and up it: where what stands before it
+        /// within Eaves.Reach is the open air (Outside), the face there must be drawn in the open
+        /// air; where a metre before it is one cell of hers and nothing else, indoors.
+        /// </summary>
+        private static Tried Try(ShipBlocker wall, Outside outside, Func<Vector3, bool> indoors)
+        {
+            Tried tried = new Tried();
+            Vec2 low = wall.Area.Position;
+            Vec2 high = wall.Area.End;
+            foreach ((Vec3 from, Vec3 along, Vec3 normal, double length) in new[]
+                {
+                    (new Vec3(low.X, 0.0, low.Y), new Vec3(0.0, 0.0, 1.0), new Vec3(-1.0, 0.0, 0.0), high.Y - low.Y),
+                    (new Vec3(high.X, 0.0, low.Y), new Vec3(0.0, 0.0, 1.0), new Vec3(1.0, 0.0, 0.0), high.Y - low.Y),
+                    (new Vec3(low.X, 0.0, low.Y), new Vec3(1.0, 0.0, 0.0), new Vec3(0.0, 0.0, -1.0), high.X - low.X),
+                    (new Vec3(low.X, 0.0, high.Y), new Vec3(1.0, 0.0, 0.0), new Vec3(0.0, 0.0, 1.0), high.X - low.X),
+                })
+            {
+                for (double across = Spacing * 0.5; across < length; across += Spacing)
+                {
+                    for (double up = wall.Bottom + (Spacing * 0.5); up < wall.Top - ShipDrawing.BlockerShort; up += Spacing)
+                    {
+                        Vec3 on = from + (along * across) + new Vec3(0.0, up, 0.0);
+                        Vec3 probe = on + (normal * MeshBuilder.Probe);
+                        bool looksOut = outside.Seen(on, normal, Eaves.Reach);
+                        bool looksIn = !looksOut && outside.InOneCell(on, normal, 1.0);
+                        if (!looksOut && !looksIn)
+                        {
+                            continue;
+                        }
+
+                        tried.Outward += looksOut ? 1 : 0;
+                        tried.Inward += looksIn ? 1 : 0;
+                        if (indoors(Axes.Point(probe)) == looksOut)
+                        {
+                            tried.Wrong.Add("the wall at " + on + " looking " + normal + (looksOut ? " at the open air is drawn indoors" : " into her is drawn in the open air"));
+                        }
+                    }
+                }
+            }
+
+            return tried;
+        }
+
+        /// <summary>Every ship of the fleet, one case each: the Titanic's alone is most of the time.</summary>
+        private static IEnumerable<string> Ships()
+        {
+            return new Fleet(DataRoot()).Names();
+        }
+
+        /// <summary>
+        /// How many points of a ship's walls at the least are tried looking each way, so a change
+        /// that left the test asking little would fail it: about half of what each is tried at.
+        /// </summary>
+        private static readonly Dictionary<string, (int Outward, int Inward)> Least = new Dictionary<string, (int Outward, int Inward)>
+        {
+            { "barque", (40, 1500) },
+            { "ferry", (140, 3000) },
+            { "freighter", (450, 2700) },
+            { "small_titanic", (1100, 80000) },
+            { "steamer", (140, 2400) },
+            { "titanic", (1800, 160000) },
+            { "trawler", (80, 750) },
+            { "tug", (35, 700) },
+        };
 
         /// <summary>
         /// Where the open air is, worked out on its own: a point in none of her cells and over her
@@ -172,15 +230,40 @@ namespace SinkingShip.Tests
             private readonly HullShape _shell;
             private readonly RoomSpace _rooms;
 
-            /// <summary>Her blockers and decks by the square metre of her plan they reach into.</summary>
-            private readonly Dictionary<(int, int), List<ShipBlocker>> _blockers = new Dictionary<(int, int), List<ShipBlocker>>();
-            private readonly Dictionary<(int, int), List<ShipPlatform>> _platforms = new Dictionary<(int, int), List<ShipPlatform>>();
+            /// <summary>Her blockers and decks by the square metre of her plan they reach into, from the corner of a box round all of them.</summary>
+            private readonly List<ShipBlocker>[,] _blockers;
+            private readonly List<ShipPlatform>[,] _platforms;
+            private readonly int _westmost;
+            private readonly int _northmost;
+
+            private static readonly List<ShipBlocker> NoBlockers = new List<ShipBlocker>();
+            private static readonly List<ShipPlatform> NoPlatforms = new List<ShipPlatform>();
 
             public Outside(ShipLayout layout)
             {
                 _rooms = new RoomSpace(layout);
                 _cells = new CellMap(layout.Structure!);
                 _shell = HullShape.Of(layout);
+                Vec2 least = new Vec2(double.PositiveInfinity, double.PositiveInfinity);
+                Vec2 most = new Vec2(double.NegativeInfinity, double.NegativeInfinity);
+                foreach (ShipBlocker blocker in layout.Blockers)
+                {
+                    Vec2 radius = new Vec2(blocker.Radius, blocker.Radius);
+                    bool box = blocker.Shape == ShipBlocker.BlockerShape.Box;
+                    Hold(ref least, ref most, box ? blocker.Area.Position : blocker.Centre - radius, box ? blocker.Area.End : blocker.Centre + radius);
+                }
+
+                foreach (ShipPlatform platform in layout.Platforms)
+                {
+                    Hold(ref least, ref most, platform.Area.Position, platform.Area.End);
+                }
+
+                _westmost = (int)Math.Floor(least.X);
+                _northmost = (int)Math.Floor(least.Y);
+                int columns = (int)Math.Floor(most.X) - _westmost + 1;
+                int rows = (int)Math.Floor(most.Y) - _northmost + 1;
+                _blockers = new List<ShipBlocker>[columns, rows];
+                _platforms = new List<ShipPlatform>[columns, rows];
                 foreach (ShipBlocker blocker in layout.Blockers)
                 {
                     bool box = blocker.Shape == ShipBlocker.BlockerShape.Box;
@@ -192,18 +275,46 @@ namespace SinkingShip.Tests
                 {
                     File(_platforms, platform, platform.Area.Position, platform.Area.End);
                 }
+
+                // The same index again as numbers into her blockers flattened (InBlocker, asked at every step).
+                Dictionary<ShipBlocker, int> numbered = new Dictionary<ShipBlocker, int>();
+                foreach (ShipBlocker blocker in layout.Blockers)
+                {
+                    if (!numbered.ContainsKey(blocker))
+                    {
+                        numbered[blocker] = _flat.Count;
+                        _flat.Add(new Blocker(blocker));
+                    }
+                }
+
+                _blockerCells = new int[]?[columns * rows];
+                for (int x = 0; x < columns; x++)
+                {
+                    for (int z = 0; z < rows; z++)
+                    {
+                        _blockerCells[(x * rows) + z] = _blockers[x, z]?.ConvertAll(blocker => numbered[blocker]).ToArray();
+                    }
+                }
             }
 
-            private static void File<T>(Dictionary<(int, int), List<T>> index, T item, Vec2 low, Vec2 high)
+            /// <summary>Grows a box (least, most) to hold another (low, high).</summary>
+            private static void Hold(ref Vec2 least, ref Vec2 most, Vec2 low, Vec2 high)
+            {
+                least = new Vec2(Math.Min(least.X, low.X), Math.Min(least.Y, low.Y));
+                most = new Vec2(Math.Max(most.X, high.X), Math.Max(most.Y, high.Y));
+            }
+
+            private void File<T>(List<T>[,] index, T item, Vec2 low, Vec2 high)
             {
                 for (int x = (int)Math.Floor(low.X); x <= (int)Math.Floor(high.X); x++)
                 {
                     for (int z = (int)Math.Floor(low.Y); z <= (int)Math.Floor(high.Y); z++)
                     {
-                        if (!index.TryGetValue((x, z), out List<T>? list))
+                        List<T>? list = index[x - _westmost, z - _northmost];
+                        if (list == null)
                         {
                             list = new List<T>();
-                            index[(x, z)] = list;
+                            index[x - _westmost, z - _northmost] = list;
                         }
 
                         list.Add(item);
@@ -211,9 +322,16 @@ namespace SinkingShip.Tests
                 }
             }
 
-            private static List<T> Near<T>(Dictionary<(int, int), List<T>> index, Vec3 at)
+            private List<T> Near<T>(List<T>[,] index, Vec3 at, List<T> none)
             {
-                return index.TryGetValue(((int)Math.Floor(at.X), (int)Math.Floor(at.Z)), out List<T>? list) ? list : new List<T>();
+                int x = (int)Math.Floor(at.X) - _westmost;
+                int z = (int)Math.Floor(at.Z) - _northmost;
+                if (x < 0 || z < 0 || x >= index.GetLength(0) || z >= index.GetLength(1))
+                {
+                    return none;
+                }
+
+                return index[x, z] ?? none;
             }
 
             /// <summary>Whether the open air stands before a point within a reach, no blocker between.</summary>
@@ -264,14 +382,14 @@ namespace SinkingShip.Tests
                 for (double far = Step; far <= reach + 1e-9; far += Step)
                 {
                     Vec3 at = on + (normal * far);
-                    if (_cells.CellAt(at) != cell || InBlocker(at, false) || !ShipDrawing.Within(_shell, Axes.Point(at), 0f))
+                    if (_cells.CellAt(at) != cell || InBlocker(at, false) || !WithinShell(at))
                     {
                         return false;
                     }
 
                     // Over her sheer what no room of hers holds is the open air, as the Godot
                     // game sorts it by her rooms: a promenade inside a cell's box (#204).
-                    if (Eaves.OverSheer(_shell, at) && !_rooms.Holds(at))
+                    if (OverSheer(at) && !_rooms.Holds(at))
                     {
                         return false;
                     }
@@ -280,14 +398,79 @@ namespace SinkingShip.Tests
                 return true;
             }
 
+            /// <summary>
+            /// ShipDrawing.Within(shell, Axes.Point(at), 0) asked as it asks it, her keel and breadth
+            /// kept for the last place they were looked up at: a wall's points looking athwartships
+            /// all stand at one place along her and one height, and ask her shell once between them.
+            /// </summary>
+            private bool WithinShell(Vec3 at)
+            {
+                Vector3 point = Axes.Point(at);
+                if (point.z != _keelAlong || !_keelKnown)
+                {
+                    _keelAlong = point.z;
+                    _keel = _shell.Keel(point.z);
+                    _keelKnown = true;
+                }
+
+                if (double.IsNaN(_keel) || point.y < _keel)
+                {
+                    return false;
+                }
+
+                double breadth = Breadth(point.z, point.y, point.x >= 0f ? 1 : -1);
+                return double.IsNaN(breadth) || Math.Abs(point.x) <= breadth;
+            }
+
+            /// <summary>Eaves.OverSheer(shell, at), its breadth kept as WithinShell keeps it.</summary>
+            private bool OverSheer(Vec3 at)
+            {
+                double x = Math.Max(_shell.Stations[0], Math.Min(_shell.Stations[_shell.Stations.Count - 1], at.X));
+                return double.IsNaN(Breadth(x, at.Y, at.Z >= 0.0 ? 1 : -1));
+            }
+
+            private double Breadth(double x, double y, int way)
+            {
+                int slot = way > 0 ? 1 : 0;
+                if (!_breadthKnown[slot] || _breadthAt[slot].X != x || _breadthAt[slot].Y != y)
+                {
+                    _breadthAt[slot] = new Vec2(x, y);
+                    _breadth[slot] = _shell.Breadth(x, y, way);
+                    _breadthKnown[slot] = true;
+                }
+
+                return _breadth[slot];
+            }
+
+            private float _keelAlong;
+            private double _keel;
+            private bool _keelKnown;
+            private readonly Vec2[] _breadthAt = new Vec2[2];
+            private readonly double[] _breadth = new double[2];
+            private readonly bool[] _breadthKnown = new bool[2];
+
             /// <summary>Whether a point is in one of her blockers, or, asked over, under one.</summary>
             private bool InBlocker(Vec3 at, bool over)
             {
-                foreach (ShipBlocker blocker in Near(_blockers, at))
+                int column = (int)Math.Floor(at.X) - _westmost;
+                int row = (int)Math.Floor(at.Z) - _northmost;
+                if (column < 0 || row < 0 || column >= _blockers.GetLength(0) || row >= _blockers.GetLength(1))
                 {
-                    bool beside = blocker.Shape == ShipBlocker.BlockerShape.Box
-                        ? at.X >= blocker.Area.Position.X && at.X < blocker.Area.End.X && at.Z >= blocker.Area.Position.Y && at.Z < blocker.Area.End.Y
-                        : new Vec2(at.X - blocker.Centre.X, at.Z - blocker.Centre.Y).Length() < blocker.Radius;
+                    return false;
+                }
+
+                int[]? near = _blockerCells[(column * _blockers.GetLength(1)) + row];
+                if (near == null)
+                {
+                    return false;
+                }
+
+                foreach (int index in near)
+                {
+                    Blocker blocker = _flat[index];
+                    bool beside = blocker.Box
+                        ? at.X >= blocker.LowX && at.X < blocker.HighX && at.Z >= blocker.LowZ && at.Z < blocker.HighZ
+                        : new Vec2(at.X - blocker.LowX, at.Z - blocker.LowZ).Length() < blocker.Radius;
                     if (beside && (over ? blocker.Top > at.Y : at.Y >= blocker.Bottom && at.Y < blocker.Top))
                     {
                         return true;
@@ -297,9 +480,37 @@ namespace SinkingShip.Tests
                 return false;
             }
 
+            /// <summary>A blocker's numbers as InBlocker reads them: a box's corners, or a cylinder's centre (as LowX, LowZ) and radius.</summary>
+            private readonly struct Blocker
+            {
+                public readonly bool Box;
+                public readonly double LowX;
+                public readonly double LowZ;
+                public readonly double HighX;
+                public readonly double HighZ;
+                public readonly double Radius;
+                public readonly double Bottom;
+                public readonly double Top;
+
+                public Blocker(ShipBlocker blocker)
+                {
+                    Box = blocker.Shape == ShipBlocker.BlockerShape.Box;
+                    LowX = Box ? blocker.Area.Position.X : blocker.Centre.X;
+                    LowZ = Box ? blocker.Area.Position.Y : blocker.Centre.Y;
+                    HighX = blocker.Area.End.X;
+                    HighZ = blocker.Area.End.Y;
+                    Radius = blocker.Radius;
+                    Bottom = blocker.Bottom;
+                    Top = blocker.Top;
+                }
+            }
+
+            private readonly List<Blocker> _flat = new List<Blocker>();
+            private readonly int[]?[] _blockerCells;
+
             private bool UnderDeck(Vec3 at)
             {
-                foreach (ShipPlatform platform in Near(_platforms, at))
+                foreach (ShipPlatform platform in Near(_platforms, at, NoPlatforms))
                 {
                     Rect2 area = platform.Area;
                     if (platform.Height > at.Y && at.X >= area.Position.X && at.X < area.End.X && at.Z >= area.Position.Y && at.Z < area.End.Y)

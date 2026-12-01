@@ -396,6 +396,30 @@ namespace SinkingShip.Core.Tests
             Assert.That(found!.Stand.X, Is.EqualTo(ladder.From.X).Within(0.0001), "its nearer, after end");
         }
 
+        /// <summary>
+        /// Asked again further out (BotSwim's second Round), only past where it was asked before:
+        /// short of the ladder the way out is still the ladder; past it, not; and with nothing
+        /// further to look at, none — nothing nearer is looked at again.
+        /// </summary>
+        [Test]
+        public void AWayOutAskedAgainIsLookedForOnlyPastWhereItWasAskedBefore()
+        {
+            ShipLayout layout = Steamer();
+            Surfaces surfaces = TestData.Surfaces(layout);
+            BrawlRules rules = TestData.Rules();
+            ShipPose pose = TestData.MatchPose(layout, TestData.FixtureScenario("steamer"));
+            ShipLadder ladder = layout.Ladders[1];
+            Vec3 aft = (BelowTheLadder(ladder, pose, rules) + new Vec3(-4.0, 0.0, 0.0)).Held();
+            Surfaces.Climb? found = surfaces.NearestClimb(aft, pose, rules, 10.0, rules.ClimbReach);
+            Assert.That(found, Is.Not.Null, "the ladder");
+            Surfaces.Climb? again = surfaces.NearestClimb(aft, pose, rules, 10.0, rules.ClimbReach, 1.0);
+            Assert.That(again, Is.Not.Null, "the ladder, four metres off, past a metre");
+            Assert.That(again!.Stand, Is.EqualTo(found!.Stand), "the same way out");
+            Surfaces.Climb? past = surfaces.NearestClimb(aft, pose, rules, 10.0, rules.ClimbReach, 6.0);
+            Assert.That(past == null || past.Stand != found.Stand, Is.True, "not the ladder, past six metres");
+            Assert.That(surfaces.NearestClimb(aft, pose, rules, 10.0, rules.ClimbReach, 10.0), Is.Null, "nothing past the reach");
+        }
+
         [Test]
         public void TheShipIsSunkOnlyWhenEverySurfaceIs()
         {

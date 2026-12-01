@@ -28,6 +28,31 @@ namespace SinkingShip.Tests
             return new Fleet(Path.Combine(root, "Data")).Layout(name)!;
         }
 
+        /// <summary>
+        /// Her stations run aft to forward, each at or forward of the last, in every ship, drawn
+        /// plain or with her lines: what lets her shell find the two about a point by halves.
+        /// </summary>
+        [TestCase("barque")]
+        [TestCase("ferry")]
+        [TestCase("freighter")]
+        [TestCase("small_titanic")]
+        [TestCase("steamer")]
+        [TestCase("titanic")]
+        [TestCase("trawler")]
+        [TestCase("tug")]
+        public void HerStationsRunAftToForward(string name)
+        {
+            ShipLayout layout = Ship(name);
+            foreach (HullShape shell in new[] { HullShape.Of(layout), new HullShape(layout.Structure!, plain: true) })
+            {
+                Assert.That(shell.Stations.Count, Is.GreaterThan(1), name + " has stations");
+                for (int index = 1; index < shell.Stations.Count; index++)
+                {
+                    Assert.That(shell.Stations[index], Is.GreaterThanOrEqualTo(shell.Stations[index - 1]), name + "'s station " + index);
+                }
+            }
+        }
+
         [Test]
         public void TheBarqueHasACounterAClipperStemAndABulwarkedWaist()
         {
