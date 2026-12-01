@@ -864,6 +864,7 @@ namespace SinkingShip.Game
                 placed.Add(new Shot("76_her_bow", false, ahead, Yaw(hawse - ahead), 2.0));
             }
 
+            Rigged(layout, placed);
             Furnished(layout, placed);
             Decked(layout, placed);
             Machined(layout, placed);
@@ -881,6 +882,59 @@ namespace SinkingShip.Game
             }
 
             return placed;
+        }
+
+        /// <summary>
+        /// Shots of a ship under sail's rig (SailRig): up her mainmast's yards and her
+        /// foremast's from her deck, her shrouds and ratlines up from her rail, out along her
+        /// bowsprit from her forecastle, her spanker from her poop, and the whole of her off her
+        /// starboard beam and her port bow.
+        /// </summary>
+        private static void Rigged(ShipLayout layout, List<Shot> placed)
+        {
+            if (!SailRig.UnderSail(layout))
+            {
+                return;
+            }
+
+            List<ShipBlocker> masts = SailRig.Masts(layout);
+            ShipBlocker main = masts[masts.Count > 2 ? masts.Count - 2 : masts.Count - 1];
+            ShipBlocker fore = masts[masts.Count - 1];
+            ShipBlocker mizzen = masts[0];
+            double breadth = SailRig.HalfBreadth(layout, null, main.Centre.X);
+            Vec3 deck = new Vec3(main.Centre.X - 7.0, main.Bottom, main.Centre.Y + 1.5);
+            placed.Add(new Shot("1250_her_rig_from_her_deck", false, deck, Yaw(new Vec3(fore.Centre.X, 0.0, fore.Centre.Y) - deck), 38.0));
+            double middle = (mizzen.Centre.X + fore.Centre.X) * 0.5;
+            placed.Add(new Shot("1251_her_rig_off_her_beam", false, new Vec3(middle, 3.0, 75.0), Yaw(new Vec3(0.0, 0.0, -1.0)), 9.0));
+            Vec3 rail = new Vec3(main.Centre.X - 4.0, main.Bottom, main.Centre.Y + breadth - 1.2);
+            placed.Add(new Shot("1252_her_shrouds_and_ratlines", false, rail, Yaw(new Vec3(main.Centre.X, 0.0, main.Centre.Y + breadth) - rail), 32.0));
+            ShipPlatform? forecastle = null;
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                if (forecastle == null || platform.Area.End.X > forecastle.Area.End.X)
+                {
+                    forecastle = platform;
+                }
+            }
+
+            if (forecastle != null)
+            {
+                Vec3 bow = new Vec3(forecastle.Area.End.X - 3.0, forecastle.Height, forecastle.Area.GetCenter().Y + 0.6);
+                placed.Add(new Shot("1253_out_along_her_bowsprit", false, bow, 0.0, 8.0));
+            }
+
+            ShipPlatform? poop = null;
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                if (platform.Area.Position.X < mizzen.Centre.X && platform.Area.HasPoint(new Vec2(mizzen.Centre.X - 4.0, mizzen.Centre.Y + 2.0)) && (poop == null || platform.Height > poop.Height))
+                {
+                    poop = platform;
+                }
+            }
+
+            Vec3 aft = new Vec3(mizzen.Centre.X - 4.0, poop != null ? poop.Height : mizzen.Bottom, mizzen.Centre.Y + 2.0);
+            placed.Add(new Shot("1254_her_spanker_from_her_poop", false, aft, Yaw(new Vec3(mizzen.Centre.X, 0.0, mizzen.Centre.Y) - aft), 30.0));
+            placed.Add(new Shot("1255_her_rig_off_her_port_bow", false, new Vec3(fore.Centre.X + 45.0, 4.0, -45.0), 6.0));
         }
 
         /// <summary>

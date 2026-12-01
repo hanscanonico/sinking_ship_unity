@@ -17,7 +17,8 @@ namespace SinkingShip.Game
     /// mast and its runner down to a hook block. Every line keeps a body's height and jump
     /// clear over every top a body can stand on under it (Clears), or it is not drawn: no
     /// stay comes down to her deck. Each line is a part of tools/models/rigging.py drawn out
-    /// from one end to the other and across to its thickness. Drawn only (D6).
+    /// from one end to the other and across to its thickness. A ship under sail is rigged as
+    /// a barque instead (SailRig), its lines and spars drawn the same way. Drawn only (D6).
     /// </summary>
     public static class RigFittings
     {
@@ -83,6 +84,9 @@ namespace SinkingShip.Game
             public string Part = Rope;
             public string Kind = string.Empty;
             public List<ShipBlocker> Spars = new List<ShipBlocker>();
+
+            /// <summary>Where on her plan no body stands for the line to keep clear of — outboard of her rail —, or null.</summary>
+            public Func<Vec2, bool>? Outside;
         }
 
         public static bool Has(ModelKit? kit)
@@ -107,6 +111,12 @@ namespace SinkingShip.Game
         {
             if (!Has(fittings.Kit) || !fittings.Kit.Has(MastFittings.Crosstree))
             {
+                return;
+            }
+
+            if (SailRig.UnderSail(fittings.Layout))
+            {
+                SailRig.Dress(fittings, rules);
                 return;
             }
 
@@ -142,6 +152,17 @@ namespace SinkingShip.Game
                     side = Vector3.up;
                     other = Vector3.Cross(way, side);
                     break;
+                case SailRig.Yard:
+                case SailRig.Furl:
+                    thick = (float)(line.Thickness / (line.Part == SailRig.Yard ? SailRig.YardMade : SailRig.FurlMade));
+                    Upright(way, ref side, ref other);
+                    break;
+                case SailRig.Deadeyes:
+                    // Made at its length, along the shroud up from its channel.
+                    thick = 1f;
+                    drawn = 1f;
+                    Upright(way, ref side, ref other);
+                    break;
                 case Hook:
                     // Its pivot at the top, its hook down -X: drawn from its foot up, unscaled.
                     thick = 1f;
@@ -163,9 +184,27 @@ namespace SinkingShip.Game
             return place;
         }
 
-        /// <summary>Every line of her rigging that clears a body, as the Godot game's rigging.</summary>
+        /// <summary>A part's up (+Z in Blender) kept as near her up as its line lets it.</summary>
+        private static void Upright(Vector3 way, ref Vector3 side, ref Vector3 other)
+        {
+            Vector3 up = Vector3.up - (way * Vector3.Dot(Vector3.up, way));
+            if (up.sqrMagnitude < 1e-6f)
+            {
+                return;
+            }
+
+            side = up.normalized;
+            other = Vector3.Cross(way, side);
+        }
+
+        /// <summary>Every line of her rigging that clears a body, as the Godot game's rigging; a ship under sail's, SailRig's.</summary>
         public static List<Line> Lines(ShipLayout layout, BrawlRules rules)
         {
+            if (SailRig.UnderSail(layout))
+            {
+                return SailRig.Lines(layout, rules);
+            }
+
             List<ShipBlocker> spars = new List<ShipBlocker>();
             foreach (ShipBlocker blocker in layout.Blockers)
             {
@@ -368,7 +407,8 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// Whether every point of a line stands within Tolerance of the face of a spar it is
-        /// fixed to, or a body's height and jump over every top a body can stand on under it.
+        /// fixed to, where no body stands (Line.Outside), or a body's height and jump over
+        /// every top a body can stand on under it.
         /// </summary>
         public static bool Clears(ShipLayout layout, BrawlRules rules, Line line)
         {
@@ -387,7 +427,7 @@ namespace SinkingShip.Game
                     held = held || at.DistanceTo(spar.Centre) + half <= spar.Radius + Tolerance;
                 }
 
-                if (held)
+                if (held || (line.Outside != null && line.Outside(at)))
                 {
                     continue;
                 }
@@ -410,7 +450,14 @@ namespace SinkingShip.Game
             return true;
         }
 
-        /// <summary>Every top a body can stand on whose round reaches over her plan between two points — a deck's, a stair's, a blocker's but the spars' — grown by a body's radius.</summary>
+        /// <summary>How long a slice of a stair's run is taken as one top, as high as its upper end.</summary>
+        public const double RampSlice = 0.25;
+
+        /// <summary>
+        /// Every top a body can stand on whose round reaches over her plan between two points —
+        /// a deck's, a stair's slice by slice, a blocker's but the spars' and a stair's side
+        /// rails — grown by a body's radius.
+        /// </summary>
         private static List<(Rect2 Area, double Height)> TopsUnder(ShipLayout layout, BrawlRules rules, Vec3 from, Vec3 to, params ShipBlocker[] spars)
         {
             double reach = rules.BodyRadius;
@@ -430,14 +477,29 @@ namespace SinkingShip.Game
                 Add(platform.Area, platform.Height);
             }
 
+            // A stair in slices along its run, each as high as its upper end.
             foreach (ShipRamp ramp in layout.Ramps)
             {
-                Add(ramp.Area, Math.Max(ramp.StartHeight, ramp.EndHeight));
+                bool alongX = ramp.Axis == ShipRamp.RampAxis.X;
+                Rect2 area = ramp.Area;
+                double run = alongX ? area.Size.X : area.Size.Y;
+                int slices = Math.Max(1, (int)Math.Ceiling(run / RampSlice));
+                for (int slice = 0; slice < slices; slice++)
+                {
+                    double low = run * slice / slices;
+                    double high = run * (slice + 1) / slices;
+                    Rect2 part = alongX
+                        ? new Rect2(area.Position.X + low, area.Position.Y, high - low, area.Size.Y)
+                        : new Rect2(area.Position.X, area.Position.Y + low, area.Size.X, high - low);
+                    double top = Math.Max(ramp.HeightAt(part.Position.X, part.Position.Y), ramp.HeightAt(part.End.X, part.End.Y));
+                    Add(part, top);
+                }
             }
 
             foreach (ShipBlocker blocker in layout.Blockers)
             {
-                if (Array.IndexOf(spars, blocker) >= 0)
+                // A stair's side rail is a railing a body holds to, no top it stands on.
+                if (Array.IndexOf(spars, blocker) >= 0 || StairFittings.IsSideRail(layout, blocker))
                 {
                     continue;
                 }

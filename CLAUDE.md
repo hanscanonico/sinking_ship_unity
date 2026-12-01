@@ -537,7 +537,12 @@ transcripts (who goes out, when, where), not on hashes.
   of it under a step), `RigFittings` (her halyards from each crosstree arm to its cleat,
   her stays from mast to spar, a two-masted ship's aerial and a cargo derrick over each hatch
   a mast works, every line a body's height and jump clear of what a body stands on under it,
-  else not drawn; the one family `MatchView` dresses with her rules) and `MachineryFittings`
+  else not drawn; the one family `MatchView` dresses with her rules — and on a ship under sail,
+  no funnel and a mast twice her breadth (`SailRig`), a barque's rig in their stead: tops,
+  yards with their sails furled and their lifts on all but her aftmost mast, a spanker's boom
+  and gaff on that, shrouds with ratlines and backstays down to deadeyes on channels at her
+  side, stays forward to the next mast and out to a bowsprit and jib-boom, no steaming light
+  and no screw at her stern) and `MachineryFittings`
   (each machinery box `Machinery` finds in an engine room, a stokehold or a boiler room, by
   the Godot game's EngineRoom and LinerBoiler: an engine in cylinders' bays, a condenser, a
   pump, a Scotch boiler fired from its aisles, every corner brought in onto her drawn shell

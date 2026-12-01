@@ -28,6 +28,7 @@ namespace SinkingShip.Tests
         [TestCase("steamer")]
         [TestCase("trawler")]
         [TestCase("tug")]
+        [TestCase("barque")]
         public void HerRudderHangsOnAFrameDownToHerKeel(string name)
         {
             ShipLayout layout = Ship(name);

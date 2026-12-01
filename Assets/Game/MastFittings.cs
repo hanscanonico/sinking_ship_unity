@@ -10,7 +10,7 @@ namespace SinkingShip.Game
     /// narrower than a funnel (ShipDrawing.FunnelRadius), taller than any ventilator
     /// (VentTallest) and no named piece of her gear — the Godot game's DeckWorks.mast. A
     /// crosstree CrosstreeDown of the mast's height under its head, the steaming light on
-    /// its fore face MastheadUnder under the crosstree, and a belaying cleat either side
+    /// its fore face MastheadUnder under the crosstree (but on a ship under sail, SailRig), and a belaying cleat either side
     /// Cleat over its foot. Each part is made for a mast of the models' radius
     /// (tools/models/masts.py) and set down for any other scaled across to its own. The
     /// mast itself is her data's cylinder, drawn with her body (ShipDrawing).
@@ -44,6 +44,8 @@ namespace SinkingShip.Game
                 return;
             }
 
+            // A ship under sail shows no steaming light (SailRig).
+            bool steaming = !SailRig.UnderSail(fittings.Layout);
             foreach (ShipBlocker blocker in fittings.Layout.Blockers)
             {
                 if (!IsMast(fittings.Layout, blocker))
@@ -64,8 +66,11 @@ namespace SinkingShip.Game
                 fittings.Add(Crosstree, Fittings.Stand(tree, starboard, bow, up, new Vector3(across, across, 1f)), false);
 
                 // The steaming light out of the mast's fore face, under the crosstree.
-                Vector3 shelf = Axes.Point(new Vec3(centre.X + radius, yard - MastheadUnder - LensUp, centre.Y));
-                fittings.Add(Light, Fittings.Stand(shelf, starboard, bow, up), false);
+                if (steaming)
+                {
+                    Vector3 shelf = Axes.Point(new Vec3(centre.X + radius, yard - MastheadUnder - LensUp, centre.Y));
+                    fittings.Add(Light, Fittings.Stand(shelf, starboard, bow, up), false);
+                }
 
                 // A cleat on each side of it, standing out athwart.
                 foreach (double side in new[] { -1.0, 1.0 })
