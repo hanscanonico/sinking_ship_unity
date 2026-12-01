@@ -91,8 +91,23 @@ namespace SinkingShip.Tests
                 lamps.Show(pose, 1.0);
                 int bounces = 0;
                 int lit = 0;
+                int walls = 0;
                 foreach (UnityEngine.Light light in holder.GetComponentsInChildren<UnityEngine.Light>(true))
                 {
+                    if (light.name == "Wall")
+                    {
+                        // Its floor's light thrown across onto a wall (#225): level, as its Bounce is lit, a share of it.
+                        walls++;
+                        UnityEngine.Light up = light.transform.parent.Find("Bounce").GetComponent<UnityEngine.Light>();
+                        Assert.That(light.enabled, Is.EqualTo(up.enabled), "a room's walls are given its light as its floor gives it back");
+                        Assert.That(light.type, Is.EqualTo(UnityEngine.LightType.Box));
+                        Assert.That(light.shadows, Is.EqualTo(UnityEngine.LightShadows.None));
+                        Assert.That((uint)light.GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>().lightlayersMask, Is.EqualTo(MatchView.Inside));
+                        Assert.That(UnityEngine.Mathf.Abs(holder.transform.InverseTransformDirection(light.transform.forward).y), Is.LessThan(1e-3f), "thrown level across the room");
+                        Assert.That(light.intensity, Is.EqualTo(up.intensity * ShipLamps.Walls).Within(1e-3f));
+                        continue;
+                    }
+
                     if (light.name != "Bounce")
                     {
                         continue;
@@ -114,8 +129,9 @@ namespace SinkingShip.Tests
                     Assert.That(light.transform.localPosition.y, Is.LessThan(-1.0f), "on its room's floor, under its lamp");
                 }
 
-                Assert.That(bounces, Is.GreaterThan(10), "a bounced light under each of her lamps");
+                Assert.That(bounces, Is.GreaterThan(10), "a bounced light under the first lamp of each of her rooms");
                 Assert.That(lit, Is.GreaterThan(10), "her lit rooms give back their light");
+                Assert.That(walls, Is.EqualTo(bounces * 4), "four walls to each room that gives back its light");
 
                 SinkingShip.Core.Sinking.ShipStructure structure = sim.Config.Ship.Structure!;
                 int cells = structure.Cells.Count;
@@ -133,7 +149,7 @@ namespace SinkingShip.Tests
                 lamps.Show(dark);
                 foreach (UnityEngine.Light light in holder.GetComponentsInChildren<UnityEngine.Light>(true))
                 {
-                    if (light.name == "Bounce")
+                    if (light.name == "Bounce" || light.name == "Wall")
                     {
                         Assert.That(light.enabled, Is.False, "a dark room gives back nothing");
                     }
@@ -152,6 +168,16 @@ namespace SinkingShip.Tests
             Assert.That(ShipLamps.BounceLux(ShipLamps.Lumens, 9f), Is.EqualTo(ShipLamps.Bounce * ShipLamps.Lumens / 9f).Within(1e-4f));
             Assert.That(ShipLamps.BounceLux(ShipLamps.Lumens, 9f), Is.GreaterThan(ShipLamps.BounceLux(ShipLamps.Lumens, 90f)));
             Assert.That(ShipLamps.BounceLux(ShipLamps.EmergencyLumens, 9f), Is.LessThan(ShipLamps.BounceLux(ShipLamps.Lumens, 9f)), "dim on her emergency power");
+        }
+
+        /// <summary>A room is as near the eye as the nearest point of its box, floor to deckhead: no way at all from inside it.</summary>
+        [Test]
+        public void ARoomIsAsNearAsItsBox()
+        {
+            var room = (new SinkingShip.Core.Rect2(new SinkingShip.Core.Vec2(0.0, 0.0), new SinkingShip.Core.Vec2(30.0, 20.0)), 1.0, 4.0);
+            Assert.That(ShipLamps.Away(room, new SinkingShip.Core.Vec3(25.0, 2.6, 18.0)), Is.EqualTo(0.0));
+            Assert.That(ShipLamps.Away(room, new SinkingShip.Core.Vec3(33.0, 8.0, 10.0)), Is.EqualTo(5.0).Within(1e-9));
+            Assert.That(ShipLamps.Away(room, new SinkingShip.Core.Vec3(-6.0, 2.0, 28.0)), Is.EqualTo(10.0).Within(1e-9));
         }
 
         /// <summary>A lamp further than Reach from the eye, which HDRP would fade to nothing, is off; one within it is on again.</summary>
