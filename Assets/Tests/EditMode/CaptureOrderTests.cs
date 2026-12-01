@@ -65,6 +65,14 @@ namespace SinkingShip.Tests
                 }
 
                 Assert.That(CaptureRun.Clash(sweep), Is.Null, ship + ": two shots numbered alike");
+                foreach ((string name, double seconds) in sweep)
+                {
+                    // The timed stretch plays the match up to the late time: a shot set inside it would be taken at its end (#221).
+                    Assert.That(
+                        seconds <= CaptureRun.LateSeconds - CaptureRun.PlayedSeconds || seconds >= CaptureRun.LateSeconds, Is.True,
+                        ship + ": " + name + " at " + seconds + " s, inside the timed stretch");
+                }
+
                 for (int index = 1; index < sweep.Count; index++)
                 {
                     Assert.That(sweep[index].Seconds, Is.GreaterThanOrEqualTo(sweep[index - 1].Seconds), ship + ": " + sweep[index - 1].Name + " before " + sweep[index].Name);
