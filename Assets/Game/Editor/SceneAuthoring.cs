@@ -534,7 +534,16 @@ namespace SinkingShip.Game.Editor
             return material;
         }
 
-        /// <summary>Bare polished metal of a colour: a little of the slow blotches over it, so it is not a mirror all over.</summary>
+        /// <summary>
+        /// How many metres a tile of the tarnish over bare metal is, and how strong it is in its
+        /// colour and its polish: the slow blotches laid fine, a few millimetres to a speck, so a
+        /// porthole's rim a third of a metre across is dulled all over and never spotted (#168).
+        /// </summary>
+        public const float TarnishMetres = 0.06f;
+        public const float TarnishColour = 0.15f;
+        public const float TarnishPolish = 0.1f;
+
+        /// <summary>Bare polished metal of a colour: a fine tarnish over it, so it is not a mirror all over.</summary>
         private static Material Metal(string named, Color colour, float smoothness)
         {
             Material material = Lit(named);
@@ -543,10 +552,10 @@ namespace SinkingShip.Game.Editor
             material.SetFloat("_Smoothness", smoothness);
             material.SetFloat("_LinkDetailsWithBase", 0f);
             material.SetTexture("_DetailMap", Map("macro", "detail"));
-            material.SetTextureScale("_DetailMap", Vector2.one / 0.37f);
-            material.SetFloat("_DetailAlbedoScale", 0.6f);
+            material.SetTextureScale("_DetailMap", Vector2.one / TarnishMetres);
+            material.SetFloat("_DetailAlbedoScale", TarnishColour);
             material.SetFloat("_DetailNormalScale", 0f);
-            material.SetFloat("_DetailSmoothnessScale", 0.9f);
+            material.SetFloat("_DetailSmoothnessScale", TarnishPolish);
             HDMaterial.ValidateMaterial(material);
             EditorUtility.SetDirty(material);
             return material;

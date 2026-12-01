@@ -120,6 +120,23 @@ namespace SinkingShip.Tests
             Assert.That(kit.Excluder, Is.Not.Null);
         }
 
+        /// <summary>
+        /// Bare metal's tarnish is fine and faint: a tile of it a fraction of a porthole's glass
+        /// across, so no blotch is the size of a rim, and too faint in its colour and its polish
+        /// to mottle brass like camouflage (#168).
+        /// </summary>
+        [TestCase(Finish.Brass)]
+        [TestCase(Finish.Bright)]
+        public void BareMetalIsTarnishedFinelyNotBlotched(Finish finish)
+        {
+            Material metal = Kit().Of(finish);
+            Assert.That(metal.GetTexture("_DetailMap"), Is.Not.Null, finish + " has no tarnish");
+            float tile = 1f / metal.GetTextureScale("_DetailMap").x;
+            Assert.That(tile, Is.LessThanOrEqualTo(PortFittings.Glass / 4f), finish + ": a tile of its tarnish, in metres");
+            Assert.That(metal.GetFloat("_DetailAlbedoScale"), Is.LessThanOrEqualTo(0.2f), finish + ": its tarnish's colour");
+            Assert.That(metal.GetFloat("_DetailSmoothnessScale"), Is.LessThanOrEqualTo(0.15f), finish + ": its tarnish's polish");
+        }
+
         [Test]
         public void TheSteamersDoorwaysAreHerDatas()
         {
