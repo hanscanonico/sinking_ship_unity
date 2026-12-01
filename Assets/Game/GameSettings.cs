@@ -10,7 +10,7 @@ namespace SinkingShip.Game
     /// the window mode, VSync, a frame-rate cap and whether the frame rate shows; the graphics
     /// preset (GraphicsQuality) and the 3D view's render scale, each the game's own until the
     /// player picks one; the language the game speaks (Language), the system's until
-    /// the player picks one. Each is kept to its range however it is set or read, saved
+    /// the player picks one; the time of day matches are seen in (TimeOfDay). Each is kept to its range however it is set or read, saved
     /// as JSON under the player's data folder (Path) and read once a run (Current). None of
     /// it is the sim's: nothing here reaches a frame but the look's turn per pixel, which
     /// LocalInputSource quantizes like any other.
@@ -70,6 +70,9 @@ namespace SinkingShip.Game
         /// <summary>The language the player picked (Language), by its code, or empty until they pick one: the system's then.</summary>
         public string language = "";
 
+        /// <summary>The time of day matches are seen in (Dusk.Codes): the afternoon until the player picks the dusk.</summary>
+        public string timeOfDay = "afternoon";
+
         /// <summary>The settings this run plays with: the saved ones, or the defaults when none are saved or they cannot be read.</summary>
         public static GameSettings Current
         {
@@ -127,6 +130,7 @@ namespace SinkingShip.Game
                 window = Window.Borderless;
             }
 
+            timeOfDay = Dusk.Code(Dusk.Parse(timeOfDay) ?? TimeOfDay.Afternoon);
             if (language == null || !Language.Offered(language))
             {
                 language = "";

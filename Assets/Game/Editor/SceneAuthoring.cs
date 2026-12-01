@@ -32,6 +32,7 @@ namespace SinkingShip.Game.Editor
         public const string ProfilePath = "Assets/Settings/MatchSky.asset";
         public const string IndoorsPath = "Assets/Settings/MatchIndoors.asset";
         public const string UnderWaterPath = "Assets/Settings/MatchUnderWater.asset";
+        public const string DuskPath = "Assets/Settings/MatchDusk.asset";
 
         /// <summary>How far through the water in her cells a wall is half lost in its murk, in metres.</summary>
         public const float UnderWaterMetres = 2.5f;
@@ -161,6 +162,13 @@ namespace SinkingShip.Game.Editor
             indoors.weight = 0f;
             indoors.sharedProfile = IndoorsProfile();
 
+            GameObject evening = new GameObject("Dusk");
+            Volume duskVolume = evening.AddComponent<Volume>();
+            duskVolume.isGlobal = true;
+            duskVolume.priority = 0.5f;
+            duskVolume.weight = 0f;
+            duskVolume.sharedProfile = DuskProfile();
+
             GameObject drowned = new GameObject("Under her water");
             Volume underWater = drowned.AddComponent<Volume>();
             underWater.isGlobal = true;
@@ -256,6 +264,12 @@ namespace SinkingShip.Game.Editor
             captureFields.FindProperty("loop").objectReferenceValue = loop;
             captureFields.FindProperty("view").objectReferenceValue = view;
             captureFields.ApplyModifiedPropertiesWithoutUndo();
+            SkyClock clock = evening.AddComponent<SkyClock>();
+            SerializedObject clockFields = new SerializedObject(clock);
+            clockFields.FindProperty("loop").objectReferenceValue = loop;
+            clockFields.FindProperty("sun").objectReferenceValue = light;
+            clockFields.FindProperty("dusk").objectReferenceValue = duskVolume;
+            clockFields.ApplyModifiedPropertiesWithoutUndo();
             LooseView loose = match.AddComponent<LooseView>();
             SerializedObject looseFields = new SerializedObject(loose);
             looseFields.FindProperty("loop").objectReferenceValue = loop;
@@ -998,6 +1012,25 @@ namespace SinkingShip.Game.Editor
             Bloom bloom = Add<Bloom>(profile);
             Set(bloom.threshold, 1f);
             Set(bloom.intensity, 0f);
+            EditorUtility.SetDirty(profile);
+            return profile;
+        }
+
+        /// <summary>
+        /// The dusk's look over the open air's while the match is played at dusk (SkyClock, which
+        /// lowers the sun): an eye let open as far as a sunset's last light needs, so her lamps
+        /// and her deck lights tell, and never past it, so the dusk stays one; and a haze lying
+        /// low over the sea, its reach set for her length.
+        /// </summary>
+        private static VolumeProfile DuskProfile()
+        {
+            VolumeProfile profile = Fresh(DuskPath);
+            Exposure exposure = Add<Exposure>(profile);
+            Set(exposure.limitMin, 9f);
+            Set(exposure.limitMax, 13.4f);
+            Fog fog = Add<Fog>(profile);
+            Set(fog.meanFreePath, (float)Dusk.HazeMetres);
+            Set(fog.maximumHeight, 250f);
             EditorUtility.SetDirty(profile);
             return profile;
         }

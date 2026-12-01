@@ -11,8 +11,9 @@ namespace SinkingShip.Game
     /// sensitivity, invert Y, field of view; Keys — the key or mouse button of each action of
     /// play and of spectating (KeyBindings), picked by clicking its row and pressing it, Escape
     /// leaving it as it was; Graphics — the window mode, VSync, a frame-rate cap, whether the
-    /// frame rate shows, the preset (GraphicsQuality) with what it changes, and the 3D view's
-    /// render scale, which a preset brings until the player moves it; and under every page the
+    /// frame rate shows, the preset (GraphicsQuality) with what it changes, the 3D view's
+    /// render scale, which a preset brings until the player moves it, and the time of day
+    /// matches are seen in (SkyClock); and under every page the
     /// language the game speaks (Language), each under its own name. Each change applies as it
     /// is made (GameSettings.Current, KeyBindings.Local); Back saves them and hands the screen
     /// back to the one that opened it. --settings=keys opens it on a page over the menu
@@ -102,6 +103,9 @@ namespace SinkingShip.Game
                 Change(() => GameSettings.Current.quality = Math.Max(0, quality.index));
                 Fill(GameSettings.Current);
             });
+            DropdownField time = _root.Q<DropdownField>("timeOfDay");
+            time.choices = Said(Dusk.Names);
+            time.RegisterValueChangedCallback(_ => SkyClock.Picked((TimeOfDay)Math.Max(0, time.index)));
             _root.Q<Slider>("renderScale").RegisterValueChangedCallback(change =>
             {
                 Change(() => GameSettings.Current.renderScale = GraphicsQuality.Scale(change.newValue));
@@ -154,6 +158,7 @@ namespace SinkingShip.Game
             _root.Q<DropdownField>("window").choices = Said(Windows);
             _root.Q<DropdownField>("maxFps").choices = FpsChoices();
             _root.Q<DropdownField>("quality").choices = Presets();
+            _root.Q<DropdownField>("timeOfDay").choices = Said(Dusk.Names);
             Fill(GameSettings.Current);
             foreach (KeyValuePair<string, (Label Title, Button Key)> row in _keyRows)
             {
@@ -406,6 +411,8 @@ namespace SinkingShip.Game
             quality.SetValueWithoutNotify(quality.choices[(int)settings.Preset()]);
             _root.Q<Label>("qualityHint").text = Language.T(GraphicsQuality.Of(settings.Preset()).Summary);
             Set("renderScale", settings.RenderScale(), Percent);
+            DropdownField time = _root.Q<DropdownField>("timeOfDay");
+            time.SetValueWithoutNotify(time.choices[(int)(Dusk.Parse(settings.timeOfDay) ?? TimeOfDay.Afternoon)]);
             _root.Q<DropdownField>("language").SetValueWithoutNotify(Language.Names[Math.Max(0, Language.Codes().IndexOf(Language.Current))].Value);
         }
 

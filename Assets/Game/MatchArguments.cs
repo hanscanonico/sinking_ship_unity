@@ -9,7 +9,7 @@ namespace SinkingShip.Game
     ///   --seed=N  --ship=NAME  --seats=N  --fast[=0]  --goal=last_standing|survival
     ///   --bonuses[=0]  --scenario=NAME  --watch  --data=FOLDER  --capture=FOLDER  --late=SECONDS
     ///   --observer  --observer-side=starboard|port  --observer-cells  --replay=PATH  --language=en|fr|es
-    ///   --settings=sound|controls|keys|graphics
+    ///   --settings=sound|controls|keys|graphics  --time=afternoon|dusk
     ///   --connect=ws://HOST:PORT  --create | --room=CODE  --name=NAME  --autoplay  --start-at=N
     /// The match choices are `make match`'s (sim/Match/MatchArgs), each one not given left to
     /// who asks; --watch seats a bot where the player would sit; --data is the Data folder the
@@ -20,6 +20,7 @@ namespace SinkingShip.Game
     /// (CellOverlay); --language speaks that language this run, over
     /// the one saved in the settings and the system's (Language.Chosen), saving nothing;
     /// --settings opens the menu's settings screen on that page (SettingsMenu), to see it;
+    /// --time sees the run's matches in that light (SkyClock), over the settings', saving nothing;
     /// --connect plays online on that server (OnlineLink), creating a room or joining one by
     /// its code, under --name or the one remembered; with --autoplay a bot plays there with no
     /// scene (OnlineAutoplay), the room's creator starting the match once --start-at players are in.
@@ -44,6 +45,9 @@ namespace SinkingShip.Game
 
         /// <summary>The language this run speaks (--language=fr), by its code; empty for the saved one or the system's.</summary>
         public string Language = "";
+
+        /// <summary>The time of day this run is seen in (--time=dusk), by its code (Dusk.Codes); empty for the settings'.</summary>
+        public string Time = "";
 
         /// <summary>The page of the settings screen the menu opens on (--settings=keys); empty for none.</summary>
         public string Settings = "";
@@ -141,6 +145,14 @@ namespace SinkingShip.Game
                         break;
                     case "--language":
                         parsed.Language = value;
+                        break;
+                    case "--time":
+                        if (Dusk.Parse(value) == null)
+                        {
+                            UnityEngine.Debug.LogWarning("--time takes afternoon or dusk, not " + value);
+                        }
+
+                        parsed.Time = value;
                         break;
                     case "--settings":
                         parsed.Settings = value;
