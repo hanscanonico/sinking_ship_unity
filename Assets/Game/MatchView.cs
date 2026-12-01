@@ -1425,6 +1425,9 @@ namespace SinkingShip.Game
             foreach ((Mesh mesh, Material[] used) in built.ToChunks(named.ToLowerInvariant(), Fittings.Along, Fittings.Deck, materials))
             {
                 drawn.Add(Draw(node.transform, mesh.name, mesh, used, layers));
+
+                // Nothing reads it again: its copy in memory is let go once it is on the card.
+                mesh.UploadMeshData(true);
             }
 
             return drawn;

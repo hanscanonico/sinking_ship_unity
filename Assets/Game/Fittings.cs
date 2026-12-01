@@ -549,6 +549,9 @@ namespace SinkingShip.Game
             {
                 StructureView.Twin(drawn, _kit.Excluder).enabled = true;
             }
+
+            // Nothing reads it again: its copy in memory is let go once it is on the card.
+            mesh.UploadMeshData(true);
         }
     }
 }
