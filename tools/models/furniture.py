@@ -9,7 +9,9 @@ middle of its footprint; a part with a front faces -Y. The upholstered seats are
 exception to the box's top: their arms and backs stand over the seat, under a step, as the
 Godot game's (FurnitureDressing).
 
-  table_cloth   a table's top under its white cloth, hanging to HEM over the floor (0.8 by 0.8, 0.72)
+  table_cloth   a table's white cloth, hanging in folds to HEM over the floor, open beneath (0.8 by
+                0.8, 0.72)
+  table_board   a bare table's top, a board of scrubbed deal (0.8 by 0.8, 0.045 thick under 0.72)
   table_leg     one of its legs under the hem, a turned foot HEM tall; set at its corners and
                 along a long one
   card_table    a smoking room's card table: green baize let into a mahogany top (0.9 by 0.9, 0.75)
@@ -80,10 +82,63 @@ def turned_foot(height, radius, segments=12):
                   (radius * 1.05, height * 0.8), (radius * 0.9, height), (0.0, height)], segments)
 
 
+def cloth_outline(half, corner, folds, depth, steps=6):
+    """The plan of a cloth's fall round a square table, a point list round it: straight sides
+    with rounded corners, each side drawn in so deep a run of folds (never out past half)."""
+    points = []
+    straight = 2.0 * (half - corner)
+    for side in range(4):
+        turn = side * math.pi / 2.0
+        cos_t, sin_t = math.cos(turn), math.sin(turn)
+        # Along this side, from one corner's end to the next corner's start.
+        count = folds * 4
+        for index in range(count):
+            t = index / count
+            along = -straight / 2.0 + straight * t
+            drawn = depth * (0.5 - 0.5 * math.cos(2.0 * math.pi * folds * t))
+            x, y = along, -half + drawn
+            points.append((x * cos_t - y * sin_t, x * sin_t + y * cos_t))
+        # Its corner, a quarter round.
+        for index in range(steps):
+            angle = -math.pi / 2.0 + (math.pi / 2.0) * index / steps
+            x = (half - corner) + corner * math.cos(angle)
+            y = -(half - corner) + corner * math.sin(angle)
+            points.append((x * cos_t - y * sin_t, x * sin_t + y * cos_t))
+    return points
+
+
 def table_cloth(at):
+    """A white cloth over a table's top, hanging in folds to HEM, open beneath: a thin skin, so the
+    legs show under its hem and its fall reads as cloth, not a block."""
     owner = part("table_cloth", at)
-    cloth = slab(-0.4, 0.4, -0.4, 0.4, HEM, 0.72, 0.012, 3)
-    mesh(owner, "Linen", cloth, 40.0)
+    half, corner, thick, folds = 0.4, 0.03, 0.004, 5
+    bm = bmesh.new()
+    # Rings down the fall: z, how deep its folds are drawn there, how far in the ring stands.
+    heights = [(0.72, 0.0, 0.006), (0.714, 0.0, 0.0), (0.68, 0.003, 0.0), (0.56, 0.008, 0.0), (0.4, 0.012, 0.0), (HEM, 0.014, 0.0)]
+    outer = []
+    for z, depth, inset in heights:
+        outer.append([bm.verts.new((x, y, z)) for x, y in cloth_outline(half - inset, corner, folds, depth)])
+    inner = []
+    for z, depth, inset in reversed(heights[1:]):
+        top = min(z, 0.714 - thick)
+        inner.append([bm.verts.new((x, y, top)) for x, y in cloth_outline(half - thick, corner - thick, folds, depth)])
+    rings = outer + inner
+    count = len(rings[0])
+    for upper, lower in zip(rings, rings[1:]):
+        for index in range(count):
+            after = (index + 1) % count
+            bm.faces.new((upper[index], upper[after], lower[after], lower[index]))
+    bm.faces.new(outer[0])
+    bm.faces.new(list(reversed(inner[-1])))
+    bmesh.ops.triangulate(bm, faces=[face for face in bm.faces if len(face.verts) > 4])
+    mesh(owner, "Linen", bm, 50.0)
+    return owner
+
+
+def table_board(at):
+    """A bare table's top: a board of scrubbed deal, 0.045 thick under 0.72."""
+    owner = part("table_board", at)
+    mesh(owner, "Tread", slab(-0.4, 0.4, -0.4, 0.4, 0.675, 0.72, 0.006, 2), 40.0)
     return owner
 
 
@@ -273,10 +328,11 @@ def berth(at):
 
 clear()
 stage()
-makers = (table_cloth, table_leg, card_table, writing_desk, mess_table, bench_seat, bench_end,
+makers = (table_cloth, table_board, table_leg, card_table, writing_desk, mess_table, bench_seat, bench_end,
           settee, armchair, counter_bay, range_bay, stores_crate, apparatus, berth)
 spots = [(0, 0), (1, 0), (2, 0), (3.5, 0), (7, 0), (0, 2.5), (1.2, 2.5), (3, 2.5), (5.5, 2.5),
-         (0, 5), (1.8, 5), (3.6, 5), (5.2, 5), (7.5, 5)]
+         (0, 5), (1.8, 5), (3.6, 5), (5.2, 5), (7.5, 5), (9.5, 0)]
+assert len(spots) == len(makers)
 for make, (x, y) in zip(makers, spots):
     make((x, y, 0.0))
 print(triangles())

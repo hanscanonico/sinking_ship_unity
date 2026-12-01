@@ -396,11 +396,36 @@ namespace SinkingShip.Game
                 return;
             }
 
-            Sorted((a + b + c) / 3f, normal, Mathf.Max(Mathf.Max(a.y, b.y), c.y), ref paint, out MeshBuilder into, out MeshBuilder? copy);
+            Sorted(Looking(a, b, c, normal), normal, Mathf.Max(Mathf.Max(a.y, b.y), c.y), ref paint, out MeshBuilder into, out MeshBuilder? copy);
             into.Add(paint, a, b, c, na, nb, nc, ua, ub, uc);
             Vector3 lift = normal * Proud;
             copy?.Add(0, normal, a + lift, b + lift, c + lift);
         }
+
+        /// <summary>
+        /// Where a triangle of a curved skin is sorted from: its middle, or, where that looks
+        /// into none of her cells, toward its highest corner if that looks into one. Her shell
+        /// is lofted from section to section, so between two its chord stands in from her
+        /// curve and, at her bilge, up through a hold's floor fitted onto the curve: a sliver
+        /// whose middle is under the floor and whose tip is in the hold, which drawn as her
+        /// open plating stood as white darts on the floor (#171). Sorted from its tip, it takes
+        /// the hold's floor.
+        /// </summary>
+        private Vector3 Looking(Vector3 a, Vector3 b, Vector3 c, Vector3 normal)
+        {
+            Vector3 middle = (a + b + c) / 3f;
+            if (Indoors == null || Outdoors || Indoors(middle + (normal * Probe)))
+            {
+                return middle;
+            }
+
+            Vector3 highest = a.y >= b.y && a.y >= c.y ? a : (b.y >= c.y ? b : c);
+            Vector3 toward = Vector3.Lerp(middle, highest, TipShare);
+            return Indoors(toward + (normal * Probe)) ? toward : middle;
+        }
+
+        /// <summary>How far from a skin triangle's middle to its highest corner Looking probes, as a share.</summary>
+        private const float TipShare = 0.8f;
 
         /// <summary>
         /// A triangle of a curved skin the dado rail of the room it looks into crosses — her

@@ -25,6 +25,7 @@ namespace SinkingShip.Game
     public static class FurnitureFittings
     {
         public const string Cloth = "table_cloth";
+        public const string Bare = "table_board";
         public const string Leg = "table_leg";
         public const string CardTable = "card_table";
         public const string Desk = "writing_desk";
@@ -41,7 +42,7 @@ namespace SinkingShip.Game
 
         private static readonly string[] Parts =
         {
-            Cloth, Leg, CardTable, Desk, Mess, Seat, BenchEnd, Settee, Armchair, Counter, Range, Crate, Apparatus, Berth,
+            Cloth, Bare, Leg, CardTable, Desk, Mess, Seat, BenchEnd, Settee, Armchair, Counter, Range, Crate, Apparatus, Berth,
         };
 
         /// <summary>The box each part is made to: long (its X), deep (its Y) and high (tools/models/furniture.py).</summary>
@@ -63,7 +64,7 @@ namespace SinkingShip.Game
         public const float LegMade = 0.16f;
 
         /// <summary>How far a laid table's cloth falls from its top; how thick a mess table's bare board is.</summary>
-        public const float Drop = 0.24f;
+        public const float Drop = 0.16f;
         public const float Board = 0.045f;
 
         /// <summary>The words in a room's name that lay its tables with a cloth: where passengers dine or sit. Every other table is a bare board.</summary>
@@ -75,9 +76,6 @@ namespace SinkingShip.Game
             string named = room.Name.ToLowerInvariant();
             return Array.Exists(LaidWords, word => named.Contains(word));
         }
-
-        /// <summary>A bare table's board in scrubbed deal, where a laid one's cloth is.</summary>
-        public static readonly (Finish From, Finish To)[] Scrubbed = { (Finish.Linen, Finish.Tread) };
 
         /// <summary>A table's legs: how far in from its cloth's corners, how thick, and how far apart along a long one at most.</summary>
         public const double LegInset = 0.05;
@@ -97,7 +95,6 @@ namespace SinkingShip.Game
             public string Part = string.Empty;
             public Matrix4x4 Place;
             public Finish? Covered;
-            public (Finish From, Finish To)[]? Recoated;
             public RoomFurniture.Piece Piece = null!;
         }
 
@@ -130,7 +127,7 @@ namespace SinkingShip.Game
             {
                 Vec2 middle = placed.Piece.Blocker.Area.GetCenter();
                 Vector3 probe = Axes.Point(middle.X, placed.Piece.Blocker.Bottom + 0.3, middle.Y);
-                fittings.Add(placed.Part, placed.Place, fittings.Inside(probe), covered: placed.Covered, recoated: placed.Recoated);
+                fittings.Add(placed.Part, placed.Place, fittings.Inside(probe), covered: placed.Covered);
             }
         }
 
@@ -182,17 +179,17 @@ namespace SinkingShip.Game
             {
                 case FurnitureKind.Table:
                     {
-                        // Its top: the cloth as made from its hem up, drawn down to so deep a fall or so thick a board.
+                        // Its top: the cloth as made from its hem up, drawn down to so deep a fall,
+                        // or a bare board (made Board thick under the cloth's top) as thick.
                         bool bare = !Laid(piece.Room);
                         float top = Mathf.Min(bare ? Board : Drop, height * 0.5f);
-                        float made = ClothBox.z - ClothHem;
+                        float made = bare ? Board : ClothBox.z - ClothHem;
                         double bottom = foot + height - (ClothBox.z * top / made);
                         placed.Add(new Placed
                         {
-                            Part = Cloth,
+                            Part = bare ? Bare : Cloth,
                             Place = At(middle, bottom, along, outward, new Vector3(length / ClothBox.x, depth / ClothBox.y, top / made)),
                             Covered = covered,
-                            Recoated = bare ? Scrubbed : null,
                             Piece = piece,
                         });
                         foreach (Vec2 spot in Posts(area.Grow(-LegInset), LegSide, LegSpan))

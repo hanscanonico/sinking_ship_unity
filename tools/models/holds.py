@@ -30,8 +30,9 @@ Y, H up Z).
   stiffener        a stiffener up a vehicle deck's side (0.06 wide, 0.07 out, 1.0 high): drawn out
   hose_box         a fire hose box, red, a white plate on it (0.6 wide, 0.75 high, 0.1 out; its
                    foot on Z = 0)
-  notice_smoking   NO SMOKING in red on a white enamel plate rimmed red (its middle at the pivot)
-  notice_at_sea    PASSENGERS MUST NOT REMAIN / ON THE CAR DECK AT SEA, in black, likewise
+  notice_plate     a notice's white enamel plate rimmed red, blank (1.0 by 0.3 inside its rim,
+                   its middle at the pivot): drawn out to its words, which the game letters on
+                   it in the language played (Assets/Game/VehicleFittings.cs)
 """
 
 import math
@@ -49,24 +50,11 @@ RACK_SHELF = 0.0
 RACK_STOW = 0.4
 SHAFT_RADIUS = 0.16
 SHAFT_AXIS = 0.22
-LETTER = 0.1
 
 
 def slab(x0, x1, y0, y1, z0, z1, bevel=0.0, segments=2):
     """A box between two corners."""
     return box((x1 - x0, y1 - y0, z1 - z0), ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), bevel, segments)
-
-
-def bar(a, b, width, depth, y):
-    """A flat bar from (x, z) to (x, z) on a face, width across it, standing depth out from y."""
-    a, b = Vector((a[0], 0.0, a[1])), Vector((b[0], 0.0, b[1]))
-    run = b - a
-    length = run.length
-    bm = box((length + width, depth, width), (0.0, 0.0, 0.0))
-    angle = math.atan2(run.z, run.x)
-    centre = (a + b) / 2
-    move(bm, matrix=Matrix.Translation((centre.x, y - depth / 2, centre.z)) @ Matrix.Rotation(-angle, 4, "Y"))
-    return bm
 
 
 def hold_frame(at):
@@ -287,60 +275,13 @@ def hose_box(at):
     return owner
 
 
-# A plain stencil alphabet of strokes on a grid 4 wide and 6 high: each letter a list of strokes,
-# each stroke a line of grid points. Drawn here as flat bars, not from any font.
-STROKES = {
-    "A": [[(0, 0), (0, 4), (2, 6), (4, 4), (4, 0)], [(0, 3), (4, 3)]],
-    "C": [[(4, 5), (3, 6), (1, 6), (0, 5), (0, 1), (1, 0), (3, 0), (4, 1)]],
-    "D": [[(0, 0), (0, 6), (3, 6), (4, 5), (4, 1), (3, 0), (0, 0)]],
-    "E": [[(4, 6), (0, 6), (0, 0), (4, 0)], [(0, 3), (3, 3)]],
-    "G": [[(4, 5), (3, 6), (1, 6), (0, 5), (0, 1), (1, 0), (3, 0), (4, 1), (4, 3), (2, 3)]],
-    "H": [[(0, 0), (0, 6)], [(4, 0), (4, 6)], [(0, 3), (4, 3)]],
-    "I": [[(2, 0), (2, 6)], [(1, 6), (3, 6)], [(1, 0), (3, 0)]],
-    "K": [[(0, 0), (0, 6)], [(4, 6), (0, 2)], [(1, 3), (4, 0)]],
-    "M": [[(0, 0), (0, 6), (2, 3), (4, 6), (4, 0)]],
-    "N": [[(0, 0), (0, 6), (4, 0), (4, 6)]],
-    "O": [[(1, 0), (0, 1), (0, 5), (1, 6), (3, 6), (4, 5), (4, 1), (3, 0), (1, 0)]],
-    "P": [[(0, 0), (0, 6), (3, 6), (4, 5), (4, 4), (3, 3), (0, 3)]],
-    "R": [[(0, 0), (0, 6), (3, 6), (4, 5), (4, 4), (3, 3), (0, 3)], [(2, 3), (4, 0)]],
-    "S": [[(4, 5), (3, 6), (1, 6), (0, 5), (0, 4), (1, 3), (3, 3), (4, 2), (4, 1), (3, 0), (1, 0), (0, 1)]],
-    "T": [[(0, 6), (4, 6)], [(2, 6), (2, 0)]],
-    "U": [[(0, 6), (0, 1), (1, 0), (3, 0), (4, 1), (4, 6)]],
-}
-
-
-def lettering(lines, height, y):
-    """Lines of capitals centred on (0, 0), each letter height high, as flat bars out to y."""
-    unit = height / 6.0
-    width = unit * 0.9
-    advance = unit * 6.0
-    made = []
-    for row, text in enumerate(lines):
-        z0 = (len(lines) / 2.0 - row - 1) * height * 1.6 + height * 0.3
-        x0 = -(len(text) * advance - unit * 2) / 2.0
-        for index, char in enumerate(text):
-            for stroke in STROKES.get(char, []):
-                for a, b in zip(stroke, stroke[1:]):
-                    pa = (x0 + index * advance + a[0] * unit, z0 + a[1] * unit)
-                    pb = (x0 + index * advance + b[0] * unit, z0 + b[1] * unit)
-                    made.append(bar(pa, pb, width, 0.002, y))
-    return made
-
-
-def notice(name, lines, ink, height):
-    owner = part(name, (0.0, 0.0, 0.0))
-    longest = max(len(text) for text in lines)
-    unit = height / 6.0
-    half_w = (longest * unit * 6.0 - unit * 2) / 2.0 + 0.08
-    half_h = (len(lines) * height * 1.6 - height * 0.6) / 2.0 + 0.06
-    rim, white = [], []
-    rim.append(slab(-half_w - 0.025, half_w + 0.025, -0.01, 0.0, -half_h - 0.025, half_h + 0.025, 0.004))
-    white.append(slab(-half_w, half_w, -0.014, -0.01, -half_h, half_h))
-    letters = lettering(lines, height, -0.014)
-    mesh(owner, "Signal", join(*rim, *(letters if ink == "Signal" else [])), 35.0)
-    mesh(owner, "White", join(*white), 35.0)
-    if ink != "Signal":
-        mesh(owner, ink, join(*letters), 35.0)
+def notice_plate(at):
+    owner = part("notice_plate", at)
+    half_w, half_h = 0.5, 0.15
+    rim = slab(-half_w - 0.025, half_w + 0.025, -0.01, 0.0, -half_h - 0.025, half_h + 0.025, 0.004)
+    white = slab(-half_w, half_w, -0.014, -0.01, -half_h, half_h)
+    mesh(owner, "Signal", rim, 35.0)
+    mesh(owner, "White", white, 35.0)
     return owner
 
 
@@ -359,8 +300,5 @@ lane_line((0.0, -3.0, 0.0))
 lashing_point((1.0, -3.0, 0.0))
 stiffener((2.0, -3.0, 0.0))
 hose_box((3.0, -3.0, 0.0))
-smoking = notice("notice_smoking", ["NO SMOKING"], "Signal", LETTER * 1.6)
-smoking.location = (5.0, -3.0, 1.0)
-at_sea = notice("notice_at_sea", ["PASSENGERS MUST NOT REMAIN", "ON THE CAR DECK AT SEA"], "Iron", LETTER * 0.8)
-at_sea.location = (9.0, -3.0, 1.0)
+plate = notice_plate((5.0, -3.0, 1.0))
 print(triangles())

@@ -210,6 +210,8 @@ namespace SinkingShip.Game
             // at 7:02.2 water streams down her poop's planks before it (SHOTS=321).
             new Shot("320_grit_blowing_past_from_behind", false, new Vec3(2.4, 2.5, 0.6), 0.0, 14.0, 321.5),
             new Shot("321_runnels_down_her_poop", false, new Vec3(-19.5, 1.2, -3.6), 80.0, -45.0, 423.5),
+            // The plunge's spray raining before an eye out on her poop, looking level (GashFx's Rain).
+            new Shot("1206_spray_raining_in_her_plunge", false, new Vec3(-19.5, 1.2, -3.6), 80.0, 2.0, 423.5),
             new Shot("87_her_bow_awash", true, new Vec3(36.0, 2.4, 24.0), -3.0),
             new Shot("78_under_the_water_in_her_hold", false, new Vec3(7.0, -5.3125, -2.2), 60.0, 10.0, 150.0),
             new Shot("79_her_decks_soaked", true, new Vec3(12.6, 1.8, 0.5), 0.0, -32.0),
@@ -1830,7 +1832,7 @@ namespace SinkingShip.Game
                     continue;
                 }
 
-                bool shot = Near(bare ? "1201_a_bare_table" : "1200_a_laid_table", piece.Room, piece.Blocker.Area.GetCenter(), piece.Room.FloorHeight, 1.8, -24.0);
+                bool shot = Near(bare ? "1201_a_bare_table" : "1200_a_laid_table", piece.Room, piece.Blocker.Area.GetCenter(), piece.Room.FloorHeight, 2.6, -12.0);
                 mess = mess || (bare && shot);
                 laid = laid || (!bare && shot);
             }
