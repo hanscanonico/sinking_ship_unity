@@ -69,6 +69,43 @@ namespace SinkingShip.Tests
             }
         }
 
+        /// <summary>
+        /// A boat is stowed only on an open deck: no box of hers with a deck over it is taken
+        /// for a boat at a station, though it lies against her side where a station is — the
+        /// Titanic's rooms had boats drawn in them and their davits standing out of her plating
+        /// in rows, deck under deck. She keeps the boats on her boat deck.
+        /// </summary>
+        [Test]
+        public void ABoatIsStowedOnlyUnderTheSky()
+        {
+            Fleet fleet = Ships();
+            int titanic = 0;
+            foreach (string ship in fleet.Names())
+            {
+                ShipLayout layout = fleet.Layout(ship)!;
+                foreach (ShipBlocker blocker in layout.Blockers)
+                {
+                    if (!BoatFittings.IsBoat(layout, blocker))
+                    {
+                        continue;
+                    }
+
+                    Vec2 middle = blocker.Area.GetCenter();
+                    foreach (ShipPlatform platform in layout.Platforms)
+                    {
+                        Assert.That(
+                            platform.Height > blocker.Top && platform.Contains(middle.X, middle.Y),
+                            Is.False,
+                            ship + "'s box at " + blocker.Area + " off " + blocker.Bottom + " is under " + platform.Name + ", not on an open deck");
+                    }
+
+                    titanic += ship == "titanic" ? 1 : 0;
+                }
+            }
+
+            Assert.That(titanic, Is.EqualTo(20), "the Titanic's boats on her boat deck");
+        }
+
         /// <summary>Hanging free, a boat points down the world's down in her axes: out over her low side as she lists, in on her high side only as far as her boats' list limit.</summary>
         [Test]
         public void ABoatHangsPlumbNoFurtherInThanItsLimit()

@@ -93,6 +93,9 @@ namespace SinkingShip.Game
 
         private const double Sliver = 0.01;
 
+        /// <summary>A deck this near a door's sill is the deck it opens onto (DoorFittings' floor under a doorway).</summary>
+        public const double DeckNear = 0.05;
+
         /// <summary>Every light on a layout's open decks; none for a layout without her cells, which say what is indoors.</summary>
         public static List<Light> All(ShipLayout layout, double railingHeight)
         {
@@ -171,7 +174,8 @@ namespace SinkingShip.Game
                     continue;
                 }
 
-                if (!OpenToTheSky(layout, doorway.Point(middle, face + (side * SkyOut), doorway.Sill), doorway.Sill))
+                if (!OpenToTheSky(layout, doorway.Point(middle, face + (side * SkyOut), doorway.Sill), doorway.Sill)
+                    || !DeckBefore(layout, doorway.Point(middle, face + (side * Behind), doorway.Sill)))
                 {
                     return;
                 }
@@ -313,6 +317,24 @@ namespace SinkingShip.Game
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// Whether a deck of hers lies at a point's height under it: a door out onto a deck, not
+        /// a gap in the walls along her side with the sea beyond it, where the Titanic's door
+        /// lamps had stood out of her plating in rows, deck under deck.
+        /// </summary>
+        public static bool DeckBefore(ShipLayout layout, Vec3 point)
+        {
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                if (Math.Abs(platform.Height - point.Y) < DeckNear && platform.Contains(point.X, point.Z))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>How high the wall over a point of a doorway's head reaches: the top of the highest box of hers standing over it from there, or the point's own height for none.</summary>

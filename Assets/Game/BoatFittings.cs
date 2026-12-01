@@ -8,8 +8,9 @@ namespace SinkingShip.Game
     /// <summary>
     /// Her boats, stowed on chocks under their davits where her data has a boat: a box of
     /// her blockers at one of her structure's boat stations (its Lifeboat fittings), on the
-    /// fitting's side, out to the edge of the deck it stands on — the Godot game's
-    /// DeckFurniture rule. The boat (tools/models/boats.py) fills its box over its stems: a
+    /// fitting's side, out to the edge of the deck it stands on with the sky over it — the
+    /// Godot game's DeckFurniture rule, but for the sky: a room's box against her side under
+    /// a deck is no boat. The boat (tools/models/boats.py) fills its box over its stems: a
     /// lifeboat's box is the model's, a smaller boat's — a cutter's — is drawn smaller to
     /// it, its beam all the box leaves past BoatOff from the edge. A davit stands at the
     /// deck's edge DavitIn in from each end, its arm over the boat to its head and its fall
@@ -122,11 +123,29 @@ namespace SinkingShip.Game
                 double deckEdge = side > 0 ? platform.Area.End.Y : platform.Area.Position.Y;
                 if (Math.Abs(deckEdge - edge) <= Sliver)
                 {
-                    return true;
+                    return Open(layout, middle, blocker.Bottom);
                 }
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Whether the sky is over a point of a deck: no deck of hers over it. A boat is stowed
+        /// on an open deck, never in a room whose box lies against her side where a station is
+        /// — on a deck under her shell, where its davits stood out of her plating in rows.
+        /// </summary>
+        private static bool Open(ShipLayout layout, Vec2 point, double deck)
+        {
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                if (platform.Height > deck + Sliver && platform.Contains(point.X, point.Y))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
     }
 }
