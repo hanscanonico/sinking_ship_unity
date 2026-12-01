@@ -207,6 +207,9 @@ namespace SinkingShip.Game
         /// <summary>The arms' move for a picture from a station, out of the player's seat's look, or null: the capture sweep's.</summary>
         public ArmMove? StagedArms { get; set; }
 
+        /// <summary>Whose look the staged arms are drawn in, or null for the player's seat's.</summary>
+        public int? StagedArmsSeat { get; set; }
+
         /// <summary>
         /// While set, her hanging globes are held swung so many degrees athwart her, as at the
         /// height of a lurch (ShipLamps.Hold), for a picture: a held match stands still, and a
@@ -1270,7 +1273,7 @@ namespace SinkingShip.Game
 
             if (Station != null && StagedArms is { } staged)
             {
-                _arms.Stage(Math.Max(loop.LocalSeat, 0), staged, 0.25f, Undercover(EyeInShip));
+                _arms.Stage(StagedArmsSeat ?? Math.Max(loop.LocalSeat, 0), staged, 0.25f, Undercover(EyeInShip));
             }
             else if (Station == null && !loop.InMenu && eyeSeat >= 0 && eyeSeat < seatsNow.Count && !(bool)seatsNow[eyeSeat]["out"])
             {

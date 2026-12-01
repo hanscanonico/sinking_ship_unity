@@ -152,7 +152,7 @@ namespace SinkingShip.Tests
         }
 
         [Test]
-        public void OnThePersonEachHandComesToItsPlaceInItsSeatsCoat()
+        public void OnEveryFigureEachHandComesToItsPlaceInItsSeatsCoat()
         {
             FigureKit kit = Kit();
             GameObject eye = new GameObject("eye");
@@ -160,7 +160,8 @@ namespace SinkingShip.Tests
             FirstPersonArms arms = new FirstPersonArms(kit, eye.transform, new Material(Shader.Find("HDRP/Lit")));
             try
             {
-                foreach (int seat in new[] { 0, 1, 2 })
+                // A seat of every figure: a man of middling build, a woman, a heavy man, a slight one.
+                foreach (int seat in new[] { 0, 1, 2, 3, 4, 5 })
                 {
                     FigureLook look = new FigureLook(seat);
                     foreach (ArmMove move in ArmPoses.Moves)
@@ -220,6 +221,11 @@ namespace SinkingShip.Tests
                     }
 
                     Assert.That(worn, Is.EqualTo(2), "the body and its coat");
+                    if (look.IsWoman)
+                    {
+                        // Her own sleeves: the blouse is drawn, and in her seat's colour.
+                        Assert.That(look.Outfit, Is.EqualTo(FigureLook.Blouse));
+                    }
                 }
             }
             finally
