@@ -119,6 +119,91 @@ namespace SinkingShip.Tests
             Assert.That(tint.b, Is.EqualTo(wanted.linear.b).Within(1e-4f));
         }
 
+        /// <summary>
+        /// No foot skates: a foot on the ground goes back under the figure as fast as the figure
+        /// goes forward, so it stays where it was put down. Through a walk's and a run's clip,
+        /// a foot low enough to bear goes back by a stride for each whole round of the clip —
+        /// SeatFigure plays a round for each stride of ground it covers.
+        /// </summary>
+        [Test]
+        public void AFootOnTheGroundStaysWhereItIsPutDown()
+        {
+            FigureKit kit = Kit();
+            GameObject parent = new GameObject("parent");
+            SeatFigure figure = new SeatFigure(kit, new FigureLook(0), parent.transform, "Figure 0", 0);
+            try
+            {
+                Animator animator = figure.Root.GetComponent<Animator>();
+                foreach (FigureMove move in new[] { FigureMove.Walk, FigureMove.Run })
+                {
+                    const int samples = 120;
+                    float stride = figure.StrideOf(move);
+                    foreach (HumanBodyBones bone in new[] { HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot })
+                    {
+                        Vector3[] at = new Vector3[samples + 1];
+                        for (int sample = 0; sample <= samples; sample++)
+                        {
+                            figure.Pose(Vector3.zero, Quaternion.identity, MatchView.OpenAir, move, sample / (float)samples, 0f);
+                            at[sample] = figure.Root.InverseTransformPoint(animator.GetBoneTransform(bone).position);
+                        }
+
+                        // Back by how much a whole round, while the foot bears: in the lowest quarter of
+                        // its round — a runner is on each foot a third of it, a walker over half.
+                        float[] heights = new float[samples];
+                        for (int sample = 0; sample < samples; sample++)
+                        {
+                            heights[sample] = at[sample].y;
+                        }
+
+                        System.Array.Sort(heights);
+                        float down = heights[samples / 4];
+                        float back = 0f;
+                        int bearing = 0;
+                        for (int sample = 0; sample < samples; sample++)
+                        {
+                            if (at[sample].y <= down && at[sample + 1].y <= down)
+                            {
+                                back += (at[sample].z - at[sample + 1].z) * samples;
+                                bearing++;
+                            }
+                        }
+
+                        Assert.That(bearing, Is.GreaterThan(samples / 8), move + ": the " + bone + " is never down");
+                        float rate = back / bearing;
+                        TestContext.WriteLine(move + " " + bone + ": " + rate.ToString("F2") + " m back a round, a stride of " + stride.ToString("F2"));
+                        Assert.That(rate / stride, Is.InRange(0.85f, 1.18f), move + ": the " + bone + " skates, going back " + rate + " m a round against a stride of " + stride);
+                    }
+                }
+            }
+            finally
+            {
+                figure.Destroy();
+                Object.DestroyImmediate(parent);
+            }
+        }
+
+        /// <summary>A swimmer and one treading water ride with the sea's face at the collar, whatever its clip makes of its hips.</summary>
+        [Test]
+        public void ASwimmerRidesWithTheSeaAtItsCollar()
+        {
+            FigureKit kit = Kit();
+            GameObject parent = new GameObject("parent");
+            SeatFigure figure = new SeatFigure(kit, new FigureLook(1), parent.transform, "Figure 1", 1);
+            try
+            {
+                Transform neck = figure.Root.GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Neck);
+                foreach (FigureMove move in new[] { FigureMove.Tread, FigureMove.Swim })
+                {
+                    figure.Pose(new Vector3(0f, -1f, 0f), Quaternion.identity, MatchView.OpenAir, move, 0.5f, 1.4f);
+                    Assert.That(neck.position.y, Is.EqualTo(0.4f - SeatFigure.SwimLine).Within(0.01f), move + ": the collar against the sea, 0.4 m up");                }
+            }
+            finally
+            {
+                figure.Destroy();
+                Object.DestroyImmediate(parent);
+            }
+        }
+
         [Test]
         public void ASeatsEntryNamesItsMove()
         {

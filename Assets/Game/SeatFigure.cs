@@ -26,8 +26,12 @@ namespace SinkingShip.Game
         /// <summary>A walk is never played slower than this share of its own pace: under it the feet would hang.</summary>
         public const float SlowestWalk = 0.6f;
 
-        /// <summary>How far under the sea's face the origin of a swimmer's clips rides: the sea at its collar.</summary>
-        public const float SwimLine = 0.10f;
+        /// <summary>
+        /// How far under the sea's face a swimmer's collar rides: the sea at its collar, its
+        /// head and the tops of its shoulders out. Where the collar is in a swimmer's clip is
+        /// read off the figure's own pose in it (Collar), so the line holds on any figure.
+        /// </summary>
+        public const float SwimLine = 0.03f;
 
         /// <summary>
         /// Degrees a second a figure turns at, at most, toward the way the sim has it facing:
@@ -57,6 +61,7 @@ namespace SinkingShip.Game
         private readonly float[] _weights = new float[Moves];
         private readonly float[] _wanted = new float[Moves];
         private readonly float[] _times = new float[Moves];
+        private readonly float[] _collar = new float[Moves];
         private readonly float _walkStride;
         private readonly float _runStride;
         private FigureMove _move = FigureMove.Idle;
@@ -70,6 +75,12 @@ namespace SinkingShip.Game
 
         /// <summary>A shove coming and the bonuses worn, as drawn on it now (SeatCharge).</summary>
         public SeatCharge Heat => _charge;
+
+        /// <summary>The ground a stride of its walk or its run covers on this figure, in metres: what its feet are timed by.</summary>
+        public float StrideOf(FigureMove move)
+        {
+            return move == FigureMove.Run ? _runStride : _walkStride;
+        }
 
         public SeatFigure(FigureKit kit, FigureLook look, Transform parent, string named, int seed = 0)
         {
@@ -158,8 +169,30 @@ namespace SinkingShip.Game
 
             AnimationPlayableOutput output = AnimationPlayableOutput.Create(_graph, "figure", animator);
             output.SetSourcePlayable(_mixer);
+
+            // Where its collar is over its origin as it treads water and as it swims, the clip's middle.
+            Transform? neck = animator.GetBoneTransform(HumanBodyBones.Neck);
+            foreach (FigureMove afloat in new[] { FigureMove.Tread, FigureMove.Swim })
+            {
+                if (neck != null && _has[(int)afloat])
+                {
+                    Pose(Vector3.zero, Quaternion.identity, 0u, afloat, 0.5f, 0f);
+                    _collar[(int)afloat] = _root.transform.InverseTransformPoint(neck.position).y * look.Height;
+                }
+            }
+
+            Array.Clear(_weights, 0, Moves);
+            Array.Clear(_times, 0, Moves);
+            _move = FigureMove.Idle;
+            _turned = false;
             _weights[(int)FigureMove.Idle] = 1f;
             _graph.Play();
+        }
+
+        /// <summary>How high its collar stands over its origin as it treads water or swims, in metres: what rides it in the sea.</summary>
+        public float Collar(FigureMove move)
+        {
+            return _collar[(int)move];
         }
 
         /// <summary>
@@ -336,7 +369,7 @@ namespace SinkingShip.Game
         private void Place(Vector3 feet, Quaternion stands, uint layers, FigureMove move, float sea)
         {
             bool afloat = move == FigureMove.Swim || move == FigureMove.Tread;
-            Vector3 at = afloat ? feet + (stands * Vector3.up * (sea - SwimLine)) : feet;
+            Vector3 at = afloat ? feet + (stands * Vector3.up * (sea - SwimLine - _collar[(int)move])) : feet;
             _root.transform.SetPositionAndRotation(at, stands);
             if (layers != _layers)
             {
