@@ -284,6 +284,7 @@ namespace SinkingShip.Game
             public InnerPours? Pours;
             public BrokenGlass? Glass;
             public LitPanes? LitPanes;
+            public WindowDaylight? Daylight;
             public CellMap? Cells;
 
             /// <summary>Halfway along it, in ship space: where the foam under her lies while it is the first piece standing.</summary>
@@ -713,6 +714,7 @@ namespace SinkingShip.Game
                 HungBoats.Hang(fittings.Kit, layout, holder);
                 piece.Glass = new BrokenGlass(LitPanes.Others(fittings.Aparts));
                 piece.LitPanes = new LitPanes(fittings.Aparts, holder);
+                piece.Daylight = fittings.Daylit.Count > 0 ? new WindowDaylight(fittings.Daylit, holder) : null;
                 if (index == 0)
                 {
                     Debug.Log(fittings.Told());
@@ -725,6 +727,29 @@ namespace SinkingShip.Game
         public float DrawnMs { get; private set; }
 
         private readonly System.Diagnostics.Stopwatch _drawn = new System.Diagnostics.Stopwatch();
+
+        /// <summary>The scene's sun, found once: how high it stands sets how bright the day through her panes is (WindowDaylight).</summary>
+        private Light? _sun;
+        private bool _sunSought;
+
+        /// <summary>How bright the day through a pane of hers is now, in nits (WindowDaylight.Nits), by how high the scene's sun stands.</summary>
+        private float DaylightNits()
+        {
+            if (!_sunSought)
+            {
+                _sunSought = true;
+                foreach (Light light in FindObjectsByType<Light>(FindObjectsSortMode.None))
+                {
+                    if (light.type == LightType.Directional)
+                    {
+                        _sun = light;
+                        break;
+                    }
+                }
+            }
+
+            return _sun == null ? WindowDaylight.Nits(WindowDaylight.HighSun) : WindowDaylight.Nits(WindowDaylight.SunDegrees(_sun.transform.forward));
+        }
 
         private void LateUpdate()
         {
@@ -844,6 +869,7 @@ namespace SinkingShip.Game
                 }
 
                 Vec3 eyeOnPiece = Axes.ToSim(piece.Holder.InverseTransformPoint(eyes.transform.position));
+                piece.Daylight?.Show(pieceNow, eyeOnPiece, DaylightNits());
                 piece.Lamps?.Shade(eyeOnPiece);
                 piece.Fires?.Waver(drawnAt, eyeOnPiece);
                 if (StagedSwing is float swung)

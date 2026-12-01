@@ -78,6 +78,25 @@ namespace SinkingShip.Game
             return System.Math.Max(1, (int)System.Math.Round(bulbs / 3.0));
         }
 
+        /// <summary>
+        /// The share of what a lamp sends out that its room's floor gives back up: her rooms see
+        /// no sky (MatchSky's indirect lighting, which scales screen-space GI too), so without it
+        /// what faces down and away from a lamp — a slung berth's underside, a beam's, a table's —
+        /// was black (#181). It is a box of light the size of the room's floor, thrown straight up
+        /// from it to the deckhead (Bounced): as bright, in lux, as the floor's share of the lamp's
+        /// lumens over its area, the same everywhere in the room, lighting only what faces down
+        /// inside her and nothing past her deckhead or her walls, diffuse, casting no shadow, and
+        /// burning as its lamp burns — dim on her emergency power, dark with the room.
+        /// </summary>
+        public const float Bounce = 0.6f;
+
+        /// <summary>How far over the floor the box of bounced light starts, and how far past the lamp it reaches up: to the deckhead it hangs under.</summary>
+        public const double BounceFloor = 0.02;
+        public const double BounceOver = 0.4;
+
+        /// <summary>How far past the deckhead the box of bounced light reaches, so the deckhead is not at the very end of it, where HDRP fades a light out.</summary>
+        public const double BouncePast = 0.15;
+
         /// <summary>How high over its room's floor a lamp hangs.</summary>
         public const double Height = 2.12;
 
@@ -91,6 +110,12 @@ namespace SinkingShip.Game
 
         /// <summary>Per lamp, its electrolier's shaded downlight, or null for a lamp of one bulb.</summary>
         private readonly List<Light?> _downs = new List<Light?>();
+
+        /// <summary>Per lamp, the light its room gives back (Bounce).</summary>
+        private readonly List<Light> _bounces = new List<Light>();
+
+        /// <summary>Per lamp, the area of its room's floor, in square metres.</summary>
+        private readonly List<float> _floors = new List<float>();
         private readonly List<Vec3> _places = new List<Vec3>();
         private readonly List<(double Far, int Lamp)> _near = new List<(double Far, int Lamp)>();
         private readonly HashSet<int> _shadowed = new HashSet<int>();
@@ -127,7 +152,7 @@ namespace SinkingShip.Game
                     // With no fittings, a lamp hangs Height over the floor: over the middle where it is the room's only one.
                     Vec2 over = hung.Count == 1 ? room.Area.GetCenter() : new Vec2(one.Light.X, one.Light.Z);
                     Vec3 place = fittings != null ? one.Light : new Vec3(over.X, room.FloorHeight + Height, over.Y);
-                    Hang(room, one, place, ship, globe, excluder, fittings, sphere);
+                    Hang(room, one, place, ship, globe, excluder, fittings, sphere, Deckhead(cells, room, place));
                 }
             }
         }
@@ -139,7 +164,7 @@ namespace SinkingShip.Game
         }
 
         /// <summary>One lamp of a room, hung at a place: its light, and its fitting or a sphere that glows.</summary>
-        private void Hang(ShipRoom room, LampPlaces.Hung hung, Vec3 place, Transform ship, Material globe, Material excluder, Fittings? fittings, Mesh sphere)
+        private void Hang(ShipRoom room, LampPlaces.Hung hung, Vec3 place, Transform ship, Material globe, Material excluder, Fittings? fittings, Mesh sphere, double deckhead)
         {
             GameObject made = new GameObject("Lamp · " + room.Name);
             made.transform.SetParent(ship, false);
@@ -170,6 +195,15 @@ namespace SinkingShip.Game
             }
 
             _downs.Add(down);
+
+            // What its room's floor gives back up (Bounce): a box of light from the floor to the deckhead.
+            GameObject back = new GameObject("Bounce");
+            back.transform.SetParent(made.transform, false);
+            Vec2 middle = room.Area.GetCenter();
+            back.transform.localPosition = Axes.Point(new Vec3(middle.X - place.X, room.FloorHeight + BounceFloor - place.Y, middle.Y - place.Z));
+            back.transform.localRotation = Quaternion.LookRotation(Vector3.up, Axes.Point(new Vec3(1.0, 0.0, 0.0)));
+            _bounces.Add(Bounced(back, room, deckhead - room.FloorHeight));
+            _floors.Add((float)(room.Area.Size.X * room.Area.Size.Y));
             if (fittings != null)
             {
                 // Its fitting, and what glows of it: as wide as the model's globe or bulb. A globe
@@ -239,6 +273,55 @@ namespace SinkingShip.Game
             data.affectsVolumetric = false;
             data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
             return lamp;
+        }
+
+        /// <summary>
+        /// How high her deckhead stands over a lamp of a room: the top of the cell it hangs in,
+        /// so the light its floor gives back reaches all that hangs under it — a tall room's
+        /// deckhead, and what of the rooms over it stands down into it —; with no cells, BounceOver
+        /// over the lamp.
+        /// </summary>
+        private static double Deckhead(CellMap? cells, ShipRoom room, Vec3 place)
+        {
+            int cell = cells != null ? cells.CellAt(place) : CellMap.None;
+            if (cell == CellMap.None)
+            {
+                return place.Y + BounceOver;
+            }
+
+            return System.Math.Max(place.Y + BounceOver, cells!.Structure.Cells[cell].High.Y);
+        }
+
+        /// <summary>
+        /// A room's bounced light on a node at the middle of its floor, facing up, under a lamp
+        /// hung so high over that floor: a box of light as wide and long as the floor (its width
+        /// across her, its height along her), reaching past the lamp to the deckhead, diffuse,
+        /// casting no shadow, lighting only what is inside her: from its floor to a deckhead so
+        /// high over it.
+        /// </summary>
+        private static Light Bounced(GameObject made, ShipRoom room, double deckhead)
+        {
+            Light light = made.AddComponent<Light>();
+            HDAdditionalLightData data = made.AddComponent<HDAdditionalLightData>();
+            light.type = LightType.Box;
+            light.lightUnit = LightUnit.Lux;
+            light.areaSize = new Vector2((float)room.Area.Size.Y, (float)room.Area.Size.X);
+            light.range = (float)(deckhead - BounceFloor + BouncePast);
+            light.useColorTemperature = true;
+            light.colorTemperature = Kelvin;
+            light.shadows = LightShadows.None;
+            data.affectSpecular = false;
+            data.fadeDistance = Reach;
+            data.affectsVolumetric = false;
+            data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
+            light.enabled = false;
+            return light;
+        }
+
+        /// <summary>How bright, in lux, a room's floor throws back up what so many lumens of its lamp bring down onto so many square metres of it.</summary>
+        public static float BounceLux(float lumens, float floor)
+        {
+            return Bounce * lumens / Mathf.Max(1f, floor);
         }
 
         /// <summary>How many globes hang to swing.</summary>
@@ -422,6 +505,11 @@ namespace SinkingShip.Game
             {
                 down.enabled = downOn;
             }
+
+            if (_bounces[index].enabled != on)
+            {
+                _bounces[index].enabled = on;
+            }
         }
 
         /// <summary>Per lamp, the cell of hers it hangs in, found once (ShipPose.CellAt); -2 for not yet.</summary>
@@ -504,6 +592,11 @@ namespace SinkingShip.Game
                 }
                 lamp.colorTemperature = Kelvin;
                 lamp.color = lit == ShipPower.Power.Emergency ? Emergency : Color.white;
+
+                // What its room gives back of all it sends out, in its colour.
+                Light back = _bounces[index];
+                back.intensity = BounceLux(lit == ShipPower.Power.Emergency ? lumens : Lumens * _bulbs[index], _floors[index]);
+                back.color = lamp.color;
 
                 // A globe that sends so many lumens every way is this bright to look at: its
                 // candelas over the disc it shows, in nits — an electrolier's each as bright as one.
