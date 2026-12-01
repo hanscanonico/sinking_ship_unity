@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using SinkingShip.Core;
+using SinkingShip.Core.Sinking;
 using UnityEngine;
 
 namespace SinkingShip.Game
@@ -18,7 +19,10 @@ namespace SinkingShip.Game
     /// fire buckets on the after bulkhead; and in a boiler room the coal heaped against its
     /// forward bulkhead, the cross bunker's, up to CoalHeap but in its doorways, a shovel and a
     /// rake hung on it. Everything stands inside its box or no deeper on its wall than a wall
-    /// fitting: the box is what a body is held off; the model only dresses it (D6).
+    /// fitting: the box is what a body is held off; the model only dresses it (D6). And nothing
+    /// stands out through her drawn shell: where her data's box reaches past it — the Titanic's
+    /// wing boilers at the turn of her bilge — what dresses it is brought in onto her plating,
+    /// a plate's thickness inside it (ShipDrawing.Fitted), as her decks and walls are.
     /// </summary>
     public static class MachineryFittings
     {
@@ -105,12 +109,22 @@ namespace SinkingShip.Game
                 return;
             }
 
-            foreach (Placed placed in Placements(fittings.Layout))
+            ShipStructure? structure = fittings.Layout.Structure;
+            HullShape? shell = structure != null && structure.Sections.Count > 1 ? new HullShape(structure) : null;
+            fittings.Fit = shell != null ? point => ShipDrawing.Fitted(shell, point) : (Func<Vector3, Vector3>?)null;
+            try
             {
-                Vec2 middle = placed.Room.Area.GetCenter();
-                Vector3 probe = Axes.Point(middle.X, placed.Room.FloorHeight + 1.0, middle.Y);
-                // A front's fire is FurnaceFires', to burn and to go out.
-                fittings.Add(placed.Part, placed.Place, fittings.Inside(probe), placed.Part == Front ? Finish.Fire : (Finish?)null);
+                foreach (Placed placed in Placements(fittings.Layout))
+                {
+                    Vec2 middle = placed.Room.Area.GetCenter();
+                    Vector3 probe = Axes.Point(middle.X, placed.Room.FloorHeight + 1.0, middle.Y);
+                    // A front's fire is FurnaceFires', to burn and to go out.
+                    fittings.Add(placed.Part, placed.Place, fittings.Inside(probe), placed.Part == Front ? Finish.Fire : (Finish?)null);
+                }
+            }
+            finally
+            {
+                fittings.Fit = null;
             }
         }
 

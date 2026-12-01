@@ -495,6 +495,11 @@ namespace SinkingShip.Game
             new Shot("141_a_first_class_stateroom", false, new Vec3(39.8, 5.5, -9.2), 45.0, -10.0, 3.0),
             new Shot("142_her_turkish_bath", false, new Vec3(27.1, -8.5625, 6.8), 50.0, -12.0, 3.0),
             new Shot("143_her_reciprocating_engine_room", false, new Vec3(-47.8, -17.9375, -11.2), 35.0, 6.0, 3.0),
+
+            // Her boilers inside her shell, from under the sea off her starboard bilge
+            // (make capture SHIP=titanic SHOTS=970,971): by her boiler rooms 5 and 6.
+            new Shot("970_under_her_bilge_by_boiler_room_5", new Vec3(48.6, -8.0, 16.5), -95.0, -10.0, 3.0),
+            new Shot("971_under_her_bilge_by_boiler_room_6", new Vec3(55.0, -8.0, 16.0), -95.0, -10.0, 3.0),
             new Shot("144_her_number_3_hold", false, new Vec3(71.5, -18.1875, -2.0), -60.0, 0.0, 3.0),
             new Shot("145_her_first_class_smoking_room", false, new Vec3(-65.0, 5.5, -9.2), 35.0, -6.0, 3.0),
             new Shot("146_her_galley", false, new Vec3(-48.7, -3.1875, -6.2), 40.0, -10.0, 3.0),
