@@ -286,6 +286,7 @@ namespace SinkingShip.Game
             public BrokenGlass? Glass;
             public LitPanes? LitPanes;
             public WindowDaylight? Daylight;
+            public EyeReflection? Reflection;
             public CellMap? Cells;
 
             /// <summary>Halfway along it, in ship space: where the foam under her lies while it is the first piece standing.</summary>
@@ -718,6 +719,7 @@ namespace SinkingShip.Game
                 piece.Glass = new BrokenGlass(LitPanes.Others(fittings.Aparts));
                 piece.LitPanes = new LitPanes(fittings.Aparts, holder);
                 piece.Daylight = fittings.Daylit.Count > 0 ? new WindowDaylight(fittings.Daylit, holder) : null;
+                piece.Reflection = new EyeReflection(layout, piece.Cells, holder);
                 if (index == 0)
                 {
                     Debug.Log(fittings.Told());
@@ -874,6 +876,7 @@ namespace SinkingShip.Game
 
                 Vec3 eyeOnPiece = Axes.ToSim(piece.Holder.InverseTransformPoint(eyes.transform.position));
                 piece.Daylight?.Show(pieceNow, eyeOnPiece, DaylightNits());
+                piece.Reflection?.Show(eyeOnPiece, Time.unscaledTime);
                 piece.Lamps?.Shade(eyeOnPiece);
                 piece.Fires?.Waver(drawnAt, eyeOnPiece);
                 if (StagedSwing is float swung)
