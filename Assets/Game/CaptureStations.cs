@@ -171,15 +171,20 @@ namespace SinkingShip.Game
                 }
             }
 
+            // Else any room a person lives or works in, but a passage: the tug has no cabin, and her mess stands in for one.
+            wanted.Add(kind);
             double size = Math.Max(source.Area.GetArea(), 1.0);
-            foreach (RoomKind each in wanted)
+            for (int pass = 0; pass < wanted.Count; pass++)
             {
+                RoomKind each = wanted[pass];
+                bool any = pass == wanted.Count - 1;
                 ShipRoom? best = null;
                 double bestScore = double.MaxValue;
                 for (int index = 0; index < _to.Rooms.Count; index++)
                 {
                     ShipRoom room = _to.Rooms[index];
-                    if (_toKinds[index] != each || room.CrawlSpace || room.Area.Size.X < 2.0 * Margin + 0.5 || room.Area.Size.Y < 2.0 * Margin + 0.5)
+                    bool fits = any ? _toKinds[index] != RoomKind.Passage && _toKinds[index] != RoomKind.FirstCorridor : _toKinds[index] == each;
+                    if (!fits || room.CrawlSpace || room.Area.Size.X < 2.0 * Margin + 0.5 || room.Area.Size.Y < 2.0 * Margin + 0.5)
                     {
                         continue;
                     }
