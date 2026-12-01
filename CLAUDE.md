@@ -175,7 +175,9 @@ an eye out on deck the grit of a deck giving way blowing past from behind and wa
 down the planks before it (`GashFx`) —, and a hull that parts piece by piece, each from its own cut layout
 and pose, open at its torn ends (`MatchView`, `HullShape`) — the sea's waterlines, spray and
 splashes, her machinery's steam, what gives way, a deck giving way and loose gear sliding,
-the sea in through her gash and her soaked decks then on each piece as it stands, a deck
+the sea in through her gash and her soaked decks then on each piece as it stands, her
+plating wet a lap over where the sea meets it and drying slowly as she lifts out of it, by the
+pose alone (`HullWetness`, `WetHull`, a decal each side), a deck
 across the cut on both, each piece's wreckage on its own decks, and her lifebuoys and
 bonuses on the piece each
 lies along (`FxPieces`) —, and a cell's first water only as

@@ -439,6 +439,13 @@ namespace SinkingShip.Game
                     }
 
                     _fx.Wet = new WetDecks(_fx.Wetness, nodes, spans, waterline);
+                    if (layout.Structure != null && layout.Structure.Sections.Count > 1)
+                    {
+                        Extent(layout.Structure, out _, out _, out double beam);
+                        _fx.HullWetness = new HullWetness(layout, loop.Sim.Schedule);
+                        _fx.WetHull = new WetHull(_fx.HullWetness, nodes, spans, beam, waterline);
+                    }
+
                     if (paints.Length > (int)ShipPaint.Steel)
                     {
                         _fx.Rents = new GashRents(_ship, paints[(int)ShipPaint.Steel], excluder);

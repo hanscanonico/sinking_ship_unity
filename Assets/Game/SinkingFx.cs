@@ -66,6 +66,11 @@ namespace SinkingShip.Game
 
         public WetDecks? Wet { get; set; }
 
+        /// <summary>Her plating wet over the sea where it meets her, and how it is drawn; null for none.</summary>
+        public HullWetness? HullWetness { get; set; }
+
+        public WetHull? WetHull { get; set; }
+
         /// <summary>The rents the iceberg tore in her plating, laid as their cues come; null for none.</summary>
         public GashRents? Rents { get; set; }
 
@@ -119,6 +124,8 @@ namespace SinkingShip.Game
             _collapses.Plan((int)previous["tick"], tick, events, _cues);
             Wetness?.Step(tick);
             Wet?.Show();
+            HullWetness?.Step(tick);
+            WetHull?.Show(tick);
             if (ship == null)
             {
                 return;
@@ -322,6 +329,7 @@ namespace SinkingShip.Game
             }
 
             Wetness?.Clear();
+            HullWetness?.Clear();
             Rents?.Clear();
 
             Marks?.Clear();
