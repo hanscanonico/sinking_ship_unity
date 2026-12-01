@@ -218,6 +218,13 @@ namespace SinkingShip.Game
         /// <summary>While set the match stands still between Advance calls: the capture sweep's.</summary>
         public bool Hold { get; set; }
 
+        /// <summary>
+        /// The seconds each frame plays of the match, in place of the frame's own time; 0, the
+        /// frame's own. The capture's timed frames play on a clock of their own (CaptureRun.PlayedFrameSeconds), so
+        /// the moment they end on is the same however fast the frames came (#221).
+        /// </summary>
+        public double FrameSeconds { get; set; }
+
         /// <summary>How long the last frame's ticks took to step, in milliseconds; 0 for a frame that stepped none.</summary>
         public float SteppedMs { get; private set; }
 
@@ -486,7 +493,7 @@ namespace SinkingShip.Game
                 return;
             }
 
-            _accumulator += Time.deltaTime;
+            _accumulator += FrameSeconds > 0.0 ? FrameSeconds : Time.deltaTime;
             int steps = 0;
             _watch.Restart();
             while (_accumulator >= Ticks.SecondsPerTick && steps < MaxStepsPerFrame && !Runner.IsOver())

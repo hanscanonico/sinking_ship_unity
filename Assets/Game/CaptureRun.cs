@@ -52,6 +52,21 @@ namespace SinkingShip.Game
         public const int TimedFrames = 600;
 
         /// <summary>
+        /// The seconds of the match each frame of the timed stretch plays, whatever the frame's own
+        /// time: a frame at 60 a second. The stretch — settled, timed, settled again — is so many
+        /// seconds of the match long (PlayedSeconds) on every machine, and is played up to the late
+        /// time (LateSeconds) so it ends on it; a shot set inside it would be taken at its end, so
+        /// none is (CaptureOrderTests). It was played in real time from the first shot marked late,
+        /// however early that shot's own time, and its 600 frames carried the match past every shot
+        /// set in the next 11 s at 18 ms a frame, 36 s at 60 ms: the strike's, set at 0:16 to 0:26,
+        /// were taken at 0:35 on one run and 2:15 on another (#221).
+        /// </summary>
+        public const double PlayedFrameSeconds = 1.0 / 60.0;
+
+        /// <summary>The seconds of the match the timed stretch plays.</summary>
+        public const double PlayedSeconds = ((2 * SettleFrames) + TimedFrames) * PlayedFrameSeconds;
+
+        /// <summary>
         /// The shots from the ghost (GhostWalk): it is stood at the shot's place, walked
         /// GhostTicks along the shot's yaw by the sim's Movement as the ghost's keys would walk
         /// it, and the picture drawn from its own eyes (MatchView), as a seat out sees it.
@@ -2129,9 +2144,17 @@ namespace SinkingShip.Game
                 }
 
                 taken++;
-                if (shot.Late && !played && only.Length == 0)
+                if (When(shot, late) >= late && !played && only.Length == 0)
                 {
+                    // The timed stretch is played up to the late time, and ends on it.
                     played = true;
+                    int from = Ticks.FromSeconds(late - PlayedSeconds);
+                    while (runner.Tick() < from && !runner.IsOver())
+                    {
+                        loop.Advance(Mathf.Min(TicksPerFrame, from - runner.Tick()));
+                        yield return null;
+                    }
+
                     List<float> frames = new List<float>();
                     List<float> steps = new List<float>();
                     List<bool> collected = new List<bool>();
@@ -2357,6 +2380,7 @@ namespace SinkingShip.Game
             Application.targetFrameRate = -1;
             view.Station = null;
             view.Watched = Clearest();
+            loop.FrameSeconds = PlayedFrameSeconds;
             loop.Hold = false;
             for (int frame = 0; frame < SettleFrames; frame++)
             {
@@ -2388,6 +2412,8 @@ namespace SinkingShip.Game
                 yield return null;
             }
 
+            loop.Hold = true;
+            loop.FrameSeconds = 0.0;
             ScreenCapture.CaptureScreenshot(Path.Combine(folder, SeatShot + ".png"));
             for (int frame = 0; frame < WriteFrames; frame++)
             {
