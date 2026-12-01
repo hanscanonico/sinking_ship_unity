@@ -902,7 +902,7 @@ namespace SinkingShip.Game
             ShipBlocker fore = masts[masts.Count - 1];
             ShipBlocker mizzen = masts[0];
             double breadth = SailRig.HalfBreadth(layout, null, main.Centre.X);
-            Vec3 deck = new Vec3(main.Centre.X - 7.0, main.Bottom, main.Centre.Y + 1.5);
+            Vec3 deck = new Vec3(main.Centre.X - 3.0, main.Bottom, main.Centre.Y + 3.3);
             placed.Add(new Shot("1250_her_rig_from_her_deck", false, deck, Yaw(new Vec3(fore.Centre.X, 0.0, fore.Centre.Y) - deck), 38.0));
             double middle = (mizzen.Centre.X + fore.Centre.X) * 0.5;
             placed.Add(new Shot("1251_her_rig_off_her_beam", false, new Vec3(middle, 3.0, 75.0), Yaw(new Vec3(0.0, 0.0, -1.0)), 9.0));

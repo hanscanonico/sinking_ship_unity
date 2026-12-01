@@ -657,9 +657,16 @@ namespace SinkingShip.Game
             lines.Add(Spar(jibHeel.Lerp(jibEnd, 0.5) + on, jibHeel.Lerp(jibEnd, 0.95) + on, 0.2, Furl, "furled"));
             lines.Add(Spar(jibHeel.Lerp(jibEnd, 0.05) + on, jibHeel.Lerp(jibEnd, 0.45) + on, 0.26, Furl, "furled"));
 
-            // The bobstay from the cap down to her stem over her waterline, the foremast's stays out.
+            // The bobstay from the cap down to her stem over her waterline, where her drawn shell is, the foremast's stays out.
             double waterline = layout.Structure != null ? layout.Structure.WaterlineY : 0.0;
-            lines.Add(Spar(cap, new Vec3(stem - 0.4, waterline + 0.5, 0.0), StayThick * 1.5, RigFittings.Wire, "bobstay"));
+            double low = waterline + 0.5;
+            double cutwater = stem;
+            while (cutwater > stem - 8.0 && double.IsNaN(shell.Breadth(cutwater, low, 1)))
+            {
+                cutwater -= 0.05;
+            }
+
+            lines.Add(Spar(cap, new Vec3(cutwater, low, 0.0), StayThick * 1.5, RigFittings.Wire, "bobstay"));
             Vec3 face = new Vec3(foremast.Centre.X + foremast.Radius, 0.0, foremast.Centre.Y);
             lines.Add(Spar(face.WithY(Level(foremast, TopAt) - 0.3), heel.Lerp(cap, 0.75), StayThick, RigFittings.Wire, "stay"));
             lines.Add(Spar(face.WithY(Crosstree(foremast) - 0.25), cap + lift, StayThick, RigFittings.Wire, "stay"));
