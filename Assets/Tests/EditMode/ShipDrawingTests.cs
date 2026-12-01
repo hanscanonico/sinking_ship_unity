@@ -66,6 +66,88 @@ namespace SinkingShip.Tests
             Assert.That(excluder.IsEmpty(), Is.False, "the sea's excluder");
         }
 
+        /// <summary>
+        /// A roof that is a blocker with no deck on it — the freighter's officers' cabins' — is
+        /// drawn its whole thickness, its top out of doors: drawn BlockerShort short as if a deck
+        /// stood on it, it was a sliver four centimetres thick that the sun's shadow leaked
+        /// round onto the tops of the walls under it (#182), and its top, inside her cell's box,
+        /// was on the indoor layer, black from above in the sky's light (#176).
+        /// </summary>
+        [Test]
+        public void ARoofWithNoDeckOnItIsWholeAndItsTopOutOfDoors()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            ShipLayout layout = new Fleet(Path.Combine(root, "Data")).Layout("freighter")!;
+            ShipBlocker roof = layout.Blockers.Find(each => each.Bottom == 5.3 && each.Top == 5.4 && each.Area.Size.X > 10.0)!;
+            Assert.That(roof, Is.Not.Null, "the officers' cabins' roof");
+            Assert.That(ShipDrawing.Decked(layout, roof), Is.False);
+            MeshBuilder open = new MeshBuilder(ShipDrawing.Paints);
+            MeshBuilder indoor = new MeshBuilder(ShipDrawing.Paints);
+            ShipDrawing.Body(layout, open, indoor, new MeshBuilder(1));
+            Vector3 over = Axes.Point(roof.Area.GetCenter().X, roof.Top, roof.Area.GetCenter().Y);
+            Assert.That(Topped(open.ToMesh("open"), over), Is.True, "its top at its height, out of doors");
+            Assert.That(Topped(indoor.ToMesh("indoor"), over), Is.False, "no top of it indoors");
+
+            // A wall a deck stands on still stops short of it.
+            ShipBlocker under = layout.Blockers.Find(each => ShipDrawing.Decked(layout, each))!;
+            Assert.That(under, Is.Not.Null, "a blocker a deck stands on");
+        }
+
+        /// <summary>
+        /// The sun's shadow is fine where an eye inside her sees a deckhead: its first cascades
+        /// end within a few metres and a room's width, so the shadow a deck casts on the walls
+        /// and beams under it does not leak a band under its edge (#182).
+        /// </summary>
+        [Test]
+        public void TheSunsNearCascadesTakeInARoom()
+        {
+            UnityEngine.Rendering.VolumeProfile? sky = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.VolumeProfile>("Assets/Settings/MatchSky.asset");
+            Assert.That(sky, Is.Not.Null, "no MatchSky.asset: make scene");
+            Assert.That(sky!.TryGet(out UnityEngine.Rendering.HighDefinition.HDShadowSettings shadows), Is.True);
+            float far = shadows.maxShadowDistance.value;
+            Assert.That(shadows.cascadeShadowSplit0.value * far, Is.LessThanOrEqualTo(5f), "the first cascade's end, in metres");
+            Assert.That(shadows.cascadeShadowSplit1.value * far, Is.LessThanOrEqualTo(13f), "the second's, a room's width off");
+        }
+
+        /// <summary>Whether a mesh has a face looking up over a point at its height, as a roof's top.</summary>
+        private static bool Topped(Mesh mesh, Vector3 over)
+        {
+            Vector3[] points = mesh.vertices;
+            Vector3[] normals = mesh.normals;
+            for (int sub = 0; sub < mesh.subMeshCount; sub++)
+            {
+                int[] corners = mesh.GetTriangles(sub);
+                for (int index = 0; index < corners.Length; index += 3)
+                {
+                    Vector3 a = points[corners[index]];
+                    Vector3 b = points[corners[index + 1]];
+                    Vector3 c = points[corners[index + 2]];
+                    if (normals[corners[index]].y < 0.99f || Mathf.Abs(a.y - over.y) > 0.005f || Mathf.Abs(b.y - over.y) > 0.005f)
+                    {
+                        continue;
+                    }
+
+                    Vector2 p = new Vector2(over.x, over.z);
+                    float d1 = Side(p, new Vector2(a.x, a.z), new Vector2(b.x, b.z));
+                    float d2 = Side(p, new Vector2(b.x, b.z), new Vector2(c.x, c.z));
+                    float d3 = Side(p, new Vector2(c.x, c.z), new Vector2(a.x, a.z));
+                    bool negative = d1 < 0f || d2 < 0f || d3 < 0f;
+                    bool positive = d1 > 0f || d2 > 0f || d3 > 0f;
+                    if (!(negative && positive))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private static float Side(Vector2 p, Vector2 a, Vector2 b)
+        {
+            return ((p.x - b.x) * (a.y - b.y)) - ((a.x - b.x) * (p.y - b.y));
+        }
+
         [Test]
         public void StarboardIsUnitysRightOfAnEyeLookingAtHerBow()
         {

@@ -22,7 +22,7 @@ namespace SinkingShip.Game
         /// <summary>A deck's planks and the plating under them, together.</summary>
         public const float DeckThickness = 0.1f;
 
-        /// <summary>A blocker stops this far short of its top, so a deck standing on it shows.</summary>
+        /// <summary>A blocker with a deck standing on it stops this far short of its top, so the deck shows (Decked).</summary>
         public const float BlockerShort = 0.06f;
 
         /// <summary>A blocker's box lower than this is deck gear — a hatch, a coaming, a bench — not a wall.</summary>
@@ -546,9 +546,29 @@ namespace SinkingShip.Game
             }
         }
 
+        /// <summary>
+        /// Whether a deck of hers stands on a blocker: one at its top over some of its footprint,
+        /// whose planks would fight its top for the same plane. Only then is it drawn BlockerShort
+        /// short; a roof of hers that is a blocker, with no deck on it, keeps its whole thickness,
+        /// and its top, over her cell's box, is out of doors (#176, #182).
+        /// </summary>
+        public static bool Decked(ShipLayout layout, ShipBlocker blocker)
+        {
+            Rect2 area = blocker.Area;
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                if (Math.Abs(platform.Height - blocker.Top) < 0.01 && platform.Area.Intersects(area))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static void Blocker(MeshBuilder mesh, ShipLayout layout, ShipBlocker blocker)
         {
-            float top = (float)blocker.Top - BlockerShort;
+            float top = (float)blocker.Top - (Decked(layout, blocker) ? BlockerShort : 0f);
             float bottom = (float)blocker.Bottom;
             if (top <= bottom)
             {

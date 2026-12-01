@@ -148,6 +148,12 @@ namespace SinkingShip.Game.Editor
             sunData.useContactShadow.useOverride = true;
             sunData.useContactShadow.@override = true;
             sunData.SetShadowResolutionLevel(3);
+
+            // No slope bias: a deck's or a roof's top lies steep to a low sun, and the slope bias
+            // pushed its depth past the tops of the walls and the sides of the beams a hand's
+            // breadth under it, which the sun then lit through the deck in a sawtoothed band (#182).
+            // The normal bias alone keeps her plating clear of acne.
+            sunData.slopeBias = 0f;
             sunData.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Indoors;
 
             GameObject sky = new GameObject("Sky and Fog");
@@ -988,6 +994,12 @@ namespace SinkingShip.Game.Editor
             HDShadowSettings shadows = Add<HDShadowSettings>(profile);
             Set(shadows.maxShadowDistance, 160f);
             Set(shadows.cascadeShadowSplitCount, 4);
+
+            // Her rooms are seen from a few metres off: the first three cascades end at 4.8, 12.8
+            // and 40 m, not 8, 24 and 48, so a deckhead's shadow is fine where an eye inside sees it.
+            Set(shadows.cascadeShadowSplit0, 0.03f);
+            Set(shadows.cascadeShadowSplit1, 0.08f);
+            Set(shadows.cascadeShadowSplit2, 0.25f);
 
             ContactShadows contact = Add<ContactShadows>(profile);
             Set(contact.enable, true);
