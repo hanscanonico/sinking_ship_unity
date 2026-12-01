@@ -933,12 +933,13 @@ namespace SinkingShip.Game
                     continue;
                 }
 
-                // Nothing stands between the eye and the part at the eye's height: no wall of a casing, no stair's.
+                // Nothing stands between the eye and the part at the eye's height: no wall of a casing, no stair up or down.
                 bool seen = true;
                 for (double along = 0.4; along < off - 0.2 && seen; along += 0.2)
                 {
                     Vec2 between = new Vec2(at.X, at.Z) + (ahead * along);
-                    seen = walls.Clear(new Rect2(between, Vec2.Zero).Grow(0.05), room.FloorHeight + 1.3, room.FloorHeight + 1.7);
+                    seen = walls.Clear(new Rect2(between, Vec2.Zero).Grow(0.05), room.FloorHeight + 1.3, room.FloorHeight + 1.7)
+                        && !walls.OverARamp(new Rect2(between, Vec2.Zero).Grow(0.05), room.FloorHeight + 0.3, room.FloorHeight + 2.5);
                 }
 
                 if (!seen)
