@@ -504,7 +504,8 @@ transcripts (who goes out, when, where), not on hashes.
   `DoorFittings` (a doorway is a gap between two
   walls with a wall over it; steel to the weather and the working spaces, wood between
   rooms people live in, the watertight ones' leaves `StructureView`'s to slide),
-  `StairFittings` (a stair to each ramp's rise, run and width), `PortFittings` (her
+  `StairFittings` (a stair to each ramp's rise, run and width, its handrails standing for
+  the stepped boxes her data holds a body on it by, which are not drawn), `PortFittings` (her
   structure's portholes and windows: fittings on a wall, no hole cut; over each pane that
   can break its broken look, set down apart — `Fittings.Apart`, hung hidden — for
   `BrokenGlass` to show), `FurnitureFittings`
