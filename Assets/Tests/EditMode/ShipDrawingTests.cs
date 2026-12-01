@@ -22,6 +22,45 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>
+        /// The wall over a doorway hangs from the deck over it: it is a wall, in the house's
+        /// white and lined as its room is, never her dark steel of gear on a deck (#223), while a
+        /// hatch on a deck still is.
+        /// </summary>
+        [TestCase("steamer")]
+        [TestCase("ferry")]
+        [TestCase("titanic")]
+        public void TheWallOverADoorIsAWallNotGear(string ship)
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            ShipLayout layout = new Fleet(Path.Combine(root, "Data")).Layout(ship)!;
+            int heads = 0;
+            foreach (DoorFittings.Doorway doorway in DoorFittings.Doorways(layout))
+            {
+                Vec3 over = doorway.Point((doorway.From + doorway.To) * 0.5, (doorway.Low + doorway.High) * 0.5, doorway.Head + 0.05);
+                foreach (ShipBlocker blocker in layout.Blockers)
+                {
+                    if (blocker.Shape != ShipBlocker.BlockerShape.Box || System.Math.Abs(blocker.Bottom - doorway.Head) > 0.01
+                        || !blocker.Area.HasPoint(new Vec2(over.X, over.Z)))
+                    {
+                        continue;
+                    }
+
+                    heads++;
+                    Assert.That(ShipDrawing.Gear(layout, blocker, (float)blocker.Bottom, (float)blocker.Top), Is.False, ship + ": the wall over a doorway at " + over);
+                }
+            }
+
+            Assert.That(heads, Is.GreaterThan(0), ship + " has walls over her doorways");
+            int gear = 0;
+            foreach (ShipBlocker blocker in layout.Blockers)
+            {
+                gear += blocker.Shape == ShipBlocker.BlockerShape.Box && ShipDrawing.Gear(layout, blocker, (float)blocker.Bottom, (float)blocker.Top) ? 1 : 0;
+            }
+
+            Assert.That(gear, Is.GreaterThan(0), ship + "'s gear on her decks is still gear");
+        }
+
+        /// <summary>
         /// The rim over the Titanic's deckhouse forward of her second funnel (a 0.2 m slab at
         /// 10.8 m on walls up to 11 m, flush with their faces) stands proud of them, so it no
         /// longer fights them for their plane in teeth along her roof edge (#188); a hatch on a
