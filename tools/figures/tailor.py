@@ -125,10 +125,13 @@ def made(name, mesh, materials, rig):
     return obj
 
 
-def weighed(obj, sources, nearest=4):
+def weighed(obj, sources, nearest=4, bones=None):
     """Every corner of a mesh made here takes the weights of the nearest corners of what it
-    lies on (sources, each a mesh of the rig's), each by how near: so it moves as they move."""
-    bones = {bone.name for bone in obj.parent.data.bones}
+    lies on (sources, each a mesh of the rig's), each by how near: so it moves as they move.
+    Only the bones named in bones, when it is given, the rest's share given to them: a
+    waistcoat is carried by the torso and never by an arm, a cuff by the forearm and never by
+    the hand."""
+    bones = {bone.name for bone in obj.parent.data.bones} & (set(bones) if bones is not None else {bone.name for bone in obj.parent.data.bones})
     points = []
     for source in sources:
         names = {group.index: group.name for group in source.vertex_groups}
@@ -234,6 +237,17 @@ def shell(sources, thetas, hem, top, rows, offset, keep=None, envelope=0):
             hit = None if z is None else found.ray_cast(Vector((0.0, AXIS_Y, z)) + out * REACH, -out, REACH)
             # In from outside the torso, so it lands on whatever is outermost.
             column.append(None if hit is None or hit[0] is None else (z, REACH - hit[3]))
+        # A ray that slips through a gap in what it is cast on (a pocket's mouth, a seam) is
+        # bridged from the rows above and below it, so the cloth has no hole there.
+        found_rows = [row for row, cell in enumerate(column) if cell is not None]
+        for row, cell in enumerate(column):
+            below = [r for r in found_rows if r < row]
+            above = [r for r in found_rows if r > row]
+            if cell is None and below and above and low < high:
+                a, b = below[-1], above[0]
+                share = (row - a) / (b - a)
+                z = low + (high - low) * row / rows
+                column[row] = (z, column[a][1] + (column[b][1] - column[a][1]) * share)
         reach.append(column)
     if envelope > 0:
         count = len(thetas)
@@ -336,6 +350,11 @@ def table(points):
     return at
 
 
+# The bones a waistcoat is carried by, and a cuff.
+TORSO = ("pelvis", "spine_01", "spine_02", "spine_03", "clavicle_l", "clavicle_r", "neck_01")
+FOREARMS = ("lowerarm_l", "lowerarm_r", "lowerarm_twist_01_l", "lowerarm_twist_01_r")
+
+
 # A waistcoat over the hand's shirt: where its top runs round the torso — a V to high on the
 # chest, over the shoulders, a deep armhole each side, across the back under the collar —
 # and its hem, at the trousers' waistband all round and down to two points in front.
@@ -347,7 +366,8 @@ WAISTCOAT_BUTTONS = 5
 def waistcoat(tex, rig, outfit="Hand"):
     """A waistcoat of wool over the hand's shirt, its own cloth, buttoned up its front: cast
     round the torso onto the shirt and the trousers' waistband (shell()), a few millimetres
-    off them and more at the waistband, and moved by the shirt's weights."""
+    off them and more at the waistband, and moved by the shirt's weights, the torso's bones
+    only."""
     worn = bpy.data.objects[outfit]
     body = bpy.data.objects["Body"]
     thetas = [2.0 * math.pi * step / 56 - math.pi for step in range(56)]
@@ -367,7 +387,7 @@ def waistcoat(tex, rig, outfit="Hand"):
             points.append(hit[0] + Vector((0.0, -1.0, 0.0)) * lift(0.0, z))
     buttons(mesh, 1, points, lambda point: Vector((0.0, -1.0, 0.0)))
     obj = made(outfit + "Waistcoat", mesh, (tex.material("Waistcoat", None, None, (0.10, 0.09, 0.08), 0.85), button_material(tex)), rig)
-    weighed(obj, (worn,))
+    weighed(obj, (worn,), bones=TORSO)
     return obj
 
 
@@ -796,7 +816,7 @@ def cuffs(tex, rig, outfit="Jacket", show=0.012, around=20):
             co = loop.vert.co
             loop[layer].uv = (math.atan2(co.y, co.z - 1.40) * 0.03, co.x)
     obj = made(outfit + "Cuffs", mesh, (linen(tex),), rig)
-    weighed(obj, (worn, body))
+    weighed(obj, (worn, body), bones=FOREARMS)
     return obj
 
 
