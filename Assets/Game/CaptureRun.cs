@@ -419,6 +419,72 @@ namespace SinkingShip.Game
             new Shot("910_a_womans_own_arms_swimming", false, new Vec3(3.0, -4.7, 13.0), 0.0, -4.0),
             new Shot(GhostShot, false, 7, 180.0, -6.0),
 
+            // The men's 1912 cut (FigureLook, tools/figures/tailor.py): seat 0 a hand in his
+            // waistcoat and cap, 3 a slight one in his collarless shirt and braces, 7 a heavy man
+            // and 12 another in a Norfolk jacket over a waistcoat, collar and tie, 5 a man in a
+            // dark three-piece suit and a bowler, 2 a heavy one bare-headed; from the front and
+            // from behind, walking and running, crawling, climbing and in a shove, in the sea,
+            // and out of the eyes of a man in a jacket and of one in a suit
+            // (make capture SHOTS=1050,1051,1052,1053,1054,1055,1056,1057,1058).
+            new Shot(
+                "1050_men_of_every_class_from_the_front", false, new Vec3(-13.8, 0.0, -0.2), 0.0, -3.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-9.0, 0.0, -3.0), 185.0, FigureMove.Idle, 0.0f, 0),
+                    new SeatFigures.Staged(new Vec3(-8.4, 0.0, -1.8), 170.0, FigureMove.Idle, 0.3f, 3),
+                    new SeatFigures.Staged(new Vec3(-8.9, 0.0, -0.6), 190.0, FigureMove.Idle, 0.6f, 7),
+                    new SeatFigures.Staged(new Vec3(-8.2, 0.0, 0.6), 175.0, FigureMove.Idle, 0.8f, 12),
+                    new SeatFigures.Staged(new Vec3(-8.7, 0.0, 1.8), 200.0, FigureMove.Idle, 0.1f, 5),
+                    new SeatFigures.Staged(new Vec3(-8.3, 0.0, 3.0), 180.0, FigureMove.Idle, 0.5f, 2),
+                }),
+            new Shot(
+                "1051_men_of_every_class_from_behind", false, new Vec3(-13.8, 0.0, -0.2), 0.0, -3.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-9.0, 0.0, -3.0), 5.0, FigureMove.Idle, 0.0f, 0),
+                    new SeatFigures.Staged(new Vec3(-8.4, 0.0, -1.8), 350.0, FigureMove.Idle, 0.3f, 3),
+                    new SeatFigures.Staged(new Vec3(-8.9, 0.0, -0.6), 10.0, FigureMove.Idle, 0.6f, 7),
+                    new SeatFigures.Staged(new Vec3(-8.2, 0.0, 0.6), 355.0, FigureMove.Idle, 0.8f, 12),
+                    new SeatFigures.Staged(new Vec3(-8.7, 0.0, 1.8), 20.0, FigureMove.Idle, 0.1f, 5),
+                    new SeatFigures.Staged(new Vec3(-8.3, 0.0, 3.0), 0.0, FigureMove.Idle, 0.5f, 2),
+                }),
+            new Shot(
+                "1052_men_close_from_the_front", false, new Vec3(-10.6, 0.0, 0.6), 0.0, -4.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-8.6, 0.0, -0.3), 190.0, FigureMove.Idle, 0.2f, 0),
+                    new SeatFigures.Staged(new Vec3(-8.7, 0.0, 0.6), 180.0, FigureMove.Idle, 0.5f, 15),
+                    new SeatFigures.Staged(new Vec3(-8.6, 0.0, 1.5), 170.0, FigureMove.Idle, 0.7f, 5),
+                }),
+            new Shot(
+                "1053_men_walking_and_running", false, new Vec3(-8.9, 0.0, -3.4), 90.0, -6.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-10.4, 0.0, 1.2), 0.0, FigureMove.Walk, 0.22f, 0),
+                    new SeatFigures.Staged(new Vec3(-8.9, 0.0, 1.9), 0.0, FigureMove.Run, 0.30f, 5),
+                    new SeatFigures.Staged(new Vec3(-7.4, 0.0, 2.6), 0.0, FigureMove.Walk, 0.70f, 9),
+                    new SeatFigures.Staged(new Vec3(-11.6, 0.0, 2.5), 0.0, FigureMove.Run, 0.78f, 3),
+                }),
+            new Shot(
+                "1054_men_crawling_climbing_and_shoving", false, new Vec3(-8.7, 0.0, -2.0), 90.0, -6.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-10.6, 0.0, 1.8), 0.0, FigureMove.Crawl, 0.3f, 6),
+                    new SeatFigures.Staged(new Vec3(-7.4, 0.0, 1.5), 180.0, FigureMove.Climb, 0.3f, 13),
+                    new SeatFigures.Staged(new Vec3(-9.3, 0.0, 3.0), 0.0, FigureMove.Shove, 0.0f, 7),
+                    new SeatFigures.Staged(new Vec3(-8.35, 0.0, 3.0), 180.0, FigureMove.Stagger, 0.4f, 12),
+                }),
+            new Shot(
+                "1055_men_in_the_sea", false, new Vec3(-9.0, 0.0, 4.45), 90.0, -52.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-9.6, 0.0, 7.4), 10.0, FigureMove.Swim, 0.3f, 5),
+                    new SeatFigures.Staged(new Vec3(-8.2, 0.0, 8.3), 250.0, FigureMove.Tread, 0.3f, 15),
+                }),
+            new Shot("1056_a_jacketed_mans_own_arms_at_rest", false, 7, 0.0, 0.0),
+            new Shot("1057_a_jacketed_mans_own_arms_shoving", false, 7, 0.0, 0.0),
+            new Shot("1058_a_suited_mans_own_arms_braced_in_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -4.0),
+
             new Shot("110_water_running_off_the_lens", false, 7, 0.0, 0.0),
             new Shot("62_first_water_in_her_lower_hold", true, new Vec3(7.0, -5.4, -1.5), 60.0, -25.0, 22.0),
             new Shot("33_a_watertight_door_closing", true, new Vec3(-5.6, -2.6, 0.0), 0.0, 0.0, 26.0),
@@ -585,13 +651,32 @@ namespace SinkingShip.Game
             ("90_", ArmMove.AtRest), ("91_", ArmMove.Windup), ("92_", ArmMove.Shove),
             ("93_", ArmMove.Brace), ("94_", ArmMove.Spread), ("95_", ArmMove.Swim), ("166_", ArmMove.Charge),
             ("907_", ArmMove.AtRest), ("908_", ArmMove.Shove), ("909_", ArmMove.Brace), ("910_", ArmMove.Swim),
+            ("1056_", ArmMove.AtRest), ("1057_", ArmMove.Shove), ("1058_", ArmMove.Brace),
         };
 
-        /// <summary>The arm shots looked out of a woman's eyes (seat 1's look), so her own sleeves and hands show; the rest are the player's seat's.</summary>
-        private static readonly string[] WomansArmShots = { "907_", "908_", "909_", "910_" };
+        /// <summary>
+        /// The arm shots looked out of another seat's eyes, and whose: a woman's (seat 1), so her
+        /// own sleeves and hands show; a man's in a Norfolk jacket (seat 15), its white cuffs
+        /// past its sleeves; a man's in a suit (seat 5). The rest are the player's seat's.
+        /// </summary>
+        private static readonly (string Shot, int Seat)[] ArmSeats =
+        {
+            ("907_", 1), ("908_", 1), ("909_", 1), ("910_", 1), ("1056_", 15), ("1057_", 15), ("1058_", 5),
+        };
 
-        /// <summary>A seat whose look is a woman's, for the shots of her arms.</summary>
-        private const int WomansSeat = 1;
+        /// <summary>The seat an arm shot is looked out of, or null for the player's own.</summary>
+        private static int? ArmSeatOf(string shot)
+        {
+            foreach ((string begins, int seat) in ArmSeats)
+            {
+                if (shot.StartsWith(begins, StringComparison.Ordinal))
+                {
+                    return seat;
+                }
+            }
+
+            return null;
+        }
 
         /// <summary>The shot of bonuses staged aboard (LooseView.Staged), and them: a kind at a spot of the steamer's.</summary>
         private const string BonusShot = "163_";
@@ -1818,7 +1903,7 @@ namespace SinkingShip.Game
 
                 view.Staged = shot.People != null ? Stood(shot.People, runner) : null;
                 view.StagedArms = ArmsOf(shot.Name);
-                view.StagedArmsSeat = Array.Exists(WomansArmShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal)) ? WomansSeat : (int?)null;
+                view.StagedArmsSeat = ArmSeatOf(shot.Name);
                 view.StagedGlass = Array.Exists(BrokenShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal));
                 view.StagedSwing = Array.Exists(SwingShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal)) ? SwungDeg : (float?)null;
                 LooseView? loose = view.GetComponent<LooseView>();

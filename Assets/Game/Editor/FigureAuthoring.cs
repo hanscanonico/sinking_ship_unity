@@ -103,6 +103,14 @@ namespace SinkingShip.Game.Editor
                 ("Hat", Tweed("FigureHat", 0.04f)),
                 ("Ribbon", Plain("FigureRibbon", 0.62f)),
                 ("Stockings", Plain("FigureStockings", 0.38f)),
+                // The men's 1912 cut (tools/figures/tailor.py): a hand's waistcoat of wool, a
+                // bowler's hard felt and its grosgrain band, starched linen, a tie's silk, buttons.
+                ("Waistcoat", Tweed("FigureWaistcoat", 0.08f)),
+                ("Bowler", Tweed("FigureBowler", 0.04f)),
+                ("Hatband", Plain("FigureHatband", 0.55f)),
+                ("Collar", Plain("FigureCollar", 0.45f, true)),
+                ("Tie", Plain("FigureTie", 0.6f)),
+                ("Buttons", Plain("FigureButtons", 0.5f)),
             };
             SerializedProperty slots = fields.FindProperty("slots");
             SerializedProperty materials = fields.FindProperty("materials");
@@ -530,10 +538,15 @@ namespace SinkingShip.Game.Editor
             return material;
         }
 
-        /// <summary>A cloth with no weave to show: a hat's ribbon of silk, a woman's stockings of lisle; its colour all the figure's tint.</summary>
-        private static Material Plain(string named, float smoothness)
+        /// <summary>
+        /// A cloth with no weave to show: a hat's ribbon of silk, a woman's stockings of lisle,
+        /// a man's starched collar — seen from both sides, as its thin wings and cuffs are —;
+        /// its colour all the figure's tint.
+        /// </summary>
+        private static Material Plain(string named, float smoothness, bool twoSided = false)
         {
             Material material = Lit(named);
+            material.SetFloat("_DoubleSidedEnable", twoSided ? 1f : 0f);
             material.SetColor("_BaseColor", new Color(0.5f, 0.5f, 0.5f));
             material.SetTexture("_BaseColorMap", null);
             material.SetTexture("_NormalMap", null);
