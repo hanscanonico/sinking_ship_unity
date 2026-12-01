@@ -54,5 +54,36 @@ namespace SinkingShip.Tests
             Assert.That(MatchView.KeepsSeaOff(cells, pose, engineRoom, sim.Config.Rules.BodyHeight), Is.True);
             Assert.That(MatchView.KeepsSeaOff(cells, pose, new Vec3(-9.0, -2.2, 30.0), sim.Config.Rules.BodyHeight), Is.False, "in no cell of hers");
         }
+
+        /// <summary>
+        /// The copy of a face of hers in the sea's excluder lies on the face, corner for corner:
+        /// lifted off it along each face's normal, the copies of a door's jamb and its wall, and
+        /// of a dado rail's facets, parted at the outside corner they meet at, and the sea showed
+        /// through the crack in cyan slivers (#226). It passes the depth test there by its
+        /// shader's offset toward the eye, which every excluder of hers is drawn in.
+        /// </summary>
+        [Test]
+        public void ACopyInTheExcluderLiesOnTheFaceItCopies()
+        {
+            MeshBuilder indoor = new MeshBuilder(1);
+            MeshBuilder excluder = new MeshBuilder(1);
+            MeshBuilder open = new MeshBuilder(1) { Indoors = _ => true, Indoor = indoor, Excluder = excluder };
+            open.Box(0, new Vector3(0f, 0f, 0f), new Vector3(0.2f, 2f, 1f));
+            Mesh faces = indoor.ToMesh("faces");
+            Mesh copies = excluder.ToMesh("copies");
+            Assert.That(copies.vertexCount, Is.EqualTo(faces.vertexCount));
+            HashSet<Vector3> corners = new HashSet<Vector3>(faces.vertices);
+            foreach (Vector3 corner in copies.vertices)
+            {
+                Assert.That(corners.Contains(corner), Is.True, "a copy's corner at " + corner.ToString("F4") + " on none of the box's");
+            }
+
+            Shader? shader = UnityEditor.AssetDatabase.LoadAssetAtPath<Shader>("Assets/Game/Shaders/SeaExcluder.shader");
+            Assert.That(shader, Is.Not.Null, "the sea's excluder's shader");
+            Material? material = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/SeaExcluder.mat");
+            Assert.That(material, Is.Not.Null, "no SeaExcluder.mat: make scene");
+            Assert.That(material!.shader, Is.EqualTo(shader));
+            StringAssert.Contains("Offset -1, -1", File.ReadAllText("Assets/Game/Shaders/SeaExcluder.shader"));
+        }
     }
 }

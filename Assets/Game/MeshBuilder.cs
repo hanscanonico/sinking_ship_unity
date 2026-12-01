@@ -15,8 +15,13 @@ namespace SinkingShip.Game
     /// </summary>
     public sealed class MeshBuilder
     {
-        /// <summary>How far in front of a face its copy in Excluder stands.</summary>
-        public const float Proud = 0.004f;
+        /// <summary>
+        /// How far in front of a face its copy in Excluder stands: not at all, its depth drawn a
+        /// hair toward the eye instead (SeaExcluder.shader). Lifted 4 mm along each face's own
+        /// normal, the copies of two faces meeting at an outside corner parted there, and the sea
+        /// showed through the crack as cyan slivers down a door's jamb and along a dado rail (#226).
+        /// </summary>
+        public const float Proud = 0f;
 
         /// <summary>How far in front of a face the point Indoors is asked about lies.</summary>
         public const float Probe = 0.05f;
