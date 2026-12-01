@@ -210,9 +210,10 @@ namespace SinkingShip.Game
         /// <summary>
         /// A part set down for good, indoors or out as told: but its meshes of one finish, and
         /// with its paint — what the model has in White, Wood or Tread — in another finish if given,
-        /// and its covering — what it has in Upholstery — in another if given: a smoking room's leather.
+        /// and its covering — what it has in Upholstery — in another if given: a smoking room's leather;
+        /// and its pane — what it has in Dark — in another if given: a porthole's daylight.
         /// </summary>
-        public void Add(string part, Matrix4x4 place, bool inside, Finish? but = null, Finish? painted = null, Finish? covered = null)
+        public void Add(string part, Matrix4x4 place, bool inside, Finish? but = null, Finish? painted = null, Finish? covered = null, Finish? glazed = null)
         {
             IReadOnlyList<ModelKit.Piece> pieces = _kit.Part(part);
             if (pieces.Count == 0)
@@ -246,7 +247,8 @@ namespace SinkingShip.Game
                 Finish finish = painted != null
                     && (piece.Finish == Finish.White || piece.Finish == Finish.Wood || piece.Finish == Finish.Tread)
                     ? painted.Value
-                    : (covered != null && piece.Finish == Finish.Upholstery ? covered.Value : piece.Finish);
+                    : (covered != null && piece.Finish == Finish.Upholstery ? covered.Value
+                        : (glazed != null && piece.Finish == Finish.Dark ? glazed.Value : piece.Finish));
                 bool glass = finish == Finish.Glass || finish == Finish.Shard;
                 var key = (inside, glass, casts && !glass, stretch, level);
                 Gathered into = _gathered.TryGetValue(key, out Gathered? found) ? found : (_gathered[key] = new Gathered());

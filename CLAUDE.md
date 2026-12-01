@@ -507,7 +507,10 @@ transcripts (who goes out, when, where), not on hashes.
   rooms people live in, the watertight ones' leaves `StructureView`'s to slide),
   `StairFittings` (a stair to each ramp's rise, run and width, its handrails standing for
   the stepped boxes her data holds a body on it by, which are not drawn), `PortFittings` (her
-  structure's portholes and windows: fittings on a wall, no hole cut; over each pane that
+  structure's portholes and windows: fittings on a wall, no hole cut; a pane seen from inside her
+  with the open air behind it shows the day, `Finish.Daylight` — `Pane.shadergraph`, written by
+  `tools/shaders/pane_graph.py`: the sky's light as HDRP's ambient probe has it the way the pane
+  looks out, the sea's green under the sea's face, so it follows her heel and the hour; over each pane that
   can break its broken look, set down apart — `Fittings.Apart`, hung hidden — for
   `BrokenGlass` to show), `FurnitureFittings`
   (each low box `RoomFurniture` finds on a room's floor, by the Godot game's rule, as the

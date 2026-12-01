@@ -496,6 +496,7 @@ namespace SinkingShip.Game.Editor
                 SignAuthoring.Letters(kit.Letters, out SignFont letters),
                 Surface("Faience", "wall_tile", 1.27f, new Color(0.2f, 0.36f, 0.6f), 1f, 0.1f),
                 Surface("Celadon", "wall_tile", 1.27f, new Color(0.24f, 0.5f, 0.4f), 1f, 0.1f),
+                Daylight(),
             };
             SerializedObject fields = new SerializedObject(kit);
             SerializedProperty list = fields.FindProperty("meshes");
@@ -772,6 +773,31 @@ namespace SinkingShip.Game.Editor
 
             // Drawn after the water it pours into, whichever is nearer the eye.
             material.SetFloat("_TransparentSortPriority", 1f);
+            HDMaterial.ValidateMaterial(material);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>The graph a pane seen from inside her shows the day by (Finish.Daylight; tools/shaders/pane_graph.py writes it).</summary>
+        public const string PaneGraph = "Assets/Game/Shaders/Pane.shadergraph";
+
+        /// <summary>
+        /// A pane of hers seen from inside with the open air behind it: Pane.shadergraph, dark
+        /// smooth glass glowing with the sky's light the way it looks out, or the sea's green
+        /// under the sea's face. Nothing to set: what it shows is the frame's.
+        /// </summary>
+        private static Material Daylight()
+        {
+            string path = MaterialFolder + "/Daylight.mat";
+            Shader shader = AssetDatabase.LoadAssetAtPath<Shader>(PaneGraph);
+            Material? material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader);
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            material.shader = shader;
             HDMaterial.ValidateMaterial(material);
             EditorUtility.SetDirty(material);
             return material;
