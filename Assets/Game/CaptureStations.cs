@@ -1,0 +1,418 @@
+using System;
+using System.Collections.Generic;
+using SinkingShip.Core;
+
+namespace SinkingShip.Game
+{
+    /// <summary>
+    /// The capture's stations carried from the ship they were set on to the ship shot (#230):
+    /// a station in a room of hers goes to the room of the same kind on the other ship most
+    /// like it in size, at the same share across it and the same height over its floor; one
+    /// on an open deck to the open deck of hers most like it in height, the same way; one off
+    /// her drawn out with her length. The people stood about a station keep their places
+    /// round it, held inside the room or deck it went to, and each is stood clear of what
+    /// stands there — a hatch, a wall, a rail — and so is the eye. Nothing here is read for the
+    /// match: it places pictures.
+    /// </summary>
+    public sealed class CaptureStations
+    {
+        /// <summary>How far in from a room's walls or a deck's edge a station is held, in metres; a person, and a body's reach clear of what stands there.</summary>
+        public const double Margin = 0.5;
+        public const double PersonMargin = 0.6;
+        public const double Clear = 0.45;
+
+        /// <summary>The kinds of room that stand in for one another when a ship has none of a kind.</summary>
+        private static readonly RoomKind[][] Akin =
+        {
+            new[] { RoomKind.Cabin, RoomKind.Steerage, RoomKind.Cuddy },
+            new[] { RoomKind.Saloon, RoomKind.Dining, RoomKind.Public },
+            new[] { RoomKind.Hold, RoomKind.Engine },
+            new[] { RoomKind.Engine, RoomKind.Hold },
+            new[] { RoomKind.Passage, RoomKind.FirstCorridor },
+        };
+
+        private readonly ShipLayout _from;
+        private readonly ShipLayout _to;
+        private readonly RoomKind[] _fromKinds;
+        private readonly RoomKind[] _toKinds;
+        private readonly bool _same;
+
+        public CaptureStations(ShipLayout from, ShipLayout to)
+        {
+            _from = from;
+            _to = to;
+            _same = ReferenceEquals(from, to) || (from.ResourceName.Length != 0 && from.ResourceName == to.ResourceName);
+            _fromKinds = _same ? Array.Empty<RoomKind>() : RoomKinds.Of(from);
+            _toKinds = _same ? Array.Empty<RoomKind>() : RoomKinds.Of(to);
+        }
+
+        /// <summary>Whether the stations are the ship's own, and go nowhere.</summary>
+        public bool Same => _same;
+
+        /// <summary>A place carried over: the room or deck it went to (its plan, its floor) and the station in it.</summary>
+        public readonly struct Moved
+        {
+            public readonly Vec3 Station;
+            public readonly Rect2 Plan;
+            public readonly double Floor;
+            public readonly bool Found;
+
+            public Moved(Vec3 station, Rect2 plan, double floor, bool found)
+            {
+                Station = station;
+                Plan = plan;
+                Floor = floor;
+                Found = found;
+            }
+        }
+
+        /// <summary>A station aboard: where it goes on the ship shot; Found false where nothing of hers is like it, and it stays.</summary>
+        public Moved Aboard(Vec3 station)
+        {
+            if (_same)
+            {
+                return new Moved(station, default, station.Y, false);
+            }
+
+            int room = RoomUnder(_from, station);
+            if (room >= 0)
+            {
+                ShipRoom source = _from.Rooms[room];
+                ShipRoom? target = RoomLike(source, _fromKinds[room]);
+                if (target != null)
+                {
+                    return Into(station, source.Area, source.FloorHeight, target.Area, target.FloorHeight);
+                }
+            }
+
+            ShipPlatform? under = DeckUnder(_from, station);
+            if (under != null)
+            {
+                ShipPlatform? deck = DeckLike(under);
+                if (deck != null)
+                {
+                    // Across the whole of that deck, not the piece of it the station stands on.
+                    Rect2 whole = under.Area;
+                    foreach (ShipPlatform piece in _from.Platforms)
+                    {
+                        if (piece.Name == under.Name && Math.Abs(piece.Height - under.Height) < 0.01)
+                        {
+                            whole = whole.Merge(piece.Area);
+                        }
+                    }
+
+                    return Into(station, whole, under.Height, deck.Area, deck.Height);
+                }
+            }
+
+            return new Moved(station, default, station.Y, false);
+        }
+
+        /// <summary>A point off her, drawn out with her length about her middle.</summary>
+        public Vec3 Off(Vec3 point)
+        {
+            if (_same)
+            {
+                return point;
+            }
+
+            (double fromMiddle, double fromLength) = Length(_from);
+            (double toMiddle, double toLength) = Length(_to);
+            double scale = toLength / Math.Max(fromLength, 1.0);
+            return new Vec3(toMiddle + ((point.X - fromMiddle) * scale), point.Y * scale, point.Z * scale);
+        }
+
+        /// <summary>
+        /// A person stood about a moved station: where it stood from the station, held inside the
+        /// room or deck the station went to, its feet on that floor, and stood clear of what stands
+        /// there and of the people stood before it; one in the air or the sea just where it was from
+        /// the station.
+        /// </summary>
+        public Vec3 Person(Vec3 person, Vec3 station, Moved moved, List<Vec3> others, bool aloft = false)
+        {
+            if (_same || !moved.Found)
+            {
+                return person;
+            }
+
+            // One in the air or in the sea keeps its place from the station: a swimmer off her side.
+            Vec3 at = moved.Station + (person - station);
+            if (aloft)
+            {
+                return at;
+            }
+
+            at = new Vec3(at.X, moved.Floor, at.Z);
+            Rect2 inside = Inner(moved.Plan, PersonMargin);
+            at = new Vec3(Clamp(at.X, inside.Position.X, inside.End.X), at.Y, Clamp(at.Z, inside.Position.Y, inside.End.Y));
+            return ClearOf(at, inside, others, Clear);
+        }
+
+        /// <summary>The eye's station stood clear of what stands there.</summary>
+        public Vec3 Eye(Moved moved)
+        {
+            if (_same || !moved.Found)
+            {
+                return moved.Station;
+            }
+
+            return ClearOf(moved.Station, Inner(moved.Plan, Margin), new List<Vec3>(), 0.3);
+        }
+
+        private Moved Into(Vec3 station, Rect2 fromPlan, double fromFloor, Rect2 toPlan, double toFloor)
+        {
+            double u = (station.X - fromPlan.Position.X) / Math.Max(fromPlan.Size.X, 0.01);
+            double v = (station.Z - fromPlan.Position.Y) / Math.Max(fromPlan.Size.Y, 0.01);
+            Rect2 inside = Inner(toPlan, Margin);
+            double x = Clamp(toPlan.Position.X + (u * toPlan.Size.X), inside.Position.X, inside.End.X);
+            double z = Clamp(toPlan.Position.Y + (v * toPlan.Size.Y), inside.Position.Y, inside.End.Y);
+            return new Moved(new Vec3(x, toFloor + (station.Y - fromFloor), z), toPlan, toFloor, true);
+        }
+
+        /// <summary>The room of the other ship most like one of this: of its kind, else of a kind akin, and of a size nearest its.</summary>
+        private ShipRoom? RoomLike(ShipRoom source, RoomKind kind)
+        {
+            List<RoomKind> wanted = new List<RoomKind> { kind };
+            foreach (RoomKind[] akin in Akin)
+            {
+                if (akin[0] == kind)
+                {
+                    wanted.AddRange(akin);
+                }
+            }
+
+            // Else any room a person lives or works in, but a passage: the tug has no cabin, and her mess stands in for one.
+            wanted.Add(kind);
+            double size = Math.Max(source.Area.GetArea(), 1.0);
+            for (int pass = 0; pass < wanted.Count; pass++)
+            {
+                RoomKind each = wanted[pass];
+                bool any = pass == wanted.Count - 1;
+                ShipRoom? best = null;
+                double bestScore = double.MaxValue;
+                for (int index = 0; index < _to.Rooms.Count; index++)
+                {
+                    ShipRoom room = _to.Rooms[index];
+                    bool fits = any ? _toKinds[index] != RoomKind.Passage && _toKinds[index] != RoomKind.FirstCorridor : _toKinds[index] == each;
+                    if (!fits || room.CrawlSpace || room.Area.Size.X < 2.0 * Margin + 0.5 || room.Area.Size.Y < 2.0 * Margin + 0.5)
+                    {
+                        continue;
+                    }
+
+                    double score = Math.Abs(Math.Log(Math.Max(room.Area.GetArea(), 1.0) / size));
+                    if (score < bestScore - 1e-9)
+                    {
+                        best = room;
+                        bestScore = score;
+                    }
+                }
+
+                if (best != null)
+                {
+                    return best;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>The open deck of the other ship most like one of this: as high among her open decks, and large enough to stand on.</summary>
+        private ShipPlatform? DeckLike(ShipPlatform source)
+        {
+            List<ShipPlatform> fromDecks = OpenDecks(_from);
+            List<ShipPlatform> toDecks = OpenDecks(_to);
+            double share = Share(fromDecks, source.Height);
+            ShipPlatform? best = null;
+            double bestScore = double.MaxValue;
+            double largest = 1.0;
+            foreach (ShipPlatform deck in toDecks)
+            {
+                largest = Math.Max(largest, deck.Area.GetArea());
+            }
+
+            foreach (ShipPlatform deck in toDecks)
+            {
+                double score = Math.Abs(Share(toDecks, deck.Height) - share) + (0.5 * (1.0 - (deck.Area.GetArea() / largest)));
+                if (score < bestScore - 1e-9)
+                {
+                    best = deck;
+                    bestScore = score;
+                }
+            }
+
+            return best;
+        }
+
+        private static double Share(List<ShipPlatform> decks, double height)
+        {
+            double low = double.MaxValue;
+            double high = double.MinValue;
+            foreach (ShipPlatform deck in decks)
+            {
+                low = Math.Min(low, deck.Height);
+                high = Math.Max(high, deck.Height);
+            }
+
+            return high - low < 0.01 ? 0.0 : (height - low) / (high - low);
+        }
+
+        /// <summary>Her decks open to the sky, large enough to stand people on: no room holds their middle.</summary>
+        private static List<ShipPlatform> OpenDecks(ShipLayout layout)
+        {
+            List<ShipPlatform> decks = new List<ShipPlatform>();
+            foreach (ShipPlatform deck in layout.Platforms)
+            {
+                Vec2 middle = deck.Area.GetCenter();
+                if (deck.Area.Size.X < 3.0 || deck.Area.Size.Y < 2.0
+                    || layout.RoomAt(new Vec3(middle.X, deck.Height, middle.Y), 0.4) >= 0)
+                {
+                    continue;
+                }
+
+                decks.Add(deck);
+            }
+
+            return decks;
+        }
+
+        /// <summary>The room whose floor a station stands on: its plan holds the station, its floor at the station's feet.</summary>
+        private static int RoomUnder(ShipLayout layout, Vec3 point)
+        {
+            int found = -1;
+            for (int index = 0; index < layout.Rooms.Count; index++)
+            {
+                ShipRoom room = layout.Rooms[index];
+                if (room.Area.HasPoint(new Vec2(point.X, point.Z)) && room.FloorHeight <= point.Y + 0.2 && point.Y - room.FloorHeight < 0.6
+                    && (found == -1 || room.FloorHeight > layout.Rooms[found].FloorHeight))
+                {
+                    found = index;
+                }
+            }
+
+            return found;
+        }
+
+        /// <summary>The deck a station stands on, or the nearest one as high within two metres: a station may stand over a hatch between two.</summary>
+        private static ShipPlatform? DeckUnder(ShipLayout layout, Vec3 point)
+        {
+            ShipPlatform? found = null;
+            double nearest = 2.0;
+            Vec2 plan = new Vec2(point.X, point.Z);
+            foreach (ShipPlatform deck in layout.Platforms)
+            {
+                if (deck.Height > point.Y + 0.4 || point.Y - deck.Height >= 1.0)
+                {
+                    continue;
+                }
+
+                double dx = Math.Max(Math.Max(deck.Area.Position.X - plan.X, plan.X - deck.Area.End.X), 0.0);
+                double dz = Math.Max(Math.Max(deck.Area.Position.Y - plan.Y, plan.Y - deck.Area.End.Y), 0.0);
+                double off = SimMath.Sqrt((dx * dx) + (dz * dz));
+                if (off < nearest - 1e-9 || (off <= 1e-9 && found != null && deck.Height > found.Height))
+                {
+                    found = deck;
+                    nearest = off;
+                }
+            }
+
+            return found;
+        }
+
+        /// <summary>Her middle along her and her length, from her decks.</summary>
+        private static (double Middle, double Length) Length(ShipLayout layout)
+        {
+            double aft = double.MaxValue;
+            double fore = double.MinValue;
+            foreach (ShipPlatform deck in layout.Platforms)
+            {
+                aft = Math.Min(aft, deck.Area.Position.X);
+                fore = Math.Max(fore, deck.Area.End.X);
+            }
+
+            return aft > fore ? (0.0, 1.0) : ((aft + fore) * 0.5, fore - aft);
+        }
+
+        /// <summary>A point stood where a body that wide is clear of her blockers, her rails and the others, searched outward from it inside a plan.</summary>
+        private Vec3 ClearOf(Vec3 at, Rect2 inside, List<Vec3> others, double radius)
+        {
+            if (IsClear(at, others, radius))
+            {
+                return at;
+            }
+
+            // Inside the room or deck it went to; else anywhere near on a deck of hers as high.
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (double reach = 0.25; reach <= (pass == 0 ? 5.0 : 8.0); reach += 0.25)
+                {
+                    for (int turn = 0; turn < 16; turn++)
+                    {
+                        double angle = turn * Math.PI / 8.0;
+                        Vec3 tried = new Vec3(at.X + (reach * SimMath.Cos(angle)), at.Y, at.Z + (reach * SimMath.Sin(angle)));
+                        Vec2 plan = new Vec2(tried.X, tried.Z);
+                        bool within = pass == 0
+                            ? inside.HasPoint(plan)
+                            : _to.Platforms.Exists(deck => Math.Abs(deck.Height - at.Y) < 0.05 && Inner(deck.Area, radius).HasPoint(plan));
+                        if (within && IsClear(tried, others, radius))
+                        {
+                            return tried;
+                        }
+                    }
+                }
+            }
+
+            return at;
+        }
+
+        private bool IsClear(Vec3 at, List<Vec3> others, double radius)
+        {
+            // On a deck of hers, not over a hatch or a hole in it.
+            Vec2 feet = new Vec2(at.X, at.Z);
+            if (!_to.Platforms.Exists(deck => Math.Abs(deck.Height - at.Y) < 0.05 && deck.Area.HasPoint(feet)))
+            {
+                return false;
+            }
+
+            Rect2 body = new Rect2(feet, Vec2.Zero).Grow(radius);
+            foreach (ShipBlocker blocker in _to.Blockers)
+            {
+                if (blocker.Bottom < at.Y + 1.8 && blocker.Top > at.Y + 0.05 && blocker.Area.Intersects(body))
+                {
+                    return false;
+                }
+            }
+
+            foreach (ShipRailing rail in _to.Railings)
+            {
+                if (rail.Platform >= 0 && rail.Platform < _to.Platforms.Count
+                    && Math.Abs(_to.Platforms[rail.Platform].Height - at.Y) < 1.2
+                    && Geometry2D.GetClosestPointToSegment(new Vec2(at.X, at.Z), rail.From, rail.To).DistanceTo(new Vec2(at.X, at.Z)) < radius + 0.15)
+                {
+                    return false;
+                }
+            }
+
+            foreach (Vec3 other in others)
+            {
+                if (Math.Abs(other.Y - at.Y) < 1.5 && new Vec2(other.X - at.X, other.Z - at.Z).Length() < 2.0 * radius)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static Rect2 Inner(Rect2 plan, double margin)
+        {
+            double inX = Math.Min(margin, plan.Size.X * 0.5);
+            double inZ = Math.Min(margin, plan.Size.Y * 0.5);
+            return new Rect2(plan.Position.X + inX, plan.Position.Y + inZ, plan.Size.X - (2.0 * inX), plan.Size.Y - (2.0 * inZ));
+        }
+
+        private static double Clamp(double value, double low, double high)
+        {
+            return value < low ? low : (value > high ? high : value);
+        }
+    }
+}
