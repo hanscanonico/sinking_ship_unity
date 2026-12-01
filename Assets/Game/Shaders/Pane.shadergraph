@@ -51,6 +51,9 @@
             "m_Id": "2a25c19572896c11758b4aefccc29067"
         },
         {
+            "m_Id": "d65adc2b580e7527b9c62bdfe1dd075d"
+        },
+        {
             "m_Id": "73d39eee66dda1a414c3dc07f8a8b3cd"
         }
     ],
@@ -88,9 +91,23 @@
         {
             "m_OutputSlot": {
                 "m_Node": {
+                    "m_Id": "d65adc2b580e7527b9c62bdfe1dd075d"
+                },
+                "m_SlotId": 0
+            },
+            "m_InputSlot": {
+                "m_Node": {
                     "m_Id": "73d39eee66dda1a414c3dc07f8a8b3cd"
                 },
                 "m_SlotId": 2
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "73d39eee66dda1a414c3dc07f8a8b3cd"
+                },
+                "m_SlotId": 3
             },
             "m_InputSlot": {
                 "m_Node": {
@@ -104,7 +121,7 @@
                 "m_Node": {
                     "m_Id": "73d39eee66dda1a414c3dc07f8a8b3cd"
                 },
-                "m_SlotId": 3
+                "m_SlotId": 4
             },
             "m_InputSlot": {
                 "m_Node": {
@@ -118,7 +135,7 @@
                 "m_Node": {
                     "m_Id": "73d39eee66dda1a414c3dc07f8a8b3cd"
                 },
-                "m_SlotId": 4
+                "m_SlotId": 5
             },
             "m_InputSlot": {
                 "m_Node": {
@@ -376,7 +393,7 @@
     "m_SGVersion": 0,
     "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
     "m_ObjectId": "2094c6e7a078647cc039cc6729cc6e1a",
-    "m_Id": 3,
+    "m_Id": 4,
     "m_DisplayName": "Smoothness",
     "m_SlotType": 1,
     "m_Hidden": false,
@@ -461,7 +478,7 @@
     "m_SGVersion": 0,
     "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
     "m_ObjectId": "33709a3d41c1be615f61cce13834baf1",
-    "m_Id": 4,
+    "m_Id": 5,
     "m_DisplayName": "Emission",
     "m_SlotType": 1,
     "m_Hidden": false,
@@ -691,6 +708,9 @@
             "m_Id": "5e6f3cd0cc88fde554c30889912c9a94"
         },
         {
+            "m_Id": "a1fdbcee48c6cbc3b713a96194c582a6"
+        },
+        {
             "m_Id": "aff9a553ca857cc9dcbf7431d4f5c859"
         },
         {
@@ -901,12 +921,58 @@
 {
     "m_SGVersion": 0,
     "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
+    "m_ObjectId": "a1fdbcee48c6cbc3b713a96194c582a6",
+    "m_Id": 2,
+    "m_DisplayName": "View",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "View",
+    "m_StageCapability": 3,
+    "m_Value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_DefaultValue": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
     "m_ObjectId": "a3f933f9c6fba1f80f8c721a589e3263",
     "m_Id": 0,
     "m_DisplayName": "Position",
     "m_SlotType": 0,
     "m_Hidden": false,
     "m_ShaderOutputName": "Position",
+    "m_StageCapability": 3,
+    "m_Value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_DefaultValue": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
+    "m_ObjectId": "a6b80867586cc28047550d8ba53b7698",
+    "m_Id": 0,
+    "m_DisplayName": "Out",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "Out",
     "m_StageCapability": 3,
     "m_Value": {
         "x": 0.0,
@@ -949,7 +1015,7 @@
     "m_SGVersion": 0,
     "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
     "m_ObjectId": "aff9a553ca857cc9dcbf7431d4f5c859",
-    "m_Id": 2,
+    "m_Id": 3,
     "m_DisplayName": "BaseColor",
     "m_SlotType": 1,
     "m_Hidden": false,
@@ -1117,6 +1183,42 @@
         "m_SerializableColors": []
     },
     "m_SerializedDescriptor": "SurfaceDescription.Emission"
+}
+
+{
+    "m_SGVersion": 1,
+    "m_Type": "UnityEditor.ShaderGraph.ViewDirectionNode",
+    "m_ObjectId": "d65adc2b580e7527b9c62bdfe1dd075d",
+    "m_Group": {
+        "m_Id": ""
+    },
+    "m_Name": "View Direction",
+    "m_DrawState": {
+        "m_Expanded": true,
+        "m_Position": {
+            "serializedVersion": "2",
+            "x": -700.0,
+            "y": 280.0,
+            "width": 200.0,
+            "height": 120.0
+        }
+    },
+    "m_Slots": [
+        {
+            "m_Id": "a6b80867586cc28047550d8ba53b7698"
+        }
+    ],
+    "synonyms": [
+        "eye direction"
+    ],
+    "m_Precision": 0,
+    "m_PreviewExpanded": false,
+    "m_DismissedVersion": 0,
+    "m_PreviewMode": 0,
+    "m_CustomColors": {
+        "m_SerializableColors": []
+    },
+    "m_Space": 2
 }
 
 {
