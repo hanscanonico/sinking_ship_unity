@@ -102,12 +102,15 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// The power a light burns on under a pose: its cell's (ShipPose.LitAt) at the point it
-        /// is wired from, and none once that cell's water stands at its glass.
+        /// is wired from, and none once that cell's water stands at its glass — nor once the sea
+        /// does, outside her: a door's lamp burned on under the sea while the house behind it
+        /// was still dry (#234). The Godot game puts it out by its cell's water alone.
         /// </summary>
         public static ShipPower.Power PowerOf(DeckLightPlaces.Light light, ShipPose pose)
         {
             int cell = pose.CellAt(light.Behind);
-            if (cell != CellMap.None && cell < pose.Levels.Length && pose.Levels[cell] >= pose.WorldHeight(light.Glass))
+            double glass = pose.WorldHeight(light.Glass);
+            if (glass < 0.0 || (cell != CellMap.None && cell < pose.Levels.Length && pose.Levels[cell] >= glass))
             {
                 return ShipPower.Power.Dark;
             }

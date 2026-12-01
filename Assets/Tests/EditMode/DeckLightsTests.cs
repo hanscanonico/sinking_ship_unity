@@ -144,6 +144,33 @@ namespace SinkingShip.Tests
             Assert.That(drowned, Is.True, "her water reaches her deck lights as she goes");
         }
 
+        /// <summary>
+        /// A light under the sea is out, whatever the cell behind it holds: the barque's door
+        /// lamps burned on under the sea as her deck went under, their houses still dry (#234).
+        /// </summary>
+        [Test]
+        public void ALightUnderTheSeaIsOut()
+        {
+            MatchSim sim = Sim("barque");
+            SinkSchedule schedule = sim.Schedule;
+            List<DeckLightPlaces.Light> lights = DeckLightPlaces.All(sim.Config.Ship, sim.Config.Rules.RailingHeight);
+            int under = 0;
+            for (int tick = schedule.HitTick(); tick <= schedule.EndTick(); tick += Ticks.Rate)
+            {
+                ShipPose pose = schedule.PoseAt(tick);
+                foreach (DeckLightPlaces.Light light in lights)
+                {
+                    if (pose.WorldHeight(light.Glass) < 0.0)
+                    {
+                        under++;
+                        Assert.That(DeckLights.PowerOf(light, pose), Is.EqualTo(ShipPower.Power.Dark), "a light under the sea at tick " + tick);
+                    }
+                }
+            }
+
+            Assert.That(under, Is.GreaterThan(0), "her deck lights go under as she sinks");
+        }
+
         /// <summary>The steamer's lights hung from her kit: one light and one glass to each place, lit as her cells are afloat, each glass standing where its place says.</summary>
         [Test]
         public void EachPlaceHangsALitLightAndItsGlass()
