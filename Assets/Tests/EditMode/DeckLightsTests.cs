@@ -19,6 +19,14 @@ namespace SinkingShip.Tests
             return MatchSim.Create(new MatchChoices { Ship = ship }.WithSeed(seed).Config(rules)!);
         }
 
+        /// <summary>A match's config alone, her sinking not baked: what the rules of where a light goes read, and a Titanic's bake is minutes under the editor's Mono.</summary>
+        private static MatchConfig Config(string ship)
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            MatchRules rules = MatchRules.Load(Path.Combine(root, "Data"));
+            return new MatchChoices { Ship = ship }.WithSeed("1701").Config(rules)!;
+        }
+
         private static List<DeckLightPlaces.Light> Of(List<DeckLightPlaces.Light> lights, DeckLightPlaces.Kind kind)
         {
             return lights.FindAll(light => light.Kind == kind);
@@ -28,10 +36,10 @@ namespace SinkingShip.Tests
         [Test]
         public void ADoorLampHangsOverEveryDoorOutOntoAnOpenDeck([Values("steamer", "trawler", "freighter", "titanic")] string ship)
         {
-            MatchSim sim = Sim(ship);
-            ShipLayout layout = sim.Config.Ship;
+            MatchConfig config = Config(ship);
+            ShipLayout layout = config.Ship;
             CellMap cells = new CellMap(layout.Structure!);
-            List<DeckLightPlaces.Light> doors = Of(DeckLightPlaces.All(layout, sim.Config.Rules.RailingHeight), DeckLightPlaces.Kind.Door);
+            List<DeckLightPlaces.Light> doors = Of(DeckLightPlaces.All(layout, config.Rules.RailingHeight), DeckLightPlaces.Kind.Door);
             Assert.That(doors, Is.Not.Empty, ship + " has doors out onto her decks");
             foreach (DeckLightPlaces.Light lamp in doors)
             {
@@ -50,10 +58,10 @@ namespace SinkingShip.Tests
         [Test]
         public void AHelmCarriesItsSidelights([Values("steamer", "titanic")] string ship)
         {
-            MatchSim sim = Sim(ship);
-            ShipLayout layout = sim.Config.Ship;
+            MatchConfig config = Config(ship);
+            ShipLayout layout = config.Ship;
             CellMap cells = new CellMap(layout.Structure!);
-            List<DeckLightPlaces.Light> lights = DeckLightPlaces.All(layout, sim.Config.Rules.RailingHeight);
+            List<DeckLightPlaces.Light> lights = DeckLightPlaces.All(layout, config.Rules.RailingHeight);
             List<DeckLightPlaces.Light> port = Of(lights, DeckLightPlaces.Kind.Port);
             List<DeckLightPlaces.Light> starboard = Of(lights, DeckLightPlaces.Kind.Starboard);
             Assert.That(port, Is.Not.Empty, "a red one to port");
@@ -84,9 +92,9 @@ namespace SinkingShip.Tests
         [Test]
         public void HerSternLightIsOnHerTaffrail([Values("steamer", "trawler", "titanic")] string ship)
         {
-            MatchSim sim = Sim(ship);
-            ShipLayout layout = sim.Config.Ship;
-            List<DeckLightPlaces.Light> stern = Of(DeckLightPlaces.All(layout, sim.Config.Rules.RailingHeight), DeckLightPlaces.Kind.Stern);
+            MatchConfig config = Config(ship);
+            ShipLayout layout = config.Ship;
+            List<DeckLightPlaces.Light> stern = Of(DeckLightPlaces.All(layout, config.Rules.RailingHeight), DeckLightPlaces.Kind.Stern);
             Assert.That(stern, Has.Count.EqualTo(1), "one stern light");
             double end = double.PositiveInfinity;
             foreach (ShipPlatform platform in layout.Platforms)
