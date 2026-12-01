@@ -444,7 +444,9 @@ transcripts (who goes out, when, where), not on hashes.
 - **Every mesh is made from her data at load** (`ShipDrawing`, `HullDrawing`) through
   `MeshBuilder`, which is told the way each face looks and winds it itself. Nothing is
   placed by hand, and no mesh is built on a tick but her railings', when one goes, and the
-  props' and the inner water's few quads. `HullShape` is her drawn shell — each section's
+  props' and the inner water's few quads. Her body is drawn in stretches of `Fittings.Along`
+  by `Fittings.Deck`, as her fittings are gathered (`MeshBuilder.ToChunks`), so a camera or
+  a shadow draws only what of her it sees. `HullShape` is her drawn shell — each section's
   side, keel to sheer, lofted through every corner — and a deck or a wall that stands past
   it is cut small and brought in onto it (`MeshBuilder.Fit`), so nothing of her inside
   shows through her plating.
