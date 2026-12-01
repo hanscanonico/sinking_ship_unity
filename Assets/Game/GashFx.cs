@@ -30,6 +30,13 @@ namespace SinkingShip.Game
         /// <summary>A drop of white water across, at least and at most, in metres, and how deep under the sea and across a sheet it starts.</summary>
         public const float LeastDrop = 0.16f;
         public const float MostDrop = 0.42f;
+
+        /// <summary>
+        /// How big a burst's drop is drawn, as a share of the clump LeastDrop and MostDrop
+        /// measure: drawn whole, a burst hung in the air as grey balls and, far off, as specks
+        /// (#232).
+        /// </summary>
+        public const float DropDrawn = 0.4f;
         public const float SheetDepth = 0.3f;
 
         /// <summary>A drop at its top is StruckSlowed of its size, at its end StruckFallen: the Godot game's struck curve, StruckTop of its life up.</summary>
@@ -1023,7 +1030,7 @@ namespace SinkingShip.Game
                 Vector3 way = Spread(toward, spread);
                 grain.position = from;
                 grain.velocity = way * (speed * Mathf.Lerp(0.45f, 1f, Next()));
-                grain.startSize = drop * Mathf.Lerp(0.6f, 1f, Next()) * Shown(from);
+                grain.startSize = drop * DropDrawn * Mathf.Lerp(0.6f, 1f, Next()) * Shown(from);
                 grain.startLifetime = life * Mathf.Lerp(0.8f, 1f, Next());
                 grain.rotation = Next() * 360f;
                 (_inside ? _waterIn : _water).Emit(grain, 1);

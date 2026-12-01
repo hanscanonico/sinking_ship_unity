@@ -260,8 +260,8 @@ namespace SinkingShip.Game.Editor
             viewFields.FindProperty("loop").objectReferenceValue = loop;
             viewFields.FindProperty("eyes").objectReferenceValue = camera;
             viewFields.FindProperty("sea").objectReferenceValue = surface;
-            viewFields.FindProperty("spray").objectReferenceValue = Spray("Spray", "smoke");
-            viewFields.FindProperty("drops").objectReferenceValue = Spray("Drops", "drop");
+            viewFields.FindProperty("spray").objectReferenceValue = Spray("Spray", "smoke", SprayGlow);
+            viewFields.FindProperty("drops").objectReferenceValue = Spray("Drops", "drop", DropGlow);
             viewFields.FindProperty("wash").objectReferenceValue = foam;
             viewFields.FindProperty("pour").objectReferenceValue = Pour();
             viewFields.FindProperty("body").objectReferenceValue = body;
@@ -889,7 +889,7 @@ namespace SinkingShip.Game.Editor
         /// little whatever the exposure, as spray lit through stays white; how strong each kind
         /// shows its own copy's alpha.
         /// </summary>
-        private static Material Spray(string name, string map)
+        private static Material Spray(string name, string map, float glow)
         {
             Material material = Lit(name);
             material.SetTexture("_BaseColorMap", Map(map, "base"));
@@ -905,8 +905,8 @@ namespace SinkingShip.Game.Editor
             material.SetFloat("_TransparentWritingMotionVec", 0f);
             material.SetFloat("_EnableBlendModePreserveSpecularLighting", 0f);
             material.SetFloat("_UseEmissiveIntensity", 0f);
-            material.SetColor("_EmissiveColor", new Color(SprayGlow, SprayGlow, SprayGlow, 1f));
-            material.SetColor("_EmissiveColorLDR", new Color(SprayGlow, SprayGlow, SprayGlow, 1f));
+            material.SetColor("_EmissiveColor", new Color(glow, glow, glow, 1f));
+            material.SetColor("_EmissiveColorLDR", new Color(glow, glow, glow, 1f));
             material.SetFloat("_EmissiveExposureWeight", 0f);
             HDMaterial.SetSurfaceType(material, true);
             HDMaterial.ValidateMaterial(material);
@@ -948,6 +948,9 @@ namespace SinkingShip.Game.Editor
 
         /// <summary>How white spray glows on the screen whatever the exposure, as a share of white.</summary>
         private const float SprayGlow = 0.22f;
+
+        /// <summary>How white a drop of thrown water glows: a drop is lit through, and at the mist's glow a burst read grey against the sky (#232).</summary>
+        private const float DropGlow = 0.55f;
 
         /// <summary>
         /// How far from the eye the sun casts shadows, in metres: past it her decks and the sea
