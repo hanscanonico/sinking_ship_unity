@@ -347,22 +347,125 @@ namespace SinkingShip.Game
         /// <summary>
         /// A lid from sheer to sheer over a stretch of her that no deck covers at about her
         /// sheer's height: nothing where her two sides meet over her, as over her counter.
+        /// None where her side stands over her highest deck there by no more than a bulwark
+        /// (Lidded): a trawler's working deck, a tug's towing deck, open to the sky.
         /// </summary>
         private static void Lid(
             MeshBuilder mesh, ShipLayout layout, double x, Vector3 aftPort, Vector3 aftStarboard, Vector3 foreStarboard, Vector3 forePort)
         {
             double sheer = (aftStarboard.y + foreStarboard.y) * 0.5;
+            double rise = Math.Abs(aftStarboard.y - foreStarboard.y);
+            if (Lidded(layout, x, sheer, rise))
+            {
+                mesh.Sheet((int)ShipPaint.Deck, (int)ShipPaint.Ceiling, aftPort, aftStarboard, foreStarboard, forePort, Vector3.up);
+                return;
+            }
+
+            // A deck at her sheer over the stretch's middle may stop short of its ends: where
+            // nothing of hers stands under the sheer there, the lid closes the rest of it, or
+            // a slot opens down into her between the deck's end and the next stretch's lid —
+            // a black gap at the foot of her forecastle's end wall (#172).
+            double aft = aftStarboard.z;
+            double fore = foreStarboard.z;
+            foreach (Vec2 gap in Gaps(layout, aft, fore, sheer, rise))
+            {
+                if (!Open(layout, (gap.X + gap.Y) * 0.5))
+                {
+                    continue;
+                }
+
+                float from = (float)((gap.X - aft) / (fore - aft));
+                float to = (float)((gap.Y - aft) / (fore - aft));
+                mesh.Sheet(
+                    (int)ShipPaint.Deck,
+                    (int)ShipPaint.Ceiling,
+                    Vector3.Lerp(aftPort, forePort, from),
+                    Vector3.Lerp(aftStarboard, foreStarboard, from),
+                    Vector3.Lerp(aftStarboard, foreStarboard, to),
+                    Vector3.Lerp(aftPort, forePort, to),
+                    Vector3.up);
+            }
+        }
+
+        /// <summary>The stretches, aft to fore (x from, x to), of her from aft to fore that no deck at about a sheer's height covers.</summary>
+        private static List<Vec2> Gaps(ShipLayout layout, double aft, double fore, double sheer, double rise)
+        {
+            List<Vec2> covered = new List<Vec2>();
             foreach (ShipPlatform platform in layout.Platforms)
             {
-                if (platform.Area.Position.X <= x
-                    && platform.Area.End.X >= x
-                    && Math.Abs(platform.Height - sheer) < LidSlack + Math.Abs(aftStarboard.y - foreStarboard.y))
+                if (Math.Abs(platform.Height - sheer) < LidSlack + rise && platform.Area.End.X > aft && platform.Area.Position.X < fore)
                 {
-                    return;
+                    covered.Add(new Vec2(Math.Max(aft, platform.Area.Position.X), Math.Min(fore, platform.Area.End.X)));
                 }
             }
 
-            mesh.Sheet((int)ShipPaint.Deck, (int)ShipPaint.Ceiling, aftPort, aftStarboard, foreStarboard, forePort, Vector3.up);
+            covered.Sort((a, b) => a.X.CompareTo(b.X));
+            List<Vec2> gaps = new List<Vec2>();
+            double reached = aft;
+            foreach (Vec2 span in covered)
+            {
+                if (span.X > reached + GapLeast)
+                {
+                    gaps.Add(new Vec2(reached, span.X));
+                }
+
+                reached = Math.Max(reached, span.Y);
+            }
+
+            if (fore > reached + GapLeast)
+            {
+                gaps.Add(new Vec2(reached, fore));
+            }
+
+            return gaps;
+        }
+
+        /// <summary>A stretch of her shorter than this along her is no gap.</summary>
+        public const double GapLeast = 0.01;
+
+        /// <summary>Whether no deck of hers at all stands at x: open down into her.</summary>
+        private static bool Open(ShipLayout layout, double x)
+        {
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                if (platform.Area.Position.X <= x && platform.Area.End.X >= x)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>A side standing no more than this over her highest deck is a bulwark round an open deck, not a space to close over.</summary>
+        public const double Bulwark = 1.3;
+
+        /// <summary>
+        /// Whether a stretch of her at x, her sheer there at a height (rising by so much along
+        /// the stretch), is closed over by a lid: no deck of hers there at about her sheer's
+        /// height, and her sheer more than a bulwark over the highest deck there — a deck a
+        /// bulwark under her sheer is open to the sky, and a lid would be drawn as a second
+        /// deck at chest height over the one people stand on.
+        /// </summary>
+        public static bool Lidded(ShipLayout layout, double x, double sheer, double rise = 0.0)
+        {
+            double highest = double.NegativeInfinity;
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                if (platform.Area.Position.X > x || platform.Area.End.X < x)
+                {
+                    continue;
+                }
+
+                if (Math.Abs(platform.Height - sheer) < LidSlack + rise)
+                {
+                    return false;
+                }
+
+                highest = Math.Max(highest, platform.Height);
+            }
+
+            return !(highest < sheer && sheer - highest <= Bulwark);
         }
 
         /// <summary>
