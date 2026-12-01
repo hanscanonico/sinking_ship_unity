@@ -477,6 +477,27 @@ namespace SinkingShip.Game
 
         private WaterSearchParameters _search;
 
+        /// <summary>
+        /// How far over the sea's level a body's feet may stand for the sea still to be kept off
+        /// it, in metres: as high as the drawn sea's waves rise over that level.
+        /// </summary>
+        public const double UnseaOver = 1.0;
+
+        /// <summary>
+        /// Whether a body in a piece of her, its feet at a point of that piece and so tall, keeps
+        /// the sea off itself (its capsule in the sea's excluder): its waist in one of her cells,
+        /// and its feet no higher over the sea's mean face (the world's 0) than its waves rise (UnseaOver). The
+        /// excluder keeps the sea off whatever stands behind it on the screen, however far, so a
+        /// body stood in a cell open to the sky, high over the sea — the trawler's working deck —
+        /// would cut the sea out beyond her in its capsule's shape (#175); and so high, no sea
+        /// is ever drawn over it.
+        /// </summary>
+        public static bool KeepsSeaOff(CellMap? cells, ShipPose pose, Vec3 feet, double tall)
+        {
+            Vec3 waist = feet + new Vec3(0.0, tall * 0.5, 0.0);
+            return cells != null && cells.CellAt(waist) != CellMap.None && pose.WorldHeight(feet) < UnseaOver;
+        }
+
         /// <summary>The highest and lowest the drawn sea's face is taken to stand, in metres: past it, an answer is no answer.</summary>
         public const float SeaReach = 6f;
 
@@ -1145,7 +1166,7 @@ namespace SinkingShip.Game
                 Vec3 waist = feet + new Vec3(0.0, tall * 0.5, 0.0);
                 bool within = _cells != null && _cells.CellAt(waist) != CellMap.None;
                 drawn.renderingLayerMask = _cells.Covered(waist) ? Indoors : OpenAir;
-                _bodiesUnsea[index].enabled = shown && within;
+                _bodiesUnsea[index].enabled = shown && KeepsSeaOff(_cells, now.OfPiece(piece), feet, tall);
                 Quaternion stands = pieceTurn * Axes.Rotation(Faces.ToShip(up) * new Basis(Vec3.Up, -facing));
                 Transform placed = drawn.transform;
                 Vector3 stood = pieceAt + (pieceTurn * Axes.Point(feet));
