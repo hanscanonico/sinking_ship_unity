@@ -21,8 +21,12 @@ namespace SinkingShip.Game
     ///
     /// It is drawn squashed toward the eye (ArmPoses.Squash): the picture is the same, but no
     /// part of it is further off than a body's radius, so a wall the body stands against never
-    /// comes between the eye and its hands. Inside her it keeps the sea off itself as a body
-    /// does, by a copy of its meshes in the sea's excluder.
+    /// comes between the eye and its hands. Swimming in the open sea it is drawn as large as
+    /// brings its hands under the sea's face (ArmPoses.SizeOf), the sea drawn over them
+    /// and their colours laid under the sea's (UnderSea), so they are seen through the water
+    /// and do not lie on it.
+    /// Inside her it keeps the sea off itself as a body does, by a copy of its meshes in the
+    /// sea's excluder.
     ///
     /// A shove coming shows on its hands as on anyone's, at half the glow (SeatCharge): warm
     /// through a wind-up, throbbing hotter through a charge, flaring as the shove lands; and
@@ -56,6 +60,29 @@ namespace SinkingShip.Game
         private Transform[] _rightFingers = Array.Empty<Transform>();
         private readonly List<Renderer> _drawn = new List<Renderer>();
         private readonly List<Renderer> _unsea = new List<Renderer>();
+
+        /// <summary>The share of their size the arms are drawn at now (ArmPoses.SizeOf), eased as the pose is.</summary>
+        private float _squash = ArmPoses.Squash;
+
+        /// <summary>How far the sea's colour lies over the arms now, 0 to 1: under the open sea's face, in a stroke.</summary>
+        private float _soaked;
+
+        /// <summary>The soaking last put on the arms' colours.</summary>
+        private float _soakedShown;
+
+        /// <summary>Each slot of the arms' meshes and the colour its look tints it.</summary>
+        private readonly List<(Renderer Mesh, int Slot, Color Tint)> _tints = new List<(Renderer, int, Color)>();
+
+        private readonly MaterialPropertyBlock _soak = new MaterialPropertyBlock();
+
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+
+        /// <summary>
+        /// The colour the arms take under the open sea's face, a stroke's depth of it between
+        /// them and the eye: the sea's clear water is drawn over them, but only so dark and
+        /// green does it read as water and not as glass.
+        /// </summary>
+        public static readonly Color UnderSea = new Color(0.36f, 0.5f, 0.52f);
 
         /// <summary>The middle of the shoulders in the person's own space, as it stands.</summary>
         private Vector3 _shoulders;
@@ -123,9 +150,10 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// Shows a seat's arms at the moment a share of the way from one of its snapshot
-        /// entries to the next, so many seconds on from the last frame, inside her or not.
+        /// entries to the next, so many seconds on from the last frame, inside her or not, the
+        /// eye so high over the sea's face.
         /// </summary>
-        public void Show(int seat, Dictionary<string, object> then, Dictionary<string, object> now, float alpha, bool inside, float seconds)
+        public void Show(int seat, Dictionary<string, object> then, Dictionary<string, object> now, float alpha, bool inside, float seconds, float overSea = 0f)
         {
             Vec3 velocity = ((Vec3)then["vel"]).Lerp((Vec3)now["vel"], alpha);
             float speed = (float)Math.Sqrt((velocity.X * velocity.X) + (velocity.Z * velocity.Z));
@@ -140,7 +168,11 @@ namespace SinkingShip.Game
                 wanted = wanted.Swung(swing, new Vector3(0f, swing.y, -swing.z));
             }
 
-            _shown = _posed ? ArmPose.Lerp(_shown, wanted, 1f - Mathf.Exp(-seconds / ArmPoses.Blend(move))) : wanted;
+            float easing = 1f - Mathf.Exp(-seconds / ArmPoses.Blend(move));
+            _shown = _posed ? ArmPose.Lerp(_shown, wanted, easing) : wanted;
+            _squash = _posed ? Mathf.Lerp(_squash, ArmPoses.SizeOf(move, inside, overSea), easing) : ArmPoses.SizeOf(move, inside, overSea);
+            float soaked = ArmPoses.SizeOf(move, inside, overSea) > ArmPoses.Squash ? 1f : 0f;
+            _soaked = _posed ? Mathf.Lerp(_soaked, soaked, easing) : soaked;
             _posed = true;
             Draw(seat, _shown, inside);
             int charge = (int)now["charge"];
@@ -148,10 +180,12 @@ namespace SinkingShip.Game
             _charge.Show(ChargeLook.Action(now), charge, fill, 0f, seconds);
         }
 
-        /// <summary>Shows a seat's arms still in a move's pose, a stroke a share of the way round: a picture's.</summary>
-        public void Stage(int seat, ArmMove move, float stroke, bool inside)
+        /// <summary>Shows a seat's arms still in a move's pose, a stroke a share of the way round, the eye so high over the sea's face: a picture's.</summary>
+        public void Stage(int seat, ArmMove move, float stroke, bool inside, float overSea = 0f)
         {
             _shown = ArmPoses.Pose(move, stroke);
+            _squash = ArmPoses.SizeOf(move, inside, overSea);
+            _soaked = _squash > ArmPoses.Squash ? 1f : 0f;
             _posed = true;
             Draw(seat, _shown, inside);
 
@@ -177,6 +211,12 @@ namespace SinkingShip.Game
             {
                 _root!.SetActive(true);
                 _shownNow = true;
+            }
+
+            _holder.localScale = Vector3.one * _squash;
+            if (Mathf.Abs(_soaked - _soakedShown) > 0.002f)
+            {
+                Soak(_soaked);
             }
 
             Transform root = _root!.transform;
@@ -210,6 +250,20 @@ namespace SinkingShip.Game
             {
                 kept.enabled = inside;
             }
+        }
+
+        /// <summary>Lays the sea's colour so far over each slot's own tint, its glow left as it is.</summary>
+        private void Soak(float soaked)
+        {
+            Color under = Color.Lerp(Color.white, UnderSea, soaked);
+            foreach ((Renderer mesh, int slot, Color tint) in _tints)
+            {
+                mesh.GetPropertyBlock(_soak, slot);
+                _soak.SetColor(BaseColor, new Color(tint.r * under.r, tint.g * under.g, tint.b * under.b, tint.a));
+                mesh.SetPropertyBlock(_soak, slot);
+            }
+
+            _soakedShown = soaked;
         }
 
         /// <summary>Where an elbow is drawn toward: down from its shoulder, halfway to its wrist.</summary>
@@ -271,6 +325,8 @@ namespace SinkingShip.Game
 
             _drawn.Clear();
             _unsea.Clear();
+            _tints.Clear();
+            _soakedShown = 0f;
             _layers = 0;
             _root = UnityEngine.Object.Instantiate(_kit.Figure(look.Figure), _holder, false);
             _root.name = "Person";
@@ -289,6 +345,12 @@ namespace SinkingShip.Game
                 }
 
                 SeatFigure.Dress(mesh, _kit, look);
+                for (int slot = 0; slot < mesh.sharedMaterials.Length; slot++)
+                {
+                    mesh.GetPropertyBlock(_soak, slot);
+                    _tints.Add((mesh, slot, _soak.GetColor(BaseColor)));
+                }
+
                 mesh.localBounds = new Bounds(Vector3.zero, Vector3.one * 2.6f);
                 mesh.shadowCastingMode = ShadowCastingMode.Off;
                 mesh.skinnedMotionVectors = true;

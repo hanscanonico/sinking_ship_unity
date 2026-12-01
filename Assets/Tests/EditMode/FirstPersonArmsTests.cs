@@ -152,6 +152,24 @@ namespace SinkingShip.Tests
         }
 
         [Test]
+        public void SwimmingInTheOpenSeaTheHandsReachUnderItsFace()
+        {
+            ArmPose stroke = ArmPoses.Pose(ArmMove.Swim, 0f);
+            foreach (float overSea in new[] { 0.1f, 0.2f, 0.3f, 0.45f })
+            {
+                float size = ArmPoses.SizeOf(ArmMove.Swim, false, overSea);
+                foreach (Vector3 hand in new[] { stroke.LeftHand, stroke.RightHand })
+                {
+                    Assert.That((hand.y * size) + overSea, Is.LessThan(0f), "a hand lies on the sea " + overSea + " m under the eye");
+                }
+            }
+
+            Assert.That(ArmPoses.SizeOf(ArmMove.Swim, true, 0.3f), Is.EqualTo(ArmPoses.Squash), "inside her, a wall is within reach");
+            Assert.That(ArmPoses.SizeOf(ArmMove.AtRest, false, 0.3f), Is.EqualTo(ArmPoses.Squash), "only a stroke reaches into the sea");
+            Assert.That(ArmPoses.SizeOf(ArmMove.Swim, false, -0.2f), Is.EqualTo(ArmPoses.Squash), "the eye under the sea");
+        }
+
+        [Test]
         public void OnEveryFigureEachHandComesToItsPlaceInItsSeatsCoat()
         {
             FigureKit kit = Kit();

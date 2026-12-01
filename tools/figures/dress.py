@@ -590,16 +590,21 @@ def material_plain(name, tint, roughness):
 SKIRT_RINGS = (1.0, 0.97, 0.93, 0.88, 0.82, 0.76, 0.70, 0.64, 0.58, 0.52, 0.46, 0.40, 0.34, 0.28, 0.22, 0.16, 0.10)
 SKIRT_FLARE = 0.045
 SKIRT_AROUND = 32
-# The share of the skirt the legs carry at most, the hips the rest.
-SKIRT_LEGS = 0.9
+# The share of the skirt the legs carry at most, the hips the rest; of that the share the
+# shins carry at the hem, so it lies along them on all fours and lifts with a knee; and how
+# wide the seam is down its front and back that both legs share.
+SKIRT_LEGS = 0.95
+SKIRT_SHINS = 0.85
+SKIRT_SEAM = 0.025
 
 
 def skirt(tex, rig, source):
     """A long skirt, made here round the pencil skirt of a set of the pack — cast from its
     shape at the hips, carried down to the ankle and flared, its hem turned in — and taken
     off that set. It moves with the hips at the waist and more and more with the legs below
-    them, each side with its own leg and the front and back between the two, so a stride
-    opens it and a crawl kneels in it; under the knee the shins carry half of it. Laid out
+    them, each half with its own leg and only a narrow seam down the front and back between
+    the two, so a stride parts it and a crawl kneels in it; under the knee the shins carry most
+    of it, so it lies along them on all fours. Laid out
     in metres on its cloth, so the game's wool tiles on it."""
     worn = bpy.data.objects[source]
     slot = [index for index, material in enumerate(worn.data.materials) if material.name.endswith(".Skirt")][0]
@@ -665,8 +670,11 @@ def skirt(tex, rig, source):
         z = vert.co.z
         # Never all on the legs: a stride's back leg would draw the hem out behind it like a sheet.
         legs = SKIRT_LEGS * smoothstep(0.95, 0.68, z) if z < 0.95 else 0.0
-        shins = 0.45 * smoothstep(knee, knee - 0.3, z)
-        left = smoothstep(-0.09, 0.09, vert.co.x)
+        shins = SKIRT_SHINS * smoothstep(knee + 0.04, knee - 0.22, z)
+        # Each half of it with its own leg, only a narrow seam front and back shared: so a
+        # stride parts it, the front going with the leg ahead and the back with the leg behind,
+        # and a shin never comes through the middle of it.
+        left = smoothstep(-SKIRT_SEAM, SKIRT_SEAM, vert.co.x)
         weights = {
             "pelvis": 1.0 - legs,
             "thigh_l": legs * (1.0 - shins) * left, "thigh_r": legs * (1.0 - shins) * (1.0 - left),
@@ -675,6 +683,23 @@ def skirt(tex, rig, source):
         for name, weight in weights.items():
             if weight > 1e-4:
                 groups[name].add([vert.index], weight, "REPLACE")
+
+    # Her legs under it from the top of the shin to the hips are never seen, and a knee bent
+    # on all fours or in a climb would come through it: they go. Her shins stay, for a stride
+    # or a crawl to show them.
+    body = bpy.data.objects["Body"]
+    names = {group.index: group.name for group in body.vertex_groups}
+    legs = ("pelvis", "thigh_l", "thigh_r", "thigh_twist_01_l", "thigh_twist_01_r", "calf_l", "calf_r")
+
+    def under(vert):
+        weights = [(entry.weight, names[entry.group]) for entry in body.data.vertices[vert.index].groups]
+        return knee - 0.18 < vert.co.z < SKIRT_RINGS[1] and bool(weights) and max(weights)[1] in legs
+
+    mesh = bmesh.new()
+    mesh.from_mesh(body.data)
+    bmesh.ops.delete(mesh, geom=[face for face in mesh.faces if all(under(vert) for vert in face.verts)], context="FACES")
+    mesh.to_mesh(body.data)
+    mesh.free()
 
     # The pack's pencil skirt comes off the set it was part of, and the blouse is tucked in under the waistband.
     mesh = bmesh.new()
