@@ -17,7 +17,9 @@ namespace SinkingShip.Game
     /// boiler room each machinery box is a double-ended Scotch boiler, fired from each end
     /// with an aisle more than AisleLeast wide before it (LinerBoiler._fronts); a boiler room
     /// with no machinery is an engine room's, and a ship with boiler rooms of her own has no
-    /// boilers set in an engine room's bulkhead (the Godot game sets them in every one).
+    /// boilers set in an engine room's bulkhead (the Godot game sets them in every one). In a
+    /// room her data names a turbine room, its largest box is the turbine (the Godot game draws
+    /// it an engine).
     /// Read from her data alone; drawn only.
     /// </summary>
     public static class Machinery
@@ -28,7 +30,11 @@ namespace SinkingShip.Game
             Condenser,
             Auxiliary,
             Boiler,
+            Turbine,
         }
+
+        /// <summary>A room whose name has this in it holds a turbine: its largest machinery box (the Titanic's low-pressure turbine).</summary>
+        public const string TurbineName = "turbine";
 
         /// <summary>A box taller than this on a room's floor is machinery (ShipSpace.FURNITURE_HEIGHT).</summary>
         public const double FurnitureHeight = 1.2;
@@ -119,9 +125,10 @@ namespace SinkingShip.Game
                     largest = largest == null || box.Area.GetArea() > largest.Area.GetArea() ? box : largest;
                 }
 
+                bool turbine = room.Name.IndexOf(TurbineName, StringComparison.OrdinalIgnoreCase) >= 0;
                 foreach (ShipBlocker box in boxes)
                 {
-                    Piece piece = boilers ? Piece.Boiler : (Alike(box, largest!) ? Piece.Engine : PieceOf(box));
+                    Piece piece = boilers ? Piece.Boiler : (turbine && box == largest ? Piece.Turbine : (Alike(box, largest!) ? Piece.Engine : PieceOf(box)));
                     Found found = new Found { Blocker = box, Room = room, Piece = piece };
                     if (boilers)
                     {

@@ -781,6 +781,7 @@ namespace SinkingShip.Game
             Furnished(layout, placed);
             Decked(layout, placed);
             Machined(layout, placed);
+            Piped(layout, placed);
             Lowered(layout, placed);
             Cabined(layout, placed);
             Corridored(layout, placed);
@@ -1424,6 +1425,110 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
+        /// Shots of her steam pipes, her turbine and her gratings (SteamLines, EngineGratings),
+        /// where she has any: a liner's main overhead from a boiler room's floor beside it,
+        /// looking aft along it; the first pipe up a bulkhead from across its room; her turbine
+        /// from a few metres off it; a gallery's grating from on it, looking down.
+        /// </summary>
+        private static void Piped(ShipLayout layout, List<Shot> placed)
+        {
+            List<SteamLines.Route> routes = SteamLines.Routes(layout);
+            List<Machinery.Space> spaces = Machinery.Of(layout);
+            SteamLines.Route? main = routes.Find(route => route.Main);
+            if (main != null)
+            {
+                Vec3 line = main.Points[0];
+                bool shot = false;
+                foreach (Machinery.Space space in spaces)
+                {
+                    Rect2 room = space.Room.Area;
+                    if (shot || space.Kind != RoomKind.Boiler || space.Machines.Count == 0 || room.End.X > line.X + 1.0)
+                    {
+                        continue;
+                    }
+
+                    for (double x = room.End.X - 1.0; x > room.Position.X + 1.0 && !shot; x -= 0.5)
+                    {
+                        foreach (double off in new[] { 1.8, -1.8, 2.6, -2.6 })
+                        {
+                            Vec2 spot = new Vec2(x, line.Z + off);
+                            if (room.HasPoint(spot) && ClearIn(layout, space.Room, spot))
+                            {
+                                double rise = Math.Atan2(line.Y - space.Room.FloorHeight - 1.6, 4.0) * 180.0 / Math.PI;
+                                Vec3 feet = new Vec3(spot.X, space.Room.FloorHeight, spot.Y);
+                                placed.Add(new Shot("1000_her_steam_mains", false, feet, Yaw(new Vec3(-1.0, 0.0, -0.3 * Math.Sign(off))), Math.Min(40.0, rise)));
+                                shot = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            SteamLines.Route? up = routes.Find(route => !route.Main && route.Flanged);
+            if (up != null)
+            {
+                Vec3 start = up.Points[0];
+                Vec2 middle = up.Room.Area.GetCenter();
+                Vec2 toward = middle - new Vec2(start.X, start.Z);
+                toward = toward / Math.Max(toward.Length(), 1e-6);
+                foreach (double off in new[] { 3.0, 2.2, 1.5, 4.0 })
+                {
+                    Vec2 spot = new Vec2(start.X, start.Z) + (toward * off);
+                    if (ClearIn(layout, up.Room, spot))
+                    {
+                        Vec3 feet = new Vec3(spot.X, up.Room.FloorHeight, spot.Y);
+                        double rise = Math.Atan2(up.Points[1].Y - up.Room.FloorHeight - 1.6, off) * 180.0 / Math.PI;
+                        placed.Add(new Shot("1002_steam_up_her_bulkhead", false, feet, Yaw(start - feet), Math.Min(35.0, rise)));
+                        break;
+                    }
+                }
+            }
+
+            foreach (Machinery.Space space in spaces)
+            {
+                Machinery.Found? turbine = space.Machines.Find(found => found.Piece == Machinery.Piece.Turbine);
+                if (turbine == null)
+                {
+                    continue;
+                }
+
+                Rect2 area = turbine.Blocker.Area;
+                Vec2 middle = area.GetCenter();
+                double height = turbine.Blocker.Top - turbine.Blocker.Bottom;
+                bool shot = false;
+                foreach (double off in new[] { 3.0, 4.0, 2.2, 5.0 })
+                {
+                    foreach (Vec2 way in new[] { new Vec2(-1.0, 0.6), new Vec2(1.0, 0.6), new Vec2(-1.0, -0.6), new Vec2(1.0, -0.6), new Vec2(-1.0, 0.0), new Vec2(1.0, 0.0) })
+                    {
+                        Vec2 spot = new Vec2(way.X > 0.0 ? area.End.X + off : area.Position.X - off, middle.Y + (way.Y * area.Size.Y * 0.5));
+                        if (!shot && space.Room.Area.HasPoint(spot) && ClearIn(layout, space.Room, spot))
+                        {
+                            Vec3 feet = new Vec3(spot.X, space.Room.FloorHeight, spot.Y);
+                            Vec3 at = new Vec3(middle.X, space.Room.FloorHeight, middle.Y);
+                            double rise = Math.Atan2((0.55 * height) - 1.6, spot.DistanceTo(middle)) * 180.0 / Math.PI;
+                            placed.Add(new Shot("1003_her_turbine", false, feet, Yaw(at - feet), Math.Min(30.0, rise)));
+                            shot = true;
+                        }
+                    }
+                }
+
+                break;
+            }
+
+            List<EngineGratings.Placed> gratings = EngineGratings.Placements(layout);
+            foreach (EngineGratings.Placed panel in gratings)
+            {
+                Vec2 middle = panel.Area.GetCenter();
+                if (ClearIn(layout, panel.Room, middle))
+                {
+                    placed.Add(new Shot("1004_her_gallery_grating", false, new Vec3(middle.X, panel.Height, middle.Y), Yaw(new Vec3(1.0, 0.0, 0.0)), -50.0));
+                    break;
+                }
+            }
+        }
+
+        /// <summary>
         /// Shots of what stands on her open decks (DeckFurniture) and of her gear
         /// (GearFittings), where she has any: the first of each kind, from a few metres off its
         /// corner on the first side of it where the eye stands on her deck clear of every box,
@@ -1483,6 +1588,20 @@ namespace SinkingShip.Game
                     Vec2 size = found.Blocker.Area.Size;
                     Look("17" + (int)found.Piece + "_a_" + found.Piece.ToString().ToLowerInvariant() + "_on_deck", found.Blocker, 2.0 + (0.4 * Math.Max(size.X, size.Y)));
                 }
+            }
+
+            // A raised skylight on its casing, and the tug's towing hook close to.
+            DeckFurniture.Found? raised = DeckFurniture.Of(layout).Find(found => found.Piece == DeckFurniture.Piece.Skylight && found.Blocker.Top - found.Blocker.Bottom > DeckFittings.Raised);
+            if (raised != null)
+            {
+                Vec2 size = raised.Blocker.Area.Size;
+                Look("1005_a_raised_skylight", raised.Blocker, 3.0 + (0.3 * Math.Max(size.X, size.Y)));
+            }
+
+            DeckFurniture.Found? post = DeckFurniture.Of(layout).Find(found => found.Piece == DeckFurniture.Piece.Post);
+            if (post != null)
+            {
+                Look("1006_her_towing_hook", post.Blocker, 1.4);
             }
 
             string[] kinds = { "capstan", "electric crane house", "steam windlass", "cable holder", "electric winch", "wheel stand", "steam winch" };

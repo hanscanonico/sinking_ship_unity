@@ -23,8 +23,14 @@ and arms stand over its seat, under a step, as the Godot game's.
                 (2.0 by 2.0, 0.6)
   hatch_cleat   a cleat on the coaming's face and its wedge driven in over the batten:
                 its pivot on the face at the batten's foot, standing out toward -Y CLEAT_OUT
-  towing_post   a tug's towing hook: a steel post under its cap plate, the hook's pivot
-                on it and its arm out aft (-X) to the jaw, all under its box's top (0.6 by 0.6, 1.0)
+  towing_post   a tug's towing hook: a round post on its bolted foot under a cast head, the
+                hook riding on its pin between two cheeks, its shank out aft (-X) bent down and
+                up to its point under a keeper, the spring it pulls against forward of the pin,
+                coiled between two plates on its rod, all under its box's top (0.6 by 0.6, 1.0)
+  skylight_casing a bay of the steel casing a raised skylight stands on, where her data's box is
+                taller than a skylight: white plating with a riveted butt strap at its end and
+                a capping round its top, on an angle bar along the deck (1.0 by 1.0, CASING); the
+                skylight's bays and ends stand on it
 """
 
 import math
@@ -41,6 +47,7 @@ BENCH_RISE = 0.3
 ARM_RISE = 0.18
 BATTEN_DOWN = 0.14
 CLEAT_OUT = 0.05
+CASING = 0.5
 
 
 def slab(x0, x1, y0, y1, z0, z1, bevel=0.0, segments=2):
@@ -223,17 +230,63 @@ def hatch_cleat(at):
 def towing_post(at):
     owner = part("towing_post", at)
     l, d, h = 0.6, 0.6, 1.0
-    iron = []
-    cap = h - 0.12
-    iron.append(slab(-0.22, 0.22, -0.22, 0.22, 0.0, cap - 0.05, 0.02))
+    iron, bright = [], []
+    # The post: a flanged foot bolted down, a round column, a cast head.
     iron.append(slab(-l / 2, l / 2, -d / 2, d / 2, 0.0, 0.03, 0.006))
-    iron.append(slab(-0.25, 0.25, -0.25, 0.25, cap - 0.05, cap, 0.008))
-    # The hook's pivot on the cap, its arm out aft to the jaw turned up.
-    iron.append(cylinder(0.07, 0.08, 16, "Z", 0.006, cap))
-    iron.append(slab(-l / 2 + 0.03, 0.05, -0.03, 0.03, cap + 0.02, cap + 0.07, 0.008))
-    iron.append(slab(-l / 2 + 0.03, -l / 2 + 0.08, -0.03, 0.03, cap + 0.02, h, 0.008))
-    iron.append(move(cylinder(0.02, 0.1, 10, "Y", 0.0, 0.0), (0.0, -0.05, cap + 0.045)))
+    for x in (-0.24, 0.24):
+        for y in (-0.24, 0.24):
+            iron.append(move(hexagon(0.04, 0.025, "Z", 0.03), (x, y, 0.0)))
+    iron.append(lathe([(0.24, 0.03), (0.2, 0.08), (0.165, 0.12), (0.15, 0.66), (0.17, 0.7), (0.0, 0.7)], 32))
+    iron.append(cylinder(0.2, 0.08, 32, "Z", 0.01, 0.7))
+    pivot_z = 0.86
+    # The cheeks the hook's pin rides in, over the head.
+    for y in (-0.065, 0.065):
+        iron.append(slab(-0.1, 0.12, y - 0.018, y + 0.018, 0.78, 0.94, 0.006))
+    bright.append(move(cylinder(0.022, 0.2, 12, "Y", 0.0, 0.0), (-0.06, -0.1, pivot_z)))
+    # The spring: a coil between two plates forward of the pin, its rod through it to the hook's shank.
+    for x in (0.04, 0.27):
+        iron.append(move(cylinder(0.1, 0.025, 24, "X", 0.004), (x - 0.0125, 0.0, pivot_z)))
+    coil = []
+    turns, steps = 6, 96
+    for k in range(steps + 1):
+        t = k / steps
+        a = 2 * math.pi * turns * t
+        coil.append((0.06 + 0.2 * t, 0.075 * math.cos(a), pivot_z + 0.075 * math.sin(a)))
+    iron.append(tube(coil, 0.012, 6))
+    bright.append(move(cylinder(0.02, 0.3, 10, "X"), (-0.04, 0.0, pivot_z)))
+    # The hook: its shank out aft from the pin, bent down and up to its point, a keeper over its mouth.
+    hook = [(-0.04, 0.0, pivot_z)]
+    for k in range(9):
+        a = -math.pi * k / 8
+        hook.append((-0.19 + 0.07 * math.cos(a), 0.0, pivot_z + 0.07 * math.sin(a)))
+    hook.append((-0.26, 0.0, pivot_z + 0.04))
+    iron.append(tube(hook, 0.03, 10))
+    tip = hook[-1]
+    iron.append(move(lathe([(0.0, 0.0), (0.034, 0.0), (0.03, 0.025), (0.0, 0.04)], 12), (tip[0], 0.0, tip[2])))
+    bright.append(tube([(-0.08, 0.0, pivot_z + 0.06), (tip[0] + 0.02, 0.0, tip[2] + 0.05)], 0.008, 6))
     mesh(owner, "Iron", join(*iron), 40.0)
+    mesh(owner, "Bright", join(*bright), 40.0)
+    return owner
+
+
+def skylight_casing(at):
+    owner = part("skylight_casing", at)
+    l, d, h = 1.0, 1.0, CASING
+    white, iron = [], []
+    # The casing's plating, a bay of it: a butt strap at its after end, rivets along it, a capping at its top.
+    white.append(slab(-l / 2, l / 2, -d / 2 + 0.012, d / 2 - 0.012, 0.0, h - 0.03))
+    white.append(slab(-l / 2, l / 2, -d / 2, d / 2, h - 0.03, h, 0.006))
+    for y in (-1.0, 1.0):
+        face = y * (d / 2 - 0.012)
+        white.append(slab(-l / 2, -l / 2 + 0.07, min(face, face + y * 0.008), max(face, face + y * 0.008), 0.0, h - 0.03, 0.002))
+        for z in (0.06, h / 2, h - 0.08):
+            white.append(rivet((-l / 2 + 0.035, face + y * 0.008, z), 0.008, "Y" if y > 0 else "-Y"))
+        for k in range(8):
+            white.append(rivet((-l / 2 + 0.1 + k * 0.11, face, h - 0.06), 0.007, "Y" if y > 0 else "-Y"))
+    # The angle bar it stands on, along the deck.
+    iron.append(slab(-l / 2, l / 2, -d / 2, d / 2, 0.0, 0.04))
+    mesh(owner, "White", join(*white), 35.0)
+    mesh(owner, "Iron", join(*iron), 35.0)
     return owner
 
 
@@ -248,4 +301,8 @@ deck_bench((6.0, 0.0, 0.0))
 hatch_cover((9.0, 0.0, 0.0))
 hatch_cleat((9.0, -1.0, 0.6 - BATTEN_DOWN))
 towing_post((12.0, 0.0, 0.0))
+casing = skylight_casing((0.0, 3.0, 0.0))
+preview(casing, Matrix.Translation((1.0, 3.0, 0.0)))
+preview(bay, Matrix.Translation((0.0, 3.0, CASING)), "preview raised")
+preview(bay, Matrix.Translation((1.0, 3.0, CASING)), "preview raised")
 print(triangles())

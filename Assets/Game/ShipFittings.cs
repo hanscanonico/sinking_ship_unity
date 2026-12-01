@@ -34,6 +34,8 @@ namespace SinkingShip.Game
             DeckFittings.Dress(fittings);
             MooringFittings.Dress(fittings);
             MachineryFittings.Dress(fittings);
+            SteamLines.Dress(fittings);
+            EngineGratings.Dress(fittings);
             HoldFittings.Dress(fittings);
             LowerFittings.Dress(fittings);
             VehicleFittings.Dress(fittings);
