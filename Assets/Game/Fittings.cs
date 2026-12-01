@@ -549,6 +549,13 @@ namespace SinkingShip.Game
             {
                 StructureView.Twin(drawn, _kit.Excluder).enabled = true;
             }
+
+            // Nothing in a match reads it again: its copy in memory is let go once it is on the
+            // card. The edit-mode tests read what was drawn, so out of play it is kept.
+            if (Application.isPlaying)
+            {
+                mesh.UploadMeshData(true);
+            }
         }
     }
 }
