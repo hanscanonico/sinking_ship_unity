@@ -22,6 +22,12 @@ namespace SinkingShip.Game.Editor
         public const string KitPath = Folder + "/FigureKit.asset";
         public const string Textures = Folder + "/person/Textures/";
 
+        /// <summary>A figure's file by its folder's name (FigureLook.Figures).</summary>
+        public static string PathOf(string figure)
+        {
+            return Folder + "/" + figure + "/" + figure + ".fbx";
+        }
+
         private const string SkinProfile =
             "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/SkinDiffusionProfile.asset";
 
@@ -91,6 +97,12 @@ namespace SinkingShip.Game.Editor
                 ("Shoes", Cloth("FigureShoes", "shoes")),
                 ("Cap", Tweed("FigureCap", 0.16f)),
                 ("Braces", Tweed("FigureBraces", 0.05f)),
+                ("HairUp", Flat("FigureHairUp", "hair_up", Color.white, 0.32f, true)),
+                ("Blouse", Cloth("FigureBlouse", "blouse")),
+                ("Skirt", Tweed("FigureSkirt", 0.22f, true)),
+                ("Hat", Tweed("FigureHat", 0.04f)),
+                ("Ribbon", Plain("FigureRibbon", 0.62f)),
+                ("Stockings", Plain("FigureStockings", 0.38f)),
             };
             SerializedProperty slots = fields.FindProperty("slots");
             SerializedProperty materials = fields.FindProperty("materials");
@@ -103,9 +115,12 @@ namespace SinkingShip.Game.Editor
             }
 
             Texture2D hands = HandsGlow(person);
+            // A man's skins, then a woman's: the base mesh's unwrap is one for every body, so the hands glow alike on all.
             Material[] skins =
             {
                 Skin("FigureSkinYoung", "skin_young", hands), Skin("FigureSkin", "skin_middle", hands), Skin("FigureSkinOld", "skin_old", hands),
+                Skin("FigureSkinWomanYoung", "skin_woman_young", hands), Skin("FigureSkinWoman", "skin_woman_middle", hands),
+                Skin("FigureSkinWomanOld", "skin_woman_old", hands),
             };
             SerializedProperty list = fields.FindProperty("skins");
             list.arraySize = skins.Length;
@@ -118,7 +133,29 @@ namespace SinkingShip.Game.Editor
             fields.FindProperty("band").objectReferenceValue = Band();
             float theirHips = Hips(library);
             float ownHips = Hips(person);
-            fields.FindProperty("libraryScale").floatValue = ownHips > 0.01f ? theirHips / ownHips : 1f;
+
+            // Every figure, the person first, and how tall the library's stands against each: by
+            // their humanoids' own scales, which a clip's strides are carried over by.
+            float theirScale = HumanScale(library);
+            SerializedProperty people = fields.FindProperty("people");
+            SerializedProperty scales = fields.FindProperty("libraryScales");
+            people.arraySize = FigureLook.Figures.Length;
+            scales.arraySize = FigureLook.Figures.Length;
+            for (int index = 0; index < FigureLook.Figures.Length; index++)
+            {
+                GameObject? figure = AssetDatabase.LoadAssetAtPath<GameObject>(PathOf(FigureLook.Figures[index]));
+                float ownScale = figure != null ? HumanScale(figure) : 0f;
+                float scale = ownScale > 0.01f ? theirScale / ownScale : 1f;
+                people.GetArrayElementAtIndex(index).objectReferenceValue = figure;
+                scales.GetArrayElementAtIndex(index).floatValue = scale;
+                if (index == 0)
+                {
+                    fields.FindProperty("libraryScale").floatValue = scale;
+                }
+
+                Debug.Log("scene: figures — " + FigureLook.Figures[index] + (figure != null ? ", human scale " + ownScale.ToString("F3") + ", the library's " + theirScale.ToString("F3") : " missing"));
+            }
+
             fields.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(kit);
             Animator animator = person.GetComponent<Animator>();
@@ -140,6 +177,21 @@ namespace SinkingShip.Game.Editor
             }
 
             return takes;
+        }
+
+        /// <summary>A humanoid's own scale (Animator.humanScale): how tall it stands against Unity's, from its avatar's T-pose.</summary>
+        private static float HumanScale(GameObject figure)
+        {
+            GameObject made = Object.Instantiate(figure);
+            try
+            {
+                Animator animator = made.GetComponent<Animator>();
+                return animator != null && animator.avatar != null && animator.avatar.isHuman ? animator.humanScale : 0f;
+            }
+            finally
+            {
+                Object.DestroyImmediate(made);
+            }
         }
 
         /// <summary>How high a figure's hips stand over its feet, as its file has it at rest.</summary>
@@ -169,14 +221,18 @@ namespace SinkingShip.Game.Editor
             return material;
         }
 
+        /// <summary>A map of a set, from whichever figure's Textures has it: the person's, or the one whose own it is.</summary>
         private static Texture2D? Map(string set, string map)
         {
-            foreach (string extension in new[] { ".jpg", ".png" })
+            foreach (string figure in FigureLook.Figures)
             {
-                Texture2D? texture = AssetDatabase.LoadAssetAtPath<Texture2D>(Textures + set + "_" + map + extension);
-                if (texture != null)
+                foreach (string extension in new[] { ".jpg", ".png" })
                 {
-                    return texture;
+                    Texture2D? texture = AssetDatabase.LoadAssetAtPath<Texture2D>(Folder + "/" + figure + "/Textures/" + set + "_" + map + extension);
+                    if (texture != null)
+                    {
+                        return texture;
+                    }
                 }
             }
 
@@ -474,10 +530,30 @@ namespace SinkingShip.Game.Editor
             return material;
         }
 
-        /// <summary>The cap's cloth, a herringbone wool scanned (Assets/Art/Textures/tweed), a tile so many metres wide.</summary>
-        private static Material Tweed(string named, float metres)
+        /// <summary>A cloth with no weave to show: a hat's ribbon of silk, a woman's stockings of lisle; its colour all the figure's tint.</summary>
+        private static Material Plain(string named, float smoothness)
         {
             Material material = Lit(named);
+            material.SetColor("_BaseColor", new Color(0.5f, 0.5f, 0.5f));
+            material.SetTexture("_BaseColorMap", null);
+            material.SetTexture("_NormalMap", null);
+            material.SetTexture("_MaskMap", null);
+            material.SetFloat("_Metallic", 0f);
+            material.SetFloat("_Smoothness", smoothness);
+            HDMaterial.ValidateMaterial(material);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>
+        /// A wool made here from the scanned herringbone (Assets/Art/Textures/tweed), a tile so
+        /// many metres wide: the cap's and the braces', a long skirt's — seen from both sides,
+        /// as a skirt is under its hem —, and a hat's felt, its weave too fine to tell.
+        /// </summary>
+        private static Material Tweed(string named, float metres, bool twoSided = false)
+        {
+            Material material = Lit(named);
+            material.SetFloat("_DoubleSidedEnable", twoSided ? 1f : 0f);
             string set = SceneAuthoring.TextureFolder + "/tweed/tweed_";
             material.SetColor("_BaseColor", Color.white);
             material.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>(set + "base.jpg"));

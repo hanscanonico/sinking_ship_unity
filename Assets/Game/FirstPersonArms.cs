@@ -166,7 +166,7 @@ namespace SinkingShip.Game
         private void Draw(int seat, ArmPose pose, bool inside)
         {
             FigureLook look = new FigureLook(seat);
-            int lookAt = ((seat % FigureLook.Colours.Length) + FigureLook.Colours.Length) % FigureLook.Colours.Length;
+            int lookAt = ((seat % FigureLook.Round) + FigureLook.Round) % FigureLook.Round;
             if (_root == null || lookAt != _look)
             {
                 Make(look);
@@ -181,7 +181,7 @@ namespace SinkingShip.Game
 
             Transform root = _root!.transform;
             root.localRotation = Quaternion.identity;
-            root.localPosition = ArmPoses.Shoulders - (_shoulders * look.Height);
+            root.localPosition = ArmPoses.Shoulders - _shoulders;
             _job.LeftHand = _holder.TransformPoint(pose.LeftHand);
             _job.RightHand = _holder.TransformPoint(pose.RightHand);
             _job.LeftElbow = _holder.TransformPoint(Hint(true, pose.LeftHand));
@@ -272,10 +272,12 @@ namespace SinkingShip.Game
             _drawn.Clear();
             _unsea.Clear();
             _layers = 0;
-            _root = UnityEngine.Object.Instantiate(_kit.Person, _holder, false);
+            _root = UnityEngine.Object.Instantiate(_kit.Figure(look.Figure), _holder, false);
             _root.name = "Person";
             Transform root = _root.transform;
-            root.localScale = Vector3.one * look.Height;
+            // Hung from eyes at the sim's 1.6 m, the arms are those of a body of the sim's size,
+            // whoever it is: a woman stood shorter by her look would come up short of her poses.
+            root.localScale = Vector3.one;
             root.localPosition = Vector3.zero;
             root.localRotation = Quaternion.identity;
             foreach (SkinnedMeshRenderer mesh in _root.GetComponentsInChildren<SkinnedMeshRenderer>(true))

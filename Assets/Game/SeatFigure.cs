@@ -15,9 +15,14 @@ namespace SinkingShip.Game
     /// </summary>
     public sealed class SeatFigure
     {
-        /// <summary>The ground a stride of the library's walk and of its run covers, in metres, as the library's own figure walks them.</summary>
-        public const float WalkStride = 1.3f;
-        public const float RunStride = 5.0f;
+        /// <summary>
+        /// The ground a stride of the library's walk and of its run covers, in metres, as the
+        /// library's own figure walks them: a figure's are these carried over by the two
+        /// humanoids' scales (FigureKit.LibraryScaleOf) and its look's height. Measured off the
+        /// feet (FigureTests.AFootOnTheGroundStaysWhereItIsPutDown).
+        /// </summary>
+        public const float WalkStride = 1.2f;
+        public const float RunStride = 4.2f;
 
         /// <summary>Seconds the library's walk and run take a stride in.</summary>
         public const float WalkSeconds = 1.3333f;
@@ -84,7 +89,7 @@ namespace SinkingShip.Game
 
         public SeatFigure(FigureKit kit, FigureLook look, Transform parent, string named, int seed = 0)
         {
-            _root = UnityEngine.Object.Instantiate(kit.Person, parent, false);
+            _root = UnityEngine.Object.Instantiate(kit.Figure(look.Figure), parent, false);
             _root.name = named;
             _root.transform.localScale = Vector3.one * look.Height;
             Animator animator = _root.GetComponent<Animator>();
@@ -92,7 +97,7 @@ namespace SinkingShip.Game
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
             // The library's figure is taller: its strides cover less ground on this one.
-            float scale = look.Height / Mathf.Max(kit.LibraryScale, 0.01f);
+            float scale = look.Height / Mathf.Max(kit.LibraryScaleOf(look.Figure), 0.01f);
             _walkStride = WalkStride * scale;
             _runStride = RunStride * scale;
 
@@ -106,10 +111,7 @@ namespace SinkingShip.Game
                 // A mesh named PART_LOD1 is PART again with fewer faces, for a figure further off.
                 bool thinned = mesh.name.EndsWith(Far, StringComparison.Ordinal);
                 string part = thinned ? mesh.name.Substring(0, mesh.name.Length - Far.Length) : mesh.name;
-                bool wears = part == "Body" || part == look.Outfit || part == look.Feet
-                    || part == (look.Cap ? "HairCapped" : "Hair")
-                    || (part == "Cap" && look.Cap) || (part == "Braces" && look.Braces);
-                if (!wears)
+                if (!look.Wears(part))
                 {
                     Gone(mesh.gameObject);
                     continue;
@@ -132,7 +134,7 @@ namespace SinkingShip.Game
             _charge = new SeatCharge(kit, parent, false, seed, named);
             _charge.Track(animator, worn);
 
-            // Near, every face; past a few metres the thinned meshes, and what has none — a cap, a pair of braces — as it is.
+            // Near, every face; past a few metres the thinned meshes, and what has none — a cap, a hat, a pair of braces — as it is.
             foreach (Renderer whole in near)
             {
                 if (!far.Exists(thin => thin.name == whole.name + Far))

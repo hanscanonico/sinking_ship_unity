@@ -5,15 +5,25 @@ namespace SinkingShip.Game
 {
     /// <summary>
     /// What a seat's figure is made of (Assets/Art/Figures), as FigureAuthoring gathers it:
-    /// the person — a rigged model whose meshes are its body and everything it may wear —,
-    /// the clip of each FigureMove, and the material of each of its material slots by the
-    /// slot's name. A figure only draws a seat: nothing here is read for the match.
+    /// the person — a rigged model whose meshes are its body and everything it may wear — and
+    /// the figures of other builds beside it (a woman, a heavy man, a slight one: FigureLook),
+    /// the clip of each FigureMove, which plays on any of them through its humanoid, and the
+    /// material of each of their material slots by the slot's name. A figure only draws a
+    /// seat: nothing here is read for the match.
     /// </summary>
     public sealed class FigureKit : ScriptableObject
     {
         [SerializeField]
         [Tooltip("The person as imported: a humanoid, its meshes named for what they are.")]
         private GameObject person = null!;
+
+        [SerializeField]
+        [Tooltip("Every figure as imported, in FigureLook.Figures' order: the person first, then the others of other builds.")]
+        private GameObject[] people = Array.Empty<GameObject>();
+
+        [SerializeField]
+        [Tooltip("For each of people, how tall the library's own figure stands against it, hips over the ground.")]
+        private float[] libraryScales = Array.Empty<float>();
 
         [SerializeField]
         [Tooltip("One clip per FigureMove, in its order; none, and the move is drawn as standing.")]
@@ -51,6 +61,21 @@ namespace SinkingShip.Game
         public Material Band => band;
 
         public float LibraryScale => libraryScale;
+
+        /// <summary>How many figures the kit holds.</summary>
+        public int Count => people.Length;
+
+        /// <summary>A figure of FigureLook.Figures by its index; the person where the kit has none of that index.</summary>
+        public GameObject Figure(int figure)
+        {
+            return figure >= 0 && figure < people.Length && people[figure] != null ? people[figure] : person;
+        }
+
+        /// <summary>How tall the library's figure stands against a figure of the kit's: its strides are that much longer.</summary>
+        public float LibraryScaleOf(int figure)
+        {
+            return figure >= 0 && figure < libraryScales.Length && libraryScales[figure] > 0f ? libraryScales[figure] : libraryScale;
+        }
 
         public AnimationClip? Clip(FigureMove move)
         {

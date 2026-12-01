@@ -197,7 +197,7 @@ namespace SinkingShip.Tests
                         Assert.That(mesh.name == "Body" || mesh.name == look.Outfit, mesh.name + " is drawn on the arms");
                         Assert.That(mesh.shadowCastingMode, Is.EqualTo(UnityEngine.Rendering.ShadowCastingMode.Off));
                         worn++;
-                        GameObject other = Object.Instantiate(kit.Person);
+                        GameObject other = Object.Instantiate(kit.Figure(look.Figure));
                         try
                         {
                             SkinnedMeshRenderer seen = other.transform.Find(mesh.name)?.GetComponent<SkinnedMeshRenderer>()

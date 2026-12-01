@@ -44,6 +44,11 @@ def hand_rule(low, high, colour):
     return "Trousers" if legs(low, high) else "Shirt"
 
 
+def blouse_rule(low, high, colour):
+    # The pack's set is a striped blouse over a grey-green pencil skirt.
+    return "Skirt" if colour[1] > colour[0] else "Bodice"
+
+
 def jacket_rule(low, high, colour):
     if colour[0] > colour[1] * 1.15:
         return "Shirt"
@@ -60,6 +65,8 @@ CLOTHES = {
     "Suit": dict(parts=("Coat", "Trousers", "Shirt"), rule=suit_rule, tinted={"Coat": 0.75, "Trousers": 0.75}, kept={"Shirt": 1.0}, smooth=0.22, relief=6.0),
     "Hand": dict(parts=("Shirt", "Trousers"), rule=hand_rule, tinted={"Shirt": 0.8, "Trousers": 0.45}, kept={}, smooth=0.15, relief=0.0),
     "Jacket": dict(parts=("Coat", "Trousers", "Shirt"), rule=jacket_rule, tinted={"Coat": 0.8, "Trousers": 0.45, "Shirt": 0.6}, kept={}, plain=("Shirt",), smooth=0.15, relief=0.0),
+    # A woman's blouse, its stripes taken out; its pencil skirt is taken off and a long one made (skirt()).
+    "Blouse": dict(parts=("Bodice", "Skirt"), rule=blouse_rule, tinted={"Bodice": 0.6, "Skirt": 0.6}, kept={}, plain=("Bodice", "Skirt"), smooth=0.2, relief=0.0),
     "Boots": dict(parts=("Leather",), rule=lambda low, high, colour: "Leather", tinted={"Leather": 0.8}, kept={}, smooth=0.45, relief=5.0),
     "Shoes": dict(parts=("Leather",), rule=lambda low, high, colour: "Leather", tinted={"Leather": 0.8}, kept={}, smooth=0.5, relief=0.0),
 }
@@ -70,6 +77,7 @@ SHOWN = {
     "Hand.Shirt": (0.45, 0.14, 0.10), "Hand.Trousers": (0.10, 0.09, 0.08),
     "Jacket.Coat": (0.10, 0.16, 0.30), "Jacket.Trousers": (0.16, 0.13, 0.10), "Jacket.Shirt": (1.45, 1.38, 1.2),
     "Boots.Leather": (0.03, 0.025, 0.02), "Shoes.Leather": (0.10, 0.05, 0.025),
+    "Blouse.Bodice": (0.55, 0.20, 0.16), "Blouse.Skirt": (0.12, 0.12, 0.12),
 }
 
 SKINS = {
@@ -78,28 +86,50 @@ SKINS = {
     "skin_old": "skins/old_caucasian_male/old_lightskinned_male_diffuse.png",
 }
 
+# A woman's, in the same order: the base mesh's unwrap is one for every body.
+SKINS_WOMAN = {
+    "skin_woman_young": "skins/young_caucasian_female/young_lightskinned_female_diffuse.png",
+    "skin_woman_middle": "skins/middleage_caucasian_female/middleage_lightskinned_female_diffuse.png",
+    "skin_woman_old": "skins/old_caucasian_female/old_lightskinned_female_diffuse.png",
+}
 
-def clothes(tex, folder, name):
-    """Sorts one set's faces into its parts and writes its base, normal and mask maps."""
+
+def written(folder, name):
+    """A map an earlier figure wrote, for the stand-in materials of one that wears the same."""
+    for extension in (".jpg", ".png"):
+        path = os.path.join(folder, "Textures", name + extension)
+        if os.path.exists(path):
+            return bpy.data.images.load(path, check_existing=True)
+    return None
+
+
+def clothes(tex, folder, name, write=True):
+    """Sorts one set's faces into its parts and writes its base, normal and mask maps into
+    folder — or, for a figure that wears a set another figure's file already wrote the maps
+    of, reads them from there: the set's unwrap is the pack's, whoever wears it."""
     obj = bpy.data.objects[name]
     table = CLOTHES[name]
     parts = table["parts"]
     diffuse = tex.read(tex.source_image(obj, "diffuse"))
     part_of = tex.sorted_faces(obj, diffuse, table["rule"])
-    colours = tex.shrink(diffuse, SIZE)
-    size = colours.shape[0]
-    ids = tex.raster(obj, part_of, parts, size)
     lower = name.lower()
-    base = tex.write(folder, tex.woven(colours, ids, parts, table["tinted"], table["kept"], table.get("plain", ())), lower + "_base", jpeg=True)
-    bumps = tex.source_image(obj, "normal")
-    if bumps is not None:
-        normal = tex.write(folder, tex.shrink(tex.read(bumps), size)[:, :, :3], lower + "_normal")
-    elif table["relief"] > 0.0:
-        normal = tex.write(folder, tex.relief(tex.blurred(tex.luminance(colours) ** 0.5, 2), table["relief"]), lower + "_normal")
+    if not write:
+        base = written(folder, lower + "_base")
+        normal = written(folder, lower + "_normal")
     else:
-        normal = None
-    shade = tex.source_image(obj, "_ao")
-    tex.write(folder, tex.mask(None if shade is None else tex.read(shade), table["smooth"], size), lower + "_mask", alpha=True)
+        colours = tex.shrink(diffuse, SIZE)
+        size = colours.shape[0]
+        ids = tex.raster(obj, part_of, parts, size)
+        base = tex.write(folder, tex.woven(colours, ids, parts, table["tinted"], table["kept"], table.get("plain", ())), lower + "_base", jpeg=True)
+        bumps = tex.source_image(obj, "normal")
+        if bumps is not None:
+            normal = tex.write(folder, tex.shrink(tex.read(bumps), size)[:, :, :3], lower + "_normal")
+        elif table["relief"] > 0.0:
+            normal = tex.write(folder, tex.relief(tex.blurred(tex.luminance(colours) ** 0.5, 2), table["relief"]), lower + "_normal")
+        else:
+            normal = None
+        shade = tex.source_image(obj, "_ao")
+        tex.write(folder, tex.mask(None if shade is None else tex.read(shade), table["smooth"], size), lower + "_mask", alpha=True)
 
     obj.data.materials.clear()
     for part in parts:
@@ -110,52 +140,70 @@ def clothes(tex, folder, name):
     return {part: part_of.count(part) for part in parts}
 
 
-def head(tex, folder, pack):
-    """The skins, the eyes, the hair and the brows' maps, and the head's meshes joined into the body."""
+def head(tex, folder, pack, shared=None, skins_of=None, hair_set="Hair", legs_from=0.6):
+    """The skins, the eyes, the hair and the brows' maps, and the head's meshes joined into
+    the body. A figure whose skins or hair are the person's own reads their maps from the
+    person's folder, shared, and writes only what is its own: skins_of, its skins by name,
+    and the hair of its own set (hair_set, its slot's name) when that is not the person's.
+    Nothing of the body is kept under legs_from, where the clothes always cover it."""
     body = bpy.data.objects["Body"]
     eyes = bpy.data.objects["Eyes"]
     hair = bpy.data.objects["Hair"]
     brows = bpy.data.objects["Brows"]
     lashes = bpy.data.objects["Lashes"]
+    shared = shared or folder
+    skins_of = SKINS if skins_of is None else skins_of
 
     skins = {}
-    for name, path in SKINS.items():
+    for name, path in skins_of.items():
         skins[name] = tex.write(folder, tex.shrink(tex.load(os.path.join(pack, *path.split("/"))), SIZE)[:, :, :3], name + "_base", jpeg=True)
-    eye = tex.write(folder, tex.shrink(tex.read(tex.source_image(eyes, "eye")), 256)[:, :, :3], "eyes_base")
+    if not skins:
+        skins = {"skin_middle": written(shared, "skin_middle_base")}
+    if shared == folder:
+        eye = tex.write(folder, tex.shrink(tex.read(tex.source_image(eyes, "eye")), 256)[:, :, :3], "eyes_base")
+    else:
+        eye = written(shared, "eyes_base")
 
     # Hair and brows take the game's tint: their own shading about the grey, their alpha kept.
-    strands = tex.shrink(tex.read(tex.source_image(hair, "diffuse")), 1024)
-    shown = strands[:, :, 3] > 0.5
-    mean = float(tex.luminance(strands)[shown].mean())
-    grey = tex.encoded(tex.GREY * (tex.luminance(strands) / mean) ** 0.8)
-    head_of_hair = tex.write(folder, np.dstack((grey, grey, grey, strands[:, :, 3])), "hair_base", alpha=True)
+    hair_name = hair_set.lower() if hair_set == "Hair" else "hair_" + hair_set[len("Hair"):].lower()
+    if shared == folder or hair_set != "Hair":
+        strands = tex.shrink(tex.read(tex.source_image(hair, "diffuse")), 1024)
+        shown = strands[:, :, 3] > 0.5
+        mean = float(tex.luminance(strands)[shown].mean())
+        grey = tex.encoded(tex.GREY * (tex.luminance(strands) / mean) ** 0.8)
+        head_of_hair = tex.write(folder, np.dstack((grey, grey, grey, strands[:, :, 3])), hair_name + "_base", alpha=True)
+    else:
+        head_of_hair = written(shared, "hair_base")
 
     # Brows and lashes share one map, side by side: the brows as the hair is, the lashes dark.
-    brow = tex.shrink(tex.read(tex.source_image(brows, "eyebrow")), 512)
-    lash = tex.shrink(tex.read(tex.source_image(lashes, "eyelashes")), 512)
-    shown = brow[:, :, 3] > 0.3
-    mean = float(tex.luminance(brow)[shown].mean()) if shown.any() else 0.1
-    grey = tex.encoded(tex.GREY * np.clip(tex.luminance(brow) / mean, 0.0, 2.0))
-    left = np.dstack((grey, grey, grey, brow[:, :, 3]))
-    right = np.dstack((lash[:, :, 0] * 0.3, lash[:, :, 1] * 0.3, lash[:, :, 2] * 0.3, lash[:, :, 3]))
-    both = tex.write(folder, np.hstack((left, right)), "brows_base", alpha=True)
+    if shared == folder:
+        brow = tex.shrink(tex.read(tex.source_image(brows, "eyebrow")), 512)
+        lash = tex.shrink(tex.read(tex.source_image(lashes, "eyelashes")), 512)
+        shown = brow[:, :, 3] > 0.3
+        mean = float(tex.luminance(brow)[shown].mean()) if shown.any() else 0.1
+        grey = tex.encoded(tex.GREY * np.clip(tex.luminance(brow) / mean, 0.0, 2.0))
+        left = np.dstack((grey, grey, grey, brow[:, :, 3]))
+        right = np.dstack((lash[:, :, 0] * 0.3, lash[:, :, 1] * 0.3, lash[:, :, 2] * 0.3, lash[:, :, 3]))
+        both = tex.write(folder, np.hstack((left, right)), "brows_base", alpha=True)
+    else:
+        both = written(shared, "brows_base")
     for obj, shift in ((brows, 0.0), (lashes, 0.5)):
         for corner in obj.data.uv_layers.active.data:
             corner.uv.x = corner.uv.x * 0.5 + shift
 
-    # Nothing of the legs shows between a trouser's hem and a shoe.
+    # Nothing of the legs shows between a trouser's hem and a shoe, nor under a skirt.
     mesh = bmesh.new()
     mesh.from_mesh(body.data)
-    bmesh.ops.delete(mesh, geom=[vert for vert in mesh.verts if vert.co.z < 0.6], context="VERTS")
+    bmesh.ops.delete(mesh, geom=[vert for vert in mesh.verts if vert.co.z < legs_from], context="VERTS")
     mesh.to_mesh(body.data)
     mesh.free()
 
     looks = (
-        (body, tex.material("Skin", skins["skin_middle"], None, (1.0, 1.0, 1.0), 0.55)),
+        (body, tex.material("Skin", skins.get("skin_middle") or next(iter(skins.values())), None, (1.0, 1.0, 1.0), 0.55)),
         (eyes, tex.material("Eyes", eye, None, (1.0, 1.0, 1.0), 0.15)),
         (brows, tex.material("Brows", both, None, (0.12, 0.08, 0.05), 0.7, clip=True)),
         (lashes, bpy.data.materials["Brows"]),
-        (hair, tex.material("Hair", head_of_hair, None, (0.12, 0.08, 0.05), 0.6, clip=True)),
+        (hair, tex.material(hair_set, head_of_hair, None, (0.12, 0.08, 0.05), 0.6, clip=True)),
     )
     for obj, look in looks:
         obj.data.materials.clear()
@@ -163,7 +211,10 @@ def head(tex, folder, pack):
         obj.data.uv_layers.active.name = "UVMap"
     join(body, (eyes, brows, lashes))
 
-    # Under a cap the hair is only what shows below its band: the same hair, cut along it.
+
+def capped(centre=CAP_CENTRE, slope=CAP_SLOPE):
+    """Under a cap or a hat the hair is only what shows below its band: the same hair, cut along it."""
+    hair = bpy.data.objects["Hair"]
     capped = hair.copy()
     capped.data = hair.data.copy()
     capped.name = "HairCapped"
@@ -171,7 +222,7 @@ def head(tex, folder, pack):
     bpy.context.scene.collection.objects.link(capped)
     mesh = bmesh.new()
     mesh.from_mesh(capped.data)
-    over = [vert for vert in mesh.verts if vert.co.z > CAP_CENTRE.z + 0.006 + CAP_SLOPE * (vert.co.y - CAP_CENTRE.y)]
+    over = [vert for vert in mesh.verts if vert.co.z > centre.z + 0.006 + slope * (vert.co.y - centre.y)]
     bmesh.ops.delete(mesh, geom=over, context="VERTS")
     mesh.to_mesh(capped.data)
     mesh.free()
@@ -349,16 +400,300 @@ def braces(tex, rig):
     return obj
 
 
+# A woman's hair put up: the pack's ponytail is cut off behind her head where it hangs, and a
+# bun is pinned at the back of her crown — its middle, its half width, height and depth.
+TAIL_OFF = 0.022
+BUN_CENTRE = Vector((0.0, 0.066, 1.655))
+BUN_SIZE = Vector((0.052, 0.034, 0.042))
+
+
+def hair_up(rig):
+    """Puts a woman's hair up: the ponytail's tail — whatever of the hair stands further off
+    her head than the hair lying on it — cut off, and in its place a bun, wound of the same
+    strands — its unwrap laid over the strands on her crown — and carried by her head."""
+    hair = bpy.data.objects["Hair"]
+    body = bpy.data.objects["Body"]
+    scalp = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
+    layer = hair.data.uv_layers.active.data
+    tail = set()
+    for vert in hair.data.vertices:
+        hit = scalp.find_nearest(vert.co)
+        if hit[0] is None or hit[3] > TAIL_OFF:
+            tail.add(vert.index)
+    us, vs = [], []
+    for polygon in hair.data.polygons:
+        if polygon.center.z > 1.64 and abs(polygon.center.x) < 0.03 and not any(index in tail for index in polygon.vertices):
+            for loop in polygon.loop_indices:
+                us.append(layer[loop].uv.x)
+                vs.append(layer[loop].uv.y)
+    box = (min(us), max(us), min(vs), max(vs))
+    mesh = bmesh.new()
+    mesh.from_mesh(hair.data)
+    bmesh.ops.delete(mesh, geom=[vert for vert in mesh.verts if vert.index in tail], context="VERTS")
+    mesh.to_mesh(hair.data)
+    mesh.free()
+
+    # The bun: a squat ball of strands, each ring of it a turn of the hair wound round.
+    around, rows = 20, 9
+    mesh = bmesh.new()
+    uv = mesh.loops.layers.uv.new("UVMap")
+    rings = []
+    for row in range(rows + 1):
+        pitch = math.pi * (row / rows - 0.5)
+        rings.append([])
+        for step in range(around + 1):
+            angle = 2.0 * math.pi * step / around
+            # Its face toward the back of the head; flattened against it.
+            out = Vector((math.cos(pitch) * math.sin(angle), math.sin(pitch), math.cos(pitch) * math.cos(angle)))
+            rings[-1].append(mesh.verts.new(BUN_CENTRE + Vector((out.x * BUN_SIZE.x, out.y * BUN_SIZE.y, out.z * BUN_SIZE.z))))
+    for row in range(rows):
+        for step in range(around):
+            corners = (rings[row][step], rings[row][step + 1], rings[row + 1][step + 1], rings[row + 1][step])
+            face = mesh.faces.new(corners)
+            face.smooth = True
+            for loop, (column, line) in zip(face.loops, ((step, row), (step + 1, row), (step + 1, row + 1), (step, row + 1))):
+                loop[uv].uv = (box[0] + (box[1] - box[0]) * (line / rows), box[2] + (box[3] - box[2]) * (column / around))
+    bmesh.ops.remove_doubles(mesh, verts=mesh.verts, dist=1e-5)
+    mesh.normal_update()
+    bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces)
+    data = bpy.data.meshes.new("Bun")
+    mesh.to_mesh(data)
+    mesh.free()
+    bun = bpy.data.objects.new("Bun", data)
+    bpy.context.scene.collection.objects.link(bun)
+    data.materials.append(hair.data.materials[0])
+    rigged(bun, rig, "head")
+    bun.modifiers.clear()
+    join(hair, (bun,))
+    return box
+
+
+# Her hat: where its band's foot sits — its middle over her hair, how much lower it lies in
+# front than behind (metres down a metre forward: her hat is tipped forward over her brow and
+# up off the bun behind) — and the brim's reach past the band.
+HAT_CENTRE = Vector((0.0, -0.018, 1.655))
+HAT_SLOPE = 0.13
+HAT_BRIM = 0.085
+
+
+def hat(tex, rig):
+    """A woman's hat of 1912: a wide brim, a little drooped at its edge, round a deep crown
+    with a ribbon band — felt, the game's wool on it as tiny as a nap. Laid out in metres on
+    its cloth, and carried by her head."""
+    centre = HAT_CENTRE
+    slope = HAT_SLOPE
+    around = 32
+    # height over the band's foot, half width, half length: the crown, up from the band
+    crown = ((0.000, 0.104, 0.130), (0.030, 0.107, 0.132), (0.062, 0.101, 0.120), (0.082, 0.089, 0.106), (0.094, 0.064, 0.076))
+    mesh = bmesh.new()
+    layer = mesh.loops.layers.uv.new("UVMap")
+    rings = []
+
+    def ring(rise, half_x, half_y, drop=0.0):
+        made = []
+        for step in range(around):
+            angle = 2.0 * math.pi * step / around
+            x = math.sin(angle) * half_x
+            y = -math.cos(angle) * half_y
+            made.append(mesh.verts.new((centre.x + x, centre.y + y, centre.z + rise + slope * y - drop)))
+        return made
+
+    # The brim, from its drooped edge in to the band, then the crown up to its top.
+    rings.append(ring(-0.004, crown[0][1] + HAT_BRIM, crown[0][2] + HAT_BRIM, 0.018))
+    rings.append(ring(0.002, crown[0][1] + HAT_BRIM * 0.6, crown[0][2] + HAT_BRIM * 0.6))
+    for rise, half_x, half_y in crown:
+        rings.append(ring(rise, half_x, half_y))
+    top = mesh.verts.new((centre.x, centre.y, centre.z + 0.097))
+    for lower, upper in zip(rings, rings[1:]):
+        for step in range(around):
+            after = (step + 1) % around
+            mesh.faces.new((lower[step], lower[after], upper[after], upper[step]))
+    for step in range(around):
+        mesh.faces.new((rings[-1][step], rings[-1][(step + 1) % around], top))
+    # Under the brim, back in to the band, so it has a thickness at its edge and an underside.
+    under = [ring(-0.010, crown[0][1] + HAT_BRIM, crown[0][2] + HAT_BRIM, 0.018), ring(-0.006, crown[0][1] + 0.004, crown[0][2] + 0.004)]
+    for step in range(around):
+        after = (step + 1) % around
+        mesh.faces.new((rings[0][after], rings[0][step], under[0][step], under[0][after]))
+        mesh.faces.new((under[0][after], under[0][step], under[1][step], under[1][after]))
+    mesh.normal_update()
+    bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces)
+    for face in mesh.faces:
+        flat = abs(face.normal.z) > 0.6
+        for loop in face.loops:
+            at = loop.vert.co
+            loop[layer].uv = (at.x, at.y) if flat else (math.atan2(at.x, -(at.y - centre.y)) * 0.1, at.z)
+        face.smooth = True
+    data = bpy.data.meshes.new("Hat")
+    mesh.to_mesh(data)
+    mesh.free()
+    obj = bpy.data.objects.new("Hat", data)
+    bpy.context.scene.collection.objects.link(obj)
+    data.materials.append(tex.material("Hat", None, None, (0.06, 0.05, 0.05), 0.9))
+    # The band: the crown's foot again, a ribbon's width, its own slot.
+    data.materials.append(tex.material("Ribbon", None, None, (0.25, 0.08, 0.08), 0.5))
+    for polygon in data.polygons:
+        z = sum(data.vertices[index].co.z - (centre.z + slope * (data.vertices[index].co.y - centre.y)) for index in polygon.vertices) / len(polygon.vertices)
+        if 0.004 < z < 0.030 and abs(polygon.normal.z) < 0.6:
+            polygon.material_index = 1
+    smooth = obj.modifiers.new("Subdivision", "SUBSURF")
+    smooth.levels = 1
+    rigged(obj, rig, "head")
+    obj.modifiers.move(len(obj.modifiers) - 1, 0)
+    return obj
+
+
+def smoothstep(low, high, value):
+    share = min(max((value - low) / (high - low), 0.0), 1.0)
+    return share * share * (3.0 - 2.0 * share)
+
+
+# Under her skirt a woman's shins are kept — a crawl or a stride shows them — in stockings:
+# the faces of the body under this height take a slot of their own, which the game darkens.
+STOCKINGS_UNDER = 0.62
+
+
+def stockings():
+    """A woman's shins in stockings: the faces of her body under STOCKINGS_UNDER go into a
+    slot of their own, Stockings, drawn in a plain dark knit (the game's)."""
+    body = bpy.data.objects["Body"]
+    body.data.materials.append(bpy.data.materials.get("Stockings") or material_plain("Stockings", (0.05, 0.045, 0.045), 0.7))
+    slot = len(body.data.materials) - 1
+    count = 0
+    for polygon in body.data.polygons:
+        if polygon.center.z < STOCKINGS_UNDER:
+            polygon.material_index = slot
+            count += 1
+    return count
+
+
+def material_plain(name, tint, roughness):
+    made = bpy.data.materials.new(name)
+    made.use_nodes = True
+    shader = next(node for node in made.node_tree.nodes if node.type == "BSDF_PRINCIPLED")
+    shader.inputs["Base Color"].default_value = (*tint, 1.0)
+    shader.inputs["Roughness"].default_value = roughness
+    return made
+
+
+# A walking skirt of 1912: from the waist to the ankle, narrow, a little flared to the hem —
+# the heights of its rings, and how much wider than the pack's pencil skirt it is at the hem.
+SKIRT_RINGS = (1.0, 0.97, 0.93, 0.88, 0.82, 0.76, 0.70, 0.64, 0.58, 0.52, 0.46, 0.40, 0.34, 0.28, 0.22, 0.16, 0.10)
+SKIRT_FLARE = 0.045
+SKIRT_AROUND = 32
+# The share of the skirt the legs carry at most, the hips the rest.
+SKIRT_LEGS = 0.9
+
+
+def skirt(tex, rig, source):
+    """A long skirt, made here round the pencil skirt of a set of the pack — cast from its
+    shape at the hips, carried down to the ankle and flared, its hem turned in — and taken
+    off that set. It moves with the hips at the waist and more and more with the legs below
+    them, each side with its own leg and the front and back between the two, so a stride
+    opens it and a crawl kneels in it; under the knee the shins carry half of it. Laid out
+    in metres on its cloth, so the game's wool tiles on it."""
+    worn = bpy.data.objects[source]
+    slot = [index for index, material in enumerate(worn.data.materials) if material.name.endswith(".Skirt")][0]
+    faces = [polygon for polygon in worn.data.polygons if polygon.material_index == slot]
+    tree = BVHTree.FromPolygons([vert.co.copy() for vert in worn.data.vertices], [tuple(polygon.vertices) for polygon in faces])
+    ys = [worn.data.vertices[index].co.y for polygon in faces for index in polygon.vertices]
+    centre = Vector((0.0, (min(ys) + max(ys)) * 0.5, 0.0))
+
+    def radius(z, angle):
+        out = Vector((math.sin(angle), -math.cos(angle), 0.0))
+        for probe in (max(z, 0.6), max(z, 0.6) - 0.02, max(z, 0.6) - 0.04, 0.9):
+            hit = tree.ray_cast(Vector((centre.x, centre.y, probe)), out)
+            if hit[0] is not None:
+                break
+        # Its waistband stands proud of the blouse tucked in under it, and it hangs a little
+        # fuller than the pencil skirt over the thighs, so a knee coming up stays under it.
+        reach = hit[3] + 0.006 + 0.014 * smoothstep(0.85, 0.97, z) + 0.012 * smoothstep(0.92, 0.78, z)
+        return reach + max(0.6 - z, 0.0) / 0.5 * SKIRT_FLARE
+
+    mesh = bmesh.new()
+    layer = mesh.loops.layers.uv.new("UVMap")
+    rings = []
+    for z in SKIRT_RINGS:
+        rings.append([])
+        for step in range(SKIRT_AROUND):
+            angle = 2.0 * math.pi * step / SKIRT_AROUND
+            reach = radius(z, angle)
+            rings[-1].append(mesh.verts.new((centre.x + math.sin(angle) * reach, centre.y - math.cos(angle) * reach, z)))
+    # The hem turned in: a band inside it, a few centimetres up.
+    rings.append([])
+    for vert in rings[-2]:
+        out = Vector((vert.co.x - centre.x, vert.co.y - centre.y, 0.0))
+        rings[-1].append(mesh.verts.new(vert.co - out.normalized() * 0.006 + Vector((0.0, 0.0, 0.03))))
+    for upper, lower in zip(rings, rings[1:]):
+        for step in range(SKIRT_AROUND):
+            after = (step + 1) % SKIRT_AROUND
+            face = mesh.faces.new((upper[step], lower[step], lower[after], upper[after]))
+            face.smooth = True
+    mesh.normal_update()
+    for face in mesh.faces:
+        first = None
+        for loop in face.loops:
+            at = loop.vert.co
+            angle = math.atan2(at.x - centre.x, -(at.y - centre.y))
+            # One face's corners on one side of the seam behind.
+            if first is not None and angle - first > math.pi:
+                angle -= 2.0 * math.pi
+            elif first is not None and first - angle > math.pi:
+                angle += 2.0 * math.pi
+            first = angle if first is None else first
+            loop[layer].uv = (angle * 0.15, at.z)
+    data = bpy.data.meshes.new("Skirt")
+    mesh.to_mesh(data)
+    mesh.free()
+    obj = bpy.data.objects.new("Skirt", data)
+    bpy.context.scene.collection.objects.link(obj)
+    data.materials.append(tex.material("Skirt", None, None, (0.10, 0.09, 0.08), 0.9))
+    rigged(obj, rig)
+
+    knee = rig.data.bones["calf_l"].head_local.z
+    groups = {name: obj.vertex_groups.new(name=name) for name in ("pelvis", "thigh_l", "thigh_r", "calf_l", "calf_r")}
+    for vert in obj.data.vertices:
+        z = vert.co.z
+        # Never all on the legs: a stride's back leg would draw the hem out behind it like a sheet.
+        legs = SKIRT_LEGS * smoothstep(0.95, 0.68, z) if z < 0.95 else 0.0
+        shins = 0.45 * smoothstep(knee, knee - 0.3, z)
+        left = smoothstep(-0.09, 0.09, vert.co.x)
+        weights = {
+            "pelvis": 1.0 - legs,
+            "thigh_l": legs * (1.0 - shins) * left, "thigh_r": legs * (1.0 - shins) * (1.0 - left),
+            "calf_l": legs * shins * left, "calf_r": legs * shins * (1.0 - left),
+        }
+        for name, weight in weights.items():
+            if weight > 1e-4:
+                groups[name].add([vert.index], weight, "REPLACE")
+
+    # The pack's pencil skirt comes off the set it was part of, and the blouse is tucked in under the waistband.
+    mesh = bmesh.new()
+    mesh.from_mesh(worn.data)
+    tucked = SKIRT_RINGS[1] + 0.005
+    bmesh.ops.delete(mesh, geom=[face for face in mesh.faces if face.material_index == slot or face.calc_center_median().z < tucked], context="FACES")
+    bmesh.ops.delete(mesh, geom=[vert for vert in mesh.verts if not vert.link_faces], context="VERTS")
+    mesh.to_mesh(worn.data)
+    mesh.free()
+    worn.data.materials.pop(index=slot)
+    return obj
+
+
 # What a figure seen from further off is drawn as: each mesh again at this share of its
 # faces, named NAME_LOD1 — its weights, its unwrap and its material slots kept.
-FAR = {"Body": 0.30, "Hair": 0.45, "HairCapped": 0.45, "Suit": 0.33, "Hand": 0.30, "Jacket": 0.60, "Boots": 0.40, "Shoes": 0.45}
+FAR = {
+    "Body": 0.30, "Hair": 0.45, "HairCapped": 0.45, "Suit": 0.33, "Hand": 0.30, "Jacket": 0.60, "Boots": 0.40, "Shoes": 0.45,
+    "Blouse": 0.40, "Skirt": 0.50,
+}
 
 
 def far(rig):
     """The meshes of FAR again, thinned, for a figure a few metres off."""
     counts = {}
     for name, share in FAR.items():
-        near = bpy.data.objects[name]
+        near = bpy.data.objects.get(name)
+        if near is None:
+            continue
         obj = near.copy()
         obj.data = near.data.copy()
         obj.name = name + "_LOD1"

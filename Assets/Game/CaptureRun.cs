@@ -312,6 +312,67 @@ namespace SinkingShip.Game
                     new SeatFigures.Staged(new Vec3(-8.8, 0.0, 1.8), 0.0, FigureMove.Crawl, 0.3f, 4),
                     new SeatFigures.Staged(new Vec3(-7.6, 0.0, 1.5), 180.0, FigureMove.Climb, 0.3f, 5),
                 }),
+            // People of every build (FigureLook): seat 0 a man of middling build, 1 a woman in a
+            // hat, 2 a heavy man, 3 a slight one, 4 a woman with her hair up; standing, from the
+            // front and from behind, walking and running, crawling and climbing, in the sea and
+            // in a shove (make capture SHOTS=900,901,902,903,904,905,906).
+            new Shot(
+                "900_people_of_every_build", false, new Vec3(-13.8, 0.0, -0.2), 0.0, -3.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-9.0, 0.0, -2.4), 185.0, FigureMove.Idle, 0.0f, 0),
+                    new SeatFigures.Staged(new Vec3(-8.4, 0.0, -1.2), 170.0, FigureMove.Idle, 0.3f, 1),
+                    new SeatFigures.Staged(new Vec3(-8.9, 0.0, 0.0), 190.0, FigureMove.Idle, 0.6f, 2),
+                    new SeatFigures.Staged(new Vec3(-8.2, 0.0, 1.2), 175.0, FigureMove.Idle, 0.8f, 3),
+                    new SeatFigures.Staged(new Vec3(-8.7, 0.0, 2.4), 200.0, FigureMove.Idle, 0.1f, 4),
+                }),
+            new Shot(
+                "901_two_women_from_the_front", false, new Vec3(-11.0, 0.0, 2.6), 0.0, -4.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-8.6, 0.0, 2.2), 180.0, FigureMove.Idle, 0.2f, 1),
+                    new SeatFigures.Staged(new Vec3(-8.9, 0.0, 3.1), 165.0, FigureMove.Idle, 0.6f, 4),
+                }),
+            new Shot(
+                "902_two_women_from_behind", false, new Vec3(-11.0, 0.0, 2.6), 0.0, -4.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-8.6, 0.0, 2.2), 0.0, FigureMove.Idle, 0.2f, 1),
+                    new SeatFigures.Staged(new Vec3(-8.9, 0.0, 3.1), 30.0, FigureMove.Idle, 0.6f, 4),
+                }),
+            new Shot(
+                "903_builds_walking_and_running", false, new Vec3(-8.9, 0.0, -3.4), 90.0, -6.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-10.4, 0.0, 1.2), 0.0, FigureMove.Walk, 0.22f, 1),
+                    new SeatFigures.Staged(new Vec3(-8.9, 0.0, 1.9), 0.0, FigureMove.Run, 0.30f, 4),
+                    new SeatFigures.Staged(new Vec3(-7.4, 0.0, 2.6), 0.0, FigureMove.Walk, 0.70f, 2),
+                    new SeatFigures.Staged(new Vec3(-11.6, 0.0, 2.5), 0.0, FigureMove.Run, 0.78f, 3),
+                }),
+            new Shot(
+                "904_a_woman_crawling_and_climbing", false, new Vec3(-8.7, 0.0, -2.0), 90.0, -8.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-10.4, 0.5, 1.6), 0.0, FigureMove.Fall, 0.3f, 2),
+                    new SeatFigures.Staged(new Vec3(-8.8, 0.0, 1.8), 0.0, FigureMove.Crawl, 0.3f, 4),
+                    new SeatFigures.Staged(new Vec3(-7.6, 0.0, 1.5), 180.0, FigureMove.Climb, 0.3f, 1),
+                }),
+            new Shot(
+                "905_women_in_the_sea", false, new Vec3(-9.0, 0.0, 4.45), 90.0, -52.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-9.6, 0.0, 7.4), 10.0, FigureMove.Swim, 0.3f, 4),
+                    new SeatFigures.Staged(new Vec3(-8.2, 0.0, 8.3), 250.0, FigureMove.Tread, 0.3f, 1),
+                }),
+            new Shot(
+                "906_a_heavy_man_shoves_a_woman", false, new Vec3(-8.7, 0.0, -2.0), 90.0, -5.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-9.3, 0.0, 1.6), 0.0, FigureMove.Shove, 0.0f, 2),
+                    new SeatFigures.Staged(new Vec3(-8.35, 0.0, 1.6), 180.0, FigureMove.Stagger, 0.4f, 1),
+                    new SeatFigures.Staged(new Vec3(-10.7, 0.0, 1.0), 20.0, FigureMove.Brace, 0.5f, 3),
+                }),
+
             // A shove coming (SeatCharge): a charge held at a walk, wearing two bonuses' bands,
             // a wind-up wearing one, a charge half full standing; and the same in a cabin's lamplight.
             new Shot(
