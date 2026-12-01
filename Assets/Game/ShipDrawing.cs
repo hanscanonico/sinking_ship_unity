@@ -685,6 +685,30 @@ namespace SinkingShip.Game
             return cuts;
         }
 
+        /// <summary>
+        /// Whether a box of hers is gear on a deck, painted her dark steel: lower than GearHeight
+        /// and standing on a deck of hers. One that hangs — the wall over a doorway, from its
+        /// head to the deckhead — is a wall, the house's white and lined as its room is: drawn as
+        /// gear, it was a dark unlined panel over every door, inside her and out (#223).
+        /// </summary>
+        public static bool Gear(ShipLayout layout, ShipBlocker blocker, float bottom, float top)
+        {
+            if (top - bottom >= GearHeight || bottom <= -0.01f)
+            {
+                return false;
+            }
+
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                if (Math.Abs(platform.Height - bottom) < DeckOver && platform.Area.Intersects(blocker.Area))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>A blocker of hers as a box or a cylinder (a funnel in her colours), in the builder given.</summary>
         public static void Blocker(MeshBuilder mesh, ShipLayout layout, ShipBlocker blocker)
         {
@@ -703,7 +727,7 @@ namespace SinkingShip.Game
                     return;
                 }
 
-                int paint = top - bottom < GearHeight && bottom > -0.01f ? (int)ShipPaint.Steel : (int)ShipPaint.House;
+                int paint = Gear(layout, blocker, bottom, top) ? (int)ShipPaint.Steel : (int)ShipPaint.House;
                 Rect2 area = blocker.Area;
                 Vector3 low = Axes.Point(area.Position.X, bottom, area.Position.Y);
                 Vector3 high = Axes.Point(area.End.X, top, area.End.Y);
