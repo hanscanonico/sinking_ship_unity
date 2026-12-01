@@ -13,7 +13,8 @@ namespace SinkingShip.Game
     /// after face; a condenser's or a pump's box in its model scaled to the box; a boiler's box
     /// as a Scotch boiler lying along it, its shell as high as the box is broad, the uptake
     /// over it to the box's top, and a furnace front on each fired end; a boiler set in a
-    /// bulkhead as a front flat on it, drawn to its radius — a front's fire, its Fire finish,
+    /// bulkhead as the end of its shell standing Stub out of the bulkhead on its saddles, its
+    /// front on it, drawn to its radius — a front's fire, its Fire finish,
     /// left to FurnaceFires, which puts it out as the water comes; a turbine's box as a
     /// low-pressure turbine, its shaft along her. On their walls: a pipe along each
     /// side her shell is beyond over a head's height, clear of her stairs; a gauge board and
@@ -61,6 +62,22 @@ namespace SinkingShip.Game
         /// <summary>A front: as wide and as high as its shell is (ShellBox), its circle FrontCircle across, standing FrontDepth out of the shell's end.</summary>
         public const float FrontDepth = 0.12f;
         public const float FrontCircle = 4.7f;
+
+        /// <summary>
+        /// How far a boiler set in a bulkhead stands out of it before its front, in metres: the
+        /// end of its shell, on the ends of its saddles, the shell model drawn that short (its
+        /// length as made between its flat ends). Its front's back within a wall fitting's depth
+        /// of the bulkhead, and front and all shallower than a body's radius, so no body standing
+        /// at the bulkhead stands in it.
+        /// </summary>
+        public const float Stub = 0.09f;
+        public const float ShellMade = 5.76f;
+
+        /// <summary>How far a boiler set in a bulkhead stands out of it, front and all, at a radius.</summary>
+        public static double SetInDepth(double radius)
+        {
+            return Stub + (radius * FrontDepth * 2.0 / FrontCircle);
+        }
 
         /// <summary>The controls are made for an engine this broad and this high, and drawn smaller on a smaller one; they stand on its after face over its crankcase.</summary>
         public const float ControlsBreadth = 1.4f;
@@ -147,8 +164,14 @@ namespace SinkingShip.Game
                 foreach (Machinery.SetIn boiler in space.Boilers)
                 {
                     float scale = (float)(boiler.Radius * 2.0 / FrontCircle);
-                    Vec3 foot = boiler.Side.At(boiler.Along, 0.0);
-                    Put(placed, space.Room, null, Front, new Vec2(foot.X, foot.Z), foot.Y, -boiler.Side.Outward, Vector3.one * scale);
+                    float stub = Stub;
+
+                    // The shell's end, its axis out of the bulkhead: across the shell model is the way out.
+                    Vec2 into = -boiler.Side.Outward;
+                    Vec3 shell = boiler.Side.At(boiler.Along, 0.0, stub * 0.5);
+                    Put(placed, space.Room, null, Shell, new Vec2(shell.X, shell.Z), shell.Y, new Vec2(into.Y, -into.X), new Vector3(stub / ShellMade, scale, scale));
+                    Vec3 foot = boiler.Side.At(boiler.Along, 0.0, stub);
+                    Put(placed, space.Room, null, Front, new Vec2(foot.X, foot.Z), foot.Y, into, Vector3.one * scale);
                 }
 
                 Walls(layout, space, placed);

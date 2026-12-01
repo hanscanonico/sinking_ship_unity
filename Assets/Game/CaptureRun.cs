@@ -874,6 +874,7 @@ namespace SinkingShip.Game
             Propped(layout, placed);
             Saloons(layout, placed);
             Served(layout, placed);
+            Fixed(layout, placed);
             if (schedule != null)
             {
                 Fired(layout, schedule, placed);
@@ -1772,6 +1773,118 @@ namespace SinkingShip.Game
                 Vec2 front = middle + (seat.Facing * 1.6) + (new Vec2(seat.Facing.Y, -seat.Facing.X) * 0.7);
                 Vec3 feet = new Vec3(front.X, seat.Blocker.Bottom, front.Y);
                 placed.Add(new Shot("223_a_settee", false, feet, Yaw(new Vec3(middle.X, feet.Y, middle.Y) - feet), -30.0));
+            }
+        }
+
+        /// <summary>
+        /// Shots of her tables, hatches, car deck notices and boilers set in a bulkhead, close
+        /// to, where she has any: a laid table and a bare one from a couple of metres off, a
+        /// hatch's coaming and tarpaulin from beside it, the car deck's notices from across the
+        /// deck before them, and the first boiler set in a bulkhead from off its side.
+        /// </summary>
+        private static void Fixed(ShipLayout layout, List<Shot> placed)
+        {
+            bool Clear(ShipRoom? room, Vec2 at, double floor)
+            {
+                if (room != null && !room.Area.Grow(-0.4).HasPoint(at))
+                {
+                    return false;
+                }
+
+                return layout.Blockers.TrueForAll(blocker => blocker.Bottom >= floor + 1.9 || blocker.Top <= floor + 0.05
+                    || (blocker.Shape == ShipBlocker.BlockerShape.Box ? !blocker.Area.Grow(0.4).HasPoint(at) : at.DistanceTo(blocker.Centre) >= blocker.Radius + 0.4));
+            }
+
+            bool Near(string name, ShipRoom? room, Vec2 middle, double floor, double reach, double pitch)
+            {
+                foreach (double far in new[] { reach, reach * 1.3, reach * 0.8, reach * 1.7 })
+                {
+                    for (int turn = 0; turn < 12; turn++)
+                    {
+                        double angle = (turn * 30.0 + 15.0) * Math.PI / 180.0;
+                        Vec2 spot = middle + (new Vec2(Math.Cos(angle), Math.Sin(angle)) * far);
+                        if (Clear(room, spot, floor))
+                        {
+                            Vec3 feet = new Vec3(spot.X, floor, spot.Y);
+                            placed.Add(new Shot(name, false, feet, Yaw(new Vec3(middle.X, floor, middle.Y) - feet), pitch));
+                            return true;
+                        }
+                    }
+                }
+
+                return false;
+            }
+
+            bool laid = false;
+            bool mess = false;
+            foreach (RoomFurniture.Piece piece in RoomFurniture.Of(layout))
+            {
+                if (piece.Kind != FurnitureKind.Table)
+                {
+                    continue;
+                }
+
+                bool bare = !FurnitureFittings.Laid(piece.Room);
+                if (bare ? mess : laid)
+                {
+                    continue;
+                }
+
+                bool shot = Near(bare ? "1201_a_bare_table" : "1200_a_laid_table", piece.Room, piece.Blocker.Area.GetCenter(), piece.Room.FloorHeight, 1.8, -24.0);
+                mess = mess || (bare && shot);
+                laid = laid || (!bare && shot);
+            }
+
+            DeckFurniture.Found? hatch = DeckFurniture.Of(layout).Find(found => found.Piece == DeckFurniture.Piece.Hatch);
+            if (hatch != null)
+            {
+                Rect2 area = hatch.Blocker.Area;
+                Vec2 end = new Vec2(area.Position.X + Math.Min(2.0, area.Size.X * 0.25), area.GetCenter().Y);
+                Near("1202_a_hatch_close", null, end, hatch.Blocker.Bottom, (area.Size.Y * 0.5) + 1.2, -26.0);
+            }
+
+            foreach ((string part, string name) in new[] { (VehicleFittings.AtSea, "1203_a_car_deck_notice"), (VehicleFittings.NoSmoking, "1205_a_no_smoking_notice") })
+            {
+                VehicleFittings.Placed? notice = VehicleFittings.Placements(layout).Find(placed => placed.Part == part);
+                if (notice == null)
+                {
+                    continue;
+                }
+
+                Vec3 at = Axes.ToSim(notice.Place.GetColumn(3));
+                Vec3 facing = Axes.ToSim(-(Vector3)notice.Place.GetColumn(2));
+                foreach (double off in new[] { 3.5, 2.5, 5.0 })
+                {
+                    Vec2 spot = new Vec2(at.X + (facing.X * off), at.Z + (facing.Z * off));
+                    if (Clear(notice.Room, spot, notice.Room.FloorHeight))
+                    {
+                        Vec3 feet = new Vec3(spot.X, notice.Room.FloorHeight, spot.Y);
+                        placed.Add(new Shot(name, false, feet, Yaw(at - feet), 10.0));
+                        break;
+                    }
+                }
+            }
+
+            foreach (Machinery.Space space in Machinery.Of(layout))
+            {
+                if (space.Boilers.Count == 0)
+                {
+                    continue;
+                }
+
+                Machinery.SetIn boiler = space.Boilers[0];
+                Vec3 front = boiler.Side.At(boiler.Along, 0.0);
+                foreach ((double side, double off) in new[] { (1.6, 2.6), (-1.6, 2.6), (1.0, 3.5), (-1.0, 3.5), (0.0, 2.2) })
+                {
+                    Vec3 from = boiler.Side.At(boiler.Along + side, 0.0, off);
+                    if (Clear(space.Room, new Vec2(from.X, from.Z), space.Room.FloorHeight))
+                    {
+                        placed.Add(new Shot("1204_a_boiler_in_a_bulkhead", false, from, Yaw(front - from), -8.0));
+                        break;
+                    }
+                }
+
+                break;
             }
         }
 

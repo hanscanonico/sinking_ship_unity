@@ -165,7 +165,13 @@ namespace SinkingShip.Game.Editor
             font.Fill(baked, uvs, boxes, advances, capital);
             EditorUtility.SetDirty(font);
 
-            string path = SceneAuthoring.MaterialFolder + "/Letters.mat";
+            return Inked("Letters", Ink);
+        }
+
+        /// <summary>The letters in another ink, the same picture of their glyphs: a car deck's red NO SMOKING (Finish.RedLetters). Bake the letters first.</summary>
+        public static Material Inked(string named, Color ink)
+        {
+            string path = SceneAuthoring.MaterialFolder + "/" + named + ".mat";
             Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
             {
@@ -173,7 +179,7 @@ namespace SinkingShip.Game.Editor
                 AssetDatabase.CreateAsset(material, path);
             }
 
-            material.SetColor("_BaseColor", Ink);
+            material.SetColor("_BaseColor", ink);
             material.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>(PicturePath));
             material.SetFloat("_Metallic", 0f);
             material.SetFloat("_Smoothness", 0.55f);
@@ -183,6 +189,9 @@ namespace SinkingShip.Game.Editor
             EditorUtility.SetDirty(material);
             return material;
         }
+
+        /// <summary>The red of a notice's warning letters: signal red, as the enamel of a fire bucket.</summary>
+        public static readonly Color Red = new Color(0.5f, 0.04f, 0.035f, 1f);
 
         /// <summary>A picture the GPU holds, read back so its texels can be read.</summary>
         private static Texture2D Readable(Texture texture)

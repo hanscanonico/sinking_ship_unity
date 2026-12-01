@@ -81,9 +81,6 @@ namespace SinkingShip.Game
         /// <summary>How near the eyes no puff of the wash is thrown, in metres.</summary>
         public const float WashClear = 4f;
 
-        /// <summary>How long a drop of a jet is drawn, in seconds of its flight.</summary>
-        public const float StreakSeconds = 0.06f;
-
         /// <summary>Grains of spray where a waterline meets a deck's edge, and of a splash, at full.</summary>
         public const int SprayGrains = 70;
         public const int SplashGrains = 50;
@@ -210,10 +207,10 @@ namespace SinkingShip.Game
         public const float RunnelLife = 1.4f;
         public const float RunnelStart = 0.25f;
         public const float RunnelHalf = 0.25f;
-        public const float RunnelOpacity = 0.8f;
+        public const float RunnelOpacity = 0.45f;
 
-        /// <summary>A runnel's colour: grey-white water sheeting over dark planks, in the spray's soft streak, not glowing.</summary>
-        public static readonly Color RunnelColour = new Color(0.86f, 0.9f, 0.93f, RunnelOpacity);
+        /// <summary>A runnel's colour: grey water sheeting over dark planks, in the spray's soft puff lying flat on them, not glowing.</summary>
+        public static readonly Color RunnelColour = new Color(0.6f, 0.66f, 0.7f, RunnelOpacity);
 
         private ParticleSystem _drift = null!;
         private Vector3 _driftEye;
@@ -234,6 +231,15 @@ namespace SinkingShip.Game
         private ParticleSystem _waterIn = null!;
         private ParticleSystem _streamIn = null!;
         private ParticleSystem _churnIn = null!;
+        private ParticleSystem _mistIn = null!;
+
+        /// <summary>
+        /// Spray inside her: the sea's grey-green rather than lit white, the drops InsideOpacity
+        /// strong at most and the mist and churn InsideMist, thinning as they go.
+        /// </summary>
+        public static readonly Color InsideColour = new Color(0.66f, 0.74f, 0.74f);
+        public const float InsideOpacity = 0.55f;
+        public const float InsideMist = 0.22f;
 
         /// <summary>Whether the cue playing is thrown inside her.</summary>
         private bool _inside;
@@ -305,12 +311,12 @@ namespace SinkingShip.Game
             ParticleSystem.MainModule water = fx._water.main;
             water.gravityModifier = Gravity / Mathf.Max(0.01f, -Physics.gravity.y);
 
-            fx._stream = System(made.transform, "Stream", drops, WaterOpacity * 0.7f, 4000, ParticleSystemRenderMode.Stretch);
+            // Round drops, never streaks: a stretched drop drawn by HDRP reads as a white paper dart.
+            fx._stream = System(made.transform, "Stream", drops, WaterOpacity * 0.7f, 4000, ParticleSystemRenderMode.Billboard);
             ParticleSystem.MainModule stream = fx._stream.main;
             stream.gravityModifier = water.gravityModifier;
-            ParticleSystemRenderer streaked = fx._stream.GetComponent<ParticleSystemRenderer>();
-            streaked.velocityScale = StreakSeconds;
-            streaked.lengthScale = 1f;
+            Sized(fx._stream, new AnimationCurve(new Keyframe(0f, 0.7f), new Keyframe(0.2f, 1f), new Keyframe(1f, 0.5f)));
+            Faded(fx._stream);
 
             fx._mist = System(made.transform, "Mist", spray, MistOpacity, Mists * MistGrains * 2, ParticleSystemRenderMode.Billboard);
             AnimationCurve swelling = new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.08f, 0.5f), new Keyframe(MistStops, 1f), new Keyframe(0.8f, 0.85f), new Keyframe(1f, 0f));
@@ -374,19 +380,25 @@ namespace SinkingShip.Game
             damped.dampen = 0.05f;
             damped.limit = 1.5f;
             fx._runnel = Streaming(made.transform, spray);
-            fx._waterIn = Unglowing(fx._water, "Water inside");
-            fx._streamIn = Unglowing(fx._stream, "Stream inside");
-            fx._churnIn = Unglowing(fx._churn, "Churn inside");
+            fx._waterIn = Unglowing(fx._water, "Water inside", InsideOpacity);
+            fx._streamIn = Unglowing(fx._stream, "Stream inside", InsideOpacity);
+            fx._churnIn = Unglowing(fx._churn, "Churn inside", InsideMist);
+            fx._mistIn = Unglowing(fx._mist, "Mist inside", InsideMist);
             return fx;
         }
 
-        /// <summary>A copy of a system whose grains have none of the glow spray under the sky keeps: what light it shows is the room's.</summary>
-        private static ParticleSystem Unglowing(ParticleSystem lit, string name)
+        /// <summary>
+        /// A copy of a system whose grains have none of the glow spray under the sky keeps: what
+        /// light it shows is the room's, in the sea's own grey-green and see-through to so much,
+        /// so spray in a dark hold is lit water and never a white cut-out.
+        /// </summary>
+        private static ParticleSystem Unglowing(ParticleSystem lit, string name, float opacity)
         {
             ParticleSystem copy = Instantiate(lit.gameObject, lit.transform.parent).GetComponent<ParticleSystem>();
             copy.name = name;
             ParticleSystemRenderer drawn = copy.GetComponent<ParticleSystemRenderer>();
             Material own = new Material(drawn.sharedMaterial);
+            own.SetColor("_BaseColor", new Color(InsideColour.r, InsideColour.g, InsideColour.b, opacity));
             own.SetColor("_EmissiveColor", Color.black);
             own.SetColor("_EmissiveColorLDR", Color.black);
             drawn.sharedMaterial = own;
@@ -481,6 +493,7 @@ namespace SinkingShip.Game
             _waterIn.Pause();
             _streamIn.Pause();
             _churnIn.Pause();
+            _mistIn.Pause();
             _mist.Pause();
             _churn.Pause();
             _steam.Pause();
@@ -506,6 +519,7 @@ namespace SinkingShip.Game
             _waterIn.Clear();
             _streamIn.Clear();
             _churnIn.Clear();
+            _mistIn.Clear();
             _mist.Clear();
             _churn.Clear();
             _steam.Clear();
@@ -522,7 +536,7 @@ namespace SinkingShip.Game
         }
 
         /// <summary>How many grains are up, of every kind: for its tests.</summary>
-        public int Grains => _water.particleCount + _stream.particleCount + _mist.particleCount + _churn.particleCount + _steam.particleCount + _soot.particleCount + _dust.particleCount + _splinters.particleCount + _rain.particleCount + _drift.particleCount + _runnel.particleCount + _waterIn.particleCount + _streamIn.particleCount + _churnIn.particleCount;
+        public int Grains => _water.particleCount + _stream.particleCount + _mist.particleCount + _churn.particleCount + _steam.particleCount + _soot.particleCount + _dust.particleCount + _splinters.particleCount + _rain.particleCount + _drift.particleCount + _runnel.particleCount + _waterIn.particleCount + _streamIn.particleCount + _churnIn.particleCount + _mistIn.particleCount;
 
         /// <summary>How many patches of foam lie on the sea: for its tests.</summary>
         public int Lying => _laying.Count;
@@ -544,6 +558,7 @@ namespace SinkingShip.Game
             _waterIn.Simulate(seconds, true, false, false);
             _streamIn.Simulate(seconds, true, false, false);
             _churnIn.Simulate(seconds, true, false, false);
+            _mistIn.Simulate(seconds, true, false, false);
             _mist.Simulate(seconds, true, false, false);
             _churn.Simulate(seconds, true, false, false);
             _steam.Simulate(seconds, true, false, false);
@@ -939,21 +954,25 @@ namespace SinkingShip.Game
                 way = (way - (_runnelUp * Vector3.Dot(way, _runnelUp))).normalized * (speed * Mathf.Lerp(0.6f, 1f, Next()));
                 grain.position = _runnelOn != null ? _runnelOn.InverseTransformPoint(at) : at;
                 grain.velocity = _runnelOn != null ? _runnelOn.InverseTransformDirection(way) : way;
-                grain.startSize = Runnel.x * Mathf.Lerp(0.6f, 1f, Next());
+                grain.startSize = Runnel.y * 0.5f * Mathf.Lerp(0.6f, 1f, Next());
                 grain.startLifetime = RunnelLife;
+                grain.rotation = Next() * 360f;
                 _runnel.Emit(grain, 1);
             }
         }
 
-        /// <summary>The runnels' system: streaks of the spray's picture drawn out Runnel's length along the way they run, so they lie along the planks (the drops' clear water does not show on planks).</summary>
+        /// <summary>
+        /// The runnels' system: wet patches of the spray's picture lying flat on the planks,
+        /// Runnel's length across, sliding down the way they run (the drops' clear water does not
+        /// show on planks). Never stretched: a stretched grain is drawn as a hard white dart.
+        /// </summary>
         private static ParticleSystem Streaming(Transform parent, Material spray)
         {
-            ParticleSystem system = System(parent, "Runnels", spray, RunnelOpacity, 256, ParticleSystemRenderMode.Stretch);
+            ParticleSystem system = System(parent, "Runnels", spray, RunnelOpacity, 256, ParticleSystemRenderMode.HorizontalBillboard);
             ParticleSystemRenderer drawn = system.GetComponent<ParticleSystemRenderer>();
             drawn.sharedMaterial.SetColor("_BaseColor", RunnelColour);
             drawn.sharedMaterial.SetColor("_EmissiveColor", Color.black);
-            drawn.velocityScale = 0f;
-            drawn.lengthScale = Runnel.y / Runnel.x;
+            drawn.sharedMaterial.SetColor("_EmissiveColorLDR", Color.black);
             Faded(system);
             return system;
         }
@@ -1025,7 +1044,7 @@ namespace SinkingShip.Game
                 grain.startSize = puff * Mathf.Lerp(0.6f, 1f, Next());
                 grain.startLifetime = MistLife * Mathf.Lerp(0.8f, 1f, Next());
                 grain.rotation = Next() * 360f;
-                _mist.Emit(grain, 1);
+                (_inside ? _mistIn : _mist).Emit(grain, 1);
             }
         }
 

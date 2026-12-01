@@ -302,7 +302,7 @@ namespace SinkingShip.Game
                 {
                     double along = side.From + (side.Length * (index + 0.5) / count);
                     Vec3 low = side.At(along - radius, 0.0);
-                    Vec3 high = side.At(along + radius, 0.0, MachineryFittings.FrontDepth * radius * 2.0 / MachineryFittings.FrontCircle);
+                    Vec3 high = side.At(along + radius, 0.0, MachineryFittings.SetInDepth(radius));
                     Rect2 front = new Rect2(new Vec2(Math.Min(low.X, high.X), Math.Min(low.Z, high.Z)), Vec2.Zero).Expand(new Vec2(Math.Max(low.X, high.X), Math.Max(low.Z, high.Z)));
                     bool clear = side.Backed(along - radius, along + radius, 0.0, Math.Min(height, radius * 2.0));
                     foreach (ShipBlocker machine in machines)

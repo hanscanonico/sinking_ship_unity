@@ -20,16 +20,16 @@ namespace SinkingShip.Game
         public const int Most = 24;
 
         /// <summary>The lip is this much bigger than the hole it rings, and the hole stands this far off it, in metres, so the lip never hides it.</summary>
-        public const double Lip = 1.45;
+        public const double Lip = 1.3;
         public const double Lift = 0.02;
 
         /// <summary>How many points round each of a rent's torn edges.</summary>
-        public const int Tears = 14;
+        public const int Tears = 30;
 
         /// <summary>The hole's dark sea and the lip's bare steel (the Godot game's), and how brightly each lights itself, in nits.</summary>
         public static readonly Color Hole = new Color(0.051f, 0.133f, 0.161f);
-        public static readonly Color BareSteel = new Color(0.706f, 0.678f, 0.639f);
-        public const float LipGlow = 0.25f;
+        public static readonly Color BareSteel = new Color(0.36f, 0.31f, 0.27f);
+        public const float LipGlow = 0.08f;
         public const float HoleGlow = 0.8f;
 
         private readonly Transform _holder;
@@ -187,16 +187,23 @@ namespace SinkingShip.Game
             return mesh;
         }
 
-        /// <summary>The index-th of Tears + 1 points along a rent's bottom and top edges, grown times its size, as (along, up) in a rent a unit long and a unit tall: ragged, the same every time.</summary>
+        /// <summary>
+        /// The index-th of Tears + 1 points along a rent's bottom and top edges, grown times its
+        /// size, as (along, up) in a rent a unit long and a unit tall: ragged, the same every
+        /// time. The lip's edge is torn on its own, never the hole's again a size up, so the
+        /// two never run as one sawtooth.
+        /// </summary>
         public static (Vec2 Bottom, Vec2 Top) Tear(int index, double grown)
         {
             double along = (double)index / Tears;
             double x = (along - 0.5) * grown;
             double pinch = Math.Sin(along * Math.PI);
-            double ragged = 0.55 + (0.45 * Math.Abs(Math.Sin((index * 2.39) + 0.7)));
-            double raggedToo = 0.55 + (0.45 * Math.Abs(Math.Sin((index * 1.71) + 2.1)));
-            double half = 0.5 * grown * pinch;
-            return (new Vec2(x, -half * ragged), new Vec2(x, half * raggedToo));
+            double ragged = 0.6 + (0.25 * Math.Sin((index * 2.39) + 0.7)) + (0.15 * Math.Sin((index * 0.83) + 1.9));
+            double raggedToo = 0.6 + (0.25 * Math.Sin((index * 1.71) + 2.1)) + (0.15 * Math.Sin((index * 0.61) + 0.4));
+            double torn = (grown - 1.0) * (0.45 + (0.55 * Math.Abs(Math.Sin((index * 3.17) + 1.3))));
+            double tornToo = (grown - 1.0) * (0.45 + (0.55 * Math.Abs(Math.Sin((index * 2.83) + 0.2))));
+            double half = 0.5 * pinch;
+            return (new Vec2(x, -half * (ragged + torn)), new Vec2(x, half * (raggedToo + tornToo)));
         }
 
         /// <summary>A copy of her steel's paint in a colour of its own: its scan kept where it is torn steel (scanned), plain for the dark of the hole.</summary>

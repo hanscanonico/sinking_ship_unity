@@ -97,5 +97,11 @@ namespace SinkingShip.Game
         /// PortFittings has a pane's Dark drawn in it where it looks out of her.
         /// </summary>
         Daylight,
+
+        /// <summary>A notice's letters in signal red, cut out of the same picture as Letters: a car deck's NO SMOKING. Never a model's own.</summary>
+        RedLetters,
+
+        /// <summary>Tarred hatch tarpaulin: weathered canvas, dark and a little glossy. Never a model's own: DeckFittings has a hatch's Canvas drawn in it.</summary>
+        Tarpaulin,
     }
 }

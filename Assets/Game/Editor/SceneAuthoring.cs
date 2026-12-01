@@ -497,6 +497,8 @@ namespace SinkingShip.Game.Editor
                 Surface("Faience", "wall_tile", 1.27f, new Color(0.2f, 0.36f, 0.6f), 1f, 0.1f),
                 Surface("Celadon", "wall_tile", 1.27f, new Color(0.24f, 0.5f, 0.4f), 1f, 0.1f),
                 Daylight(),
+                SignAuthoring.Inked("RedLetters", SignAuthoring.Red),
+                Surface("Tarpaulin", "canvas", 0.5f, new Color(0.3f, 0.3f, 0.25f), 1.5f, 0.6f),
             };
             SerializedObject fields = new SerializedObject(kit);
             SerializedProperty list = fields.FindProperty("meshes");
@@ -734,12 +736,13 @@ namespace SinkingShip.Game.Editor
             Material material = Lit("InnerWaterLip");
             material.SetTexture("_BaseColorMap", Map("froth", "base"));
             material.SetTextureScale("_BaseColorMap", Vector2.one / FrothMetres);
-            material.SetColor("_BaseColor", new Color(0.82f, 0.85f, 0.84f, 0.85f));
+            // Froth on water, not paper on the floor: the sea's grey in it, half see-through, matte.
+            material.SetColor("_BaseColor", new Color(0.7f, 0.76f, 0.76f, 0.5f));
             material.SetTexture("_NormalMap", null);
             material.SetTexture("_MaskMap", null);
             material.SetTexture("_DetailMap", null);
             material.SetFloat("_Metallic", 0f);
-            material.SetFloat("_Smoothness", 0.35f);
+            material.SetFloat("_Smoothness", 0.15f);
             material.SetFloat("_ReceivesSSRTransparent", 0f);
             material.SetFloat("_TransparentWritingMotionVec", 0f);
             HDMaterial.SetSurfaceType(material, true);
