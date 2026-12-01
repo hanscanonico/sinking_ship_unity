@@ -213,7 +213,11 @@ namespace SinkingShip.Game
         /// <summary>
         /// The sorting of a builder's faces into those that look into a cell of hers, inside her
         /// shell, and the rest — the rest taking in the strip of a cell's box under its roof's
-        /// eaves, outside its walls (Eaves), which a wall's outside face looks at.
+        /// eaves, outside its walls (Eaves), which a wall's outside face looks at. A point
+        /// inside her drawn shell is in a cell whose box holds it even where the sim's own hull
+        /// (ShipStructure.HalfBreadth, which CellMap holds a cell to) stands inside the drawn
+        /// one, as at a tug's bow: else the inside of her plating there was sorted into the
+        /// open air plate by plate, a fan of sky-lit white and unlit black (#177).
         /// </summary>
         public static Func<Vector3, bool>? Indoors(ShipLayout layout)
         {
@@ -222,14 +226,74 @@ namespace SinkingShip.Game
                 return null;
             }
 
-            CellMap cells = new CellMap(layout.Structure);
-            HullShape shell = new HullShape(layout.Structure);
+            ShipStructure structure = layout.Structure;
+            CellMap cells = new CellMap(structure);
+            HullShape shell = new HullShape(structure);
             Eaves eaves = new Eaves(layout, cells, shell);
             return point =>
             {
                 Vec3 at = Axes.ToSim(point);
-                return cells.Covered(at) && Within(shell, point, 0f) && !eaves.Under(at);
+                if (!Within(shell, point, 0f) || eaves.Under(at))
+                {
+                    return false;
+                }
+
+                int cell = DrawnCellAt(layout, cells, shell, at);
+                return cell != CellMap.None && structure.Cells[cell].Kind != FloodCell.CellKind.OpenWell;
             };
+        }
+
+        /// <summary>How far under a deck a point must lie to be under it: a hand, so a well's bulwark is not.</summary>
+        public const double DeckOver = 0.1;
+
+        /// <summary>
+        /// The cell a point of her drawn inside lies in: the sim's (CellMap), else, under her
+        /// sheer, inside her drawn side and under a deck, the first of her hull-shaped cells
+        /// whose box holds it — a point her drawn shell holds that the sim's hull does not; None
+        /// for none.
+        /// </summary>
+        public static int DrawnCellAt(ShipLayout layout, CellMap cells, HullShape shell, Vec3 at)
+        {
+            ShipStructure structure = layout.Structure!;
+            int found = cells.CellAt(at);
+            if (found != CellMap.None)
+            {
+                return found;
+            }
+
+            double breadth = shell.Breadth(at.X, at.Y, at.Z >= 0.0 ? 1 : -1);
+            double keel = shell.Keel(at.X);
+            if (double.IsNaN(keel) || at.Y < keel || !(at.Y < shell.Sheer(at.X)) || Math.Abs(at.Z) > breadth)
+            {
+                return CellMap.None;
+            }
+
+            // Only under a deck of hers across her there: over an open deck, a well's, is the open air.
+            bool decked = false;
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                decked |= platform.Height > at.Y + DeckOver
+                    && at.X >= platform.Area.Position.X && at.X <= platform.Area.End.X;
+            }
+
+            if (!decked)
+            {
+                return CellMap.None;
+            }
+
+            for (int index = 0; index < structure.Cells.Count; index++)
+            {
+                FloodCell cell = structure.Cells[index];
+                if (cell.Shape < 1.0
+                    && at.X >= cell.Low.X && at.X < cell.High.X
+                    && at.Y >= cell.Low.Y && at.Y < cell.High.Y
+                    && at.Z >= cell.Low.Z && at.Z < cell.High.Z)
+                {
+                    return index;
+                }
+            }
+
+            return CellMap.None;
         }
 
         /// <summary>
@@ -249,6 +313,7 @@ namespace SinkingShip.Game
 
             ShipStructure structure = layout.Structure;
             CellMap cells = new CellMap(structure);
+            HullShape shell = new HullShape(structure);
             RoomLining linings = new RoomLining(layout);
             mesh.Coat = (point, normal, paint, top) =>
             {
@@ -258,7 +323,7 @@ namespace SinkingShip.Game
                 }
 
                 Vec3 at = Axes.ToSim(point);
-                int cell = cells.CellAt(at);
+                int cell = DrawnCellAt(layout, cells, shell, at);
                 if (cell == CellMap.None || structure.Cells[cell].Kind == FloodCell.CellKind.OpenWell)
                 {
                     return paint;
@@ -279,7 +344,7 @@ namespace SinkingShip.Game
             mesh.Dado = point =>
             {
                 Vec3 at = Axes.ToSim(point);
-                int cell = cells.CellAt(at);
+                int cell = DrawnCellAt(layout, cells, shell, at);
                 if (cell == CellMap.None || structure.Cells[cell].Kind == FloodCell.CellKind.OpenWell)
                 {
                     return float.NaN;
@@ -295,7 +360,7 @@ namespace SinkingShip.Game
                 }
 
                 Vec3 at = Axes.ToSim(point);
-                int cell = cells.CellAt(at);
+                int cell = DrawnCellAt(layout, cells, shell, at);
                 if (cell == CellMap.None || structure.Cells[cell].Kind == FloodCell.CellKind.OpenWell)
                 {
                     return -1;

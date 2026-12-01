@@ -258,6 +258,32 @@ namespace SinkingShip.Game
             return aftReach + ((foreReach - aftReach) * share);
         }
 
+        /// <summary>The higher of the sheers of the two stations about x — over it she has no side —; NaN past her ends.</summary>
+        public double Sheer(double x)
+        {
+            if (x < Stations[0] || x > Stations[Stations.Count - 1])
+            {
+                return double.NaN;
+            }
+
+            int fore = 1;
+            while (fore < Stations.Count - 1 && Stations[fore] < x)
+            {
+                fore++;
+            }
+
+            double top = double.NegativeInfinity;
+            foreach (List<Vec2[]> side in Lines)
+            {
+                foreach (Vec2[] line in new[] { side[fore - 1], side[fore] })
+                {
+                    top = Math.Max(top, line[line.Length - 1].Y);
+                }
+            }
+
+            return top;
+        }
+
         /// <summary>How high her keel is at x: the foot of her drawn shell there; NaN past her ends.</summary>
         public double Keel(double x)
         {
