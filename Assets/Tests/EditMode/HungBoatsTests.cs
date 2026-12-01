@@ -20,6 +20,45 @@ namespace SinkingShip.Tests
             return new Fleet(Path.Combine(Path.GetFullPath(Path.Combine(Application.dataPath, "..")), "Data"));
         }
 
+        /// <summary>
+        /// A boat's canvas cover faces up, out of the boat: its faces had been wound down into
+        /// it, so from above — where a hung boat is seen from her boat deck — it was not drawn,
+        /// and the sea showed through the hull's open top (#165).
+        /// </summary>
+        [Test]
+        public void ABoatsCoverIsSeenFromAbove()
+        {
+            ModelKit? kit = UnityEditor.AssetDatabase.LoadAssetAtPath<ModelKit>("Assets/Art/Models/ModelKit.asset");
+            Assert.That(kit, Is.Not.Null, "no ModelKit.asset: make scene");
+            int up = 0;
+            int down = 0;
+            foreach (ModelKit.Piece piece in kit!.Part(BoatFittings.Boat))
+            {
+                if (piece.Finish != Finish.Canvas)
+                {
+                    continue;
+                }
+
+                Vector3[] points = piece.Mesh.vertices;
+                int[] corners = piece.Mesh.triangles;
+                for (int corner = 0; corner + 2 < corners.Length; corner += 3)
+                {
+                    Vector3 facing = Vector3.Cross(points[corners[corner + 1]] - points[corners[corner]], points[corners[corner + 2]] - points[corners[corner]]);
+                    if (facing.y > 0f)
+                    {
+                        up++;
+                    }
+                    else
+                    {
+                        down++;
+                    }
+                }
+            }
+
+            Assert.That(up + down, Is.GreaterThan(0), "the boat has a cover");
+            Assert.That(up, Is.GreaterThan(down * 9), "faces of the cover wound to be seen from inside the boat");
+        }
+
         /// <summary>The steamer keeps hers, a run each side over her boat deck's open edges.</summary>
         [Test]
         public void TheSteamerHangsBoatsEachSideOfHerBoatDeck()

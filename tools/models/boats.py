@@ -120,8 +120,10 @@ def stowed_boat(at):
     hull = skin(hull_point)
     mesh(owner, "White", hull, 50.0)
 
+    # The cover is an open sheet, which kit.mesh's recalculation turns to face down into the
+    # boat: turned back up (inward), so it is seen from above, where a hung boat is looked at.
     cover = skin(cover_point, 56, 8)
-    mesh(owner, "Canvas", cover, 50.0)
+    mesh(owner, "Canvas", cover, 50.0, inward=True)
 
     wood = []
     for side in (-1.0, 1.0):
