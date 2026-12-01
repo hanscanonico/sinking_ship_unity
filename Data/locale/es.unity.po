@@ -145,3 +145,17 @@ msgstr "Todo el aspecto salvo la luz rebotada entre superficies y las sombras do
 
 msgid "The look as tuned, whatever it costs: light bounced between surfaces, reflections, clouds and fog with depth, shadows where things touch and glow."
 msgstr "El aspecto tal como se ajustó, cueste lo que cueste: la luz rebotada entre superficies, los reflejos, las nubes y la niebla con volumen, las sombras donde las cosas se tocan y el resplandor."
+
+# Time of day
+
+msgid "Time of day"
+msgstr "Hora del día"
+
+msgid "Afternoon"
+msgstr "Tarde"
+
+msgid "Dusk"
+msgstr "Crepúsculo"
+
+msgid "The light matches are played in: a clear afternoon, or a dusk that darkens as she goes down"
+msgstr "La luz en que se juegan las partidas: una tarde despejada, o un crepúsculo que se oscurece a medida que el barco se hunde"

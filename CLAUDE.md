@@ -231,8 +231,8 @@ make figures BLENDER="/path/to/blender"  # write every Assets/Art/Figures/NAME/S
 make scene UNITY="/path/to/Unity"        # rewrite Assets/Scenes/Match.unity, its paints, its model kit, its figure kit and its volume profiles from Assets/Game/Editor/SceneAuthoring.cs; ends on "scene: PASS"
 make test-unity UNITY="/path/to/Unity"   # the edit-mode tests under the editor's Mono: the golden match, the maths table and the data's numbers against the goldens of every platform; ends on "test-unity: PASS"
 make build UNITY="/path/to/Unity"        # a Windows player in Build/Windows (Mono), Data copied into its StreamingAssets; ends on "build: PASS"
-make play SEED=7 SHIP=trawler            # the game from a terminal: that player on the match asked for, built first when there is none (SEATS=, SCENARIO=, GOAL=survival, FAST=1, BONUSES=0, WATCH=1, LANGUAGE=fr, W= H= a window, REBUILD=1; CONNECT=ws://HOST:PORT CREATE=1 or ROOM=CODE, NAME= to play online)
-make capture                             # that player shoots itself into captures/ at a few moments of a match, with captures.txt (SEED=, SHIP=, LATE=seconds, FAST=1, W= H= the window, CAPTURES=folder, SHOTS=50,51 only the shots whose names begin so); ends on "capture: PASS"
+make play SEED=7 SHIP=trawler            # the game from a terminal: that player on the match asked for, built first when there is none (SEATS=, SCENARIO=, GOAL=survival, FAST=1, BONUSES=0, WATCH=1, LANGUAGE=fr, TIME=dusk, W= H= a window, REBUILD=1; CONNECT=ws://HOST:PORT CREATE=1 or ROOM=CODE, NAME= to play online)
+make capture                             # that player shoots itself into captures/ at a few moments of a match, with captures.txt (SEED=, SHIP=, LATE=seconds, FAST=1, TIME=dusk, W= H= the window, CAPTURES=folder, SHOTS=50,51 only the shots whose names begin so); ends on "capture: PASS"
 make export-data GODOT="/path/to/godot"  # rewrite Data/ from the Godot game's data/**/*.tres (GODOT_REPO=../sinking_ship); ends on "export: PASS"
 make export-fixtures GODOT="/path/to/godot"  # rewrite sim/Core.Tests/Fixtures/ from the Godot game's tests/fixtures the same way
 ```
@@ -293,8 +293,8 @@ the first build for it. The .NET SDK there is 10.0 (`C:\Program Files\dotnet`).
 
 To play: press Play on `Match.unity` in the editor, or `make play` from a terminal, which
 runs `Build/Windows/SinkingShip.exe` (`--seed=N --ship=NAME --seats=N --fast
---goal=survival --watch`, and `--language=fr|es|en` for the run's language, `make play
-LANGUAGE=fr`; the scene's `Match` object has the same choices as fields),
+--goal=survival --watch`, `--language=fr|es|en` for the run's language, `make play
+LANGUAGE=fr`, and `--time=afternoon|dusk` for its light, `make play TIME=dusk`; the scene's `Match` object has the same choices as fields),
 building it first when there is none and saying when it was built from other sources. With
 none of those choices given it opens on the menu (`MatchLoop.Naming`); with any, or with
 `--capture`, straight on that match. Every match played (not a capture's) is kept as a replay,
@@ -655,6 +655,15 @@ transcripts (who goes out, when, where), not on hashes.
 - Physical lighting: HDRP physical light units — the sun in lux, a lamp in lumens at its
   filament's colour, a globe in nits —, a physically based sky, exposure automatic from the
   scene within limits and never a hand multiplier.
+- **A time of day** (`TimeOfDay`, `SkyClock`, `Dusk`): the afternoon — the look as tuned, the
+  default — or the Godot game's dusk, picked in the menu's Custom match, on the settings'
+  Graphics page (`GameSettings.timeOfDay`) or by `--time=`; a capture is the afternoon's
+  unless told. The dusk is the scene's own sun set low off her port bow and lowered as the
+  Godot game's gloom comes (`Dusk.GloomAt`, from the loop's tick and the schedule's end and
+  nothing else), so the physically based sky reddens and dims it; and the `Dusk` volume
+  (`MatchDusk`, `SceneAuthoring`) over the open air's: the exposure let open toward its
+  last light, and its haze, reaching as far as her length asks. No sim, snapshot, digest or
+  replay knows of it: a replay is seen at the time the settings have.
 - **Surfaces are scanned, photo-sourced PBR materials under CC0** from Poly Haven
   (polyhaven.com) and ambientCG (ambientcg.com; its photogrammetry sets, not its
   procedural ones): the highest-fidelity sources that may be redistributed. Nothing else:

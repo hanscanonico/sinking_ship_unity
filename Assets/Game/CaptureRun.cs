@@ -455,6 +455,21 @@ namespace SinkingShip.Game
             new Shot("607_her_firemens_quarters", false, new Vec3(105.0, -1.25, -4.0), 20.0, 14.0, 3.0),
             new Shot("608_her_dining_saloons_deckhead", false, new Vec3(-16.0, -3.1875, -1.0), 10.0, 14.0, 3.0),
             new Shot("609_a_deck_corridors_rail_and_cornice", false, new Vec3(-64.2, 0.0, -7.7), 0.0, 6.0, 3.0),
+
+            // The time of day (SkyClock), early and late, to hold the afternoon against the dusk
+            // (make capture SHOTS=85 and make capture SHOTS=85 TIME=dusk): her deck forward, into
+            // the sun off her port bow, down her deck aft, her saloon, off her starboard quarter
+            // and under the sea off her side.
+            new Shot("850_the_light_on_her_deck", false, 7, 0.0, 4.0),
+            new Shot("851_into_the_sun_off_her_port_bow", false, 7, -40.0, 3.0),
+            new Shot("852_the_light_down_her_deck_aft", false, 5, 0.0, -4.0),
+            new Shot("853_the_light_in_her_saloon", false, 3, 0.0, 0.0),
+            new Shot("854_the_light_off_her_starboard_quarter", false, new Vec3(-45.0, 6.0, 40.0), -4.0),
+            new Shot("855_the_light_under_the_sea_off_her_side", false, new Vec3(0.0, -5.0, 22.0), 6.0),
+            new Shot("856_the_light_on_her_deck_late", true, 7, 0.0, 4.0),
+            new Shot("857_into_the_sun_late", true, 7, -40.0, 3.0),
+            new Shot("858_the_light_in_her_saloon_late", true, 3, 0.0, 0.0),
+            new Shot("859_the_light_off_her_starboard_quarter_late", true, new Vec3(-45.0, 6.0, 40.0), -4.0),
         };
 
         /// <summary>

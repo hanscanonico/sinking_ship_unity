@@ -12,8 +12,9 @@ namespace SinkingShip.Game
     /// The menu the game opens on (the Godot game's MainMenu over its MenuBackdrop): the
     /// wordmark in her livery — cream over a boot-top red rule between brass lines — and a
     /// plate of choices: every ship of the fleet, the seat counts the picked one takes, every
-    /// bot tier, survival, and folded under Custom match the seed, the fast clock and the
-    /// bonuses; Play plays them (MatchLoop.Play), Watch plays them with a bot in every seat.
+    /// bot tier, survival, and folded under Custom match the seed, the fast clock, the
+    /// bonuses and the time of day it is seen in (SkyClock, kept in the settings); Play
+    /// plays them (MatchLoop.Play), Watch plays them with a bot in every seat.
     /// Behind it the match data's ship as MatchLoop holds her, MatchLoop.MenuSeconds into
     /// her sinking, seen from a camera drifting slowly about her quarter, framed to the right
     /// of the plate. Shown only while the loop is InMenu.
@@ -55,6 +56,7 @@ namespace SinkingShip.Game
         private TextField? _seed;
         private Toggle? _fast;
         private Toggle? _bonuses;
+        private DropdownField? _time;
         private Button? _custom;
         private VisualElement? _customChoices;
         private Label? _problem;
@@ -94,6 +96,8 @@ namespace SinkingShip.Game
             _seed = _root.Q<TextField>("seed");
             _fast = _root.Q<Toggle>("fast");
             _bonuses = _root.Q<Toggle>("bonuses");
+            _time = _root.Q<DropdownField>("timeOfDay");
+            _time.RegisterValueChangedCallback(_ => PickTime());
             _custom = _root.Q<Button>("custom");
             _customChoices = _root.Q<VisualElement>("customChoices");
             _problem = _root.Q<Label>("problem");
@@ -102,7 +106,11 @@ namespace SinkingShip.Game
             _root.Q<Button>("watch").clicked += () => Play(true);
             _root.Q<Button>("quit").clicked += Quit;
             Button settings = _root.Q<Button>("settings");
-            settings.clicked += () => FindAnyObjectByType<SettingsMenu>()?.Open(() => settings.Focus());
+            settings.clicked += () => FindAnyObjectByType<SettingsMenu>()?.Open(() =>
+            {
+                OfferTimes();
+                settings.Focus();
+            });
 
             // The credits stand where the menu's plate does, which steps aside for them.
             Button credits = _root.Q<Button>("credits");
@@ -263,6 +271,7 @@ namespace SinkingShip.Game
             int tier = _tier.index;
             _tier.choices = _tierNames.ConvertAll(MenuText.Shown);
             _tier.SetValueWithoutNotify(tier >= 0 && tier < _tier.choices.Count ? _tier.choices[tier] : string.Empty);
+            OfferTimes();
             _replays?.Reword();
             _online?.Reword();
         }
@@ -287,7 +296,31 @@ namespace SinkingShip.Game
             _seed!.value = MenuText.SeedTyped(full.SeedText);
             _fast!.value = full.Fast;
             _bonuses!.value = full.Bonuses;
-            ShowCustom(full.SeedText.Trim().Length != 0 || full.Fast != MatchChoices.PlayersFast || !full.Bonuses);
+            OfferTimes();
+            ShowCustom(full.SeedText.Trim().Length != 0 || full.Fast != MatchChoices.PlayersFast || !full.Bonuses || _time!.index != 0);
+        }
+
+        /// <summary>The times of day, the one matches are seen in now chosen (SkyClock).</summary>
+        private void OfferTimes()
+        {
+            SkyClock? clock = FindAnyObjectByType<SkyClock>();
+            TimeOfDay now = clock != null ? clock.Now : Dusk.Parse(GameSettings.Current.timeOfDay) ?? TimeOfDay.Afternoon;
+            _time!.choices = new List<string>(Array.ConvertAll(Dusk.Names, name => Language.T(name)));
+            _time.SetValueWithoutNotify(_time.choices[(int)now]);
+        }
+
+        /// <summary>The time of day picked: the light changes behind the menu, and the settings keep it.</summary>
+        private void PickTime()
+        {
+            SkyClock.Picked((TimeOfDay)Math.Max(0, _time!.index));
+            try
+            {
+                GameSettings.Current.Save(GameSettings.Path());
+            }
+            catch (System.IO.IOException failed)
+            {
+                Debug.LogWarning("settings: not saved: " + failed.Message);
+            }
         }
 
         /// <summary>The seat counts the picked ship takes, a count chosen as near as she takes it.</summary>

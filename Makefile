@@ -173,7 +173,7 @@ build: need-unity
 # The game from a terminal: the built player on the match asked for, you at seat 0 and a bot
 # at every other. It builds the player first when there is none (REBUILD=1 builds it again)
 # and says when the one it starts was built from other sources than the checkout has. SEED=, SHIP=, SEATS=,
-# SCENARIO=, GOAL=survival, FAST=1, BONUSES=0, WATCH=1 a bot at seat 0 too, LANGUAGE=fr; W= and H= a
+# SCENARIO=, GOAL=survival, FAST=1, BONUSES=0, WATCH=1 a bot at seat 0 too, LANGUAGE=fr, TIME=dusk; W= and H= a
 # window of that size, full screen without. What the match was is printed when it is quit.
 # DRIVE=dir has an agent play seat 0 from batches of commands in dir/in (PlayDriver): windowed,
 # unfocused, the machine's own keys and mouse left alone.
@@ -187,21 +187,21 @@ play:
 		-logFile "$(HERE)/Logs/play.log" \
 		$(if $(SEED),--seed=$(SEED)) $(if $(SHIP),--ship=$(SHIP)) $(if $(SEATS),--seats=$(SEATS)) \
 		$(if $(SCENARIO),--scenario=$(SCENARIO)) $(if $(GOAL),--goal=$(GOAL)) $(if $(FAST),--fast) \
-		$(if $(BONUSES),--bonuses=$(BONUSES)) $(if $(WATCH),--watch) $(if $(LANGUAGE),--language=$(LANGUAGE)) \
+		$(if $(BONUSES),--bonuses=$(BONUSES)) $(if $(WATCH),--watch) $(if $(LANGUAGE),--language=$(LANGUAGE)) $(if $(TIME),--time=$(TIME)) \
 		$(if $(DRIVE),--play="$(DRIVE)") $(if $(CONNECT),--connect=$(CONNECT)) $(if $(CREATE),--create) 		$(if $(ROOM),--room=$(ROOM)) $(if $(NAME),--name="$(NAME)") > /dev/null; \
 	status=$$?; grep -E "^match: |Exception" Logs/play.log | sort -u; \
 	[ $$status -eq 0 ] || { echo "play: FAIL (Logs/play.log)"; exit 1; }
 
 # The capture sweep from the running game (CaptureRun): the built player, windowed, shoots
 # itself into captures/ with captures.txt beside the PNGs, and quits. Every seat a bot, the
-# match played for survival so it lasts to the later shots. SEED=, SHIP=, LATE= seconds, FAST=1,
+# match played for survival so it lasts to the later shots. SEED=, SHIP=, LATE= seconds, FAST=1, TIME=dusk,
 # W= and H= the window (1920 by 1080), CAPTURES= the folder, SHOTS=50,51 only the shots whose names begin so (no frames timed).
 capture:
 	@test -f $(PLAYER) || { echo "capture: no $(PLAYER): make build UNITY=… first"; exit 1; }
 	@mkdir -p Logs
 	$(PLAYER) -screen-fullscreen 0 -screen-width $(or $(W),1920) -screen-height $(or $(H),1080) -logFile "$(HERE)/Logs/capture.log" \
 		--capture="$(CAPTURES)" --watch --goal=survival --seed=$(or $(SEED),1701) \
-		$(if $(SHIP),--ship=$(SHIP)) $(if $(LATE),--late=$(LATE)) $(if $(FAST),--fast) $(if $(SHOTS),--shots=$(SHOTS)) $(if $(CAPSULES),--capsules); \
+		$(if $(SHIP),--ship=$(SHIP)) $(if $(LATE),--late=$(LATE)) $(if $(FAST),--fast) $(if $(SHOTS),--shots=$(SHOTS)) $(if $(CAPSULES),--capsules) $(if $(TIME),--time=$(TIME)); \
 	status=$$?; grep -E "^(match|capture): |Exception" Logs/capture.log | sort -u; \
 	[ $$status -eq 0 ] && test -f "$(CAPTURES)/captures.txt" && cat "$(CAPTURES)/captures.txt" && echo "capture: PASS" \
 		|| { echo "capture: FAIL (Logs/capture.log)"; exit 1; }

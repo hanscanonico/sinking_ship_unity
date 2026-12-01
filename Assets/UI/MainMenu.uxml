@@ -39,6 +39,10 @@
                         <ui:Toggle name="bonuses" text="Bonuses" class="toggle" tooltip="Bonuses come aboard during the match: walk up to one and grab it" />
                     </ui:VisualElement>
                 </ui:VisualElement>
+                <ui:VisualElement class="choice" tooltip="The light matches are played in: a clear afternoon, or a dusk that darkens as she goes down">
+                    <ui:Label text="Time of day" class="choice-name" />
+                    <ui:DropdownField name="timeOfDay" class="field" />
+                </ui:VisualElement>
             </ui:VisualElement>
             <ui:Label name="problem" class="problem hidden" />
             <ui:VisualElement class="buttons">

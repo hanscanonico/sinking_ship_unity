@@ -79,6 +79,10 @@
                     <ui:Slider name="renderScale" low-value="0.5" high-value="1" class="setting-slider" />
                     <ui:Label name="renderScaleValue" class="setting-value" />
                 </ui:VisualElement>
+                <ui:VisualElement class="choice" tooltip="The light matches are played in: a clear afternoon, or a dusk that darkens as she goes down">
+                    <ui:Label text="Time of day" class="choice-name" />
+                    <ui:DropdownField name="timeOfDay" class="field" />
+                </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement class="choice settings-foot">
                 <ui:Label text="Language" class="choice-name" />

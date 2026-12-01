@@ -237,6 +237,11 @@ namespace SinkingShip.Tests
                 asked.Add(new KeyValuePair<string, string>("", english));
             }
 
+            foreach (string english in Dusk.Names)
+            {
+                asked.Add(new KeyValuePair<string, string>("", english));
+            }
+
             foreach (string action in KeyBindings.Actions)
             {
                 asked.Add(new KeyValuePair<string, string>("", KeyBindings.Titles[action]));
