@@ -400,6 +400,10 @@ namespace SinkingShip.Game
             new Shot("94_own_arms_spread", false, 5, 0.0, 6.0),
             new Shot("95_own_arms_swimming", false, new Vec3(3.0, -4.7, 13.0), 0.0, -4.0),
             new Shot("166_own_arms_charged", false, 7, 0.0, 0.0),
+            new Shot("907_a_womans_own_arms_at_rest", false, 7, 0.0, 0.0),
+            new Shot("908_a_womans_own_arms_shoving", false, 7, 0.0, 0.0),
+            new Shot("909_a_womans_own_arms_braced_in_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -4.0),
+            new Shot("910_a_womans_own_arms_swimming", false, new Vec3(3.0, -4.7, 13.0), 0.0, -4.0),
             new Shot(GhostShot, false, 7, 180.0, -6.0),
 
             new Shot("110_water_running_off_the_lens", false, 7, 0.0, 0.0),
@@ -562,7 +566,14 @@ namespace SinkingShip.Game
         {
             ("90_", ArmMove.AtRest), ("91_", ArmMove.Windup), ("92_", ArmMove.Shove),
             ("93_", ArmMove.Brace), ("94_", ArmMove.Spread), ("95_", ArmMove.Swim), ("166_", ArmMove.Charge),
+            ("907_", ArmMove.AtRest), ("908_", ArmMove.Shove), ("909_", ArmMove.Brace), ("910_", ArmMove.Swim),
         };
+
+        /// <summary>The arm shots looked out of a woman's eyes (seat 1's look), so her own sleeves and hands show; the rest are the player's seat's.</summary>
+        private static readonly string[] WomansArmShots = { "907_", "908_", "909_", "910_" };
+
+        /// <summary>A seat whose look is a woman's, for the shots of her arms.</summary>
+        private const int WomansSeat = 1;
 
         /// <summary>The shot of bonuses staged aboard (LooseView.Staged), and them: a kind at a spot of the steamer's.</summary>
         private const string BonusShot = "163_";
@@ -1661,6 +1672,7 @@ namespace SinkingShip.Game
 
                 view.Staged = shot.People != null ? Stood(shot.People, runner) : null;
                 view.StagedArms = ArmsOf(shot.Name);
+                view.StagedArmsSeat = Array.Exists(WomansArmShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal)) ? WomansSeat : (int?)null;
                 view.StagedGlass = Array.Exists(BrokenShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal));
                 view.StagedSwing = Array.Exists(SwingShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal)) ? SwungDeg : (float?)null;
                 LooseView? loose = view.GetComponent<LooseView>();
@@ -1710,6 +1722,7 @@ namespace SinkingShip.Game
 
                 view.Staged = null;
                 view.StagedArms = null;
+                view.StagedArmsSeat = null;
                 view.StagedGlass = false;
                 view.StagedSwing = null;
                 if (loose != null)
