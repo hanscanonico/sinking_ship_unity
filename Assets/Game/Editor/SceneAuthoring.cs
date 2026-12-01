@@ -922,7 +922,7 @@ namespace SinkingShip.Game.Editor
         /// <summary>
         /// How far from the eye the sun casts shadows, in metres: past it her decks and the sea
         /// are seen too small for a shadow map to resolve them, and every caster out there is a
-        /// GPU's cost each frame (#152's Titanic: 160 m cost what 80 m does not).
+        /// cost to the graphics card each frame. The capture's costs time it against 160 m.
         /// </summary>
         public const float SunShadowMetres = 80f;
 
