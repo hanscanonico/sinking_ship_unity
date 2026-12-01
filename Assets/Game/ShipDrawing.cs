@@ -210,7 +210,11 @@ namespace SinkingShip.Game
             return point;
         }
 
-        /// <summary>The sorting of a builder's faces into those that look into a cell of hers, inside her shell, and the rest.</summary>
+        /// <summary>
+        /// The sorting of a builder's faces into those that look into a cell of hers, inside her
+        /// shell, and the rest — the rest taking in the strip of a cell's box under its roof's
+        /// eaves, outside its walls (Eaves), which a wall's outside face looks at.
+        /// </summary>
         public static Func<Vector3, bool>? Indoors(ShipLayout layout)
         {
             if (layout.Structure == null || layout.Structure.Sections.Count < 2)
@@ -220,7 +224,12 @@ namespace SinkingShip.Game
 
             CellMap cells = new CellMap(layout.Structure);
             HullShape shell = new HullShape(layout.Structure);
-            return point => cells.Covered(Axes.ToSim(point)) && Within(shell, point, 0f);
+            Eaves eaves = new Eaves(layout, cells, shell);
+            return point =>
+            {
+                Vec3 at = Axes.ToSim(point);
+                return cells.Covered(at) && Within(shell, point, 0f) && !eaves.Under(at);
+            };
         }
 
         /// <summary>

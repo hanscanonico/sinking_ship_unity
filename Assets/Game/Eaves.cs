@@ -1,0 +1,184 @@
+using System;
+using System.Collections.Generic;
+using SinkingShip.Core;
+using SinkingShip.Core.Sinking;
+
+namespace SinkingShip.Game
+{
+    /// <summary>
+    /// The strip of a cell's box that lies outside its walls: a cell's box reaches as far as its
+    /// roof, and a deckhouse's roof stands out past its walls, so the hand's breadth between the
+    /// outside of a wall and the edge of the box is in the cell but under the open sky — what
+    /// looks at it looks out of her, not in (#153). A point is under the eaves when it stands
+    /// between a wall of hers and a side of its cell no further apart than Reach, nothing of hers
+    /// between it and the side, and past the side the open air (OpenAir) with nothing over it.
+    /// The inside of a room has no wall that near behind what it looks out at, even by a doorway.
+    /// </summary>
+    public sealed class Eaves
+    {
+        /// <summary>The furthest a wall and the side of its cell's box stand apart for what lies between to be under the eaves, in metres.</summary>
+        public const double Reach = 0.5;
+
+        /// <summary>How far past a cell's side the point asked whether it is open air lies.</summary>
+        public const double Past = 0.02;
+
+        /// <summary>How far the open air past a cell's side reaches for it to be the open air, not a sliver.</summary>
+        public const double Clear = 0.1;
+
+        /// <summary>How far past a cell's side what stands over the open air past it is looked for from, a hair past the side.</summary>
+        private const double Edge = 0.001;
+
+        private readonly ShipLayout _layout;
+        private readonly CellMap _cells;
+        private readonly HullShape _shell;
+
+        /// <summary>Per cell, the boxes of her blockers and decks round it, gathered when first asked for.</summary>
+        private readonly Dictionary<int, List<Box>> _round = new Dictionary<int, List<Box>>();
+
+        public Eaves(ShipLayout layout, CellMap cells, HullShape shell)
+        {
+            _layout = layout;
+            _cells = cells;
+            _shell = shell;
+        }
+
+        /// <summary>Whether a ship point in one of her cells is outside its walls, under the eaves of its roof.</summary>
+        public bool Under(Vec3 point)
+        {
+            int cell = _cells.CellAt(point);
+            if (cell == CellMap.None)
+            {
+                return false;
+            }
+
+            FloodCell box = _cells.Structure.Cells[cell];
+            return Open(cell, point, new Vec3(-1.0, 0.0, 0.0), point.X - box.Low.X)
+                || Open(cell, point, new Vec3(1.0, 0.0, 0.0), box.High.X - point.X)
+                || Open(cell, point, new Vec3(0.0, 0.0, -1.0), point.Z - box.Low.Z)
+                || Open(cell, point, new Vec3(0.0, 0.0, 1.0), box.High.Z - point.Z);
+        }
+
+        /// <summary>
+        /// Whether a ship point is in the open air as her cells and her shell have it: in none of
+        /// her cells, and over her sheer — where no plating of hers stands between it and her
+        /// inside (HullShape), so not the sliver between a cell and her side.
+        /// </summary>
+        public static bool OpenAir(CellMap cells, HullShape shell, Vec3 point)
+        {
+            if (cells.Covered(point))
+            {
+                return false;
+            }
+
+            double x = Math.Max(shell.Stations[0], Math.Min(shell.Stations[shell.Stations.Count - 1], point.X));
+            double keel = shell.Keel(x);
+            return !double.IsNaN(keel) && point.Y > keel && double.IsNaN(shell.Breadth(x, point.Y, point.Z >= 0.0 ? 1 : -1));
+        }
+
+        /// <summary>Whether a point looks out of its cell's side one way, that side so far off.</summary>
+        private bool Open(int cell, Vec3 point, Vec3 way, double far)
+        {
+            if (far > Reach)
+            {
+                return false;
+            }
+
+            Vec3 side = point + (way * (far + Edge));
+            Vec3 past = point + (way * (far + Past));
+            Vec3 beyond = past + (way * Clear);
+            if (!OpenAir(_cells, _shell, past) || !OpenAir(_cells, _shell, beyond))
+            {
+                return false;
+            }
+
+            // The wall it stands before, no further from the side than Reach.
+            Vec3 behind = point - (way * (Reach - far));
+            bool backed = false;
+            foreach (Box wall in RoundOf(cell))
+            {
+                // A deck or a roof over what is past the side: not the open sky.
+                if (wall.Crosses(side, beyond) && wall.High.Y > point.Y)
+                {
+                    return false;
+                }
+
+                if (wall.Deck || wall.Low.Y > point.Y || wall.High.Y <= point.Y)
+                {
+                    continue;
+                }
+
+                // A wall between the point and the side: it looks at the wall, not out.
+                if (wall.Crosses(point, past))
+                {
+                    return false;
+                }
+
+                backed |= wall.Crosses(behind, point);
+            }
+
+            return backed;
+        }
+
+        private List<Box> RoundOf(int cell)
+        {
+            if (_round.TryGetValue(cell, out List<Box>? round))
+            {
+                return round;
+            }
+
+            FloodCell box = _cells.Structure.Cells[cell];
+            double reach = Reach + Past + Clear + 0.01;
+            double fromX = box.Low.X - reach;
+            double toX = box.High.X + reach;
+            double fromZ = box.Low.Z - reach;
+            double toZ = box.High.Z + reach;
+            round = new List<Box>();
+            foreach (ShipBlocker blocker in _layout.Blockers)
+            {
+                bool square = blocker.Shape == ShipBlocker.BlockerShape.Box;
+                Vec2 radius = new Vec2(blocker.Radius, blocker.Radius);
+                Vec2 low = square ? blocker.Area.Position : blocker.Centre - radius;
+                Vec2 high = square ? blocker.Area.End : blocker.Centre + radius;
+                if (low.X < toX && high.X > fromX && low.Y < toZ && high.Y > fromZ && blocker.Top > box.Low.Y)
+                {
+                    round.Add(new Box(new Vec3(low.X, blocker.Bottom, low.Y), new Vec3(high.X, blocker.Top, high.Y), false));
+                }
+            }
+
+            foreach (ShipPlatform platform in _layout.Platforms)
+            {
+                Vec2 low = platform.Area.Position;
+                Vec2 high = platform.Area.End;
+                if (low.X < toX && high.X > fromX && low.Y < toZ && high.Y > fromZ && platform.Height > box.Low.Y)
+                {
+                    round.Add(new Box(new Vec3(low.X, platform.Height, low.Y), new Vec3(high.X, platform.Height, high.Y), true));
+                }
+            }
+
+            _round[cell] = round;
+            return round;
+        }
+
+        /// <summary>A blocker's box, or a deck's sheet (Deck): a roof to what is under it, never a wall.</summary>
+        private readonly struct Box
+        {
+            public readonly Vec3 Low;
+            public readonly Vec3 High;
+            public readonly bool Deck;
+
+            public Box(Vec3 low, Vec3 high, bool deck)
+            {
+                Low = low;
+                High = high;
+                Deck = deck;
+            }
+
+            /// <summary>Whether the plan of a level run from one point to another, along her or across her, passes through the box's.</summary>
+            public bool Crosses(Vec3 from, Vec3 to)
+            {
+                return Math.Min(from.X, to.X) < High.X && Math.Max(from.X, to.X) > Low.X
+                    && Math.Min(from.Z, to.Z) < High.Z && Math.Max(from.Z, to.Z) > Low.Z;
+            }
+        }
+    }
+}
