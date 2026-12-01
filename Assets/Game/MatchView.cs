@@ -411,7 +411,7 @@ namespace SinkingShip.Game
 
             if (figures != null && !loop.Arguments.Capsules)
             {
-                _figures = new SeatFigures(figures, transform, config.Seats, config.Rules, config.BonusRules?.Kinds ?? new List<BonusKind>());
+                _figures = new SeatFigures(figures, transform, config.Seats, config.Rules, config.BonusRules?.Kinds ?? new List<BonusKind>(), excluder);
                 _arms = new FirstPersonArms(figures, eyes.transform, excluder, config.Rules);
             }
 
@@ -1221,7 +1221,9 @@ namespace SinkingShip.Game
                 Vec3 waist = feet + new Vec3(0.0, tall * 0.5, 0.0);
                 bool within = _cells != null && _cells.CellAt(waist) != CellMap.None;
                 drawn.renderingLayerMask = _cells.Covered(waist) ? Indoors : OpenAir;
-                _bodiesUnsea[index].enabled = shown && KeepsSeaOff(_cells, now.OfPiece(piece), feet, tall);
+                // A figure keeps the sea off itself in its own shape; the capsule stands in for one only when none is drawn.
+                bool keepsSeaOff = shown && KeepsSeaOff(_cells, now.OfPiece(piece), feet, tall);
+                _bodiesUnsea[index].enabled = keepsSeaOff && _figures == null;
                 Quaternion stands = pieceTurn * Axes.Rotation(Faces.ToShip(up) * new Basis(Vec3.Up, -facing));
                 Transform placed = drawn.transform;
                 Vector3 stood = pieceAt + (pieceTurn * Axes.Point(feet));
@@ -1236,7 +1238,7 @@ namespace SinkingShip.Game
                     float sea = up == (int)Faces.Up.Deck ? (float)(now.OfPiece(piece).WaterHeight(feet) - feet.Y) : (float)rules.SwimDepth;
                     _figures.Show(
                         index, stood, stands, within ? Indoors : OpenAir, entryNow, tall < (float)rules.BodyHeight,
-                        Mathf.Clamp(sea, 0.6f, (float)rules.BodyHeight), Time.deltaTime);
+                        Mathf.Clamp(sea, 0.6f, (float)rules.BodyHeight), Time.deltaTime, keepsSeaOff);
                 }
                 else
                 {
@@ -1248,7 +1250,8 @@ namespace SinkingShip.Game
                 _ship,
                 Staged ?? (IReadOnlyList<SeatFigures.Staged>)Array.Empty<SeatFigures.Staged>(),
                 point => _cells.Covered(point),
-                (float)rules.SwimDepth);
+                (float)rules.SwimDepth,
+                feet => KeepsSeaOff(_cells, now.OfPiece(0), feet, rules.BodyHeight));
 
             // The ghost's eyes stand over its feet on its piece as drawn now, held off the walls as
             // a seat's are; walked off her, the view is the free camera's from here on.
