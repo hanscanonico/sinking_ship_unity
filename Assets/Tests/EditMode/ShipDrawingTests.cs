@@ -194,5 +194,38 @@ namespace SinkingShip.Tests
             Vec2[] bow = fore.Lines[0][fore.Stations.Count - 1];
             Assert.That(bow[bow.Length - 1].X, Is.EqualTo(0.0).Within(1e-9));
         }
+
+        /// <summary>
+        /// The stepped boxes beside a stair that hold a body on it are its flight's side rails
+        /// (StairFittings.IsSideRail), not drawn where her stairs' models are — they had stood
+        /// as a saw of black and white steps over every deck stair — and no wall of hers is one.
+        /// </summary>
+        [Test]
+        public void AFlightsSteppedSideRailsAreNotDrawnWithHerStairs()
+        {
+            ShipLayout layout = Steamer();
+            int stepped = 0;
+            foreach (ShipBlocker blocker in layout.Blockers)
+            {
+                Rect2 area = blocker.Area;
+
+                // Her boat deck's two flights down to her main deck, six steps of 0.86 m a side.
+                bool beside = area.Size.Y < 0.11 && area.Position.X >= 2.99 && area.End.X <= 8.17
+                    && (System.Math.Abs(area.Position.Y + 3.5) < 1e-6 || System.Math.Abs(area.Position.Y + 2.0) < 1e-6
+                        || System.Math.Abs(area.Position.Y - 1.9) < 1e-6 || System.Math.Abs(area.Position.Y - 3.4) < 1e-6);
+                if (beside)
+                {
+                    stepped++;
+                    Assert.That(StairFittings.IsSideRail(layout, blocker), Is.True, "the step at " + area + " off " + blocker.Bottom);
+                }
+
+                if (blocker.Shape == ShipBlocker.BlockerShape.Box && System.Math.Min(area.Size.X, area.Size.Y) >= 0.2)
+                {
+                    Assert.That(StairFittings.IsSideRail(layout, blocker), Is.False, "her wall at " + area + " off " + blocker.Bottom);
+                }
+            }
+
+            Assert.That(stepped, Is.EqualTo(24), "six steps a side of two flights");
+        }
     }
 }

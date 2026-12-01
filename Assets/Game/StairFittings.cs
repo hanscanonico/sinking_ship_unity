@@ -200,5 +200,59 @@ namespace SinkingShip.Game
 
             return false;
         }
+
+        /// <summary>A flight's side rail is no thicker than this, lies this near its ramp's side, and stands this far over the ramp's slope at its middle at the least and the most.</summary>
+        public const double RailThick = 0.15;
+        public const double RailNear = 0.15;
+        public const double RailOverLeast = 0.6;
+        public const double RailOverMost = 1.6;
+
+        /// <summary>
+        /// Whether a blocker is one of a flight's side rails (the Godot game's
+        /// ShipArt.FLIGHT_SIDE_RAIL, which its data names and this port's does not): a thin box
+        /// along a ramp's long side, within its run, its top a rail's height over the ramp's
+        /// slope there — the stepped boxes that hold a body on a stair, a step of them to each
+        /// stretch of it. The stair's own handrail stands at that side (Dress), so they are not
+        /// drawn where her stairs are: a saw of black and white steps over every deck stair.
+        /// </summary>
+        public static bool IsSideRail(ShipLayout layout, ShipBlocker blocker)
+        {
+            if (blocker.Shape != ShipBlocker.BlockerShape.Box)
+            {
+                return false;
+            }
+
+            Rect2 area = blocker.Area;
+            foreach (ShipRamp ramp in layout.Ramps)
+            {
+                bool alongX = ramp.Axis == ShipRamp.RampAxis.X;
+                Rect2 flight = ramp.Area;
+                double thick = alongX ? area.Size.Y : area.Size.X;
+                double from = alongX ? area.Position.X : area.Position.Y;
+                double to = alongX ? area.End.X : area.End.Y;
+                double runFrom = alongX ? flight.Position.X : flight.Position.Y;
+                double runTo = alongX ? flight.End.X : flight.End.Y;
+                double low = alongX ? area.Position.Y : area.Position.X;
+                double high = alongX ? area.End.Y : area.End.X;
+                double near = alongX ? flight.Position.Y : flight.Position.X;
+                double far = alongX ? flight.End.Y : flight.End.X;
+                if (thick > RailThick
+                    || from < runFrom - 0.05
+                    || to > runTo + 0.05
+                    || (Math.Abs(high - near) > RailNear && Math.Abs(low - far) > RailNear))
+                {
+                    continue;
+                }
+
+                Vec2 middle = area.GetCenter();
+                double over = blocker.Top - ramp.HeightAt(middle.X, middle.Y);
+                if (over >= RailOverLeast && over <= RailOverMost)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
     }
 }
