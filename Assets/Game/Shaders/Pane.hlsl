@@ -39,7 +39,7 @@
 // The sea's own green under its mirrored sky, against the sky's light.
 #define PaneSeaGlow 0.03
 
-// Where the roll-off starts, in exposed units — about a lamp-lit wall's white —, and how fast
+// Where the roll-off starts, in exposed units â€” about a lamp-lit wall's white â€”, and how fast
 // what is past it grows after, against its logarithm.
 #define PaneKnee 0.8
 #define PaneRoll 0.35
@@ -64,8 +64,8 @@ float3 PaneSky(float3 direction)
 }
 
 // What the eye sees of the day along a way out through a pane: over the horizon the sky, from
-// the ambient probe's light the way it looks — bluer and darker up toward the zenith, paler and
-// brighter down at the horizon, as the day's sky is —, under it the sea's face, which mirrors the
+// the ambient probe's light the way it looks â€” bluer and darker up toward the zenith, paler and
+// brighter down at the horizon, as the day's sky is â€”, under it the sea's face, which mirrors the
 // sky by Fresnel's law (two hundredths looking straight down, more toward grazing, as much as its
 // waves' slope lets) over the sea's own dark green. The horizon is the world's, y 0 level, so a pane her list tips sees it tip.
 float3 PaneDay(float3 way, float bright)

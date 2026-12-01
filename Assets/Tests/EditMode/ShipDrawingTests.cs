@@ -67,7 +67,7 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>
-        /// A roof that is a blocker with no deck on it — the freighter's officers' cabins' — is
+        /// A roof that is a blocker with no deck on it â€” the freighter's officers' cabins' â€” is
         /// drawn its whole thickness, its top out of doors: drawn BlockerShort short as if a deck
         /// stood on it, it was a sliver four centimetres thick that the sun's shadow leaked
         /// round onto the tops of the walls under it (#182), and its top, inside her cell's box,
