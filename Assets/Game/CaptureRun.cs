@@ -225,6 +225,13 @@ namespace SinkingShip.Game
             new Shot("81_the_iceberg_striking", false, new Vec3(9.5, 0.0, 3.6), 80.0, -14.0, 17.0),
             new Shot("82_the_iceberg_astern", false, new Vec3(-12.5, 0.0, 3.2), 125.0, 3.0, 90.0),
             new Shot("17_her_plating_at_the_waterline", false, new Vec3(3.0, 0.2, 13.0), 0.0),
+
+            // Her plating wet above the sea where it meets her (HullWetness): close off her
+            // starboard side early, off her bow as she goes down by the head, off her stern as
+            // it lifts out and dries.
+            new Shot("990_her_wet_band_close", new Vec3(-4.0, 1.2, 11.0), -105.0, -10.0, 3.0),
+            new Shot("991_her_wet_band_down_by_the_head", new Vec3(30.0, 2.0, 18.0), -125.0, -6.0, 300.0),
+            new Shot("992_her_stern_lifting_out_wet", new Vec3(-28.0, 2.0, 14.0), -60.0, -4.0, 420.0),
             new Shot("18_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -6.0),
             new Shot("19_the_engine_room", false, 1, 60.0, -6.0),
             new Shot("20_the_saloon", false, 3, 80.0, -4.0),
