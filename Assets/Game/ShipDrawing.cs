@@ -331,8 +331,10 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
-        /// Her loose props where two snapshots' entries have them: a box for each crate of cargo
-        /// and each piece of furniture that is aboard and in nobody's hands, unturned. Her
+        /// Her loose props where two snapshots' entries have them, each that is aboard and in
+        /// nobody's hands: given a kit, a crate of cargo and a piece of furniture as its model
+        /// (PropModels), gathered into models or, standing inside her, modelsIndoors — its box
+        /// then in the sea's excluder —; any other, or with no kit, a box, unturned. Her
         /// lifebuoys are LooseView's. Given on, only those where it is true of: a piece's own
         /// crates, once she is in pieces.
         /// </summary>
@@ -344,7 +346,10 @@ namespace SinkingShip.Game
             float alpha,
             Func<Vec3, bool>? on = null,
             int from = 0,
-            int to = int.MaxValue)
+            int to = int.MaxValue,
+            ModelKit? kit = null,
+            PropModels.Gathered? models = null,
+            PropModels.Gathered? modelsIndoors = null)
         {
             for (int index = from; index < to && index < now.Count && index < layout.Props.Count; index++)
             {
@@ -364,6 +369,20 @@ namespace SinkingShip.Game
                     continue;
                 }
                 double half = prop.Radius * CrateSide;
+                if (models != null && modelsIndoors != null && PropModels.Modelled(kit, prop))
+                {
+                    Vector3 low = Axes.Point(pos.X - half, pos.Y, pos.Z - half);
+                    Vector3 high = Axes.Point(pos.X + half, pos.Y + prop.Height, pos.Z + half);
+                    bool inside = mesh.Indoors != null && mesh.Indoors(Axes.Point(pos.X, pos.Y + (prop.Height * 0.5), pos.Z));
+                    (inside ? modelsIndoors : models).Add(kit!, PropModels.PartOf(prop.Kind)!, PropModels.Place(kit!, prop, pos, index));
+                    if (inside)
+                    {
+                        mesh.Excluder?.Box(0, Vector3.Min(low, high), Vector3.Max(low, high));
+                    }
+
+                    continue;
+                }
+
                 mesh.Box(
                     (int)ShipPaint.Tread,
                     Axes.Point(pos.X - half, pos.Y, pos.Z - half),

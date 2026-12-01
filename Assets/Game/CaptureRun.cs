@@ -680,6 +680,7 @@ namespace SinkingShip.Game
             Lowered(layout, placed);
             Cabined(layout, placed);
             Corridored(layout, placed);
+            Propped(layout, placed);
             if (schedule != null)
             {
                 Fired(layout, schedule, placed);
@@ -808,6 +809,46 @@ namespace SinkingShip.Game
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Shots of her props as their models (PropModels): the first crate of cargo and the
+        /// first laid table with its chairs, each from a clear spot a couple of metres off it,
+        /// looking down at it.
+        /// </summary>
+        private static void Propped(ShipLayout layout, List<Shot> placed)
+        {
+            RoomWalls walls = new RoomWalls(layout);
+            foreach ((string name, string kind) in new[] { ("720_a_crate_of_cargo", "cargo"), ("721_a_laid_table_and_its_chairs", "dining_table") })
+            {
+                foreach (ShipProp prop in layout.Props)
+                {
+                    if (prop.Kind != kind || !Off(walls, prop, name, placed))
+                    {
+                        continue;
+                    }
+
+                    break;
+                }
+            }
+        }
+
+        /// <summary>A shot of a prop from the first clear spot round it a couple of metres off, looking down at it; false where there is none.</summary>
+        private static bool Off(RoomWalls walls, ShipProp prop, string name, List<Shot> placed)
+        {
+            for (int turn = 0; turn < 8; turn++)
+            {
+                double angle = (Math.PI / 4.0 * turn) + (Math.PI / 8.0);
+                Vec3 feet = prop.Pos + new Vec3(Math.Cos(angle) * 2.2, 0.0, Math.Sin(angle) * 2.2);
+                if (walls.Clear(new Rect2(new Vec2(feet.X, feet.Z), Vec2.Zero).Grow(0.3), feet.Y + 0.05, feet.Y + 1.9)
+                    && walls.Layout.Platforms.Exists(deck => Math.Abs(deck.Height - feet.Y) < 0.05 && deck.Contains(feet.X, feet.Z)))
+                {
+                    placed.Add(new Shot(name, false, feet, Yaw(prop.Pos - feet), -28.0));
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>A shot across a room from the clear spot of its floor furthest from its middle, looking a little past its middle; false where it has none.</summary>
