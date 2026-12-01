@@ -109,8 +109,9 @@ CC0 materials at real size (`Assets/Art/Textures`, `Assets/Art/SOURCES.md`) and 
 HDRP's high-fidelity tier without ray tracing (Realistic look, below), and dressed with
 the first models (`Assets/Art/Models`, Architecture below): a lamp fitting to each room,
 her deck lights, her doors and their frames, her stairs, her portholes and deckhouse windows,
-her deck gear, what stands on her open decks, her mooring gear and her rigging, her engines and
-boilers, her holds, shaft tunnel, steering gear and chain locker, a ferry's car deck. Everything
+her deck gear, what stands on her open decks, her mooring gear and her rigging, her engines,
+turbine and boilers, the main steam pipes between them (`SteamLines`) and her galleries' gratings
+(`EngineGratings`), her holds, shaft tunnel, steering gear and chain locker, a ferry's car deck. Everything
 else is still a box, a cylinder or her lofted shell. The HUD is the Godot game's `Hud` so
 far (`MatchHud` over `HudText`, `Assets/UI`: seats left, the clock, the countdown, the
 goal and the keys, the line once you are out) and its results (`MatchResults` over

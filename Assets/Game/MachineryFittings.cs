@@ -14,7 +14,8 @@ namespace SinkingShip.Game
     /// as a Scotch boiler lying along it, its shell as high as the box is broad, the uptake
     /// over it to the box's top, and a furnace front on each fired end; a boiler set in a
     /// bulkhead as a front flat on it, drawn to its radius — a front's fire, its Fire finish,
-    /// left to FurnaceFires, which puts it out as the water comes. On their walls: a pipe along each
+    /// left to FurnaceFires, which puts it out as the water comes; a turbine's box as a
+    /// low-pressure turbine, its shaft along her. On their walls: a pipe along each
     /// side her shell is beyond over a head's height, clear of her stairs; a gauge board and
     /// fire buckets on the after bulkhead; and in a boiler room the coal heaped against its
     /// forward bulkhead, the cross bunker's, up to CoalHeap but in its doorways, a shovel and a
@@ -40,10 +41,11 @@ namespace SinkingShip.Game
         public const string Buckets = "fire_buckets";
         public const string Coal = "coal_face";
         public const string Tools = "stoking_tools";
+        public const string Turbine = "lp_turbine";
 
         private static readonly string[] Parts =
         {
-            EngineBay, Controls, Auxiliary, Condenser, Shell, Front, Uptake, SidePipe, Bracket, Flange, GaugeBoard, Buckets, Coal, Tools,
+            EngineBay, Controls, Auxiliary, Condenser, Shell, Front, Uptake, SidePipe, Bracket, Flange, GaugeBoard, Buckets, Coal, Tools, Turbine,
         };
 
         /// <summary>The box each part is made to: long (its X), deep (its Y) and high (tools/models/machinery.py).</summary>
@@ -52,6 +54,9 @@ namespace SinkingShip.Game
         public static readonly Vector3 CondenserBox = new Vector3(4.0f, 1.2f, 2.0f);
         public static readonly Vector3 ShellBox = new Vector3(6.0f, 4.8f, 4.8f);
         public static readonly Vector3 UptakeBox = new Vector3(6.0f, 4.8f, 1.0f);
+
+        /// <summary>The turbine is made along her (its X), its exhaust trunk out to both sides.</summary>
+        public static readonly Vector3 TurbineBox = new Vector3(5.6f, 7.6f, 6.6f);
 
         /// <summary>A front: as wide and as high as its shell is (ShellBox), its circle FrontCircle across, standing FrontDepth out of the shell's end.</summary>
         public const float FrontDepth = 0.12f;
@@ -184,6 +189,10 @@ namespace SinkingShip.Game
 
                 case Machinery.Piece.Condenser:
                     Put(placed, found.Room, box, Condenser, middle, box.Bottom, facing, Scale(new Vector3(length, breadth, height), CondenserBox));
+                    break;
+                case Machinery.Piece.Turbine:
+                    // Its shaft along her, whichever way the box is the longer.
+                    Put(placed, found.Room, box, Turbine, middle, box.Bottom, new Vec2(0.0, -1.0), Scale(new Vector3((float)area.Size.X, (float)area.Size.Y, height), TurbineBox));
                     break;
                 case Machinery.Piece.Auxiliary:
                     Put(placed, found.Room, box, Auxiliary, middle, box.Bottom, facing, Scale(new Vector3(length, breadth, height), AuxiliaryBox));

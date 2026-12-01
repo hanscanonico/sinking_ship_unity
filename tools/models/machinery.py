@@ -36,6 +36,24 @@ the wall's face as Y = 0 and stands out of it toward -Y no deeper than given.
   coal_face       coal heaped against a bunker's face, a lump proud of the next (1.0 by 1.0,
                   0.05 out at most)
   stoking_tools   a shovel and a fire rake hung flat on a bunker's face (0.6 wide, 2.0 high, 0.06 out)
+  lp_turbine      a low-pressure turbine (5.6 along X, her length; 7.6 by Y; 6.6 high): its
+                  casing a drum along X, ribbed, split at its axis by a bolted joint, its end
+                  covers coned in to the bearings on their pedestals, the shaft out at +X;
+                  under it the exhaust trunk out to both sides, to the condensers; on top the
+                  two receiver pipes the engines' exhaust comes in by, flanged at its top
+Main steam pipes, each made along X through its pivot (the pipe's axis), STEAM_RADIUS round
+its lagging; the game sets each along a leg of a route and scales it across to its line's:
+  steam_pipe      a lagged pipe, its lagging's canvas painted white, banded at its ends (1.0 long)
+  steam_flange    two bolted flanges at X = 0 on a bare neck, where lengths of pipe meet
+  steam_bend      the cast bend or tee a pipe turns at, round at its pivot
+  steam_valve     a stop valve on the line: its globe body flanged at either end, the bonnet,
+                  yoke and spindle up +Z under its handwheel (0.6 long, 0.5 high over the axis)
+  steam_clip      a strap round the pipe, its lug on top, a hanger's foot
+  hanger_rod      the hanger's rod from the clip's lug up to the deckhead (1.0 high, drawn to it)
+A gallery's floor:
+  floor_grating   a metre of steel grating laid on a flat: bearing bars on edge along X
+                  GRATING_PITCH apart, cross rods, a binding bar round it; its top GRATING_PROUD
+                  over the deck it lies on (Z = 0), its bars sunk into it under that
 """
 
 import math
@@ -51,6 +69,9 @@ exec(open(os.path.join(HERE, "kit.py"), encoding="utf-8").read())
 
 FRONT_DEPTH = 0.12
 PIPE_OUT = 0.08
+STEAM_RADIUS = 0.1
+GRATING_PITCH = 0.04
+GRATING_PROUD = 0.012
 
 
 def slab(x0, x1, y0, y1, z0, z1, bevel=0.0, segments=2):
@@ -422,6 +443,180 @@ def stoking_tools(at):
     return owner
 
 
+def lp_turbine(at):
+    owner = part("lp_turbine", at)
+    l, d, h = 5.6, 7.6, 6.6
+    iron, bright, brass, white = [], [], [], []
+    axis_z, r = 3.55, 2.15
+    drum = 1.95
+    # The seating under it all, the pedestals' feet on it.
+    iron.append(slab(-l / 2, l / 2, -1.7, 1.7, 0.0, 0.35, 0.02))
+    # The exhaust trunk: wide at its foot, out to the condensers either side, narrowing up into the casing.
+    iron.append(side_x([(-d / 2, 0.35), (d / 2, 0.35), (d / 2, 1.5), (r * 0.9, axis_z - 0.6), (-r * 0.9, axis_z - 0.6), (-d / 2, 1.5)], 2 * drum - 0.3))
+    for y in (-1.0, 1.0):
+        # The flange at each side where a condenser's neck is bolted on.
+        iron.append(slab(-drum + 0.05, drum - 0.05, min(y * d / 2, y * (d / 2 - 0.08)), max(y * d / 2, y * (d / 2 - 0.08)), 0.3, 1.6, 0.01))
+        for x in (-1.5, -0.75, 0.0, 0.75, 1.5):
+            for z in (0.45, 1.45):
+                bright.append(move(hexagon(0.06, 0.03, "Y" if y > 0 else "-Y"), (x, y * (d / 2 - 0.08), z)))
+        # Stiffening ribs down the trunk's sides.
+        for x in (-1.2, 0.0, 1.2):
+            iron.append(side_x([(y * (d / 2 - 0.08), 1.5), (y * r * 0.9, axis_z - 0.6), (y * (r * 0.9 - 0.08), axis_z - 0.6), (y * (d / 2 - 0.16), 1.5), (y * (d / 2 - 0.16), 0.35), (y * (d / 2 - 0.08), 0.35)], 0.06, x))
+    # The casing: a drum along X, ribbed round, its joint at the axis bolted along both sides.
+    iron.append(move(cylinder(r, 2 * drum, 64, "X", 0.03), (-drum, 0.0, axis_z)))
+    for x in (-drum + 0.05, -drum / 2, 0.0, drum / 2, drum - 0.11):
+        iron.append(move(cylinder(r + 0.05, 0.06, 64, "X", 0.01), (x, 0.0, axis_z)))
+    for y in (-1.0, 1.0):
+        iron.append(slab(-drum - 0.1, drum + 0.1, min(y * (r - 0.1), y * (r + 0.16)), max(y * (r - 0.1), y * (r + 0.16)), axis_z - 0.06, axis_z + 0.06, 0.01))
+        for k in range(15):
+            x = -drum + 0.1 + (2 * drum - 0.2) * k / 14
+            bright.append(move(hexagon(0.06, 0.04, "Z"), (x, y * (r + 0.07), axis_z + 0.06)))
+    # The end covers coned in to the glands, the bearings on their pedestals, the shaft out aft (+X).
+    for sign in (-1.0, 1.0):
+        cone = lathe([(r, 0.0), (r - 0.05, 0.12), (0.75, 0.45), (0.5, 0.5), (0.0, 0.5)], 48, "X")
+        move(cone, matrix=Matrix.Translation((sign * drum, 0.0, axis_z)) @ (Matrix.Identity(4) if sign > 0 else Matrix.Rotation(math.pi, 4, "Z")))
+        iron.append(cone)
+        px = sign * 2.55
+        iron.append(slab(px - 0.2, px + 0.2, -0.75, 0.75, 0.35, axis_z - 0.45, 0.02))
+        iron.append(slab(px - 0.24, px + 0.24, -0.85, 0.85, 0.35, 0.5, 0.01))
+        iron.append(move(cylinder(0.5, 0.4, 32, "X", 0.02), (px - 0.2, 0.0, axis_z - 0.05)))
+        bright.append(move(cylinder(0.52, 0.06, 32, "X", 0.008), (px - 0.03, 0.0, axis_z - 0.05)))
+        for k in range(8):
+            a = 2 * math.pi * k / 8
+            bx = px + 0.2 if sign > 0 else px - 0.24  # on the bearing's outer face
+            bright.append(move(hexagon(0.05, 0.04, "X"), (bx, 0.42 * math.cos(a), axis_z - 0.05 + 0.42 * math.sin(a))))
+    bright.append(move(cylinder(0.3, l / 2 - 2.55, 32, "X", 0.01), (2.55, 0.0, axis_z - 0.05)))
+    bright.append(move(cylinder(0.42, 0.06, 32, "X", 0.008), (l / 2 - 0.08, 0.0, axis_z - 0.05)))
+    # The receiver pipes on top, the engines' exhaust coming in, flanged at the box's top.
+    for x in (-1.0, 1.0):
+        iron.append(move(cylinder(0.55, h - 0.08 - (axis_z + r - 0.3), 40, "Z", 0.0, axis_z + r - 0.3), (x, 0.0, 0.0)))
+        iron.append(move(cylinder(0.7, 0.12, 40, "Z", 0.01, axis_z + r - 0.1), (x, 0.0, 0.0)))
+        iron.append(move(cylinder(0.7, 0.08, 40, "Z", 0.01, h - 0.08), (x, 0.0, 0.0)))
+        for k in range(12):
+            a = 2 * math.pi * k / 12
+            bright.append(move(hexagon(0.06, 0.03, "Z"), (x + 0.62 * math.cos(a), 0.62 * math.sin(a), axis_z + r + 0.02)))
+    # A gauge and a drain valve's wheel on the forward pedestal.
+    gauge(-2.55, -0.76, 2.2, 0.14, brass, white, iron)
+    bright.append(move(lathe([(0.16, -0.012), (0.18, -0.012), (0.18, 0.012), (0.16, 0.012), (0.16, -0.012)], 24, "-Y"), (-2.55, -0.85, 1.2)))
+    mesh(owner, "Iron", join(*iron), 35.0)
+    mesh(owner, "Bright", join(*bright), 35.0)
+    mesh(owner, "Brass", join(*brass), 35.0)
+    mesh(owner, "White", join(*white), 35.0)
+    return owner
+
+
+def side_x(outline, depth, at=0.0):
+    """An outline of (y, z) points drawn out along X, depth long, centred on X = at."""
+    bm = bmesh.new()
+    near = [bm.verts.new((at - depth / 2, y, z)) for y, z in outline]
+    far = [bm.verts.new((at + depth / 2, y, z)) for y, z in outline]
+    bm.faces.new(near)
+    bm.faces.new(list(reversed(far)))
+    for index in range(len(outline)):
+        after = (index + 1) % len(outline)
+        bm.faces.new((near[index], near[after], far[after], far[index]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+def steam_pipe(at):
+    owner = part("steam_pipe", at)
+    r = STEAM_RADIUS
+    mesh(owner, "White", move(cylinder(r, 1.0, 20, "X", 0.01), (-0.5, 0.0, 0.0)), 35.0)
+    bands = [move(cylinder(r + 0.006, 0.02, 20, "X"), (x, 0.0, 0.0)) for x in (-0.47, 0.45)]
+    mesh(owner, "Iron", join(*bands), 35.0)
+    return owner
+
+
+def steam_flange(at):
+    owner = part("steam_flange", at)
+    r = STEAM_RADIUS
+    iron, bright = [], []
+    iron.append(move(cylinder(r * 0.7, 0.2, 16, "X"), (-0.1, 0.0, 0.0)))
+    for x in (-0.035, 0.0):
+        iron.append(move(cylinder(r * 1.6, 0.035, 24, "X", 0.005), (x, 0.0, 0.0)))
+    for k in range(8):
+        a = 2 * math.pi * k / 8 + 0.2
+        bright.append(move(cylinder(0.012, 0.11, 6, "X"), (-0.055, r * 1.32 * math.cos(a), r * 1.32 * math.sin(a))))
+    mesh(owner, "Iron", join(*iron), 35.0)
+    mesh(owner, "Bright", join(*bright), 35.0)
+    return owner
+
+
+def steam_bend(at):
+    owner = part("steam_bend", at)
+    r = STEAM_RADIUS
+    body = lathe([(0.0, -r * 1.25)] + [(r * 1.25 * math.sin(math.pi * k / 8), -r * 1.25 * math.cos(math.pi * k / 8)) for k in range(1, 8)] + [(0.0, r * 1.25)], 20)
+    mesh(owner, "Iron", body, 35.0)
+    return owner
+
+
+def steam_valve(at):
+    owner = part("steam_valve", at)
+    r = STEAM_RADIUS
+    iron, bright = [], []
+    # The globe body, its flanged ends, the bonnet up over it.
+    iron.append(lathe([(0.0, -r * 1.6)] + [(r * 1.6 * math.sin(math.pi * k / 10), -r * 1.6 * math.cos(math.pi * k / 10)) for k in range(1, 10)] + [(0.0, r * 1.6)], 24, "X"))
+    iron.append(move(cylinder(r * 0.8, 0.6, 16, "X"), (-0.3, 0.0, 0.0)))
+    for x in (-0.3, 0.26):
+        iron.append(move(cylinder(r * 1.6, 0.04, 24, "X", 0.005), (x, 0.0, 0.0)))
+    iron.append(cylinder(r * 0.95, 0.18, 20, "Z", 0.01, r * 1.3))
+    iron.append(cylinder(r * 1.25, 0.04, 20, "Z", 0.005, r * 1.3 + 0.18))
+    # The yoke's two arms, the spindle up through it to the handwheel.
+    top = r * 1.3 + 0.22
+    for y in (-1.0, 1.0):
+        iron.append(tube([(0.0, y * r * 0.8, top), (0.0, y * r * 0.6, top + 0.14)], 0.014, 6))
+    iron.append(slab(-0.025, 0.025, -r * 0.7, r * 0.7, top + 0.13, top + 0.16, 0.004))
+    bright.append(cylinder(0.014, 0.17, 8, "Z", 0.0, top))
+    wheel = top + 0.17
+    iron.append(move(lathe([(0.13, -0.012), (0.15, -0.012), (0.15, 0.012), (0.13, 0.012), (0.13, -0.012)], 24), (0.0, 0.0, wheel)))
+    for k in range(4):
+        a = math.pi * k / 2 + 0.4
+        iron.append(tube([(0.0, 0.0, wheel), (0.14 * math.cos(a), 0.14 * math.sin(a), wheel)], 0.008, 6))
+    bright.append(move(cylinder(0.025, 0.03, 10, "Z"), (0.0, 0.0, wheel - 0.015)))
+    mesh(owner, "Iron", join(*iron), 35.0)
+    mesh(owner, "Bright", join(*bright), 35.0)
+    return owner
+
+
+def steam_clip(at):
+    owner = part("steam_clip", at)
+    r = STEAM_RADIUS
+    strap = lathe([(r + 0.004, -0.025), (r + 0.012, -0.025), (r + 0.012, 0.025), (r + 0.004, 0.025), (r + 0.004, -0.025)], 20, "X")
+    lug = slab(-0.025, 0.025, -0.02, 0.02, r, r + 0.05, 0.004)
+    mesh(owner, "Iron", join(strap, lug), 35.0)
+    return owner
+
+
+def hanger_rod(at):
+    owner = part("hanger_rod", at)
+    mesh(owner, "Iron", cylinder(0.012, 1.0, 8, "Z"), 35.0)
+    return owner
+
+
+def floor_grating(at):
+    owner = part("floor_grating", at)
+    top, low = GRATING_PROUD, -0.02
+    bars = []
+    # The binding bar round its edge, the bearing bars on edge along X between, cross rods over them.
+    bars.append(slab(-0.5, 0.5, -0.5, -0.49, low, top))
+    bars.append(slab(-0.5, 0.5, 0.49, 0.5, low, top))
+    bars.append(slab(-0.5, -0.49, -0.49, 0.49, low, top))
+    bars.append(slab(0.49, 0.5, -0.49, 0.49, low, top))
+    count = int(round(1.0 / GRATING_PITCH))
+    for k in range(1, count):
+        y = -0.5 + k * GRATING_PITCH
+        bars.append(slab(-0.49, 0.49, y - 0.0025, y + 0.0025, low, top))
+    for k in range(1, 10):
+        x = -0.5 + k * 0.1
+        bars.append(slab(x - 0.004, x + 0.004, -0.49, 0.49, top - 0.008, top - 0.001))
+    whole = join(*bars)
+    # Nothing under the deck's top is ever seen: drop the faces that look down.
+    bmesh.ops.delete(whole, geom=[face for face in whole.faces if face.calc_center_median().z < low + 1e-4], context="FACES")
+    mesh(owner, "Iron", whole, 35.0)
+    return owner
+
+
 clear()
 stage()
 bay = engine_bay((0.0, 0.0, 0.0))
@@ -441,4 +636,14 @@ gauge_board((8.0, -4.0, 0.0))
 fire_buckets((10.0, -4.0, 0.0))
 coal_face((12.0, -4.0, 0.0))
 stoking_tools((14.0, -4.0, 0.0))
+lp_turbine((0.0, 22.0, 0.0))
+pipe = steam_pipe((10.0, 8.0, 3.0))
+preview(pipe, Matrix.Translation((11.0, 8.0, 3.0)))
+steam_flange((10.5, 8.0, 3.0))
+steam_valve((12.0, 8.0, 3.0))
+steam_bend((9.5, 8.0, 3.0))
+steam_clip((10.2, 8.0, 3.0))
+hanger_rod((10.2, 8.0, 3.0 + STEAM_RADIUS + 0.05))
+floor_grating((10.0, 12.0, 0.0))
+preview(owner=bpy.data.objects["floor_grating"], matrix=Matrix.Translation((11.0, 12.0, 0.0)))
 print(triangles())
