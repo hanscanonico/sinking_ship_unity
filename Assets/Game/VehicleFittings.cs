@@ -15,9 +15,9 @@ namespace SinkingShip.Game
     /// FireHoseSpacing, clear of her stairs; and on a side long enough NO SMOKING NoticeIn
     /// from either end and amidships that no passenger is to stay on it at sea. All of it flat:
     /// paint on the deck, the rest no deeper on the wall than a wall fitting. A notice is the
-    /// model's enamel plate in its red rim, drawn to its words, and its words are lettered on
-    /// it from the SignFont in the language played, as her door signs are (CorridorFittings):
-    /// the model's own English letters are never drawn.
+    /// model's blank enamel plate in its red rim, drawn to its words, and its words are
+    /// lettered on it from the SignFont in the language played, as her door signs are
+    /// (CorridorFittings).
     /// </summary>
     public static class VehicleFittings
     {
@@ -25,10 +25,14 @@ namespace SinkingShip.Game
         public const string Lashing = "lashing_point";
         public const string Stiffener = "stiffener";
         public const string HoseBox = "hose_box";
+        /// <summary>The two notices, as placed: each drawn as the blank NoticePlate, lettered.</summary>
         public const string NoSmoking = "notice_smoking";
         public const string AtSea = "notice_at_sea";
 
-        private static readonly string[] Parts = { Line, Lashing, Stiffener, HoseBox, NoSmoking, AtSea };
+        /// <summary>A notice's blank enamel plate in its red rim (tools/models/holds.py).</summary>
+        public const string NoticePlate = "notice_plate";
+
+        private static readonly string[] Parts = { Line, Lashing, Stiffener, HoseBox, NoticePlate };
 
         /// <summary>A lane's breadth, a line's width, how far its lines stay off the walls (VehicleDeck.LANE, LINE, LINE_OFF_WALL).</summary>
         public const double Lane = 2.7;
@@ -64,11 +68,11 @@ namespace SinkingShip.Game
         public const float NoticeLine = 2.1f;
 
         /// <summary>
-        /// The enamel plate of the notice_at_sea model inside its rim, which every notice is drawn
-        /// from (tools/models/holds.py): its width and height, the margin round its letters across
+        /// The enamel plate of the notice_plate model inside its rim (tools/models/holds.py):
+        /// its width and height, the margin round its letters across
         /// and up, how far its face stands out of its pivot, and its lines apart as a share of their capitals.
         /// </summary>
-        public static readonly Vector2 Plate = new Vector2(2.2133f, 0.328f);
+        public static readonly Vector2 Plate = new Vector2(1.0f, 0.3f);
         public const float PlateAcross = 0.08f;
         public const float PlateUp = 0.06f;
         public const float PlateFace = 0.014f;
@@ -169,8 +173,7 @@ namespace SinkingShip.Game
             float high = (lines.Count * capital * Leading) - (capital * (Leading - 1f)) + (2f * PlateUp);
             Matrix4x4 place = placed.Place * Matrix4x4.Scale(new Vector3(wide / Plate.x, high / Plate.y, 1f));
 
-            // The plate and its rim, never the model's own letters.
-            fittings.Add(AtSea, place, inside, Finish.Iron);
+            fittings.Add(NoticePlate, place, inside);
             Vector3 across = ((Vector3)placed.Place.GetColumn(0)).normalized;
             Vector3 normal = -((Vector3)placed.Place.GetColumn(2)).normalized;
             Vector3 centre = (Vector3)placed.Place.GetColumn(3) + (normal * (PlateFace + Ink));
