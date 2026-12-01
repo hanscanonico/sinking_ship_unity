@@ -414,7 +414,7 @@ namespace SinkingShip.Game
         {
             double half = line.Thickness * 0.5;
             double headroom = rules.BodyHeight + rules.JumpHeight;
-            List<(Rect2 Area, double Height)> tops = TopsUnder(layout, rules, line.From, line.To, line.Spars.ToArray());
+            List<(Rect2 Area, double Height)> tops = TopsUnder(layout, rules, line.From, line.To, true, line.Spars.ToArray());
             double length = (line.To - line.From).Length();
             int steps = Math.Max(1, (int)Math.Ceiling(length / Step));
             for (int step = 0; step <= steps; step++)
@@ -459,6 +459,32 @@ namespace SinkingShip.Game
         /// rails — grown by a body's radius.
         /// </summary>
         private static List<(Rect2 Area, double Height)> TopsUnder(ShipLayout layout, BrawlRules rules, Vec3 from, Vec3 to, params ShipBlocker[] spars)
+        {
+            return TopsUnder(layout, rules, from, to, false, spars);
+        }
+
+        /// <summary>The highest deck under a blocker's middle, no higher than its foot: what a body would jump onto it from; its foot, over none.</summary>
+        private static double Floor(ShipLayout layout, ShipBlocker blocker)
+        {
+            Vec2 middle = blocker.Shape == ShipBlocker.BlockerShape.Cylinder ? blocker.Centre : blocker.Area.GetCenter();
+            double floor = double.NegativeInfinity;
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                if (platform.Height <= blocker.Bottom + 0.01 && platform.Area.HasPoint(middle))
+                {
+                    floor = Math.Max(floor, platform.Height);
+                }
+            }
+
+            return double.IsNegativeInfinity(floor) ? blocker.Bottom : floor;
+        }
+
+        /// <summary>
+        /// The tops under a line a body stands on; standing, a blocker too tall over its foot
+        /// for a body's jump to reach — a charthouse on her poop — as only its own top, which a
+        /// line clears but a body is never on, its height and jump taken off it.
+        /// </summary>
+        private static List<(Rect2 Area, double Height)> TopsUnder(ShipLayout layout, BrawlRules rules, Vec3 from, Vec3 to, bool standing, params ShipBlocker[] spars)
         {
             double reach = rules.BodyRadius;
             Rect2 under = new Rect2(Math.Min(from.X, to.X), Math.Min(from.Z, to.Z), Math.Abs(from.X - to.X), Math.Abs(from.Z - to.Z)).Grow(reach);
@@ -507,7 +533,8 @@ namespace SinkingShip.Game
                 Rect2 area = blocker.Shape == ShipBlocker.BlockerShape.Cylinder
                     ? new Rect2(blocker.Centre.X - blocker.Radius, blocker.Centre.Y - blocker.Radius, blocker.Radius * 2.0, blocker.Radius * 2.0)
                     : blocker.Area;
-                Add(area, blocker.Top);
+                bool reached = blocker.Top - Floor(layout, blocker) <= rules.JumpHeight + rules.StepHeight;
+                Add(area, standing && !reached ? blocker.Top - (rules.BodyHeight + rules.JumpHeight) : blocker.Top);
             }
 
             return near;

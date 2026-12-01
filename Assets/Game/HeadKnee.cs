@@ -15,12 +15,12 @@ namespace SinkingShip.Game
     public static class HeadKnee
     {
         /// <summary>How far forward of her stem the knee reaches at her stemhead, and how far at its foot.</summary>
-        public const double Reach = 1.3;
+        public const double Reach = 0.9;
         public const double FootReach = 0.12;
 
-        /// <summary>How far under her waterline its foot is, how thick it is, and how high its scroll curls over her stemhead.</summary>
+        /// <summary>How far under her waterline its foot is, how thick it is, and how wide its scroll curls under her stemhead.</summary>
         public const double Under = 0.4;
-        public const double Thickness = 0.28;
+        public const double Thickness = 0.4;
         public const double Curl = 0.3;
 
         private const int Steps = 14;
@@ -51,15 +51,19 @@ namespace SinkingShip.Game
                 fore.Add(new Vec2(stem + FootReach + ((Reach - FootReach) * share * share), y));
             }
 
-            // The scroll: from behind its fore edge's top, up over and down onto it.
+            // The scroll: from its after edge's top over and down onto its fore edge, curled
+            // under her stemhead, never standing over her sheer.
             Vec2 tip = fore[fore.Count - 1];
             double radius = Curl * 0.5;
+            double centre = head - radius;
             for (int step = 0; step <= 6; step++)
             {
                 double angle = Math.PI * (1.0 - (step / 6.0));
-                outline.Add(new Vec2(tip.X - radius + (radius * Math.Cos(angle)), head + (radius * Math.Sin(angle))));
+                outline.Add(new Vec2(tip.X - radius + (radius * Math.Cos(angle)), centre + (radius * Math.Sin(angle))));
             }
 
+            // Down its fore edge from under the scroll.
+            fore[fore.Count - 1] = new Vec2(tip.X, centre);
             for (int step = fore.Count - 1; step >= 0; step--)
             {
                 outline.Add(fore[step]);

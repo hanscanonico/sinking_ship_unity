@@ -281,6 +281,7 @@ namespace SinkingShip.Game
             public FurnaceFires? Fires;
             public DeckLights? DeckLights;
             public InnerWater? Water;
+            public WaistLids? Waist;
             public InnerPours? Pours;
             public BrokenGlass? Glass;
             public LitPanes? LitPanes;
@@ -669,7 +670,9 @@ namespace SinkingShip.Game
 
             if (layout.Structure != null)
             {
-                piece.Water = new InnerWater(layout.Structure, HullShape.Of(layout));
+                HullShape shell = HullShape.Of(layout);
+                piece.Water = new InnerWater(layout.Structure, shell);
+                piece.Waist = new WaistLids(shell, holder, excluder, OpenAir);
                 piece.Cells = new CellMap(layout.Structure);
                 piece.RailingBuilder.Indoors = inside;
                 piece.RailingBuilder.Indoor = piece.RailingIndoorBuilder;
@@ -805,6 +808,7 @@ namespace SinkingShip.Game
                 ShipPose pieceNow = now.OfPiece(piece.Index);
                 Place(pieceThen, pieceNow, alpha, out Vector3 pieceAt, out Quaternion pieceTurn);
                 piece.Holder.SetPositionAndRotation(pieceAt, pieceTurn);
+                piece.Waist?.Show(piece.Holder);
                 if (piece.Water != null && pieceNow.Levels.Length != 0)
                 {
                     double[] levels = new double[pieceNow.Levels.Length];
