@@ -635,6 +635,24 @@ namespace SinkingShip.Game
             return _points.Count == 0;
         }
 
+        /// <summary>Adds what another builder of as many paints gathered, as it is: a part kept from an earlier frame.</summary>
+        public void Append(MeshBuilder other)
+        {
+            int first = _points.Count;
+            _points.AddRange(other._points);
+            _normals.AddRange(other._normals);
+            _places.AddRange(other._places);
+            _tangents.AddRange(other._tangents);
+            for (int paint = 0; paint < _triangles.Length && paint < other._triangles.Length; paint++)
+            {
+                List<int> into = _triangles[paint];
+                foreach (int corner in other._triangles[paint])
+                {
+                    into.Add(first + corner);
+                }
+            }
+        }
+
         public Mesh ToMesh(string name)
         {
             Mesh mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };

@@ -332,7 +332,9 @@ list, the water in each cell, where the eye is), the frame times of a stretch pl
 the cap off (the median, the 99th percentile, the worst, and how many of the slow frames
 were a step of the sim or had a garbage collection; `frames.txt` has every frame), and
 under `costs` what a frame pays for each costly part of the look, each turned off in turn
-inside the one run. Read the PNGs; hold each to its line. `make scene` rewrites the scene from code: the scene is never
+inside the one run, every median split into the main thread's, the render thread's and the
+graphics card's time, and what a frame has to draw (renderers, lights, shadowed lamps,
+batches, draw calls, triangles). Read the PNGs; hold each to its line. `make scene` rewrites the scene from code: the scene is never
 edited by hand, so a change to it is a diff in `SceneAuthoring.cs`. `make scene`,
 `make test-unity` and `make build` each start an editor on this folder, so run them one
 at a time and with no editor open on it. A batch run of the editor has been seen to
@@ -458,7 +460,7 @@ transcripts (who goes out, when, where), not on hashes.
   which her models' parts are sorted by too): `MeshBuilder` sorts it into a
   second mesh on the rendering layer `MatchView.Inside`, which the sky does not light (the
   volume profile's indirect lighting controller) and her lamps do — `ShipLamps`, as the
-  pose has each room lit, shadowed near the eye, a great room's lamps electroliers of as
+  pose has each room lit, shadowed near the eye and off past `ShipLamps.Reach` of it, a great room's lamps electroliers of as
   many bulbs as light the square each hangs over as a cabin's one lights a cabin — its globe
   one bulb's light, the rest a shaded spot thrown down onto its floor — reaching past its
   corners (`LampPlaces.Great`), its hanging globes swinging as one as she
@@ -480,7 +482,8 @@ transcripts (who goes out, when, where), not on hashes.
   Whatever else stands inside her needs its own copy in an excluder — her railings, her
   props, a body, a lamp's globe — or the sea is drawn over it once it is under the
   waterline. The water inside her is `InnerWater`'s: each cell's at the level the pose
-  has, from the sim and nothing else; and `InnerPours`' through her openings, see-through
+  has, from the sim and nothing else, drawn again every frame within `InnerWater.Near` of
+  the eye and further off one frame in `InnerWater.Every`, in turn; and `InnerPours`' through her openings, see-through
   and writing no depth, so the excluder of the faces behind it keeps the sea off it. As the eye goes into a cell the `Indoors` volume's
   weight comes up (`MatchView`): indoors' exposure and white balance, over the open air's.
   HDRP's underwater is the sea's and is off in her cells: while the eye is under its cell's

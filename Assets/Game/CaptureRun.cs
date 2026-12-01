@@ -6,6 +6,7 @@ using System.IO;
 using System.Text;
 using SinkingShip.Core;
 using SinkingShip.Core.Sinking;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
@@ -1772,6 +1773,14 @@ namespace SinkingShip.Game
                     List<bool> collected = new List<bool>();
                     yield return Played(folder, frames, steps, collected);
                     told.Append(Timed(frames, steps, collected));
+                    float[] split = new float[4];
+                    for (int part = 0; part < _spent.Length; part++)
+                    {
+                        _spent[part].Sort();
+                        split[part + 1] = _spent[part].Count == 0 ? 0f : _spent[part][_spent[part].Count / 2];
+                    }
+
+                    told.Append("    each the median of its own: " + Split(split) + (char)10);
                     yield return Costs(told);
                     StringBuilder series = new StringBuilder(
                         "frame ms · of it stepping the sim · a garbage collection about it · of it drawing the match" + (char)10);
@@ -1973,6 +1982,9 @@ namespace SinkingShip.Game
         /// </summary>
         private readonly List<float> _drawn = new List<float>();
 
+        /// <summary>The frames played's main thread, render thread and graphics card times (Spent).</summary>
+        private readonly List<float>[] _spent = { new List<float>(), new List<float>(), new List<float>() };
+
         private IEnumerator Played(string folder, List<float> frames, List<float> steps, List<bool> collected)
         {
             int vSync = QualitySettings.vSyncCount;
@@ -2001,6 +2013,7 @@ namespace SinkingShip.Game
                 drawn = view.DrawnMs;
                 collected.Add(System.GC.CollectionCount(0) != collections);
                 collections = System.GC.CollectionCount(0);
+                Spent(_spent);
             }
 
             // The shot is out of the eyes of whoever sees furthest by now, not of a seat at a wall.
@@ -2121,11 +2134,11 @@ namespace SinkingShip.Game
             loop.Hold = true;
             view.Station = null;
             view.Watched = Clearest();
-            float[] median = new float[1];
+            float[] median = new float[4];
             yield return Median(median);
             float whole = median[0];
             told.Append("costs · the match held, out of seat " + view.Watched.ToString(plain) + "'s eyes · everything on "
-                + whole.ToString("F1", plain) + " ms a frame; with one part off:" + (char)10);
+                + whole.ToString("F1", plain) + " ms a frame (" + Split(median) + "); with one part off:" + (char)10);
             foreach ((string named, FrameSettingsField field) in Costly)
             {
                 bool was = data.renderingPathCustomFrameSettings.IsEnabled(field);
@@ -2136,7 +2149,7 @@ namespace SinkingShip.Game
                 data.renderingPathCustomFrameSettings.SetEnabled(field, was);
                 data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = masked;
                 told.Append("    no " + named + " " + median[0].ToString("F1", plain) + " ms (it costs "
-                    + (whole - median[0]).ToString("F1", plain) + ")" + (char)10);
+                    + (whole - median[0]).ToString("F1", plain) + "; " + Split(median) + ")" + (char)10);
             }
 
             // The lamps' shadows apart from the sun's: the match is held, so no tick sets them again.
@@ -2153,16 +2166,27 @@ namespace SinkingShip.Game
             yield return Median(median);
             shadowing.ForEach(light => light.shadows = LightShadows.Soft);
             told.Append("    no lamps' shadows (" + shadowing.Count.ToString(plain) + " lamps) " + median[0].ToString("F1", plain)
-                + " ms (they cost " + (whole - median[0]).ToString("F1", plain) + ")" + (char)10);
+                + " ms (they cost " + (whole - median[0]).ToString("F1", plain) + "; " + Split(median) + ")" + (char)10);
+
+            List<(string Named, ProfilerRecorder Recorder)> counted = new List<(string Named, ProfilerRecorder Recorder)>();
+            foreach ((string named, ProfilerCategory category, string counter) in Counters)
+            {
+                counted.Add((named, ProfilerRecorder.StartNew(category, counter, CostFrames)));
+            }
 
             yield return Median(median);
-            told.Append("    everything on again " + median[0].ToString("F1", plain) + " ms" + (char)10);
+            told.Append("    everything on again " + median[0].ToString("F1", plain) + " ms (" + Split(median) + ")" + (char)10);
+            told.Append(Counted(counted));
             QualitySettings.vSyncCount = vSync;
             loop.Hold = false;
             view.Watched = -1;
         }
 
-        /// <summary>The median frame of a stretch, after frames for a change to settle.</summary>
+        /// <summary>
+        /// The median frame of a stretch, after frames for a change to settle, and of it the
+        /// median of the main thread's, the render thread's and the graphics card's own time
+        /// (FrameTimingManager; 0 where the player keeps none): into[0] to into[3].
+        /// </summary>
         private static IEnumerator Median(float[] into)
         {
             for (int frame = 0; frame < CostSettleFrames; frame++)
@@ -2171,14 +2195,115 @@ namespace SinkingShip.Game
             }
 
             List<float> frames = new List<float>();
+            List<float>[] parts = { new List<float>(), new List<float>(), new List<float>() };
             for (int frame = 0; frame < CostFrames; frame++)
             {
                 yield return null;
                 frames.Add(Time.unscaledDeltaTime * 1000f);
+                Spent(parts);
             }
 
             frames.Sort();
             into[0] = frames[frames.Count / 2];
+            for (int part = 0; part < parts.Length && into.Length > part + 1; part++)
+            {
+                parts[part].Sort();
+                into[part + 1] = parts[part].Count == 0 ? 0f : parts[part][parts[part].Count / 2];
+            }
+        }
+
+        private static readonly FrameTiming[] Timing = new FrameTiming[1];
+
+        /// <summary>The last frame's main thread, render thread and graphics card times, each added to its list, where the player keeps them.</summary>
+        private static void Spent(List<float>[] parts)
+        {
+            FrameTimingManager.CaptureFrameTimings();
+            if (FrameTimingManager.GetLatestTimings(1, Timing) == 0)
+            {
+                return;
+            }
+
+            parts[0].Add((float)Timing[0].cpuMainThreadFrameTime);
+            parts[1].Add((float)Timing[0].cpuRenderThreadFrameTime);
+            parts[2].Add((float)Timing[0].gpuFrameTime);
+        }
+
+        /// <summary>The engine's counters of a frame kept beside the costs, where the player keeps them.</summary>
+        private static readonly (string Named, ProfilerCategory Category, string Counter)[] Counters =
+        {
+            ("batches", ProfilerCategory.Render, "Batches Count"),
+            ("set-pass calls", ProfilerCategory.Render, "SetPass Calls Count"),
+            ("draw calls", ProfilerCategory.Render, "Draw Calls Count"),
+            ("shadow casters", ProfilerCategory.Render, "Shadow Casters Count"),
+            ("triangles", ProfilerCategory.Render, "Triangles Count"),
+            ("bytes allocated", ProfilerCategory.Memory, "GC Allocated In Frame"),
+        };
+
+        /// <summary>
+        /// What a frame has to draw: the renderers and lights the scene holds and how many are
+        /// on, cast shadows or were seen, and the engine's counters (Counters), each the median
+        /// of the frames they were kept over — what the costs are paid for.
+        /// </summary>
+        private static string Counted(List<(string Named, ProfilerRecorder Recorder)> counted)
+        {
+            CultureInfo plain = CultureInfo.InvariantCulture;
+            int renderers = 0;
+            int on = 0;
+            int casting = 0;
+            int seen = 0;
+            foreach (Renderer renderer in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                renderers++;
+                if (!renderer.enabled || !renderer.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                on++;
+                casting += renderer.shadowCastingMode != ShadowCastingMode.Off ? 1 : 0;
+                seen += renderer.isVisible ? 1 : 0;
+            }
+
+            int lights = 0;
+            int lit = 0;
+            int shadowing = 0;
+            foreach (Light light in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            {
+                lights++;
+                lit += light.enabled && light.gameObject.activeInHierarchy ? 1 : 0;
+                shadowing += light.enabled && light.shadows != LightShadows.None ? 1 : 0;
+            }
+
+            StringBuilder line = new StringBuilder("    drawn: " + renderers.ToString(plain) + " renderers, "
+                + on.ToString(plain) + " on, " + casting.ToString(plain) + " of them casting shadows, "
+                + seen.ToString(plain) + " seen · " + lights.ToString(plain) + " lights, " + lit.ToString(plain)
+                + " on, " + shadowing.ToString(plain) + " shadowed");
+            foreach ((string named, ProfilerRecorder recorder) in counted)
+            {
+                if (recorder.Valid && recorder.Count > 0)
+                {
+                    List<long> values = new List<long>();
+                    for (int at = 0; at < recorder.Count; at++)
+                    {
+                        values.Add(recorder.GetSample(at).Value);
+                    }
+
+                    values.Sort();
+                    line.Append(" · " + named + " " + values[values.Count / 2].ToString(plain));
+                }
+
+                recorder.Dispose();
+            }
+
+            return line.Append((char)10).ToString();
+        }
+
+        /// <summary>A median frame's split: main thread, render thread, graphics card.</summary>
+        private static string Split(float[] median)
+        {
+            CultureInfo plain = CultureInfo.InvariantCulture;
+            return "main " + median[1].ToString("F1", plain) + " · render " + median[2].ToString("F1", plain)
+                + " · gpu " + median[3].ToString("F1", plain);
         }
 
         /// <summary>The line of captures.txt for the frames timed: the median, the hundredth worst and the worst.</summary>

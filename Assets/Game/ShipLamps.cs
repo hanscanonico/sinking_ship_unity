@@ -315,9 +315,25 @@ namespace SinkingShip.Game
             for (int index = 0; index < _lamps.Count; index++)
             {
                 double far = (_places[index] - eye).Length();
-                if (far < ShadowReach && _lamps[index].enabled)
+                bool on = index < _set.Count && _set[index] > (int)ShipPower.Power.Dark;
+                if (far < ShadowReach && on)
                 {
                     _near.Add((far, index));
+                }
+
+                // HDRP fades a lamp out by Reach from the eye: one further off is not lit at all,
+                // and not handed to the renderer to cull, sort and drop each frame — on the
+                // Titanic, some three thousand lights a frame.
+                while (_inReach.Count <= index)
+                {
+                    _inReach.Add(true);
+                }
+
+                bool reached = far < Reach;
+                if (_inReach[index] != reached)
+                {
+                    _inReach[index] = reached;
+                    Switch(index);
                 }
             }
 
@@ -382,6 +398,57 @@ namespace SinkingShip.Game
             return roll > since / Failing ? was : now;
         }
 
+        /// <summary>Per lamp, whether it was within Reach of the eye when last shaded (Shade); true till then.</summary>
+        private readonly List<bool> _inReach = new List<bool>();
+
+        /// <summary>
+        /// Turns a lamp and its downlight on or off as it is now shown (Show) and reached
+        /// (Shade): on where its room has power and it is within Reach of the eye, its
+        /// electrolier's shaded bulbs on her generator alone.
+        /// </summary>
+        private void Switch(int index)
+        {
+            int shown = index < _set.Count ? _set[index] : -1;
+            bool reached = index >= _inReach.Count || _inReach[index];
+            bool on = shown > (int)ShipPower.Power.Dark && reached;
+            if (_lamps[index].enabled != on)
+            {
+                _lamps[index].enabled = on;
+            }
+
+            Light? down = _downs[index];
+            bool downOn = on && shown == (int)ShipPower.Power.Main;
+            if (down != null && down.enabled != downOn)
+            {
+                down.enabled = downOn;
+            }
+        }
+
+        /// <summary>Per lamp, the cell of hers it hangs in, found once (ShipPose.CellAt); -2 for not yet.</summary>
+        private readonly List<int> _cellOf = new List<int>();
+
+        /// <summary>The power a lamp burns on as a pose has it: ShipPose.LitAt, its cell looked up once rather than every tick.</summary>
+        private ShipPower.Power LitAt(ShipPose pose, int index)
+        {
+            while (_cellOf.Count < _lamps.Count)
+            {
+                _cellOf.Add(-2);
+            }
+
+            if (pose.Levels.Length == 0 || pose.Lit.Length == 0)
+            {
+                return (ShipPower.Power)pose.LitAt(_places[index]);
+            }
+
+            if (_cellOf[index] == -2)
+            {
+                _cellOf[index] = pose.CellAt(_places[index]);
+            }
+
+            int cell = _cellOf[index];
+            return cell == CellMap.None ? ShipPower.Power.Main : (ShipPower.Power)pose.Lit[cell];
+        }
+
         private static int Brightness(ShipPower.Power power)
         {
             return power == ShipPower.Power.Dark ? 0 : power == ShipPower.Power.Emergency ? 1 : 2;
@@ -402,7 +469,7 @@ namespace SinkingShip.Game
 
             for (int index = 0; index < _lamps.Count; index++)
             {
-                ShipPower.Power lit = (ShipPower.Power)pose.LitAt(_places[index]);
+                ShipPower.Power lit = LitAt(pose, index);
                 if (lit != _shown[index])
                 {
                     if (Brightness(lit) < Brightness(_shown[index]) && !double.IsNaN(seconds))
@@ -424,7 +491,7 @@ namespace SinkingShip.Game
                 Written++;
                 Light lamp = _lamps[index];
                 float lumens = lit == ShipPower.Power.Emergency ? EmergencyLumens : Lumens;
-                lamp.enabled = lit != ShipPower.Power.Dark;
+                Switch(index);
 
                 lamp.intensity = lit == ShipPower.Power.Emergency ? lumens : lumens * Upward(_bulbs[index]);
 
@@ -432,7 +499,6 @@ namespace SinkingShip.Game
                 Light? down = _downs[index];
                 if (down != null)
                 {
-                    down.enabled = lit == ShipPower.Power.Main;
                     down.intensity = Lumens * (_bulbs[index] - Upward(_bulbs[index]));
                     down.colorTemperature = Kelvin;
                 }

@@ -58,7 +58,25 @@ namespace SinkingShip.Game
 
         private readonly ShipStructure _structure;
         private readonly CellMap _cells;
-        private readonly MeshBuilder _builder = new MeshBuilder(Paints);
+        /// <summary>What all its cells' water is gathered into, a frame's mesh.</summary>
+        private readonly MeshBuilder _all = new MeshBuilder(Paints);
+
+        /// <summary>Per cell, its water as last drawn; and the one a cell is drawn into now.</summary>
+        private MeshBuilder[] _each = Array.Empty<MeshBuilder>();
+        private bool[] _built = Array.Empty<bool>();
+        private MeshBuilder _builder = null!;
+        private int _shown;
+
+        /// <summary>
+        /// How near the eye — from its box, in metres — a cell's water is drawn again every frame;
+        /// one further off is drawn again one frame in Every, in turn with the rest, and kept as it
+        /// was drawn between. Her water rises slowly and her turn is all but the same from one
+        /// frame to the next: far off, a few frames' lag is not seen, and every cell of a liner
+        /// drawn every frame was most of a frame's time.
+        /// </summary>
+        public const double Near = 30.0;
+
+        public const int Every = 6;
 
         /// <summary>Each cell's water swinging as she turns (CellSlosh).</summary>
         private readonly CellSlosh _slosh;
@@ -90,9 +108,20 @@ namespace SinkingShip.Game
         /// </summary>
         public void Show(
             double[] levels, Vector3 shipPosition, Quaternion shipRotation,
-            ShipPose? now = null, ShipPose? then = null, double alpha = 1.0, double seconds = double.NaN)
+            ShipPose? now = null, ShipPose? then = null, double alpha = 1.0, double seconds = double.NaN, Vec3? eye = null)
         {
-            _builder.Clear();
+            if (_each.Length != _cells.Count())
+            {
+                _each = new MeshBuilder[_cells.Count()];
+                _built = new bool[_each.Length];
+                for (int cell = 0; cell < _each.Length; cell++)
+                {
+                    _each[cell] = new MeshBuilder(Paints);
+                }
+            }
+
+            _shown++;
+            _all.Clear();
 
             // The world's up in her space: a point of hers stands at the height up·p + her origin's.
             Vector3 up = Quaternion.Inverse(shipRotation) * Vector3.up;
@@ -104,7 +133,18 @@ namespace SinkingShip.Game
                 {
                     double level = levels[cell] - shipPosition.y;
                     Vector3 sheet = up;
+
+                    // Its slosh is stepped every frame, drawn or not.
                     Vec3 slope = _slosh.Slope(cell, level);
+                    _builder = _each[cell];
+                    if (eye is Vec3 seen && _built[cell] && (cell + _shown) % Every != 0 && Far(cell, seen))
+                    {
+                        _all.Append(_builder);
+                        continue;
+                    }
+
+                    _built[cell] = true;
+                    _builder.Clear();
                     if (slope != Vec3.Zero)
                     {
                         // Tilted about the water's middle: (up - slope)·p = level - slope·middle.
@@ -123,16 +163,36 @@ namespace SinkingShip.Game
                     {
                         Sheet(cell, level, sheet, pocket);
                     }
+
+                    _all.Append(_builder);
                 }
             }
 
-            _builder.Into(Mesh);
+            _all.Into(Mesh);
+        }
+
+        /// <summary>Whether a cell's box lies further than Near from a point of her ship space.</summary>
+        private bool Far(int cell, Vec3 eye)
+        {
+            Core.Aabb box = _cells.BoxOf(cell);
+            double x = Math.Max(0.0, Math.Max(box.Position.X - eye.X, eye.X - box.End.X));
+            double y = Math.Max(0.0, Math.Max(box.Position.Y - eye.Y, eye.Y - box.End.Y));
+            double z = Math.Max(0.0, Math.Max(box.Position.Z - eye.Z, eye.Z - box.End.Z));
+            return (x * x) + (y * y) + (z * z) > Near * Near;
         }
 
         /// <summary>One cell's sheet: strips along her, each from where the water meets one side of the cell to the other.</summary>
         private void Sheet(int cell, double level, Vector3 up, bool pocket)
         {
             Core.Aabb box = _cells.BoxOf(cell);
+
+            // A level under every corner of its floor, or over every corner of its ceiling,
+            // meets the cell nowhere: nothing to draw, and nothing to ask of her shell.
+            if ((level <= Lowest(box, box.Position.Y + CellMap.Dry, up) || level >= Highest(box, box.End.Y, up)))
+            {
+                return;
+            }
+
             int strips = Math.Max(1, (int)Math.Ceiling(box.Size.X / Step));
             bool joined = false;
             int paint = pocket ? PocketPaint : Paint(box, level, up);
@@ -294,6 +354,14 @@ namespace SinkingShip.Game
             return Math.Min(
                 Math.Min(Height(up, box.Position.X, floor, box.Position.Z), Height(up, box.End.X, floor, box.Position.Z)),
                 Math.Min(Height(up, box.Position.X, floor, box.End.Z), Height(up, box.End.X, floor, box.End.Z)));
+        }
+
+        /// <summary>How high over her origin, along the world's up, the corner of a cell's ceiling that lies highest stands.</summary>
+        private static double Highest(Core.Aabb box, double ceiling, Vector3 up)
+        {
+            return Math.Max(
+                Math.Max(Height(up, box.Position.X, ceiling, box.Position.Z), Height(up, box.End.X, ceiling, box.Position.Z)),
+                Math.Max(Height(up, box.Position.X, ceiling, box.End.Z), Height(up, box.End.X, ceiling, box.End.Z)));
         }
 
         /// <summary>
