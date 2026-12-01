@@ -304,6 +304,14 @@ namespace SinkingShip.Game
         private bool _railingsDrawn;
         private int _lampsTick = -1;
         private CellMap? _cells;
+
+        /// <summary>
+        /// Whether a point of hers is indoors as her faces are sorted (ShipDrawing.Indoors): in a
+        /// cell, not an open well, and not the strip under a roof's eaves outside its walls. A
+        /// person is lit by it as the deck under it is: a person in the open air by the sky,
+        /// however near a deckhouse's wall it stands (#234).
+        /// </summary>
+        private Func<Vector3, bool>? _indoors;
         private Renderer[] _bodies = Array.Empty<Renderer>();
         private Material[] _waters = Array.Empty<Material>();
         private float _within;
@@ -341,6 +349,7 @@ namespace SinkingShip.Game
             if (layout.Structure != null)
             {
                 _cells = new CellMap(layout.Structure);
+                _indoors = ShipDrawing.Indoors(layout);
 
                 // The water's own materials, so the drift of its ripples is not written into the assets.
                 _waters = new Material[innerWater.Length];
@@ -1225,8 +1234,8 @@ namespace SinkingShip.Game
                 bool shown = !(bool)entryNow["out"] && index != eyeSeat;
                 drawn.enabled = shown && _figures == null;
                 Vec3 waist = feet + new Vec3(0.0, tall * 0.5, 0.0);
-                bool within = _cells != null && _cells.CellAt(waist) != CellMap.None;
-                drawn.renderingLayerMask = _cells.Covered(waist) ? Indoors : OpenAir;
+                uint layers = Roofed(waist) ? Indoors : OpenAir;
+                drawn.renderingLayerMask = layers;
                 // A figure keeps the sea off itself in its own shape; the capsule stands in for one only when none is drawn.
                 bool keepsSeaOff = shown && KeepsSeaOff(_cells, now.OfPiece(piece), feet, tall);
                 _bodiesUnsea[index].enabled = keepsSeaOff && _figures == null;
@@ -1243,7 +1252,7 @@ namespace SinkingShip.Game
                 {
                     float sea = up == (int)Faces.Up.Deck ? (float)(now.OfPiece(piece).WaterHeight(feet) - feet.Y) : (float)rules.SwimDepth;
                     _figures.Show(
-                        index, stood, stands, within ? Indoors : OpenAir, entryNow, tall < (float)rules.BodyHeight,
+                        index, stood, stands, layers, entryNow, tall < (float)rules.BodyHeight,
                         Mathf.Clamp(sea, 0.6f, (float)rules.BodyHeight), Time.deltaTime, keepsSeaOff);
                 }
                 else
@@ -1255,7 +1264,7 @@ namespace SinkingShip.Game
             _figures?.Stage(
                 _ship,
                 Staged ?? (IReadOnlyList<SeatFigures.Staged>)Array.Empty<SeatFigures.Staged>(),
-                point => _cells.Covered(point),
+                Roofed,
                 (float)rules.SwimDepth,
                 feet => KeepsSeaOff(_cells, now.OfPiece(0), feet, rules.BodyHeight));
 
@@ -1529,6 +1538,12 @@ namespace SinkingShip.Game
             }
 
             return drawn;
+        }
+
+        /// <summary>Whether a person whose middle is at this ship point stands indoors (_indoors), else in a cell that is no open well.</summary>
+        private bool Roofed(Vec3 waist)
+        {
+            return _indoors != null ? _indoors(Axes.Point(waist)) : _cells.Covered(waist);
         }
 
         private static MeshRenderer Draw(Transform holder, string named, Mesh mesh, Material[] materials, uint layers)
