@@ -178,6 +178,13 @@ namespace SinkingShip.Game
 
         public List<double> LeavesAt { get; } = new List<double>();
 
+        /// <summary>
+        /// Each pane of hers that shows the day from inside her (Finish.Daylight): where its glass
+        /// is in her ship space, in Unity's axes, the way into her room from it, and how wide and
+        /// high its glass is — what WindowDaylight lets the day in through.
+        /// </summary>
+        public List<WindowDaylight.Pane> Daylit { get; } = new List<WindowDaylight.Pane>();
+
         public ModelKit Kit => _kit;
 
         /// <summary>How many triangles have been gathered: what the models add to her.</summary>

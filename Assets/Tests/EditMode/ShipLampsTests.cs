@@ -72,6 +72,88 @@ namespace SinkingShip.Tests
             }
         }
 
+        /// <summary>
+        /// Every lamp's room gives back some of its light (#181): a box of light thrown up from
+        /// its floor, casting no shadow, lighting only what is inside her, as bright as its share
+        /// of what the lamp sends out, and dark once its room's power is gone.
+        /// </summary>
+        [Test]
+        public void ALampsRoomGivesBackItsLightAndGoesDarkWithIt()
+        {
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(UnityEngine.Application.dataPath, ".."));
+            SinkingShip.Core.MatchRules rules = SinkingShip.Core.MatchRules.Load(System.IO.Path.Combine(root, "Data"));
+            SinkingShip.Core.MatchSim sim = SinkingShip.Core.MatchSim.Create(new SinkingShip.Core.MatchChoices().WithSeed("1701").Config(rules)!);
+            UnityEngine.GameObject holder = new UnityEngine.GameObject("lamps");
+            try
+            {
+                ShipLamps lamps = new ShipLamps(sim.Config.Ship, holder.transform, null!, null!, null);
+                SinkingShip.Core.ShipPose pose = sim.Schedule.PoseAt(1);
+                lamps.Show(pose, 1.0);
+                int bounces = 0;
+                int lit = 0;
+                foreach (UnityEngine.Light light in holder.GetComponentsInChildren<UnityEngine.Light>(true))
+                {
+                    if (light.name != "Bounce")
+                    {
+                        continue;
+                    }
+
+                    bounces++;
+                    UnityEngine.Rendering.HighDefinition.HDAdditionalLightData data = light.GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>();
+                    UnityEngine.Light lamp = light.transform.parent.GetComponent<UnityEngine.Light>();
+                    Assert.That(light.enabled, Is.EqualTo(lamp.enabled), "a room gives back its lamp's light while the lamp burns");
+                    lit += light.enabled ? 1 : 0;
+                    Assert.That(light.shadows, Is.EqualTo(UnityEngine.LightShadows.None));
+                    Assert.That(data.affectSpecular, Is.False, "bounced light leaves no highlight");
+                    Assert.That((uint)data.lightlayersMask, Is.EqualTo(MatchView.Inside), "it lights only what is inside her");
+                    Assert.That(light.type, Is.EqualTo(UnityEngine.LightType.Box), "a box of light the size of its room's floor");
+                    Assert.That(light.lightUnit, Is.EqualTo(UnityEngine.Rendering.LightUnit.Lux));
+                    Assert.That(light.intensity, Is.GreaterThan(0f));
+                    Assert.That(UnityEngine.Vector3.Dot(holder.transform.InverseTransformDirection(light.transform.forward), UnityEngine.Vector3.up), Is.GreaterThan(0.999f), "thrown straight up from the floor");
+                    Assert.That(light.areaSize.x * light.areaSize.y, Is.GreaterThan(1f));
+                    Assert.That(light.transform.localPosition.y, Is.LessThan(-1.0f), "on its room's floor, under its lamp");
+                }
+
+                Assert.That(bounces, Is.GreaterThan(10), "a bounced light under each of her lamps");
+                Assert.That(lit, Is.GreaterThan(10), "her lit rooms give back their light");
+
+                SinkingShip.Core.Sinking.ShipStructure structure = sim.Config.Ship.Structure!;
+                int cells = structure.Cells.Count;
+                SinkingShip.Core.ShipPose dark = new SinkingShip.Core.ShipPose(0.0, 0.0, 0.0, SinkingShip.Core.Transform3D.Identity)
+                {
+                    Levels = new double[cells],
+                    Lit = new byte[cells],
+                    Cells = new SinkingShip.Core.Sinking.CellMap(structure),
+                };
+                for (int cell = 0; cell < cells; cell++)
+                {
+                    dark.Levels[cell] = -100.0;
+                }
+
+                lamps.Show(dark);
+                foreach (UnityEngine.Light light in holder.GetComponentsInChildren<UnityEngine.Light>(true))
+                {
+                    if (light.name == "Bounce")
+                    {
+                        Assert.That(light.enabled, Is.False, "a dark room gives back nothing");
+                    }
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(holder);
+            }
+        }
+
+        /// <summary>A room's floor throws back up its share of its lamp's lumens over its area, in lux: a cabin's more than a saloon's.</summary>
+        [Test]
+        public void AFloorGivesBackItsShareOfTheLampOverItsArea()
+        {
+            Assert.That(ShipLamps.BounceLux(ShipLamps.Lumens, 9f), Is.EqualTo(ShipLamps.Bounce * ShipLamps.Lumens / 9f).Within(1e-4f));
+            Assert.That(ShipLamps.BounceLux(ShipLamps.Lumens, 9f), Is.GreaterThan(ShipLamps.BounceLux(ShipLamps.Lumens, 90f)));
+            Assert.That(ShipLamps.BounceLux(ShipLamps.EmergencyLumens, 9f), Is.LessThan(ShipLamps.BounceLux(ShipLamps.Lumens, 9f)), "dim on her emergency power");
+        }
+
         /// <summary>A lamp further than Reach from the eye, which HDRP would fade to nothing, is off; one within it is on again.</summary>
         [Test]
         public void ALampOutOfReachOfTheEyeIsOff()
@@ -99,7 +181,7 @@ namespace SinkingShip.Tests
                 {
                     if (light.type == UnityEngine.LightType.Point && light.enabled)
                     {
-                        Assert.That((Axes.ToSim(light.transform.localPosition) - at).Length(), Is.LessThan(ShipLamps.Reach));
+                        Assert.That((Axes.ToSim(holder.transform.InverseTransformPoint(light.transform.position)) - at).Length(), Is.LessThan(ShipLamps.Reach + 3.0), "a lamp, or the light its room gives back under it");
                     }
                 }
 

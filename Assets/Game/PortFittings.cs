@@ -165,6 +165,7 @@ namespace SinkingShip.Game
             {
                 Matrix4x4 inner = Fittings.Stand(within + (inward * Proud), Vector3.Cross(inward, up), inward, up, sized);
                 fittings.Add(Inner, inner, true, glazed: Finish.Daylight);
+                fittings.Daylit.Add(new WindowDaylight.Pane(within + (inward * Proud), inward, Glass * scale, Glass * scale));
                 Broken(fittings, opening, InnerBroken, inner, true);
                 Lit(fittings, cells, Outer, outer, outward, Axes.ToSim(within + (inward * 0.1f)));
             }
@@ -203,6 +204,12 @@ namespace SinkingShip.Game
                 // Seen from the open air with a room inside her on the wall's other face, it glows as that room is lit.
                 bool lamplit = !inside && indoors[1 - which];
                 Vec3 room = Face(opening, wall, alongX, 1 - which, 0.2);
+                if (glazed != null)
+                {
+                    float glass = porthole ? Mathf.Max(wide, high) : 0f;
+                    fittings.Daylit.Add(new WindowDaylight.Pane(at, outward, porthole ? glass : wide, porthole ? glass : high));
+                }
+
                 if (!porthole)
                 {
                     Matrix4x4 frame = Fittings.Stand(at, across, outward, Vector3.up, new Vector3(wide / Wide, 1f, high / High));
