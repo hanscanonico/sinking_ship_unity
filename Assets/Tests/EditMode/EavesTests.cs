@@ -46,6 +46,25 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>
+        /// Her A deck's house stands most of a metre in from the side of its cell, and past that
+        /// side lies her promenade, roofed by her boat deck and open at its side to the sea: the
+        /// house's outside walls look out at it and are drawn in the open air, not black on the
+        /// indoor layer (#187); inside the house is still indoors.
+        /// </summary>
+        [Test]
+        public void HerPromenadeUnderHerBoatDeckLooksAtTheOpenAir()
+        {
+            Func<Vector3, bool> indoors = ShipDrawing.Indoors(Ship("titanic"))!;
+            foreach (double x in new[] { -10.0, -0.4, 2.5 })
+            {
+                Assert.That(indoors(Axes.Point(x, 6.9, 8.9125 + MeshBuilder.Probe)), Is.False, "her starboard promenade at x " + x);
+                Assert.That(indoors(Axes.Point(x, 6.9, -9.5375 - MeshBuilder.Probe)), Is.False, "her port promenade at x " + x);
+            }
+
+            Assert.That(indoors(Axes.Point(-0.4, 6.9, 8.5)), Is.True, "in the house");
+        }
+
+        /// <summary>
         /// Every wall of every ship, tried every half metre along it and up it: where what stands
         /// before it within Eaves.Reach is the open air (Outside), the face there is drawn in the
         /// open air; where a metre before it is one cell of hers and nothing else, it is drawn indoors.
