@@ -134,6 +134,9 @@ namespace SinkingShip.Game
         public const double FittingOut = 0.15;
         public const double GlassClear = 0.15;
 
+        /// <summary>How far before a wall a body's height must stand open for a fitting on it to be seen: none behind a screen of her data a step in front of it.</summary>
+        public const double Screened = 1.2;
+
         /// <summary>One part set down: which, where, the room it dresses; whether it hangs wholly over a head's height.</summary>
         public sealed class Placed
         {
@@ -757,7 +760,8 @@ namespace SinkingShip.Game
 
                 Rect2 strip = wall.Rect(a, b, 0.0, FittingOut);
                 if (!_walls.Clear(strip, wall.Floor + low, wall.Floor + Math.Max(high, low + 0.1))
-                    || _walls.OverARamp(wall.Rect(a, b, 0.0, Beside), wall.Floor - 0.01, wall.Floor + 2.5))
+                    || _walls.OverARamp(wall.Rect(a, b, 0.0, Beside), wall.Floor - 0.01, wall.Floor + 2.5)
+                    || !_walls.Clear(wall.Rect(a, b, FittingOut, Screened), wall.Floor + 1.2, wall.Floor + 1.8))
                 {
                     return false;
                 }
