@@ -45,7 +45,7 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>
-        /// Every figure — the person, the woman, the heavy man and the slight one — is a humanoid
+        /// Every figure — the person, the woman, the heavy, slight and broad men, the fuller and slender women — is a humanoid
         /// made to the sim's one body: the crown of its bare head at the body's height, its feet
         /// on the ground, nothing it wears over a deckhead the body clears. A figure is stood
         /// shorter only by its look's height, a share of that body.
@@ -248,7 +248,7 @@ namespace SinkingShip.Tests
                 for (int seat = first; seat < first + 8; seat++)
                 {
                     int figure = new FigureLook(seat).Figure;
-                    women += figure == FigureLook.Woman ? 1 : 0;
+                    women += FigureLook.WomanOf(figure) ? 1 : 0;
                     stout += figure == FigureLook.Stout ? 1 : 0;
                     slight += figure == FigureLook.Slight ? 1 : 0;
                 }
@@ -257,6 +257,15 @@ namespace SinkingShip.Tests
                 Assert.That(stout, Is.GreaterThanOrEqualTo(1), "a heavy man of seats " + first + " on");
                 Assert.That(slight, Is.GreaterThanOrEqualTo(1), "a slight man of seats " + first + " on");
             }
+
+            // Every build is someone's: no body is made that no seat is drawn as.
+            HashSet<int> builds = new HashSet<int>();
+            for (int seat = 0; seat < FigureLook.Round; seat++)
+            {
+                builds.Add(new FigureLook(seat).Figure);
+            }
+
+            Assert.That(builds.Count, Is.EqualTo(FigureLook.Figures.Length), "a build no seat is drawn as");
 
             // The tint of a part brings its grey map to the colour wanted.
             Color wanted = new Color(0.55f, 0.16f, 0.12f);
@@ -274,8 +283,9 @@ namespace SinkingShip.Tests
         [Test]
         public void AFootOnTheGroundStaysWhereItIsPutDown()
         {
-            // A man of middling build, a woman, a heavy man and a slight one.
-            foreach (int seat in new[] { 0, 1, 2, 3 })
+            // A man of middling build, a woman, a heavy man, a slight one, a slender woman, a
+            // broad man and a fuller woman.
+            foreach (int seat in new[] { 0, 1, 2, 3, 4, 5, 8 })
             {
                 Strides(seat);
             }
