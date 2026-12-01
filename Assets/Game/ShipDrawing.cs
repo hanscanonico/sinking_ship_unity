@@ -118,6 +118,7 @@ namespace SinkingShip.Game
                     && (furnished == null || !furnished.Contains(blocker)) && (stairs || !StairFittings.IsSideRail(layout, blocker)))
                 {
                     Blocker(mesh, layout, blocker);
+                    HouseTrim.Trim(mesh, layout, blocker, (int)ShipPaint.Steel, (int)ShipPaint.Tread, (int)ShipPaint.House);
                 }
             }
 
