@@ -69,7 +69,7 @@ namespace SinkingShip.Game.Editor
         /// no sky. At IndoorSky, a mirror or a pane of hers indoors, under an eye opened for her
         /// lamps, showed the sky's clouds over the sea brighter than the room (#189).
         /// </summary>
-        public const float IndoorReflection = 0.0003f;
+        public const float IndoorReflection = EyeReflection.Sky;
 
         /// <summary>The sun's width in the sky, in degrees.</summary>
         private const float SunDegrees = 0.53f;
