@@ -347,7 +347,7 @@ namespace SinkingShip.Game
             // middling build (seat 0), a heavy man (2), a slight one (3), a broad one (5); a
             // woman of middling build (1), a slender one (4) and a fuller one (8).
             // Every man's face close, in a row along her deck: each seat's own jaw, nose, cheeks and
-            // chin (FigureLook.Faces), its head of hair and whiskers, a cap or a bowler as it wears one.
+            // chin (FigureLook.Faces), its head of hair, a cap or a bowler as it wears one.
             new Shot(
                 "1062_the_mens_faces_in_a_row", false, new Vec3(-13.6, 0.0, 0.0), 0.0, 0.0,
                 new[]
@@ -363,6 +363,16 @@ namespace SinkingShip.Game
                     new SeatFigures.Staged(new Vec3(-10.6, 0.0, 1.5), 180.0, FigureMove.Idle, 0.3f, 12),
                     new SeatFigures.Staged(new Vec3(-10.6, 0.0, 2.0), 180.0, FigureMove.Idle, 0.4f, 13),
                     new SeatFigures.Staged(new Vec3(-10.6, 0.0, 2.5), 180.0, FigureMove.Idle, 0.0f, 15),
+                }),
+            // Three bare-headed men close: a heavy man's crop (seat 2), a broad man's side
+            // parting (10), a heavy man gone bald (12), each with a face of its own.
+            new Shot(
+                "1063_three_faces_close", false, new Vec3(-12.0, 0.0, 0.0), 0.0, 0.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-10.6, 0.0, -0.55), 190.0, FigureMove.Idle, 0.0f, 2),
+                    new SeatFigures.Staged(new Vec3(-10.6, 0.0, 0.0), 180.0, FigureMove.Idle, 0.3f, 10),
+                    new SeatFigures.Staged(new Vec3(-10.6, 0.0, 0.55), 170.0, FigureMove.Idle, 0.6f, 12),
                 }),
             new Shot(
                 "1061_every_build_in_a_row", false, new Vec3(-13.2, 0.0, 0.0), 0.0, -2.0,

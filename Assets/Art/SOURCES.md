@@ -191,12 +191,10 @@ checksum; `tools/export_figure.py` writes `person.fbx`):
   man who wears the person's clothes and reads his maps; `fuller`, a fuller woman past fifty,
   and `slender`, a slender young woman, who wear the woman's blouse, skirt and hat and read her
   maps.
-- Faces and whiskers (added 2026-12-01), from the same CC0 assets and nothing new: every
+- Faces (added 2026-12-01), from the same CC0 assets and nothing new: every
   figure's body carries nine blend shapes summed from MakeHuman's own face targets (MPFB's
   `data/targets`: the jaw's width, the chin, the nose's length, breadth and point, the cheeks'
-  bones and volume, the laugh lines), which the game weighs per seat; a man's moustache and
-  short beard are shells of his own face's skin cut round his lips by `dress.py`, stood off it
-  and drawn in the tweed's nap.
+  bones and volume, the laugh lines), which the game weighs per seat.
 - The men's clothes cut to 1912 by `tailor.py` (added 2026-12-01), out of the same pack and
   nothing new: the hand's shirt has its turned-down collar and open neck cut away and is
   closed again by a placket and a neckband laid on its own cloth — a collarless shirt —,

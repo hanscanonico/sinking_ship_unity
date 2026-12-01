@@ -100,9 +100,6 @@ namespace SinkingShip.Game.Editor
                 ("HairUp", Flat("FigureHairUp", "hair_up", Color.white, 0.32f, true)),
                 ("HairCrop", Flat("FigureHairCrop", "hair_crop", Color.white, 0.32f, true)),
                 ("HairSlick", Flat("FigureHairSlick", "hair_slick", Color.white, 0.45f, true)),
-                // Whiskers cut from the face's skin: a fine nap of wool for the hair's texture, tinted as the hair is.
-                ("Moustache", Tweed("FigureMoustache", 0.015f)),
-                ("Beard", Tweed("FigureBeard", 0.02f)),
                 ("Blouse", Cloth("FigureBlouse", "blouse")),
                 ("Skirt", Tweed("FigureSkirt", 0.22f, true)),
                 ("Hat", Tweed("FigureHat", 0.04f)),

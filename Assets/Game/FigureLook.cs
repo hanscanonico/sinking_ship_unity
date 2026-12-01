@@ -86,10 +86,6 @@ namespace SinkingShip.Game
         /// <summary>What hair under a cap is cut to: the same hair less what the cap covers.</summary>
         public const string Capped = "Capped";
 
-        /// <summary>A man's whiskers, each a mesh of his file cut from his face's skin: a moustache, and a short beard worn with it.</summary>
-        public const string Moustache = "Moustache";
-        public const string Beard = "Beard";
-
         /// <summary>
         /// The faces a figure may take, each a blend shape on its body (tools/figures/person.py,
         /// FACES) — MakeHuman's own targets for the jaw, the chin, the nose and the cheeks —, in
@@ -108,11 +104,10 @@ namespace SinkingShip.Game
         public const float FaceWeight = 0.6f;
 
         /// <summary>
-        /// Each seat's head of hair (HairStyles) and whiskers (0 none, 1 a moustache, 2 a beard
-        /// and moustache), by seat, a man's: the bald and the bearded mostly among the older.
+        /// Each seat's head of hair (HairStyles), by seat, a man's: the bald among the older and the
+        /// heavier, one of them bare-headed.
         /// </summary>
-        private static readonly int[] Heads = { 2, 0, 1, 0, 0, 3, 1, 2, 0, 3, 1, 0, 2, 0, 0, 1 };
-        private static readonly int[] Whiskered = { 1, 0, 0, 0, 0, 2, 1, 0, 0, 1, 1, 0, 2, 1, 0, 0 };
+        private static readonly int[] Heads = { 2, 0, 1, 0, 0, 3, 1, 2, 0, 3, 2, 0, 3, 0, 0, 1 };
 
         /// <summary>The seats' colours: the capsules' before them, each a dye of the time.</summary>
         public static readonly Color[] Colours =
@@ -225,10 +220,6 @@ namespace SinkingShip.Game
         /// <summary>Its head of hair, of HairStyles (a woman's is always her hair put up, "Hair").</summary>
         public readonly string HairStyle;
 
-        /// <summary>Whether a man wears a moustache, and a beard with it.</summary>
-        public readonly bool Moustached;
-        public readonly bool Bearded;
-
         /// <summary>Which shape of each group of Faces its face takes: its index there, or -1 for none.</summary>
         private readonly int _jaw;
         private readonly int _nose;
@@ -263,8 +254,6 @@ namespace SinkingShip.Game
 
             int round = ((seat % Round) + Round) % Round;
             HairStyle = IsWoman ? "Hair" : HairStyles[Heads[round]];
-            Moustached = !IsWoman && Whiskered[round] >= 1;
-            Bearded = !IsWoman && Whiskered[round] >= 2;
 
             // A face of its own from the seat alone, as its clothes are: a jaw, a nose, cheeks and a chin, each in turn.
             _jaw = (round % 3) - 1;
@@ -295,7 +284,6 @@ namespace SinkingShip.Game
             bool suit = Outfit == "Suit";
             return part == "Body" || part == Dressed || part == Feet
                 || part == (Cap ? HairStyle + Capped : HairStyle)
-                || (part == Moustache && Moustached) || (part == Beard && Bearded)
                 || (part == "Cap" && Cap && !IsWoman && !suit) || (part == Bowler && Cap && suit) || (part == "Hat" && Cap && IsWoman)
                 || (part == "Braces" && Braces) || (part == Skirt && IsWoman)
                 || IsPiece(part);
@@ -363,8 +351,6 @@ namespace SinkingShip.Game
                 case "HairUp":
                 case "HairCrop":
                 case "HairSlick":
-                case "Moustache":
-                case "Beard":
                 case "Brows":
                     return Over(Hair);
                 case "Cap":

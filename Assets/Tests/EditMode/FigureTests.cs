@@ -224,8 +224,6 @@ namespace SinkingShip.Tests
                 Assert.That(meshes, Does.Contain(look.Outfit), "seat " + seat);
                 Assert.That(meshes, Does.Contain(look.Feet), "seat " + seat);
                 Assert.That(meshes, Does.Contain(look.Cap ? look.HairStyle + FigureLook.Capped : look.HairStyle), "seat " + seat);
-                Assert.That(!look.Moustached || meshes.Contains(FigureLook.Moustache), "seat " + seat + "'s moustache");
-                Assert.That(!look.Bearded || meshes.Contains(FigureLook.Beard), "seat " + seat + "'s beard");
                 int worn = 0;
                 foreach (string mesh in meshes)
                 {
@@ -233,8 +231,8 @@ namespace SinkingShip.Tests
                 }
 
                 // Body, clothes, feet, hair, and what it wears besides: a cap, a hat, braces, a skirt,
-                // a man's collar or neckband, the front it closes, a tie and a waistcoat, and his whiskers.
-                Assert.That(worn, Is.InRange(4, 12), "seat " + seat + " wears " + worn + " meshes");
+                // and a man's collar or neckband, the front it closes, a tie and a waistcoat.
+                Assert.That(worn, Is.InRange(4, 10), "seat " + seat + " wears " + worn + " meshes");
                 Assert.That(look.IsWoman, Is.EqualTo(look.Outfit == FigureLook.Blouse && meshes.Contains(FigureLook.Skirt)), "seat " + seat);
                 Assert.That(look.Skin, Is.InRange(look.IsWoman ? 3 : 0, look.IsWoman ? 5 : 2), "seat " + seat + "'s skin");
                 Assert.That(look.Height, Is.LessThanOrEqualTo(1f), "nobody is taller than the sim's body");
@@ -285,7 +283,7 @@ namespace SinkingShip.Tests
         /// <summary>
         /// No two seats of a build wear the same face: every figure's body carries every shape
         /// of FigureLook.Faces, and the seats drawn as one build each take a face, a head of
-        /// hair and whiskers of their own.
+        /// hair of their own.
         /// </summary>
         [Test]
         public void NoTwoSeatsOfABuildHaveOneFace()
@@ -313,7 +311,7 @@ namespace SinkingShip.Tests
             for (int seat = 0; seat < FigureLook.Round; seat++)
             {
                 FigureLook look = new FigureLook(seat);
-                string face = look.Figure + look.HairStyle + look.Moustached + look.Bearded;
+                string face = look.Figure + look.HairStyle;
                 foreach (string[] group in FigureLook.Faces)
                 {
                     foreach (string shape in group)

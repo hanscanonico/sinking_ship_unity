@@ -89,8 +89,6 @@ FACES = {
 # much bigger that world was made after (body()).
 MOVES = {}
 GROWN = [1.0]
-# The base mesh's lips, by their vertices' indices: what a moustache and a beard are cut round.
-LIPS = set()
 
 # Every figure of Assets/Art/Figures, by its folder's name: its build (MakeHuman's macro
 # targets over MACRO's), what it wears, and whether the maps of what it wears are its own —
@@ -239,9 +237,6 @@ def faces_of(base):
     marks.data.foreach_set("value", list(range(1, count + 1)))
     turn = base.matrix_world.to_3x3()
     targets = LocationService.get_mpfb_data("targets")
-    lips = base.vertex_groups["lips"].index
-    LIPS.clear()
-    LIPS.update(vert.index for vert in base.data.vertices if any(group.group == lips and group.weight > 0.5 for group in vert.groups))
     MOVES.clear()
     for face, paths in FACES.items():
         moved = {}
@@ -258,8 +253,8 @@ def faces_of(base):
 
 
 def faced(rig):
-    """Gives each mesh made of the base mesh — the body, and what is cut from its face — a
-    blend shape for each of FACES, from its vertices' marks."""
+    """Gives each mesh made of the base mesh — the body — a blend shape for each of FACES,
+    from its vertices' marks."""
     for obj in rig.children:
         if obj.type != "MESH" or "mh" not in obj.data.attributes:
             continue
@@ -325,7 +320,6 @@ def dress(rig, figure="person"):
         made.capped()
         made.more_hair(tex, own if mine else person, write=mine)
         made.balding()
-        print("dress: whiskers", made.whiskers(tex, LIPS))
         for name in made.MORE_HAIR + ("HairBald",):
             made.capped(source=name)
         made.cap(tex, rig)
