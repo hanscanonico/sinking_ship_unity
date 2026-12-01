@@ -699,6 +699,12 @@ namespace SinkingShip.Game
             new Shot("608_her_dining_saloons_deckhead", false, new Vec3(-16.0, -3.1875, -1.0), 10.0, 14.0, 3.0),
             new Shot("609_a_deck_corridors_rail_and_cornice", false, new Vec3(-64.2, 0.0, -7.7), 0.0, 6.0, 3.0),
 
+            // A door plate over a B deck bathroom's doorway off her passage, from the passage and from
+            // inside the bathroom: lettered toward the passage only, over the door's frame (#233;
+            // make capture SHIP=titanic SHOTS=1065,1066).
+            new Shot("1065_a_door_plate_from_the_passage", false, new Vec3(-6.05, 2.75, 0.06), 0.0, 30.0, 3.0),
+            new Shot("1066_a_door_plate_from_behind", false, new Vec3(-3.4, 2.75, 0.06), 180.0, 10.0, 3.0),
+
             // The time of day (SkyClock), early and late, to hold the afternoon against the dusk
             // (make capture SHOTS=85 and make capture SHOTS=85 TIME=dusk): her deck forward, into
             // the sun off her port bow, down her deck aft, her saloon, off her starboard quarter
@@ -903,7 +909,7 @@ namespace SinkingShip.Game
         /// <summary>The shots set on the Titanic, by her own rooms; every other station of the table is the steamer's.</summary>
         private static readonly string[] TitanicShots =
         {
-            "140_", "141_", "142_", "143_", "144_", "145_", "146_", "147_", "148_", "970_", "971_", "510_", "511_", "1100_", "1101_",
+            "140_", "141_", "142_", "143_", "144_", "145_", "146_", "147_", "148_", "970_", "971_", "510_", "511_", "1100_", "1101_", "1065_", "1066_",
             "604_", "605_", "606_", "607_", "608_", "609_",
         };
 

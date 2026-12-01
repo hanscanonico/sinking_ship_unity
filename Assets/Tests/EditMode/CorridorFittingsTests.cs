@@ -149,13 +149,17 @@ namespace SinkingShip.Tests
 
             foreach (CorridorFittings.Sign sign in signs)
             {
-                Assert.That(sign.Centre.Y - sign.Room.FloorHeight, Is.LessThanOrEqualTo(CorridorFittings.SignHeight + 1e-9));
                 Assert.That(sign.Centre.Y - sign.Room.FloorHeight, Is.GreaterThan(RoomWalls.Headroom));
                 Assert.That(sign.Em, Is.GreaterThanOrEqualTo(CorridorFittings.LeastEm - 1e-9));
+
+                // Over its doorway's frame and no wider than it, so the frame cuts none of its letters (#233).
+                Assert.That(sign.Wide, Is.LessThanOrEqualTo(sign.Opening + (2.0 * CorridorFittings.FrameSide) + 1e-9), sign.Words);
+                Assert.That(
+                    sign.Centre.Y - (CorridorFittings.PlateHigh * 0.5), Is.GreaterThanOrEqualTo(sign.Head + CorridorFittings.FrameHead - 1e-9), sign.Words);
                 bool named = names.Contains(sign.Words);
                 foreach (string name in names)
                 {
-                    named = named || name.StartsWith(sign.Words + ", ");
+                    named = named || name.StartsWith(sign.Words + ", ") || name.StartsWith(sign.Words + " ");
                 }
 
                 Assert.That(named, Is.True, "a sign names no room: " + sign.Words);
