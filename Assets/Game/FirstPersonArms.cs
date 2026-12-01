@@ -79,10 +79,12 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// The colour the arms take under the open sea's face, a stroke's depth of it between
-        /// them and the eye: the sea's clear water is drawn over them, but only so dark and
-        /// green does it read as water and not as glass.
+        /// them and the eye: the sea's clear water is drawn over them, but only so dark, grey
+        /// and a little toward the sea's deep green-blue do they read as under it and not as
+        /// pale cut-outs lying on it. It multiplies each slot's own tint, so the skin's and the
+        /// sleeve's shading stays.
         /// </summary>
-        public static readonly Color UnderSea = new Color(0.36f, 0.5f, 0.52f);
+        public static readonly Color UnderSea = new Color(0.25f, 0.3f, 0.32f);
 
         /// <summary>The middle of the shoulders in the person's own space, as it stands.</summary>
         private Vector3 _shoulders;

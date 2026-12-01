@@ -587,25 +587,26 @@ def material_plain(name, tint, roughness):
 
 # A walking skirt of 1912: from the waist to the ankle, narrow, a little flared to the hem —
 # the heights of its rings, and how much wider than the pack's pencil skirt it is at the hem.
-SKIRT_RINGS = (1.0, 0.97, 0.93, 0.88, 0.82, 0.76, 0.70, 0.64, 0.58, 0.52, 0.46, 0.40, 0.34, 0.28, 0.22, 0.16, 0.10)
+SKIRT_RINGS = (1.0, 0.97, 0.93, 0.88, 0.82, 0.76, 0.70, 0.64, 0.58, 0.52, 0.46, 0.40, 0.34, 0.28, 0.23, 0.18, 0.13)
 SKIRT_FLARE = 0.045
 SKIRT_AROUND = 32
 # The share of the skirt the legs carry at most, the hips the rest; of that the share the
 # shins carry at the hem, so it lies along them on all fours and lifts with a knee; and how
 # wide the seam is down its front and back that both legs share.
-SKIRT_LEGS = 0.95
-SKIRT_SHINS = 0.85
-SKIRT_SEAM = 0.025
+SKIRT_LEGS = 0.85
+SKIRT_SHINS = 0.5
+SKIRT_SEAM = 0.06
 
 
 def skirt(tex, rig, source):
     """A long skirt, made here round the pencil skirt of a set of the pack — cast from its
-    shape at the hips, carried down to the ankle and flared, its hem turned in — and taken
-    off that set. It moves with the hips at the waist and more and more with the legs below
-    them, each half with its own leg and only a narrow seam down the front and back between
-    the two, so a stride parts it and a crawl kneels in it; under the knee the shins carry most
-    of it, so it lies along them on all fours. Laid out
-    in metres on its cloth, so the game's wool tiles on it."""
+    shape at the hips, carried down to the ankle and flared, its hem turned in and clear of
+    the deck — and taken off that set. It falls from the hips, the legs taking it over only
+    from the thighs down, each half with its own leg and a seam down the front and back
+    between the two, so a stride swings and parts it and a crawl kneels in it; under the knee
+    the shins carry half of it, so it lies along them on all fours but hangs, rather than
+    lifts, behind a heel kicked up. Laid out in metres on its cloth, so the game's wool tiles
+    on it."""
     worn = bpy.data.objects[source]
     slot = [index for index, material in enumerate(worn.data.materials) if material.name.endswith(".Skirt")][0]
     faces = [polygon for polygon in worn.data.polygons if polygon.material_index == slot]
@@ -669,11 +670,11 @@ def skirt(tex, rig, source):
     for vert in obj.data.vertices:
         z = vert.co.z
         # Never all on the legs: a stride's back leg would draw the hem out behind it like a sheet.
-        legs = SKIRT_LEGS * smoothstep(0.95, 0.68, z) if z < 0.95 else 0.0
+        legs = SKIRT_LEGS * smoothstep(0.92, 0.45, z) if z < 0.92 else 0.0
         shins = SKIRT_SHINS * smoothstep(knee + 0.04, knee - 0.22, z)
-        # Each half of it with its own leg, only a narrow seam front and back shared: so a
-        # stride parts it, the front going with the leg ahead and the back with the leg behind,
-        # and a shin never comes through the middle of it.
+        # Each half of it with its own leg, a seam front and back shared: so a stride parts
+        # it, the front going with the leg ahead and the back with the leg behind, and a shin
+        # never comes through the middle of it.
         left = smoothstep(-SKIRT_SEAM, SKIRT_SEAM, vert.co.x)
         weights = {
             "pelvis": 1.0 - legs,
