@@ -76,6 +76,44 @@ namespace SinkingShip.Game
         public const string Blouse = "Blouse";
         public const string Skirt = "Skirt";
 
+        /// <summary>
+        /// A man's heads of hair, each a mesh of his file (and the same again cut under a cap,
+        /// CAPPED): the pack's short hair, a crop short at the back and sides, a side parting
+        /// slicked flat, and the crop gone bald over the crown, the fringe left round the back.
+        /// </summary>
+        public static readonly string[] HairStyles = { "Hair", "HairCrop", "HairSlick", "HairBald" };
+
+        /// <summary>What hair under a cap is cut to: the same hair less what the cap covers.</summary>
+        public const string Capped = "Capped";
+
+        /// <summary>A man's whiskers, each a mesh of his file cut from his face's skin: a moustache, and a short beard worn with it.</summary>
+        public const string Moustache = "Moustache";
+        public const string Beard = "Beard";
+
+        /// <summary>
+        /// The faces a figure may take, each a blend shape on its body (tools/figures/person.py,
+        /// FACES) — MakeHuman's own targets for the jaw, the chin, the nose and the cheeks —, in
+        /// groups of which a seat takes one or none: its jaw, its nose, its cheeks, and a chin
+        /// out or not.
+        /// </summary>
+        public static readonly string[][] Faces =
+        {
+            new[] { "JawWide", "JawNarrow" },
+            new[] { "NoseLong", "NoseBroad", "NoseSmall" },
+            new[] { "CheekBones", "Gaunt", "Jowls" },
+            new[] { "ChinOut" },
+        };
+
+        /// <summary>How far a seat's face goes toward each shape it takes, of the whole target's.</summary>
+        public const float FaceWeight = 0.6f;
+
+        /// <summary>
+        /// Each seat's head of hair (HairStyles) and whiskers (0 none, 1 a moustache, 2 a beard
+        /// and moustache), by seat, a man's: the bald and the bearded mostly among the older.
+        /// </summary>
+        private static readonly int[] Heads = { 2, 0, 1, 0, 0, 3, 1, 2, 0, 3, 1, 0, 2, 0, 0, 1 };
+        private static readonly int[] Whiskered = { 1, 0, 0, 0, 0, 2, 1, 0, 0, 1, 1, 0, 2, 1, 0, 0 };
+
         /// <summary>The seats' colours: the capsules' before them, each a dye of the time.</summary>
         public static readonly Color[] Colours =
         {
@@ -184,6 +222,19 @@ namespace SinkingShip.Game
         /// <summary>How tall it stands, as a share of the sim's body: nobody is taller than that.</summary>
         public readonly float Height;
 
+        /// <summary>Its head of hair, of HairStyles (a woman's is always her hair put up, "Hair").</summary>
+        public readonly string HairStyle;
+
+        /// <summary>Whether a man wears a moustache, and a beard with it.</summary>
+        public readonly bool Moustached;
+        public readonly bool Bearded;
+
+        /// <summary>Which shape of each group of Faces its face takes: its index there, or -1 for none.</summary>
+        private readonly int _jaw;
+        private readonly int _nose;
+        private readonly int _cheeks;
+        private readonly int _chin;
+
         public FigureLook(int seat)
         {
             int at = ((seat % Colours.Length) + Colours.Length) % Colours.Length;
@@ -209,6 +260,33 @@ namespace SinkingShip.Game
             Vest = Waistcoats[at % Waistcoats.Length];
             Tie = suit ? new Color(0.025f, 0.025f, 0.03f) : Ties[at % Ties.Length];
             Height = IsWoman ? Womens[at] : Heights[at];
+
+            int round = ((seat % Round) + Round) % Round;
+            HairStyle = IsWoman ? "Hair" : HairStyles[Heads[round]];
+            Moustached = !IsWoman && Whiskered[round] >= 1;
+            Bearded = !IsWoman && Whiskered[round] >= 2;
+
+            // A face of its own from the seat alone, as its clothes are: a jaw, a nose, cheeks and a chin, each in turn.
+            _jaw = (round % 3) - 1;
+            _nose = (((round * 3) + (round / 4)) % 4) - 1;
+            _cheeks = ((round * 5) + 1) % 4 - 1;
+            _chin = (round * 7) % 3 == 0 ? 0 : -1;
+        }
+
+        /// <summary>How far its face goes toward a blend shape of Faces, 0 to 1: none for one it does not take.</summary>
+        public float Face(string shape)
+        {
+            int[] taken = { _jaw, _nose, _cheeks, _chin };
+            for (int group = 0; group < Faces.Length; group++)
+            {
+                int at = System.Array.IndexOf(Faces[group], shape);
+                if (at >= 0)
+                {
+                    return taken[group] == at ? FaceWeight : 0f;
+                }
+            }
+
+            return 0f;
         }
 
         /// <summary>Whether a mesh of its figure's file, by its name less any _LOD1, is worn by it.</summary>
@@ -216,7 +294,8 @@ namespace SinkingShip.Game
         {
             bool suit = Outfit == "Suit";
             return part == "Body" || part == Dressed || part == Feet
-                || part == (Cap ? "HairCapped" : "Hair")
+                || part == (Cap ? HairStyle + Capped : HairStyle)
+                || (part == Moustache && Moustached) || (part == Beard && Bearded)
                 || (part == "Cap" && Cap && !IsWoman && !suit) || (part == Bowler && Cap && suit) || (part == "Hat" && Cap && IsWoman)
                 || (part == "Braces" && Braces) || (part == Skirt && IsWoman)
                 || IsPiece(part);
@@ -282,6 +361,10 @@ namespace SinkingShip.Game
                     return Over(Leather);
                 case "Hair":
                 case "HairUp":
+                case "HairCrop":
+                case "HairSlick":
+                case "Moustache":
+                case "Beard":
                 case "Brows":
                     return Over(Hair);
                 case "Cap":

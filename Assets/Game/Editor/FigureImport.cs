@@ -42,7 +42,8 @@ namespace SinkingShip.Game.Editor
             importer.weldVertices = true;
             importer.importNormals = ModelImporterNormals.Import;
             importer.importTangents = ModelImporterTangents.CalculateMikk;
-            importer.importBlendShapes = false;
+            // A figure's face takes its blend shapes (FigureLook.Faces); the library's moves have none.
+            importer.importBlendShapes = !library;
             importer.importVisibility = false;
             importer.importCameras = false;
             importer.importLights = false;

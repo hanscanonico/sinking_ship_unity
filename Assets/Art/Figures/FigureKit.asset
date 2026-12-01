@@ -56,6 +56,10 @@ MonoBehaviour:
   - Cap
   - Braces
   - HairUp
+  - HairCrop
+  - HairSlick
+  - Moustache
+  - Beard
   - Blouse
   - Skirt
   - Hat
@@ -79,6 +83,10 @@ MonoBehaviour:
   - {fileID: 2100000, guid: f8ac3aa79d4bd3842a8aba262c6fa7ad, type: 2}
   - {fileID: 2100000, guid: 3b9edd75c6d20624cbd4877257b65897, type: 2}
   - {fileID: 2100000, guid: 78b57df307793e94f98294583c6513c9, type: 2}
+  - {fileID: 2100000, guid: 5e92cee392abcf841813aad291c3a677, type: 2}
+  - {fileID: 2100000, guid: d4b26a032c046f74d94fbc2a205d93ed, type: 2}
+  - {fileID: 2100000, guid: 1d205d5309ad33a4cae836fb4922051d, type: 2}
+  - {fileID: 2100000, guid: 4aba4464463e73a4080c16ffd5855c08, type: 2}
   - {fileID: 2100000, guid: f2bfabca4d7769e498f8dc876a56643d, type: 2}
   - {fileID: 2100000, guid: 0a5c582646852ba4e8509b2752e98b67, type: 2}
   - {fileID: 2100000, guid: 780f23528432c664585ce278e125c3f1, type: 2}

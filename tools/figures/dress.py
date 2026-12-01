@@ -215,13 +215,13 @@ def head(tex, folder, pack, shared=None, skins_of=None, hair_set="Hair", legs_fr
     join(body, (eyes, brows, lashes))
 
 
-def capped(centre=CAP_CENTRE, slope=CAP_SLOPE):
+def capped(centre=CAP_CENTRE, slope=CAP_SLOPE, source="Hair"):
     """Under a cap or a hat the hair is only what shows below its band: the same hair, cut along it."""
-    hair = bpy.data.objects["Hair"]
+    hair = bpy.data.objects[source]
     capped = hair.copy()
     capped.data = hair.data.copy()
-    capped.name = "HairCapped"
-    capped.data.name = "HairCapped"
+    capped.name = source + "Capped"
+    capped.data.name = source + "Capped"
     bpy.context.scene.collection.objects.link(capped)
     mesh = bmesh.new()
     mesh.from_mesh(capped.data)
@@ -229,6 +229,115 @@ def capped(centre=CAP_CENTRE, slope=CAP_SLOPE):
     bmesh.ops.delete(mesh, geom=over, context="VERTS")
     mesh.to_mesh(capped.data)
     mesh.free()
+
+
+# A man's other heads of hair (person.py's WORN), each in a material of its own name over a map
+# of its own, written as head() writes the person's: its strands' shading about the grey.
+MORE_HAIR = ("HairCrop", "HairSlick")
+
+
+def more_hair(tex, folder, write=True):
+    """The maps and materials of MORE_HAIR: written into folder, or read from it."""
+    for name in MORE_HAIR:
+        hair = bpy.data.objects[name]
+        file = "hair_" + name[len("Hair"):].lower() + "_base"
+        if write:
+            strands = tex.shrink(tex.read(tex.source_image(hair, "diffuse")), 1024)
+            shown = strands[:, :, 3] > 0.5
+            mean = float(tex.luminance(strands)[shown].mean())
+            grey = tex.encoded(tex.GREY * (tex.luminance(strands) / mean) ** 0.8)
+            made = tex.write(folder, np.dstack((grey, grey, grey, strands[:, :, 3])), file, alpha=True)
+        else:
+            made = written(folder, file)
+        hair.data.materials.clear()
+        hair.data.materials.append(tex.material(name, made, None, (0.12, 0.08, 0.05), 0.6, clip=True))
+        hair.data.uv_layers.active.name = "UVMap"
+
+
+# A man going bald, as many of fifty were: the crop, cut away over his crown and back from his
+# brow, so what is left is a fringe round the back and over the ears. Its cut, a plane: this
+# high over the middle of the head, rising toward the back of it.
+BALD_AT = Vector((0.0, -0.03, 1.645))
+BALD_SLOPE = 0.5
+
+
+def balding():
+    """HairBald: the crop with its crown and front cut away."""
+    crop = bpy.data.objects["HairCrop"]
+    bald = crop.copy()
+    bald.data = crop.data.copy()
+    bald.name = "HairBald"
+    bald.data.name = "HairBald"
+    bpy.context.scene.collection.objects.link(bald)
+    mesh = bmesh.new()
+    mesh.from_mesh(bald.data)
+    over = [vert for vert in mesh.verts if vert.co.z > BALD_AT.z + BALD_SLOPE * (vert.co.y - BALD_AT.y)]
+    bmesh.ops.delete(mesh, geom=over, context="VERTS")
+    mesh.to_mesh(bald.data)
+    mesh.free()
+
+
+# Whiskers, as most men of 1912 wore them: a moustache over the upper lip, and a short full
+# beard along the jaw and round the chin with it. Each a shell of the face's own skin, cut
+# round the lips and stood off it, so it moves with the face (person.py's blend shapes) and
+# the head; its parts how far, in metres.
+MOUSTACHE_OVER = 0.013
+MOUSTACHE_OFF = 0.0035
+BEARD_UNDER = 0.075
+BEARD_BACK = 0.085
+BEARD_WIDE = 0.078
+BEARD_OFF = 0.005
+
+
+def whiskers(tex, lips):
+    """Moustache and Beard, cut from the body's skin round its lips (the base mesh's, by index)."""
+    body = bpy.data.objects["Body"]
+    count = len(body.data.vertices)
+    marks = [0] * count
+    body.data.attributes["mh"].data.foreach_get("value", marks)
+    lip = [vert for vert in body.data.vertices if marks[vert.index] - 1 in lips]
+    top = max(vert.co.z for vert in lip)
+    bottom = min(vert.co.z for vert in lip)
+    half = max(abs(vert.co.x) for vert in lip)
+    front = min(vert.co.y for vert in lip)
+    on_lip = {vert.index for vert in lip}
+    skin = [index for index, slot in enumerate(body.data.materials) if slot is not None and slot.name.startswith("Skin")]
+
+    def moustache(vert):
+        return top - 0.002 < vert.co.z < top + MOUSTACHE_OVER and abs(vert.co.x) < half + 0.004 and vert.normal.y < -0.25
+
+    def beard(vert):
+        at = vert.co
+        # Up the cheeks beside the mouth, level with the lips under it; under the chin only
+        # where the skin faces down, so none of it runs on down the throat.
+        over = top + (0.03 if abs(at.x) > half - 0.004 else 0.004)
+        under = at.z > bottom - 0.035 or vert.normal.z < -0.35
+        return (bottom - BEARD_UNDER < at.z < over and abs(at.x) < BEARD_WIDE and at.y < front + BEARD_BACK and under
+                and vert.index not in on_lip and not (abs(at.x) < half and at.z > bottom - 0.004))
+
+    made = {}
+    for name, keep, off, colour in (("Moustache", moustache, MOUSTACHE_OFF, (0.12, 0.08, 0.05)), ("Beard", beard, BEARD_OFF, (0.12, 0.08, 0.05))):
+        obj = body.copy()
+        obj.data = body.data.copy()
+        obj.name = name
+        obj.data.name = name
+        bpy.context.scene.collection.objects.link(obj)
+        kept = {vert.index for vert in obj.data.vertices if keep(vert)}
+        mesh = bmesh.new()
+        mesh.from_mesh(obj.data)
+        mesh.verts.ensure_lookup_table()
+        gone = [face for face in mesh.faces if face.material_index not in skin or not all(vert.index in kept for vert in face.verts)]
+        bmesh.ops.delete(mesh, geom=gone, context="FACES")
+        bmesh.ops.delete(mesh, geom=[vert for vert in mesh.verts if not vert.link_faces], context="VERTS")
+        mesh.normal_update()
+        for vert in mesh.verts:
+            vert.co += vert.normal * off
+        mesh.to_mesh(obj.data)
+        mesh.free()
+        obj.data.materials.clear()
+        obj.data.materials.append(tex.material(name, None, None, colour, 0.8))
+        made[name] = len(obj.data.polygons)
+    return made
 
 
 def join(into, others):
@@ -735,7 +844,8 @@ def skirt(tex, rig, source):
 # What a figure seen from further off is drawn as: each mesh again at this share of its
 # faces, named NAME_LOD1 — its weights, its unwrap and its material slots kept.
 FAR = {
-    "Body": 0.30, "Hair": 0.45, "HairCapped": 0.45, "Suit": 0.33, "Hand": 0.30, "Jacket": 0.60, "Boots": 0.40, "Shoes": 0.45,
+    "Body": 0.30, "Hair": 0.45, "HairCapped": 0.45, "HairCrop": 0.45, "HairCropCapped": 0.45, "HairSlick": 0.45,
+    "HairSlickCapped": 0.45, "HairBald": 0.45, "Beard": 0.5, "Suit": 0.33, "Hand": 0.30, "Jacket": 0.60, "Boots": 0.40, "Shoes": 0.45,
     "Blouse": 0.40, "Skirt": 0.50, "HandWaistcoat": 0.40, "HandVested": 0.30, "SuitWaistcoat": 0.50, "JacketWaistcoat": 0.50,
 }
 
