@@ -14,7 +14,10 @@ namespace SinkingShip.Game
     /// of its sides along her a stiffener every StiffenerPitch and a fire hose box every
     /// FireHoseSpacing, clear of her stairs; and on a side long enough NO SMOKING NoticeIn
     /// from either end and amidships that no passenger is to stay on it at sea. All of it flat:
-    /// paint on the deck, the rest no deeper on the wall than a wall fitting.
+    /// paint on the deck, the rest no deeper on the wall than a wall fitting. A notice is the
+    /// model's enamel plate in its red rim, drawn to its words, and its words are lettered on
+    /// it from the SignFont in the language played, as her door signs are (CorridorFittings):
+    /// the model's own English letters are never drawn.
     /// </summary>
     public static class VehicleFittings
     {
@@ -51,6 +54,29 @@ namespace SinkingShip.Game
         /// <summary>A notice stands this far off its wall, in front of its stiffeners.</summary>
         public const double NoticeOff = 0.075;
 
+        /// <summary>What each notice says, in English (Language.T says it in the language played), lettered in capitals.</summary>
+        public const string NoSmokingWords = "No smoking";
+        public const string AtSeaWords = "Passengers must not remain on the car deck at sea";
+
+        /// <summary>A notice's capitals' height, and how long a line of it runs at most before the next begins, in metres.</summary>
+        public const float NoSmokingCapital = 0.16f;
+        public const float AtSeaCapital = 0.08f;
+        public const float NoticeLine = 2.1f;
+
+        /// <summary>
+        /// The enamel plate of the notice_at_sea model inside its rim, which every notice is drawn
+        /// from (tools/models/holds.py): its width and height, the margin round its letters across
+        /// and up, how far its face stands out of its pivot, and its lines apart as a share of their capitals.
+        /// </summary>
+        public static readonly Vector2 Plate = new Vector2(2.2133f, 0.328f);
+        public const float PlateAcross = 0.08f;
+        public const float PlateUp = 0.06f;
+        public const float PlateFace = 0.014f;
+        public const float Leading = 1.6f;
+
+        /// <summary>How far the letters stand off the enamel.</summary>
+        public const float Ink = 0.0015f;
+
         public sealed class Placed
         {
             public string Part = string.Empty;
@@ -83,10 +109,75 @@ namespace SinkingShip.Game
                 return;
             }
 
+            SignFont? font = fittings.Kit.Letters;
             foreach (Placed placed in Placements(fittings.Layout))
             {
                 Vec2 middle = placed.Room.Area.GetCenter();
-                fittings.Add(placed.Part, placed.Place, fittings.Inside(Axes.Point(middle.X, placed.Room.FloorHeight + 1.0, middle.Y)));
+                bool inside = fittings.Inside(Axes.Point(middle.X, placed.Room.FloorHeight + 1.0, middle.Y));
+                if (placed.Part == NoSmoking || placed.Part == AtSea)
+                {
+                    if (font != null && !font.Empty)
+                    {
+                        Notice(fittings, font, placed, inside);
+                    }
+
+                    continue;
+                }
+
+                fittings.Add(placed.Part, placed.Place, inside);
+            }
+        }
+
+        /// <summary>The lines a notice is lettered in, in capitals of the language played: as many words to a line as run no longer than NoticeLine.</summary>
+        public static List<string> Lines(SignFont font, string words, float capital)
+        {
+            float em = capital / font.Capital;
+            List<string> lines = new List<string>();
+            string line = string.Empty;
+            foreach (string word in words.ToUpperInvariant().Split(' '))
+            {
+                string longer = line.Length == 0 ? word : line + " " + word;
+                if (line.Length != 0 && font.Width(longer) * em > NoticeLine)
+                {
+                    lines.Add(line);
+                    line = word;
+                }
+                else
+                {
+                    line = longer;
+                }
+            }
+
+            lines.Add(line);
+            return lines;
+        }
+
+        /// <summary>A notice: its plate drawn to its words, its words lettered on it, NO SMOKING in red.</summary>
+        private static void Notice(Fittings fittings, SignFont font, Placed placed, bool inside)
+        {
+            bool smoking = placed.Part == NoSmoking;
+            float capital = smoking ? NoSmokingCapital : AtSeaCapital;
+            float em = capital / font.Capital;
+            List<string> lines = Lines(font, Language.T(smoking ? NoSmokingWords : AtSeaWords), capital);
+            float widest = 0f;
+            foreach (string line in lines)
+            {
+                widest = Mathf.Max(widest, font.Width(line) * em);
+            }
+
+            float wide = widest + (2f * PlateAcross);
+            float high = (lines.Count * capital * Leading) - (capital * (Leading - 1f)) + (2f * PlateUp);
+            Matrix4x4 place = placed.Place * Matrix4x4.Scale(new Vector3(wide / Plate.x, high / Plate.y, 1f));
+
+            // The plate and its rim, never the model's own letters.
+            fittings.Add(AtSea, place, inside, Finish.Iron);
+            Vector3 across = ((Vector3)placed.Place.GetColumn(0)).normalized;
+            Vector3 normal = -((Vector3)placed.Place.GetColumn(2)).normalized;
+            Vector3 centre = (Vector3)placed.Place.GetColumn(3) + (normal * (PlateFace + Ink));
+            for (int index = 0; index < lines.Count; index++)
+            {
+                float up = (((lines.Count - 1) * 0.5f) - index) * capital * Leading;
+                Lettering.Line(fittings, font, lines[index], centre + (Vector3.up * up), across, normal, em, inside, smoking ? Finish.RedLetters : Finish.Letters);
             }
         }
 
@@ -324,7 +415,9 @@ namespace SinkingShip.Game
         {
             Vec3 at = side.At(along, up, off);
             Vec2 facing = -side.Outward;
-            Vec2 across = new Vec2(-facing.Y, facing.X);
+
+            // The reader's right as it faces the wall: a turn of the model's own, never a mirror of it.
+            Vec2 across = new Vec2(facing.Y, -facing.X);
             Matrix4x4 place = Fittings.Stand(Axes.Point(at), Way(across), Way(facing), Vector3.up, scale);
             placed.Add(new Placed { Part = part, Place = place, Room = room });
         }

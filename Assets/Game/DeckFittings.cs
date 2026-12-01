@@ -14,7 +14,9 @@ namespace SinkingShip.Game
     /// casing in so many bays, painted white as her houses, up to a skylight of its own
     /// height on it (the Godot game stretches the skylight's teak coaming up the box). A skylight is so many bays along its longer side between its two
     /// ends, a seat locker so many bays, so neither is stretched past its look; a hatch's
-    /// coaming under its tarpaulin is drawn CleatOut inside its box all round, and its cleats
+    /// coaming under its tarpaulin is drawn CleatOut inside its box all round, in bays of its
+    /// boards along it, its tarpaulin tarred and its coaming painted as her houses (Tarred),
+    /// and its cleats
     /// stand in that margin at their own size, CleatSpan apart at most, over its battens. A
     /// bench and a locker face away from what stands at their backs (DeckFurniture.BackOf).
     /// The box is what a body is held off; the model only dresses it.
@@ -49,8 +51,14 @@ namespace SinkingShip.Game
         public const float CleatSpan = 0.8f;
         public const float CleatIn = 0.25f;
 
+        /// <summary>How far a hatch's bay runs on under the next, at a join.</summary>
+        public const float BayLap = 0.05f;
+
         /// <summary>How far under the coaming's top its battens' foot is, on the model's coaming (deck.py's BATTEN_DOWN and its bar).</summary>
         public const float BattenFoot = 0.175f;
+
+        /// <summary>A hatch's canvas in tarred tarpaulin, its coaming and battens painted white as her houses; its cleats left dark.</summary>
+        public static readonly (Finish From, Finish To)[] Tarred = { (Finish.Canvas, Finish.Tarpaulin), (Finish.Iron, Finish.White) };
 
         /// <summary>One part set down: which, where, for which box.</summary>
         public sealed class Placed
@@ -87,7 +95,7 @@ namespace SinkingShip.Game
 
             foreach (Placed placed in Placements(fittings.Layout))
             {
-                fittings.Add(placed.Part, placed.Place, false);
+                fittings.Add(placed.Part, placed.Place, false, recoated: placed.Part == Hatch ? Tarred : null);
             }
         }
 
@@ -194,7 +202,20 @@ namespace SinkingShip.Game
         {
             float inner = Math.Max(length - (2f * CleatOut), 0.1f);
             float wide = Math.Max(depth - (2f * CleatOut), 0.1f);
-            put(Hatch, middle, outward, new Vector3(inner, wide, height), HatchBox, 0.0);
+
+            // In bays of its made length, so its boards' seams under the tarpaulin keep their pitch however long it is,
+            // each drawn BayLap longer at either end, so the next bay's tarpaulin closes over the join and no coaming shows through it.
+            int bays = Math.Max(1, (int)Math.Round(inner / HatchBox.x));
+            float bay = inner / bays;
+            float lap = bays > 1 ? BayLap : 0f;
+            for (int each = 0; each < bays; each++)
+            {
+                float from = (each * bay) - (each > 0 ? lap : 0f);
+                float to = ((each + 1) * bay) + (each < bays - 1 ? lap : 0f);
+                double offset = ((from + to) * 0.5) - (inner * 0.5);
+                put(Hatch, middle + (along * offset), outward, new Vector3(to - from, wide, height), HatchBox, 0.0);
+            }
+
             float batten = Math.Max(0f, height - (BattenFoot * height / HatchBox.z));
             foreach ((Vec2 face, float span, float off) in new[] { (outward, inner, wide * 0.5f), (-outward, inner, wide * 0.5f), (along, wide, inner * 0.5f), (-along, wide, inner * 0.5f) })
             {

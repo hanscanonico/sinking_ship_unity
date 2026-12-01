@@ -15,8 +15,12 @@ namespace SinkingShip.Game
     /// legs set at their spacing, unscaled along it (a bench, a laid table), so nothing is
     /// stretched past its look; a working space's stores are crates across the box and one
     /// on another to its top. A seat faces its table or its room, a writing desk into its room
-    /// (RoomFurniture.Piece.Facing), and a smoking room's seats are in leather. The box is
-    /// what a body is held off; the model only dresses it.
+    /// (RoomFurniture.Piece.Facing), and a smoking room's seats are in leather. A table is a
+    /// top on turned legs: laid, its cloth falls Drop from its top and its legs show under
+    /// it, in a room passengers dine or sit in (Laid); anywhere else — a mess, a crew's room —
+    /// it is a bare board of scrubbed deal, Board thick (the Godot game hangs
+    /// every cloth to HEM over the floor, a block). The box is what a body is held off; the
+    /// model only dresses it.
     /// </summary>
     public static class FurnitureFittings
     {
@@ -54,6 +58,27 @@ namespace SinkingShip.Game
         public static readonly Vector3 ApparatusBox = new Vector3(1.5f, 0.7f, 1.0f);
         public static readonly Vector3 BerthBox = new Vector3(1.9f, 0.7f, 0.44f);
 
+        /// <summary>The cloth's top and its hem over the floor as made, and a leg's height as made (furniture.py's HEM).</summary>
+        public const float ClothHem = 0.15f;
+        public const float LegMade = 0.16f;
+
+        /// <summary>How far a laid table's cloth falls from its top; how thick a mess table's bare board is.</summary>
+        public const float Drop = 0.24f;
+        public const float Board = 0.045f;
+
+        /// <summary>The words in a room's name that lay its tables with a cloth: where passengers dine or sit. Every other table is a bare board.</summary>
+        public static readonly string[] LaidWords = { "saloon", "lounge", "dining", "café", "cafe", "restaurant", "sitting room", "stateroom", "smoking", "reading" };
+
+        /// <summary>Whether a room's tables are laid with a cloth (LaidWords) rather than bare boards.</summary>
+        public static bool Laid(ShipRoom room)
+        {
+            string named = room.Name.ToLowerInvariant();
+            return Array.Exists(LaidWords, word => named.Contains(word));
+        }
+
+        /// <summary>A bare table's board in scrubbed deal, where a laid one's cloth is.</summary>
+        public static readonly (Finish From, Finish To)[] Scrubbed = { (Finish.Linen, Finish.Tread) };
+
         /// <summary>A table's legs: how far in from its cloth's corners, how thick, and how far apart along a long one at most.</summary>
         public const double LegInset = 0.05;
         public const double LegSide = 0.06;
@@ -72,6 +97,7 @@ namespace SinkingShip.Game
             public string Part = string.Empty;
             public Matrix4x4 Place;
             public Finish? Covered;
+            public (Finish From, Finish To)[]? Recoated;
             public RoomFurniture.Piece Piece = null!;
         }
 
@@ -104,7 +130,7 @@ namespace SinkingShip.Game
             {
                 Vec2 middle = placed.Piece.Blocker.Area.GetCenter();
                 Vector3 probe = Axes.Point(middle.X, placed.Piece.Blocker.Bottom + 0.3, middle.Y);
-                fittings.Add(placed.Part, placed.Place, fittings.Inside(probe), covered: placed.Covered);
+                fittings.Add(placed.Part, placed.Place, fittings.Inside(probe), covered: placed.Covered, recoated: placed.Recoated);
             }
         }
 
@@ -155,13 +181,27 @@ namespace SinkingShip.Game
             switch (piece.Kind)
             {
                 case FurnitureKind.Table:
-                    Put(Cloth, middle, foot, whole, ClothBox);
-                    foreach (Vec2 spot in Posts(area.Grow(-LegInset), LegSide, LegSpan))
                     {
-                        Put(Leg, spot, foot, new Vector3(1f, 1f, height), new Vector3(1f, 1f, ClothBox.z));
-                    }
+                        // Its top: the cloth as made from its hem up, drawn down to so deep a fall or so thick a board.
+                        bool bare = !Laid(piece.Room);
+                        float top = Mathf.Min(bare ? Board : Drop, height * 0.5f);
+                        float made = ClothBox.z - ClothHem;
+                        double bottom = foot + height - (ClothBox.z * top / made);
+                        placed.Add(new Placed
+                        {
+                            Part = Cloth,
+                            Place = At(middle, bottom, along, outward, new Vector3(length / ClothBox.x, depth / ClothBox.y, top / made)),
+                            Covered = covered,
+                            Recoated = bare ? Scrubbed : null,
+                            Piece = piece,
+                        });
+                        foreach (Vec2 spot in Posts(area.Grow(-LegInset), LegSide, LegSpan))
+                        {
+                            Put(Leg, spot, foot, new Vector3(1f, 1f, height - top + 0.01f), new Vector3(1f, 1f, LegMade));
+                        }
 
-                    break;
+                        break;
+                    }
                 case FurnitureKind.CardTable:
                     Put(CardTable, middle, foot, whole, CardTableBox);
                     break;

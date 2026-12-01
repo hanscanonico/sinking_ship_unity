@@ -432,29 +432,7 @@ namespace SinkingShip.Game
             Vector3 across = Way(right);
             Vector3 normal = Way(sign.Normal);
             Vector3 centre = Axes.Point(sign.Centre) + (normal * (float)Ink);
-            float pen = -font.Width(sign.Words) * em * 0.5f;
-            float baseline = -font.Capital * em * 0.5f;
-            foreach (char letter in sign.Words)
-            {
-                if (!font.Glyph(letter, out Rect uv, out Rect box, out float advance))
-                {
-                    pen += SignFont.Space * em;
-                    continue;
-                }
-
-                if (box.width > 0f && box.height > 0f)
-                {
-                    Vector3 low = centre + (across * (pen + (box.xMin * em))) + (Vector3.up * (baseline + (box.yMin * em)));
-                    Vector3 wide = across * (box.width * em);
-                    Vector3 high = Vector3.up * (box.height * em);
-                    fittings.AddQuad(
-                        low, low + wide, low + wide + high, low + high,
-                        new Vector2(uv.xMin, uv.yMin), new Vector2(uv.xMax, uv.yMin), new Vector2(uv.xMax, uv.yMax), new Vector2(uv.xMin, uv.yMax),
-                        normal, inside, Finish.Letters);
-                }
-
-                pen += advance * em;
-            }
+            Lettering.Line(fittings, font, sign.Words, centre, across, normal, em, inside, Finish.Letters);
         }
 
         /// <summary>Where along a wall a door's leaf lies open against it on its floor, a little grown.</summary>

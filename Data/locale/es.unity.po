@@ -159,3 +159,11 @@ msgstr "Crepúsculo"
 
 msgid "The light matches are played in: a clear afternoon, or a dusk that darkens as she goes down"
 msgstr "La luz en que se juegan las partidas: una tarde despejada, o un crepúsculo que se oscurece a medida que el barco se hunde"
+
+# The car deck's notices (VehicleFittings)
+
+msgid "No smoking"
+msgstr "Prohibido fumar"
+
+msgid "Passengers must not remain on the car deck at sea"
+msgstr "Prohibido a los pasajeros permanecer en la cubierta de vehículos en la mar"
