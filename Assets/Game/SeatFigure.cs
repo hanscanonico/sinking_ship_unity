@@ -60,6 +60,7 @@ namespace SinkingShip.Game
         private readonly Renderer[] _unsea;
         private bool _keepsSeaOff;
         private readonly SeatCharge _charge;
+        private readonly SkirtHang? _skirt;
         private PlayableGraph _graph;
         private AnimationMixerPlayable _mixer;
         private readonly AnimationClipPlayable[] _clips = new AnimationClipPlayable[Moves];
@@ -179,6 +180,7 @@ namespace SinkingShip.Game
             levels.SetLODs(new[] { new LOD(FarAt, near.ToArray()), new LOD(0f, far.ToArray()) });
             levels.localReferencePoint = new Vector3(0f, 0.85f, 0f);
             levels.size = 1.7f;
+            _skirt = SkirtHang.Of(_root.transform);
             _graph = PlayableGraph.Create(named);
             _graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
             _mixer = AnimationMixerPlayable.Create(_graph, Moves);
@@ -508,6 +510,7 @@ namespace SinkingShip.Game
             }
 
             _graph.Evaluate(0f);
+            _skirt?.Hang(_move == FigureMove.Swim || _move == FigureMove.Tread);
         }
     }
 }
