@@ -98,6 +98,7 @@ namespace SinkingShip.Game
             MachineryFittings.Uptake, HoldFittings.Rack, LowerFittings.Plummer, LowerFittings.Steering, LowerFittings.Bin,
             LowerFittings.Tank,
             CabinFittings.Locker, CabinFittings.Washstand, CabinFittings.Folded,
+            PublicFittings.Bookcase, PublicFittings.Sideboard,
         };
 
         public Fittings(ModelKit kit, ShipLayout layout)

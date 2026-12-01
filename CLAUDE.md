@@ -548,7 +548,13 @@ transcripts (who goes out, when, where), not on hashes.
   lifebelt, fire buckets over a head's height, and over each doorway out of one an enamel
   plate naming the room beyond in the player's language, lettered from `SignFont`, the
   glyphs of Playfair Display `make scene` bakes into `Assets/Art/Signs`: a quad a letter,
-  gathered with the rest in the `Letters` finish). A model is never
+  gathered with the rest in the `Letters` finish), and `PublicFittings` (her dining saloons,
+  public rooms and grand staircase's landings, by the Godot game's LinerDining and
+  LinerPublic and each room's name: pilasters from floor to deckhead, gilt capitals in the
+  first-class saloon, sconces, gilt mirrors, a sideboard, a serving hatch, a clock, a notice
+  board, glazed bookcases in the reading room, baskets of green in the café, the landings'
+  carved clock panel, a chandelier round each of `LampPlaces`' lamps in a great room, and the
+  boat-deck landing's glass dome; the coffered deckheads are left to her beams). A model is never
   read for the match, and nothing is placed where her data has nothing to carry it.
   Her hung lifeboats are the one fitting that moves (`HungBoats`, the Godot game's
   lifeboat runs): a run of boats beside each open, unrailed long edge of a deck standing a
