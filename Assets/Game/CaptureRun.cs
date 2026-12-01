@@ -87,6 +87,25 @@ namespace SinkingShip.Game
             /// <summary>People stood for the picture (SeatFigures.Staged), or null; a swimmer's feet are put under the sea where it is.</summary>
             public readonly SeatFigures.Staged[]? People;
 
+            /// <summary>The same shot from another station, looking another way, with its people stood elsewhere (CaptureStations).</summary>
+            public Shot Moved(Vec3 feet, double yawDeg, double pitchDeg, SeatFigures.Staged[]? people, bool aboard)
+            {
+                return new Shot(this, feet, yawDeg, pitchDeg, people, aboard);
+            }
+
+            private Shot(Shot shot, Vec3 feet, double yawDeg, double pitchDeg, SeatFigures.Staged[]? people, bool aboard)
+            {
+                Name = shot.Name;
+                Late = shot.Late;
+                Feet = feet;
+                Spawn = shot.Spawn;
+                YawDeg = yawDeg;
+                PitchDeg = pitchDeg;
+                Aboard = aboard;
+                Seconds = shot.Seconds;
+                People = people;
+            }
+
             /// <summary>A shot of people stood at places of hers, from feet at a point of ship space.</summary>
             public Shot(string name, bool late, Vec3 feet, double yawDeg, double pitchDeg, SeatFigures.Staged[] people)
             {
@@ -823,10 +842,29 @@ namespace SinkingShip.Game
             List<Shot> sweep = new List<Shot>(Shots);
             if (layout != null)
             {
+                sweep = Restationed(sweep, layout);
                 sweep.InsertRange(sweep.FindIndex(shot => shot.Late), Placed(layout, schedule));
             }
 
             return Ordered(sweep, late);
+        }
+
+        /// <summary>The shots of a sweep on a ship as they are stood: each one's name, station, whether that is of her space, and its people's feet and moves — for its tests.</summary>
+        public static List<(string Name, Vec3 Station, bool Aboard, List<(Vec3 Feet, FigureMove Move)> People)> Stations(ShipLayout layout)
+        {
+            List<(string, Vec3, bool, List<(Vec3, FigureMove)>)> stations = new List<(string, Vec3, bool, List<(Vec3, FigureMove)>)>();
+            foreach (Shot shot in Swept(layout, LateSeconds))
+            {
+                List<(Vec3, FigureMove)> people = new List<(Vec3, FigureMove)>();
+                foreach (SeatFigures.Staged one in shot.People ?? Array.Empty<SeatFigures.Staged>())
+                {
+                    people.Add((one.Feet, one.Move));
+                }
+
+                stations.Add((shot.Name, shot.Spawn >= 0 ? layout.Spawns[Math.Min(shot.Spawn, layout.Spawns.Count - 1)] : shot.Feet, shot.Aboard, people));
+            }
+
+            return stations;
         }
 
         /// <summary>The first two shots of a sweep numbered alike, as "one and other", or null when every shot's number is its own: --shots= picks shots by it.</summary>
@@ -845,6 +883,177 @@ namespace SinkingShip.Game
             }
 
             return null;
+        }
+
+        /// <summary>The shots set on the Titanic, by her own rooms; every other station of the table is the steamer's.</summary>
+        private static readonly string[] TitanicShots =
+        {
+            "140_", "141_", "142_", "143_", "144_", "145_", "146_", "147_", "148_", "970_", "971_", "510_", "511_", "1100_", "1101_",
+            "604_", "605_", "606_", "607_", "608_", "609_",
+        };
+
+        /// <summary>The shots set on the freighter, as her hull parts.</summary>
+        private static readonly string[] FreighterShots = { "130_", "131_", "132_", "133_" };
+
+        /// <summary>How far off a deck light's glass the eye stands to see it with its deck, in metres: from her deck, close to, and off her.</summary>
+        public const double LampFrom = 5.0;
+        public const double LampClose = 1.6;
+        public const double LightOff = 14.0;
+
+        private static readonly Dictionary<string, ShipLayout?> Sources = new Dictionary<string, ShipLayout?>();
+
+        /// <summary>A ship of the data by its name, read once.</summary>
+        private static ShipLayout? Source(string name)
+        {
+            lock (Sources)
+            {
+                if (!Sources.TryGetValue(name, out ShipLayout? layout))
+                {
+                    layout = new Fleet(MatchLoop.DataRoot()).Layout(name);
+                    Sources[name] = layout;
+                }
+
+                return layout;
+            }
+        }
+
+        /// <summary>
+        /// The table's shots on the ship shot, each from the station it was set at carried onto her
+        /// from the ship it was set on (CaptureStations): her own room or deck of its kind, and the
+        /// people with it, clear of what stands there; her deck lights' shots from her own lights.
+        /// On the ship it was set on a shot is as it was. They were the steamer's on every ship,
+        /// so on the others half of them looked at the sea or into a wall (#230).
+        /// </summary>
+        private static List<Shot> Restationed(List<Shot> shots, ShipLayout layout)
+        {
+            Dictionary<string, CaptureStations> movers = new Dictionary<string, CaptureStations>();
+            List<DeckLightPlaces.Light>? lights = null;
+            List<Shot> moved = new List<Shot>(shots.Count);
+            foreach (Shot shot in shots)
+            {
+                string from = Array.Exists(TitanicShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal))
+                    ? "titanic"
+                    : Array.Exists(FreighterShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal)) ? "freighter" : "steamer";
+                if (shot.Spawn >= 0 || layout.ResourceName == from || layout.ResourceName.Length == 0)
+                {
+                    moved.Add(shot);
+                    continue;
+                }
+
+                if (Array.Exists(DuskShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal)))
+                {
+                    lights ??= DeckLightPlaces.All(layout, 1.0);
+                    moved.Add(Lit(shot, layout, lights) ?? shot);
+                    continue;
+                }
+
+                if (!movers.TryGetValue(from, out CaptureStations? mover))
+                {
+                    ShipLayout? source = Source(from);
+                    if (source == null)
+                    {
+                        moved.Add(shot);
+                        continue;
+                    }
+
+                    mover = new CaptureStations(source, layout);
+                    movers[from] = mover;
+                }
+
+                if (!shot.Aboard)
+                {
+                    moved.Add(shot.Moved(mover.Off(shot.Feet), shot.YawDeg, shot.PitchDeg, shot.People, false));
+                    continue;
+                }
+
+                CaptureStations.Moved station = mover.Aboard(shot.Feet);
+                if (!station.Found)
+                {
+                    moved.Add(shot);
+                    continue;
+                }
+
+                SeatFigures.Staged[]? people = null;
+                if (shot.People != null)
+                {
+                    people = new SeatFigures.Staged[shot.People.Length];
+                    List<Vec3> stood = new List<Vec3>();
+                    for (int at = 0; at < people.Length; at++)
+                    {
+                        SeatFigures.Staged one = shot.People[at];
+                        Vec3 feet = mover.Person(one.Feet, shot.Feet, station, stood, one.Move == FigureMove.Fall || one.Move == FigureMove.Swim || one.Move == FigureMove.Tread);
+                        stood.Add(feet);
+                        people[at] = new SeatFigures.Staged(feet, one.FacingDeg, one.Move, one.Share, one.Look, one.Charge, one.Moving, one.Bonuses);
+                    }
+                }
+
+                moved.Add(shot.Moved(mover.Eye(station), shot.YawDeg, shot.PitchDeg, people, true));
+            }
+
+            return moved;
+        }
+
+        /// <summary>
+        /// A deck light's shot from a light of hers of its kind: the door lamps to starboard and to
+        /// port from her deck before them, one close to, her stern light and her sidelights from
+        /// off her; null where she has no such light.
+        /// </summary>
+        private static Shot? Lit(Shot shot, ShipLayout layout, List<DeckLightPlaces.Light> lights)
+        {
+            string number = shot.Name.Substring(0, shot.Name.IndexOf('_'));
+            DeckLightPlaces.Kind kind = number == "136" ? DeckLightPlaces.Kind.Stern
+                : number == "137" ? DeckLightPlaces.Kind.Starboard
+                : number == "139" ? DeckLightPlaces.Kind.Port : DeckLightPlaces.Kind.Door;
+            double side = number == "135" ? -1.0 : 1.0;
+            DeckLightPlaces.Light? found = null;
+            foreach (DeckLightPlaces.Light light in lights)
+            {
+                if (light.Kind != kind || (kind == DeckLightPlaces.Kind.Door && Math.Sign(light.Glass.Z) != (int)side && Math.Abs(light.Glass.Z) > 0.5))
+                {
+                    continue;
+                }
+
+                // Of her door lamps the one furthest to its side; of the rest, the first.
+                if (found == null || (kind == DeckLightPlaces.Kind.Door && light.Glass.Z * side > found.Value.Glass.Z * side))
+                {
+                    found = light;
+                }
+            }
+
+            if (found == null)
+            {
+                return null;
+            }
+
+            DeckLightPlaces.Light lamp = found.Value;
+            Vec3 outward = new Vec3(lamp.Out.X, 0.0, lamp.Out.Z);
+            outward = outward.Length() < 1e-6 ? new Vec3(0.0, 0.0, side) : outward.Normalized();
+            if (kind == DeckLightPlaces.Kind.Door)
+            {
+                // From her deck before the door, looking back up at the lamp over it.
+                double reach = number == "138" ? LampClose : LampFrom;
+                Vec3 stand = lamp.Glass + (outward * reach);
+                double deck = lamp.Glass.Y - 2.2;
+                foreach (ShipPlatform platform in layout.Platforms)
+                {
+                    if (platform.Area.HasPoint(new Vec2(stand.X, stand.Z)) && platform.Height < lamp.Glass.Y && platform.Height > deck - 1.0)
+                    {
+                        deck = Math.Max(deck, platform.Height);
+                    }
+                }
+
+                Vec3 feet = new Vec3(stand.X, deck, stand.Z);
+                Vec3 look = lamp.Glass - (feet + new Vec3(0.0, MatchView.EyeHeight, 0.0));
+                double pitch = SimMath.RadToDeg(Math.Atan2(look.Y, Math.Sqrt((look.X * look.X) + (look.Z * look.Z))));
+                return shot.Moved(feet, Yaw(look), pitch, null, true);
+            }
+
+            // From off her, a little over the light, looking back at it with her beside it: a station
+            // of her space, so it keeps to her as she rides.
+            Vec3 off = lamp.Glass + (outward * LightOff) + new Vec3(0.0, 2.0, 0.0);
+            Vec3 back = lamp.Glass - off;
+            double down = SimMath.RadToDeg(Math.Atan2(back.Y, Math.Sqrt((back.X * back.X) + (back.Z * back.Z))));
+            return shot.Moved(off, Yaw(back), down, null, true);
         }
 
         private static List<Shot> Placed(ShipLayout layout, SinkSchedule? schedule)
