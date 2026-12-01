@@ -497,7 +497,8 @@ transcripts (who goes out, when, where), not on hashes.
   dresses from the `Fittings` it is given and hanging under the node it is given — the
   whole ship's or a piece's: `LampPlaces` and `LampFittings` (a lamp under its deckhead or
   on a wall, as `ShipLamps` makes it), `DeckLightPlaces` and `DeckLights` (the Godot
-  game's deck lights: a caged lamp over each door out onto an open deck, a helm's red and
+  game's deck lights: a caged lamp over each door out onto an open deck — a deck before
+  the door, not a gap in the walls along her side with the sea beyond —, a helm's red and
   green sidelights in their screen boards, a stern light on her taffrail; each a light in
   lumens on the open air, burning as the cell it is wired from is lit, out once that
   cell's water reaches it; `CaptureRun`'s shots 134 to 139 at a dusk staged for them),

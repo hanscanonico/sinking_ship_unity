@@ -41,8 +41,13 @@ namespace SinkingShip.Tests
             CellMap cells = new CellMap(layout.Structure!);
             List<DeckLightPlaces.Light> doors = Of(DeckLightPlaces.All(layout, config.Rules.RailingHeight), DeckLightPlaces.Kind.Door);
             Assert.That(doors, Is.Not.Empty, ship + " has doors out onto her decks");
+            HullShape shell = new HullShape(layout.Structure!);
             foreach (DeckLightPlaces.Light lamp in doors)
             {
+                // Never out of a gap in the walls along her side, over the sea: inside her drawn shell wherever it stands.
+                double reach = shell.Breadth(lamp.Glass.X, lamp.Glass.Y, lamp.Glass.Z >= 0.0 ? 1 : -1);
+                Assert.That(double.IsNaN(reach) || System.Math.Abs(lamp.Glass.Z) <= reach, Is.True, ship + "'s door lamp at " + lamp.Mount + " glows out of her plating");
+                Assert.That(DeckLightPlaces.DeckBefore(layout, lamp.Mount.WithY(lamp.Behind.Y - DeckLightPlaces.BehindUp) + (lamp.Out * DeckLightPlaces.Behind)), Is.True, "a deck before it");
                 Assert.That(cells.CellAt(lamp.Behind), Is.Not.EqualTo(CellMap.None), "wired from her cells behind it");
                 Vec3 before = lamp.Mount + (lamp.Out * DeckLightPlaces.Behind);
                 Assert.That(cells.CellAt(before.WithY(lamp.Behind.Y)), Is.EqualTo(CellMap.None), "the open air before it");
