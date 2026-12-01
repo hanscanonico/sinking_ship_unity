@@ -51,6 +51,9 @@ namespace SinkingShip.Game
         public const string SeatShot = "09_out_of_a_seat";
         public const int TimedFrames = 600;
 
+        /// <summary>The shot after which the people's copies in the sea's excluder are timed, every one on against none, paired (ExcluderCost).</summary>
+        public const string ExcluderShot = "1064_";
+
         /// <summary>
         /// The seconds of the match each frame of the timed stretch plays, whatever the frame's own
         /// time: a frame at 60 a second. The stretch — settled, timed, settled again — is so many
@@ -305,6 +308,21 @@ namespace SinkingShip.Game
                 new[] { new SeatFigures.Staged(new Vec3(-8.6, 0.0, 2.6), 180.0, FigureMove.Idle, 0.2f, 1) }),
             new Shot(
                 "53_eight_people", false, new Vec3(-13.8, 0.0, -0.2), 0.0, -3.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-9.0, 0.0, -3.1), 185.0, FigureMove.Idle, 0.0f, 0),
+                    new SeatFigures.Staged(new Vec3(-8.2, 0.0, -2.2), 170.0, FigureMove.Idle, 0.3f, 1),
+                    new SeatFigures.Staged(new Vec3(-8.8, 0.0, -1.3), 190.0, FigureMove.Idle, 0.6f, 2),
+                    new SeatFigures.Staged(new Vec3(-8.0, 0.0, -0.4), 175.0, FigureMove.Idle, 0.8f, 3),
+                    new SeatFigures.Staged(new Vec3(-8.7, 0.0, 0.5), 180.0, FigureMove.Idle, 0.1f, 4),
+                    new SeatFigures.Staged(new Vec3(-7.9, 0.0, 1.4), 200.0, FigureMove.Idle, 0.4f, 5),
+                    new SeatFigures.Staged(new Vec3(-8.6, 0.0, 2.3), 165.0, FigureMove.Idle, 0.7f, 6),
+                    new SeatFigures.Staged(new Vec3(-8.1, 0.0, 3.2), 180.0, FigureMove.Idle, 0.9f, 7),
+                }),
+            // What a person's own shape in the sea's excluder costs (SeatFigure.KeepSeaOff, #218):
+            // eight people stood as in 53, every copy skinned against none, paired in one run (ExcluderShot).
+            new Shot(
+                "1064_the_cost_of_their_shapes_kept_off_the_sea", false, new Vec3(-13.8, 0.0, -0.2), 0.0, -3.0,
                 new[]
                 {
                     new SeatFigures.Staged(new Vec3(-9.0, 0.0, -3.1), 185.0, FigureMove.Idle, 0.0f, 0),
@@ -2464,6 +2482,10 @@ namespace SinkingShip.Game
                 }
 
                 told.Append(Told(shot.Name, runner));
+                if (shot.Name.StartsWith(ExcluderShot, StringComparison.Ordinal))
+                {
+                    yield return ExcluderCost(told);
+                }
                 if (sun != null)
                 {
                     sun.transform.rotation = day;
@@ -2881,6 +2903,37 @@ namespace SinkingShip.Game
         /// the render thread, the graphics card (Median), then each of Weighed's counters, which
         /// no other load on the machine moves. Leaves the first.
         /// </summary>
+        /// <summary>
+        /// What the people's copies in the sea's excluder cost a frame: every person's copy of
+        /// every mesh it wears skinned and drawn (as down in her, under the sea's face), against
+        /// none (as on her open decks), paired in turn inside the one run; each copy put back as
+        /// it was after.
+        /// </summary>
+        private IEnumerator ExcluderCost(StringBuilder told)
+        {
+            List<(SkinnedMeshRenderer Copy, bool Was)> copies = new List<(SkinnedMeshRenderer, bool)>();
+            foreach (SkinnedMeshRenderer mesh in FindObjectsByType<SkinnedMeshRenderer>(FindObjectsSortMode.None))
+            {
+                if (mesh.name.EndsWith(" sea excluder", StringComparison.Ordinal) && mesh.transform.root == view.transform.root)
+                {
+                    copies.Add((mesh, mesh.enabled));
+                }
+            }
+
+            int vSync = QualitySettings.vSyncCount;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            float[] none = new float[4 + Weighed.Length];
+            float[] all = new float[4 + Weighed.Length];
+            yield return Paired(
+                () => copies.ForEach(held => held.Copy.enabled = true), () => copies.ForEach(held => held.Copy.enabled = false), none, all);
+            copies.ForEach(held => held.Copy.enabled = held.Was);
+            QualitySettings.vSyncCount = vSync;
+            CultureInfo plain = CultureInfo.InvariantCulture;
+            told.Append("    the people's shapes in the sea's excluder (" + copies.Count.ToString(plain) + " copies) none " + Weighing(none) + (char)10
+                + "      every one " + Weighing(all) + (char)10);
+        }
+
         private static IEnumerator Paired(Action second, Action first, float[] firstInto, float[] secondInto)
         {
             int parts = firstInto.Length;
