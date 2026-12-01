@@ -25,10 +25,10 @@ namespace SinkingShip.Game
         public const float Squash = 0.55f;
 
         /// <summary>How far under the sea's face a swimmer's hands reach forward, in metres: deep enough for the water over them to show.</summary>
-        public const float UnderFace = 0.18f;
+        public const float UnderFace = 0.22f;
 
         /// <summary>The most the arms are ever drawn at, a share of their size.</summary>
-        public const float Largest = 3f;
+        public const float Largest = 5f;
 
         /// <summary>
         /// The share of their size the arms are drawn at in a move, inside her or out, with the

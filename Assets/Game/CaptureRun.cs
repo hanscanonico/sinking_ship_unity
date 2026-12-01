@@ -286,9 +286,10 @@ namespace SinkingShip.Game
                 "54_walking_and_running", false, new Vec3(-8.9, 0.0, -3.4), 90.0, -6.0,
                 new[]
                 {
-                    new SeatFigures.Staged(new Vec3(-10.4, 0.0, 1.2), 0.0, FigureMove.Walk, 0.22f, 3),
-                    new SeatFigures.Staged(new Vec3(-8.9, 0.0, 1.9), 0.0, FigureMove.Run, 0.30f, 1),
-                    new SeatFigures.Staged(new Vec3(-7.4, 0.0, 2.6), 0.0, FigureMove.Run, 0.78f, 5),
+                    new SeatFigures.Staged(new Vec3(-10.9, 0.0, 1.2), 0.0, FigureMove.Walk, 0.22f, 3),
+                    new SeatFigures.Staged(new Vec3(-9.6, 0.0, 1.9), 0.0, FigureMove.Run, 0.30f, 1),
+                    // Clear of the deckhouse's wall, a run's lean and all.
+                    new SeatFigures.Staged(new Vec3(-8.3, 0.0, 2.6), 0.0, FigureMove.Run, 0.78f, 5),
                 }),
             new Shot(
                 "55_on_a_stair", false, new Vec3(-8.3, 0.0, 3.6), 180.0, 2.0,
@@ -419,6 +420,11 @@ namespace SinkingShip.Game
             new Shot("908_a_womans_own_arms_shoving", false, 7, 0.0, 0.0),
             new Shot("909_a_womans_own_arms_braced_in_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -4.0),
             new Shot("910_a_womans_own_arms_swimming", false, new Vec3(3.0, -4.7, 13.0), 0.0, -4.0),
+
+            // A swimmer's head well up out of a swell, so the eye is over the sea's face
+            // whatever the wave, and the hands under it: a man's and a woman's.
+            new Shot("1059_own_arms_swimming_over_a_swell", false, new Vec3(3.0, -4.4, 13.0), 0.0, -4.0),
+            new Shot("1060_a_womans_own_arms_swimming_over_a_swell", false, new Vec3(3.0, -4.4, 13.0), 0.0, -4.0),
             new Shot(GhostShot, false, 7, 180.0, -6.0),
 
             // The men's 1912 cut (FigureLook, tools/figures/tailor.py): seat 0 a hand in his
@@ -658,6 +664,7 @@ namespace SinkingShip.Game
             ("93_", ArmMove.Brace), ("94_", ArmMove.Spread), ("95_", ArmMove.Swim), ("166_", ArmMove.Charge),
             ("907_", ArmMove.AtRest), ("908_", ArmMove.Shove), ("909_", ArmMove.Brace), ("910_", ArmMove.Swim),
             ("1056_", ArmMove.AtRest), ("1057_", ArmMove.Shove), ("1058_", ArmMove.Brace),
+            ("1059_", ArmMove.Swim), ("1060_", ArmMove.Swim),
         };
 
         /// <summary>
@@ -667,7 +674,7 @@ namespace SinkingShip.Game
         /// </summary>
         private static readonly (string Shot, int Seat)[] ArmSeats =
         {
-            ("907_", 1), ("908_", 1), ("909_", 1), ("910_", 1), ("1056_", 15), ("1057_", 15), ("1058_", 5),
+            ("907_", 1), ("908_", 1), ("909_", 1), ("910_", 1), ("1056_", 15), ("1057_", 15), ("1058_", 5), ("1060_", 1),
         };
 
         /// <summary>The seat an arm shot is looked out of, or null for the player's own.</summary>

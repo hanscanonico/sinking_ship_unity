@@ -155,7 +155,7 @@ namespace SinkingShip.Tests
         public void SwimmingInTheOpenSeaTheHandsReachUnderItsFace()
         {
             ArmPose stroke = ArmPoses.Pose(ArmMove.Swim, 0f);
-            foreach (float overSea in new[] { 0.1f, 0.2f, 0.3f, 0.45f })
+            foreach (float overSea in new[] { 0.1f, 0.2f, 0.3f, 0.45f, 0.7f })
             {
                 float size = ArmPoses.SizeOf(ArmMove.Swim, false, overSea);
                 foreach (Vector3 hand in new[] { stroke.LeftHand, stroke.RightHand })
