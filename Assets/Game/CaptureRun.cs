@@ -245,6 +245,11 @@ namespace SinkingShip.Game
             new Shot("40_a_porthole_in_a_cabin", false, new Vec3(-10.7, -2.6, -3.2), -90.0, 0.0),
             new Shot("41_her_deckhouse_windows", false, new Vec3(-4.6, 0.0, 4.7), -105.0, 0.0),
             new Shot("42_her_portholes_from_off_her", false, new Vec3(-8.0, 0.5, -11.0), 0.0),
+
+            // Her panes from inside in the day (Finish.Daylight): her saloon's forward windows and
+            // her deckhouse hall's, early.
+            new Shot("950_her_saloon_windows_from_inside", false, new Vec3(0.8, 0.0, 0.5), 0.0, 0.0, 3.0),
+            new Shot("951_her_deckhouse_hall_window", false, new Vec3(-1.9, 0.0, -1.4), 85.0, 0.0, 3.0),
             new Shot(
                 "50_a_person_from_the_front", false, new Vec3(-11.0, 0.0, 2.6), 0.0, -4.0,
                 new[] { new SeatFigures.Staged(new Vec3(-8.6, 0.0, 2.6), 180.0, FigureMove.Idle, 0.2f, 0) }),

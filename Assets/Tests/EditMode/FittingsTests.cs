@@ -224,5 +224,39 @@ namespace SinkingShip.Tests
                 UnityEngine.Object.DestroyImmediate(holder);
             }
         }
+
+        [Test]
+        public void HerPanesShowTheDayFromInsideHerOnly()
+        {
+            ShipLayout layout = Steamer();
+            Fittings fittings = new Fittings(Kit(), layout);
+            GameObject holder = new GameObject("panes under test");
+            try
+            {
+                PortFittings.Dress(fittings);
+                fittings.Into(holder.transform);
+                int daylight = 0;
+                int dark = 0;
+                foreach (MeshFilter drawn in holder.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    Mesh mesh = drawn.sharedMesh;
+                    int day = mesh.GetIndices((int)Finish.Daylight).Length;
+                    int pane = mesh.GetIndices((int)Finish.Dark).Length;
+                    daylight += day;
+                    dark += pane;
+                    if (!drawn.name.Contains("indoors"))
+                    {
+                        Assert.That(day, Is.Zero, drawn.name + ": a pane seen from the open air shows the day");
+                    }
+                }
+
+                Assert.That(daylight, Is.GreaterThan(0), "no pane of hers shows the day from inside");
+                Assert.That(dark, Is.GreaterThan(0), "no pane of hers is dark from outside");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(holder);
+            }
+        }
     }
 }

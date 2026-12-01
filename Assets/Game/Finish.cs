@@ -89,5 +89,13 @@ namespace SinkingShip.Game
 
         /// <summary>Green glazed tile: a Turkish bath's borders and frieze.</summary>
         Celadon,
+
+        /// <summary>
+        /// A pane seen from inside her with the open air behind it, which shows the day: the sky
+        /// as bright as HDRP's ambient probe has it the way the pane looks out, or the sea's
+        /// green where the pane is under the sea's face (Pane.shadergraph). Never a model's own:
+        /// PortFittings has a pane's Dark drawn in it where it looks out of her.
+        /// </summary>
+        Daylight,
     }
 }

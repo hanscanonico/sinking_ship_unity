@@ -12,7 +12,9 @@ namespace SinkingShip.Game
     /// is dressed there — a porthole to the sea with a brass rim and a rigol on her shell and
     /// the hinged brass port with its deadlight on the inside of her side; a window with a
     /// brass frame on both faces of its wall. They are fittings on a surface: no hole is cut,
-    /// the pane is dark glass, and one with no wall or shell behind it, or with a door's leaf
+    /// the pane is dark glass from outside her and the day from inside her where the open air is
+    /// on its other face (Finish.Daylight: the sky, or the sea under its face), and one with no
+    /// wall or shell behind it, or with a door's leaf
     /// lying open over it, is not drawn. The sizes are the models' (tools/models/ports.py).
     /// Over every fitting of a pane the sinking can break (BrokenGlass.Breaks), at its place,
     /// its broken look is set down apart under the opening's name, for BrokenGlass to show.
@@ -161,7 +163,7 @@ namespace SinkingShip.Game
             if (fittings.Kit.Has(Inner) && fittings.Inside(within + (inward * 0.1f)))
             {
                 Matrix4x4 inner = Fittings.Stand(within + (inward * Proud), Vector3.Cross(inward, up), inward, up, sized);
-                fittings.Add(Inner, inner, true);
+                fittings.Add(Inner, inner, true, glazed: Finish.Daylight);
                 Broken(fittings, opening, InnerBroken, inner, true);
             }
         }
@@ -172,13 +174,16 @@ namespace SinkingShip.Game
             Vec3 centre = opening.Centre;
             float wide = (float)(alongX ? opening.Size.X : opening.Size.Z);
             float high = (float)opening.Size.Y;
+            bool[] indoors = new bool[2];
             for (int which = 0; which < 2; which++)
             {
-                double face = alongX
-                    ? (which == 0 ? wall.Area.Position.Y : wall.Area.End.Y)
-                    : (which == 0 ? wall.Area.Position.X : wall.Area.End.X);
+                indoors[which] = fittings.Inside(Axes.Point(Face(opening, wall, alongX, which, 0.2)));
+            }
+
+            for (int which = 0; which < 2; which++)
+            {
                 double away = which == 0 ? -1.0 : 1.0;
-                Vec3 on = alongX ? new Vec3(centre.X, centre.Y, face) : new Vec3(face, centre.Y, centre.Z);
+                Vec3 on = Face(opening, wall, alongX, which, 0.0);
                 Vec3 looks = alongX ? new Vec3(0.0, 0.0, away) : new Vec3(away, 0.0, 0.0);
                 Vec3 before = on + (looks * 0.06);
                 if (Behind(fittings, before))
@@ -189,20 +194,34 @@ namespace SinkingShip.Game
                 Vector3 outward = Axes.Point(looks);
                 Vector3 at = Axes.Point(on) + (outward * Proud);
                 Vector3 across = Vector3.Cross(outward, Vector3.up);
-                bool inside = fittings.Inside(Axes.Point(on + (looks * 0.2)));
+                bool inside = indoors[which];
+
+                // Seen from inside her with the open air on the wall's other face, the pane shows the day.
+                Finish? glazed = inside && !indoors[1 - which] ? Finish.Daylight : (Finish?)null;
                 if (!porthole)
                 {
                     Matrix4x4 frame = Fittings.Stand(at, across, outward, Vector3.up, new Vector3(wide / Wide, 1f, high / High));
-                    fittings.Add(Window, frame, inside);
+                    fittings.Add(Window, frame, inside, glazed: glazed);
                     Broken(fittings, opening, WindowBroken, frame, inside);
                     continue;
                 }
 
                 string part = inside && fittings.Kit.Has(Inner) ? Inner : Outer;
                 Matrix4x4 place = Fittings.Stand(at, across, outward, Vector3.up, Vector3.one * (Mathf.Max(wide, high) / Glass));
-                fittings.Add(part, place, inside);
+                fittings.Add(part, place, inside, glazed: glazed);
                 Broken(fittings, opening, part == Inner ? InnerBroken : OuterBroken, place, inside);
             }
+        }
+
+        /// <summary>The middle of an opening on one face of its wall (0 the lower, 1 the upper), or so far off that face out of the wall.</summary>
+        private static Vec3 Face(ShipOpening opening, ShipBlocker wall, bool alongX, int which, double off)
+        {
+            Vec3 centre = opening.Centre;
+            double face = alongX
+                ? (which == 0 ? wall.Area.Position.Y : wall.Area.End.Y)
+                : (which == 0 ? wall.Area.Position.X : wall.Area.End.X);
+            face += which == 0 ? -off : off;
+            return alongX ? new Vec3(centre.X, centre.Y, face) : new Vec3(face, centre.Y, centre.Z);
         }
 
         /// <summary>A fitting's pane broken, set down apart under its opening's name where the sinking can break it.</summary>
