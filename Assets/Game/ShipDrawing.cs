@@ -567,6 +567,44 @@ namespace SinkingShip.Game
             return false;
         }
 
+        /// <summary>How far a roof's rim stands proud of the walls under it, in metres: past their faces, so the two never share a plane.</summary>
+        public const float RimProud = 0.005f;
+
+        /// <summary>
+        /// Whether a blocker is the rim of a roof borne on walls (#188): a box no thicker than a
+        /// slab (RoomWalls.WallMax), standing on no deck of hers but on walls that rise to it,
+        /// their faces flush with its sides. Drawn RimProud wider, so its sides stand clear of
+        /// the walls' faces under it — sharing the plane, the two fought for it, and the rim's
+        /// dark steel showed through the white walls in teeth along a deckhouse's roof edge.
+        /// </summary>
+        public static bool Rim(ShipLayout layout, ShipBlocker blocker)
+        {
+            if (blocker.Shape != ShipBlocker.BlockerShape.Box || blocker.Top - blocker.Bottom > RoomWalls.WallMax)
+            {
+                return false;
+            }
+
+            Rect2 area = blocker.Area;
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                if (Math.Abs(platform.Height - blocker.Bottom) < 0.01 && platform.Area.Intersects(area))
+                {
+                    return false;
+                }
+            }
+
+            foreach (ShipBlocker wall in layout.Blockers)
+            {
+                if (wall != blocker && wall.Shape == ShipBlocker.BlockerShape.Box && wall.Bottom < blocker.Bottom - 0.01
+                    && wall.Top > blocker.Bottom + 0.01 && wall.Area.Intersects(area))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static void Blocker(MeshBuilder mesh, ShipLayout layout, ShipBlocker blocker)
         {
             float top = (float)blocker.Top - (Decked(layout, blocker) ? BlockerShort : 0f);
@@ -578,7 +616,7 @@ namespace SinkingShip.Game
 
             if (blocker.Shape == ShipBlocker.BlockerShape.Box)
             {
-                Rect2 area = blocker.Area;
+                Rect2 area = Rim(layout, blocker) ? blocker.Area.Grow(RimProud) : blocker.Area;
                 int paint = top - bottom < GearHeight && bottom > -0.01f ? (int)ShipPaint.Steel : (int)ShipPaint.House;
                 Vector3 low = Axes.Point(area.Position.X, bottom, area.Position.Y);
                 Vector3 high = Axes.Point(area.End.X, top, area.End.Y);

@@ -42,6 +42,7 @@ namespace SinkingShip.Game
         private readonly ShipLayout _layout;
         private readonly CellMap _cells;
         private readonly HullShape _shell;
+        private RoomSpace? _rooms;
 
         /// <summary>Per cell, the boxes of her blockers and decks round it, gathered when first asked for.</summary>
         private readonly Dictionary<int, List<Box>> _round = new Dictionary<int, List<Box>>();
@@ -89,7 +90,8 @@ namespace SinkingShip.Game
         /// <summary>Whether a point looks out of its cell's side one way, that side so far off.</summary>
         private bool Open(int cell, Vec3 point, Vec3 way, double far)
         {
-            if (far > PromenadeReach)
+            // Further in than PromenadeReach, only across what no room of hers holds (#204).
+            if (far > PromenadeReach && !Roomless(point, way, far))
             {
                 return false;
             }
@@ -111,8 +113,9 @@ namespace SinkingShip.Game
                 return false;
             }
 
-            // The wall it stands before, no further from the side than Reach (or PromenadeReach).
-            Vec3 behind = point - (way * ((far > Reach ? PromenadeReach : Reach) - far));
+            // The wall it stands before, no further from the side than Reach (or PromenadeReach,
+            // or, across what no room holds, just behind it).
+            Vec3 behind = point - (way * (far > PromenadeReach ? Clear : (far > Reach ? PromenadeReach : Reach) - far));
             bool backed = false;
             foreach (Box wall in RoundOf(cell))
             {
@@ -136,12 +139,54 @@ namespace SinkingShip.Game
                 backed |= wall.Crosses(behind, point);
             }
 
-            return backed;
+            // Across what no room holds, it need stand before no wall: the deck and the deckhead
+            // over a promenade look out at the sea as its walls do.
+            return backed || far > PromenadeReach || Roomless(point, way, far);
+        }
+
+        /// <summary>
+        /// Whether all a point looks across to its cell's side, so far off, is held by no room of
+        /// hers (RoomSpace), over her sheer where no plating of hers walls it in: open deck
+        /// inside a cell's box, as her promenade forward of her lounge
+        /// is inside her A deck's — which the Godot game, sorting by her rooms and not her
+        /// cells, draws in the open air (#204).
+        /// </summary>
+        private bool Roomless(Vec3 point, Vec3 way, double far)
+        {
+            if (!OverSheer(point))
+            {
+                return false;
+            }
+
+            _rooms ??= new RoomSpace(_layout);
+            for (double onward = Past; onward < far + Step; onward += Step)
+            {
+                Vec3 at = point + (way * Math.Min(onward, far));
+                if (!OverSheer(at) || _rooms.Holds(at))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Whether a ship point stands over her sheer, where no plating of hers walls it in (HullShape).</summary>
+        private bool OverSheer(Vec3 at)
+        {
+            return OverSheer(_shell, at);
+        }
+
+        /// <summary>Whether a ship point stands over a drawn shell's sheer, where no plating walls it in.</summary>
+        public static bool OverSheer(HullShape shell, Vec3 at)
+        {
+            double x = Math.Max(shell.Stations[0], Math.Min(shell.Stations[shell.Stations.Count - 1], at.X));
+            return double.IsNaN(shell.Breadth(x, at.Y, at.Z >= 0.0 ? 1 : -1));
         }
 
         /// <summary>
         /// Whether what a point looks out at past its cell's side is a promenade open to the sea
-        /// (#187): going on out the same way a Step at a time, in none of her cells and through
+        /// (#187): going on out the same way a Step at a time, in the open air (OpenAir) and through
         /// no blocker of hers standing at the point's height, it comes out from under every deck
         /// and roof of hers within PromenadeOut — and there no deck of hers lies under it, so it
         /// has come out over her side, to the sea. A recess roofed over that opens onto an open
@@ -152,7 +197,7 @@ namespace SinkingShip.Game
             for (double onward = far + Past; onward <= far + PromenadeOut; onward += Step)
             {
                 Vec3 at = point + (way * onward);
-                if (_cells.CellAt(at) != CellMap.None)
+                if (!OpenAir(_cells, _shell, at))
                 {
                     return false;
                 }

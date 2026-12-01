@@ -602,6 +602,10 @@ namespace SinkingShip.Game
             // the house's side lit by the sky, not black (make capture SHIP=titanic SHOTS=1100).
             new Shot("1100_her_promenade_under_her_boat_deck", false, new Vec3(-12.0, 5.5, 12.6), -20.0, 2.0, 3.0),
 
+            // Forward of it her house steps in to her A deck corridor, and the promenade before it,
+            // which no room holds, is the open air too (RoomSpace; make capture SHIP=titanic SHOTS=1101).
+            new Shot("1101_her_promenade_where_her_house_steps_in", false, new Vec3(1.0, 5.5, 12.4), -35.0, 0.0, 3.0),
+
             // Her rooms' deckheads, beams and cornices, and their dado rails, early and lit
             // (DeckheadBeams, Cornices, MeshBuilder.DadoRail): the steamer's cabin, hold, saloon
             // and a cabin's side against her shell; the Titanic's stateroom, smoking room, hold,
