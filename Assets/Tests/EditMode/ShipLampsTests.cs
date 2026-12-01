@@ -72,6 +72,47 @@ namespace SinkingShip.Tests
             }
         }
 
+        /// <summary>A lamp further than Reach from the eye, which HDRP would fade to nothing, is off; one within it is on again.</summary>
+        [Test]
+        public void ALampOutOfReachOfTheEyeIsOff()
+        {
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(UnityEngine.Application.dataPath, ".."));
+            SinkingShip.Core.MatchRules rules = SinkingShip.Core.MatchRules.Load(System.IO.Path.Combine(root, "Data"));
+            SinkingShip.Core.MatchSim sim = SinkingShip.Core.MatchSim.Create(new SinkingShip.Core.MatchChoices().WithSeed("1701").Config(rules)!);
+            UnityEngine.GameObject holder = new UnityEngine.GameObject("lamps");
+            try
+            {
+                ShipLamps lamps = new ShipLamps(sim.Config.Ship, holder.transform, null!, null!, null);
+                lamps.Show(sim.Schedule.PoseAt(1), 1.0);
+                UnityEngine.Light[] lights = holder.GetComponentsInChildren<UnityEngine.Light>(true);
+                int lit = System.Array.FindAll(lights, light => light.enabled).Length;
+                Assert.That(lit, Is.GreaterThan(0), "her lamps burn on her generator");
+
+                lamps.Shade(new SinkingShip.Core.Vec3(1e4, 0.0, 0.0));
+                Assert.That(System.Array.FindAll(lights, light => light.enabled), Is.Empty, "none is within reach of an eye far off her");
+
+                UnityEngine.Light first = System.Array.Find(lights, light => light.type == UnityEngine.LightType.Point);
+                SinkingShip.Core.Vec3 at = Axes.ToSim(first.transform.localPosition);
+                lamps.Shade(at);
+                Assert.That(first.enabled, Is.True, "the lamp the eye stands under is on again");
+                foreach (UnityEngine.Light light in lights)
+                {
+                    if (light.type == UnityEngine.LightType.Point && light.enabled)
+                    {
+                        Assert.That((Axes.ToSim(light.transform.localPosition) - at).Length(), Is.LessThan(ShipLamps.Reach));
+                    }
+                }
+
+                // Shown again on the next tick, a lamp within reach stays on.
+                lamps.Show(sim.Schedule.PoseAt(1), 1.0 + (1.0 / 30.0));
+                Assert.That(first.enabled, Is.True);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(holder);
+            }
+        }
+
         /// <summary>An electrolier's globes carry a third of its bulbs, lighting its deckhead and walls; the rest are shaded down onto its floor; a cabin's lamp is its one globe.</summary>
         [Test]
         public void AnElectroliersBulbsAreSharedBetweenItsGlobesAndItsShades()
