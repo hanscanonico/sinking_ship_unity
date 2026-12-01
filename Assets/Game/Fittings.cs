@@ -96,9 +96,6 @@ namespace SinkingShip.Game
         public const float Along = 6f;
         public const float Deck = 2.6f;
 
-        /// <summary>How small on the screen, as a share of its height, a stretch of her rooms' fittings is drawn at the least (Draw).</summary>
-        public const float InsideCull = 0.06f;
-
         /// <summary>
         /// The parts big enough for their shadow to be seen: a stair's treads and stringers, a
         /// door's leaf. A rim, a hinge, a rail or a lamp's guard casts none.
@@ -558,19 +555,9 @@ namespace SinkingShip.Game
 
             // What is gathered here never moves within her: a lamp's shadow keeps it (ShipLamps.ShadowTurn).
             drawn.staticShadowCaster = true;
-            MeshRenderer? twin = null;
             if (inside)
             {
-                twin = StructureView.Twin(drawn, _kit.Excluder);
-                twin.enabled = true;
-
-                // Her rooms' fittings are seen from within a few metres: a stretch of them goes
-                // once it is smaller on the screen than InsideCull of its height (about 60 m off
-                // for a stretch Along long), with its copy in the sea's excluder.
-                LODGroup levels = made.AddComponent<LODGroup>();
-                levels.SetLODs(new[] { new LOD(InsideCull, new Renderer[] { drawn, twin }) });
-                levels.fadeMode = LODFadeMode.None;
-                levels.RecalculateBounds();
+                StructureView.Twin(drawn, _kit.Excluder).enabled = true;
             }
 
             // Nothing in a match reads it again: its copy in memory is let go once it is on the

@@ -2437,21 +2437,8 @@ namespace SinkingShip.Game
             // What this build saves, put back as it was before it, inside the same run: each
             // timed against this build Paired times in turn, so a machine busy with something
             // else for a stretch weighs on both alike.
-            List<LODGroup> culled = new List<LODGroup>();
-            foreach (LODGroup levels in FindObjectsByType<LODGroup>(FindObjectsSortMode.None))
-            {
-                if (levels.lodCount == 1 && levels.enabled)
-                {
-                    culled.Add(levels);
-                }
-            }
-
             float[] now = new float[4 + Weighed.Length];
             float[] then = new float[4 + Weighed.Length];
-            yield return Paired(() => culled.ForEach(levels => levels.enabled = false), () => culled.ForEach(levels => levels.enabled = true), now, then);
-            told.Append("    her rooms' fittings culled (" + culled.Count.ToString(plain) + " stretches) " + Weighing(now) + (char)10
-                + "      never culled " + Weighing(then) + (char)10);
-
             List<(HDShadowSettings Shadows, float Distance, float[] Splits)> sunned = new List<(HDShadowSettings, float, float[])>();
             foreach (Volume volume in FindObjectsByType<Volume>(FindObjectsSortMode.None))
             {
@@ -2503,8 +2490,8 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// A look this build shortened put back as it was for the shots, to hold the two side by
-        /// side: --unshorten=fittings (her rooms' fittings never culled), sun (the sun's shadows
-        /// to Shortened.ShadowMetres), decals (every decal to Shortened.DecalMetres), comma-separated.
+        /// side: --unshorten=sun (the sun's shadows to Shortened.ShadowMetres), decals (every
+        /// decal to Shortened.DecalMetres), comma-separated.
         /// </summary>
         private static void Unshortened()
         {
@@ -2515,14 +2502,6 @@ namespace SinkingShip.Game
             }
 
             string[] parts = given.Substring("--unshorten=".Length).Split(',');
-            if (Array.IndexOf(parts, "fittings") >= 0)
-            {
-                foreach (LODGroup levels in FindObjectsByType<LODGroup>(FindObjectsSortMode.None))
-                {
-                    levels.enabled = levels.lodCount != 1 && levels.enabled;
-                }
-            }
-
             if (Array.IndexOf(parts, "sun") >= 0)
             {
                 foreach (Volume volume in FindObjectsByType<Volume>(FindObjectsSortMode.None))
