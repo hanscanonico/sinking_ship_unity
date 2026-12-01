@@ -632,11 +632,16 @@ SKIRT_RINGS = (1.0, 0.97, 0.93, 0.88, 0.82, 0.76, 0.70, 0.64, 0.58, 0.52, 0.46, 
 SKIRT_FLARE = 0.045
 SKIRT_AROUND = 32
 # The share of the skirt the legs carry at most, the hips the rest; of that the share the
-# shins carry at the hem, so it lies along them on all fours and lifts with a knee; and how
-# wide the seam is down its front and back that both legs share.
-SKIRT_LEGS = 0.85
+# shins carry at the hem, so it lies along them on all fours and lifts with a knee; how far
+# either side of its middle both legs share it, so the cloth between them is drawn across
+# from one to the other rather than parted down a seam like a pair of trousers; and the
+# share of its back the legs carry of what they carry of its front, so a leg thrown back
+# in a stride only stirs it and does not pull the back of it out after the heel like a
+# sheet: a skirt hangs from the hips behind and is pushed only by a knee coming forward.
+SKIRT_LEGS = 0.8
 SKIRT_SHINS = 0.5
-SKIRT_SEAM = 0.06
+SKIRT_SEAM = 0.13
+SKIRT_BACK = 0.55
 
 
 def skirt(tex, rig, source):
@@ -712,10 +717,12 @@ def skirt(tex, rig, source):
         z = vert.co.z
         # Never all on the legs: a stride's back leg would draw the hem out behind it like a sheet.
         legs = SKIRT_LEGS * smoothstep(0.92, 0.45, z) if z < 0.92 else 0.0
+        # Behind (+y, away from her front) the legs carry less of it.
+        legs *= 1.0 - (1.0 - SKIRT_BACK) * smoothstep(centre.y - 0.03, centre.y + 0.08, vert.co.y)
         shins = SKIRT_SHINS * smoothstep(knee + 0.04, knee - 0.22, z)
-        # Each half of it with its own leg, a seam front and back shared: so a stride parts
-        # it, the front going with the leg ahead and the back with the leg behind, and a shin
-        # never comes through the middle of it.
+        # Each side of it with its own leg, its middle front and back shared by both across a
+        # broad band: so a stride draws the cloth across between the legs, and a shin never
+        # comes through the side of it.
         left = smoothstep(-SKIRT_SEAM, SKIRT_SEAM, vert.co.x)
         weights = {
             "pelvis": 1.0 - legs,
