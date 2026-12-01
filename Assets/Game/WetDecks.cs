@@ -17,6 +17,9 @@ namespace SinkingShip.Game
     /// </summary>
     public sealed class WetDecks
     {
+        /// <summary>A deck's wet decal is drawn to this far from the eye, in metres, measured to its nearest edge: past it a deck is too small on the screen for its wetness to show.</summary>
+        public const float Reach = 100f;
+
         /// <summary>A soaked patch: the colour wet planks go toward, how far, and how smooth they shine.</summary>
         public static readonly Color Soaked = new Color(0.07f, 0.055f, 0.04f, 1f);
         public const float SoakedShare = 0.55f;
@@ -89,6 +92,7 @@ namespace SinkingShip.Game
                     projector.decalLayerMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Weathered;
                     projector.startAngleFade = 60f;
                     projector.endAngleFade = 88f;
+                    projector.drawDistance = Reach;
                     projector.enabled = false;
                     drawn.Add(projector);
                 }

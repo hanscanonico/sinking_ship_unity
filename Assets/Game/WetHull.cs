@@ -15,6 +15,9 @@ namespace SinkingShip.Game
     /// </summary>
     public sealed class WetHull
     {
+        /// <summary>Her plating's wet decal is drawn to this far from the eye, in metres, measured to its nearest edge.</summary>
+        public const float Reach = 100f;
+
         /// <summary>Wet paint: the colour it goes toward, how far, and how smooth it shines.</summary>
         public static readonly Color Wet = new Color(0.004f, 0.004f, 0.005f, 1f);
         public const float WetShare = 0.6f;
@@ -100,6 +103,7 @@ namespace SinkingShip.Game
                     projector.decalLayerMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Weathered;
                     projector.startAngleFade = 60f;
                     projector.endAngleFade = 88f;
+                    projector.drawDistance = Reach;
                     projector.enabled = false;
                     drawn.Add(projector);
                 }
