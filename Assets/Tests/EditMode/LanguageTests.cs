@@ -349,6 +349,43 @@ namespace SinkingShip.Tests
             AllFound(asked, "the data");
         }
 
+        /// <summary>
+        /// Every room of every ship is named in each language, whole or part by part between its
+        /// commas (Language.Named): the HUD names the place a seat stands in, and a door plate the
+        /// room beyond it. The Titanic's were English in a French game (#233).
+        /// </summary>
+        [Test]
+        public void EveryRoomOfEveryShipIsNamedInEachLanguage()
+        {
+            List<string> missing = new List<string>();
+            Fleet fleet = new Fleet(DataRoot);
+            foreach (string code in Spoken)
+            {
+                PoCatalog catalog = Language.Load(DataRoot, code);
+                foreach (string ship in fleet.Names())
+                {
+                    foreach (ShipRoom room in fleet.Layout(ship)!.Rooms)
+                    {
+                        string name = room.Name.Replace('_', ' ');
+                        if (catalog.Find(name, "") != null)
+                        {
+                            continue;
+                        }
+
+                        foreach (string part in name.Split(new[] { ", " }, System.StringSplitOptions.None))
+                        {
+                            if (catalog.Find(part, "") == null && !missing.Contains(code + " " + part))
+                            {
+                                missing.Add(code + " " + part);
+                            }
+                        }
+                    }
+                }
+            }
+
+            Assert.That(missing, Is.Empty, "names of rooms a catalog lacks");
+        }
+
         /// <summary>The (context, msgid) of every text a C# source asks Language for by a literal.</summary>
         private static void Asked(string source, List<KeyValuePair<string, string>> asked)
         {

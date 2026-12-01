@@ -54,6 +54,18 @@ namespace SinkingShip.Game
         public const double LeastEm = 0.06;
         public const double Ink = 0.0155;
 
+        /// <summary>
+        /// How far a doorway's frame reaches past its opening, at each side and over its head
+        /// (DoorFittings: a wooden casing 0.075 wide, its corner blocks 0.082): a plate stands over
+        /// the frame, and no wider than it, or the frame's casing and blocks stand in front of it
+        /// and cut its letters ("tateroom", #233).
+        /// </summary>
+        public const double FrameSide = 0.075;
+        public const double FrameHead = 0.09;
+
+        /// <summary>The words a name shortened on a plate does not end on.</summary>
+        private static readonly string[] Dangling = { "of", "the", "and", "de", "du", "des", "la", "le", "à", "et", "en", "del", "y", "a", "el", "los", "las" };
+
         /// <summary>The kinds of room whose doorways are signed (RoomDressing.build).</summary>
         private static readonly RoomKind[] Signed = { RoomKind.Engine, RoomKind.Boiler, RoomKind.Hold, RoomKind.Passage, RoomKind.FirstCorridor };
 
@@ -66,7 +78,7 @@ namespace SinkingShip.Game
             public bool Overhead;
         }
 
-        /// <summary>A sign: the words on it, its plate's middle on its doorway's head in her ship space, the way into its room, its plate's width and its letters' em.</summary>
+        /// <summary>A sign: the words on it, its plate's middle on its doorway's head in her ship space, the way into its room, its plate's width and its letters' em; and its doorway.</summary>
         public sealed class Sign
         {
             public string Words = string.Empty;
@@ -75,6 +87,10 @@ namespace SinkingShip.Game
             public Vec2 Normal;
             public double Wide;
             public double Em;
+
+            /// <summary>Its doorway's width, and the height its head comes down to over the door, in her ship space.</summary>
+            public double Opening;
+            public double Head;
         }
 
         public static bool Has(ModelKit? kit)
@@ -372,7 +388,7 @@ namespace SinkingShip.Game
             foreach (ShipBlocker blocker in walls.Near(new Rect2(line, Vec2.Zero).Grow(RoomWalls.WallMax)))
             {
                 if (RoomWalls.IsWall(blocker) && blocker.Area.Grow(0.01).HasPoint(line) && blocker.Bottom > room.FloorHeight + 1.7
-                    && blocker.Bottom < room.FloorHeight + SignHeight - (PlateHigh * 0.5) && (head == null || blocker.Bottom < head.Bottom))
+                    && blocker.Bottom < room.FloorHeight + SignHeight + PlateHigh && (head == null || blocker.Bottom < head.Bottom))
                 {
                     head = blocker;
                 }
@@ -384,9 +400,10 @@ namespace SinkingShip.Game
             }
 
             double under = walls.Ceiling(room, line.X + (inward.X * 0.2), line.Y + (inward.Y * 0.2)) - ShipDrawing.DeckThickness;
-            double centreHeight = Math.Min(SignHeight, under - room.FloorHeight - (PlateHigh * 0.5) - 0.01);
-            if (head.Top < room.FloorHeight + centreHeight + (PlateHigh * 0.5) - 0.01
-                || centreHeight - (PlateHigh * 0.5) < head.Bottom - room.FloorHeight + 0.02)
+            // Over the frame round the door, and under the deckhead.
+            double centreHeight = Math.Max(SignHeight, head.Bottom - room.FloorHeight + FrameHead + (PlateHigh * 0.5));
+            if (centreHeight > under - room.FloorHeight - (PlateHigh * 0.5) - 0.01
+                || head.Top < room.FloorHeight + centreHeight + (PlateHigh * 0.5) - 0.01)
             {
                 return null;
             }
@@ -398,17 +415,16 @@ namespace SinkingShip.Game
             double depth = (face - RoomWalls.LineOf(room, side)) * (side % 2 == 0 ? inward.Y : inward.X);
             Vec2 at = RoomWalls.OnSide(room, side, middle, depth + 0.002);
 
-            // Lettered to fit over its doorway and a little past it.
-            double roomFor = Math.Max(gap.To - gap.From + 0.4, 1.2) - (2.0 * PlateMargin);
-            double em = Math.Min(Em, roomFor / Math.Max(font.Width(text), 0.01));
-            int comma = text.IndexOf(", ", StringComparison.Ordinal);
-            if (em < LeastEm && comma > 0)
+            // Lettered to fit over its doorway's frame and no wider: the name cut at its first comma
+            // if it will not go, then word by word from its end; a word that will not go, none.
+            double roomFor = (gap.To - gap.From) + (2.0 * FrameSide) - (2.0 * PlateMargin);
+            text = Fitted(font, text, roomFor);
+            if (text.Length == 0)
             {
-                text = text.Substring(0, comma);
-                em = Math.Min(Em, roomFor / Math.Max(font.Width(text), 0.01));
+                return null;
             }
 
-            em = Math.Max(em, LeastEm);
+            double em = Math.Min(Em, roomFor / Math.Max(font.Width(text), 0.01));
             double wide = (font.Width(text) * em) + (2.0 * PlateMargin);
 
             // None where a flight comes through under it: a body on it would stand in the sign.
@@ -422,7 +438,40 @@ namespace SinkingShip.Game
             return new Sign
             {
                 Words = text, Room = room, Centre = new Vec3(at.X, room.FloorHeight + centreHeight, at.Y), Normal = inward, Wide = wide, Em = em,
+                Opening = gap.To - gap.From, Head = head.Bottom,
             };
+        }
+
+        /// <summary>
+        /// A name as it goes on a plate so wide at no less than the least em: whole, else up to
+        /// its first comma, else without its last words (and never ending on "of" or "de"); empty
+        /// when not even its first word goes.
+        /// </summary>
+        public static string Fitted(SignFont font, string text, double roomFor)
+        {
+            bool Goes(string words) => font.Width(words) * LeastEm <= roomFor;
+            if (Goes(text))
+            {
+                return text;
+            }
+
+            int comma = text.IndexOf(", ", StringComparison.Ordinal);
+            if (comma > 0)
+            {
+                text = text.Substring(0, comma);
+            }
+
+            List<string> words = new List<string>(text.Split(' '));
+            while (words.Count > 0 && !Goes(string.Join(" ", words)))
+            {
+                words.RemoveAt(words.Count - 1);
+                while (words.Count > 1 && Array.IndexOf(Dangling, words[words.Count - 1].ToLowerInvariant()) >= 0)
+                {
+                    words.RemoveAt(words.Count - 1);
+                }
+            }
+
+            return string.Join(" ", words);
         }
 
         /// <summary>A sign's letters on its plate: a quad to each glyph, centred on it, its capitals' middle at the plate's.</summary>
