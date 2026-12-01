@@ -11,13 +11,24 @@ namespace SinkingShip.Game
     /// outside of a wall and the edge of the box is in the cell but under the open sky — what
     /// looks at it looks out of her, not in (#153). A point is under the eaves when it stands
     /// between a wall of hers and a side of its cell no further apart than Reach, nothing of hers
-    /// between it and the side, and past the side the open air (OpenAir) with nothing over it.
+    /// between it and the side, and past the side the open air (OpenAir) with nothing over it
+    /// — or a promenade under a deck, open at its side to the sea (Promenade), the wall then as
+    /// much as PromenadeReach in from the side: the Titanic's A deck under her boat deck (#187).
     /// The inside of a room has no wall that near behind what it looks out at, even by a doorway.
     /// </summary>
     public sealed class Eaves
     {
         /// <summary>The furthest a wall and the side of its cell's box stand apart for what lies between to be under the eaves, in metres.</summary>
         public const double Reach = 0.5;
+
+        /// <summary>
+        /// The furthest a wall stands in from its cell's side for what lies between to look out
+        /// over a promenade open to the sea (Promenade), and how far out past the side its open
+        /// side is looked for, in steps of Step, in metres.
+        /// </summary>
+        public const double PromenadeReach = 1.0;
+        public const double PromenadeOut = 6.0;
+        public const double Step = 0.25;
 
         /// <summary>How far past a cell's side the point asked whether it is open air lies.</summary>
         public const double Past = 0.02;
@@ -78,7 +89,7 @@ namespace SinkingShip.Game
         /// <summary>Whether a point looks out of its cell's side one way, that side so far off.</summary>
         private bool Open(int cell, Vec3 point, Vec3 way, double far)
         {
-            if (far > Reach)
+            if (far > PromenadeReach)
             {
                 return false;
             }
@@ -91,13 +102,22 @@ namespace SinkingShip.Game
                 return false;
             }
 
-            // The wall it stands before, no further from the side than Reach.
-            Vec3 behind = point - (way * (Reach - far));
+            // Past Reach, or under a deck or a roof over what is past the side, only a promenade
+            // open to the sea is out of doors; asked once, when first wanted.
+            bool? promenade = null;
+            bool Opens() => promenade ??= Promenade(point, way, far);
+            if (far > Reach && !Opens())
+            {
+                return false;
+            }
+
+            // The wall it stands before, no further from the side than Reach (or PromenadeReach).
+            Vec3 behind = point - (way * ((far > Reach ? PromenadeReach : Reach) - far));
             bool backed = false;
             foreach (Box wall in RoundOf(cell))
             {
-                // A deck or a roof over what is past the side: not the open sky.
-                if (wall.Crosses(side, beyond) && wall.High.Y > point.Y)
+                // A deck or a roof over what is past the side: not the open sky, but a promenade's deckhead.
+                if (wall.Crosses(side, beyond) && wall.High.Y > point.Y && !Opens())
                 {
                     return false;
                 }
@@ -117,6 +137,68 @@ namespace SinkingShip.Game
             }
 
             return backed;
+        }
+
+        /// <summary>
+        /// Whether what a point looks out at past its cell's side is a promenade open to the sea
+        /// (#187): going on out the same way a Step at a time, in none of her cells and through
+        /// no blocker of hers standing at the point's height, it comes out from under every deck
+        /// and roof of hers within PromenadeOut — and there no deck of hers lies under it, so it
+        /// has come out over her side, to the sea. A recess roofed over that opens onto an open
+        /// deck of hers, as under her B deck's overhang aft over her after well deck, is not one.
+        /// </summary>
+        private bool Promenade(Vec3 point, Vec3 way, double far)
+        {
+            for (double onward = far + Past; onward <= far + PromenadeOut; onward += Step)
+            {
+                Vec3 at = point + (way * onward);
+                if (_cells.CellAt(at) != CellMap.None)
+                {
+                    return false;
+                }
+
+                bool over = false;
+                bool under = false;
+                foreach (ShipBlocker blocker in _layout.Blockers)
+                {
+                    if (!Holds(blocker, at))
+                    {
+                        continue;
+                    }
+
+                    if (blocker.Bottom <= point.Y && blocker.Top > point.Y)
+                    {
+                        return false;
+                    }
+
+                    over |= blocker.Bottom > point.Y;
+                    under |= blocker.Top <= point.Y;
+                }
+
+                foreach (ShipPlatform platform in _layout.Platforms)
+                {
+                    if (platform.Contains(at.X, at.Z))
+                    {
+                        over |= platform.Height > point.Y;
+                        under |= platform.Height <= point.Y;
+                    }
+                }
+
+                if (!over)
+                {
+                    return !under;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Whether a blocker's plan holds a point's.</summary>
+        private static bool Holds(ShipBlocker blocker, Vec3 at)
+        {
+            return blocker.Shape == ShipBlocker.BlockerShape.Box
+                ? at.X >= blocker.Area.Position.X && at.X <= blocker.Area.End.X && at.Z >= blocker.Area.Position.Y && at.Z <= blocker.Area.End.Y
+                : new Vec2(at.X, at.Z).DistanceTo(blocker.Centre) <= blocker.Radius;
         }
 
         private List<Box> RoundOf(int cell)
