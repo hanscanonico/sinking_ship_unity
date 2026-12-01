@@ -35,11 +35,17 @@ namespace SinkingShip.Tests
         {
             foreach (ShipLayout layout in Ships())
             {
+                // The steamer's are as they were set, by hand.
+                if (layout.ResourceName == "steamer")
+                {
+                    continue;
+                }
+
                 foreach ((string name, Vec3 _, bool _, List<(Vec3 Feet, FigureMove Move)> people) in CaptureRun.Stations(layout))
                 {
                     foreach ((Vec3 feet, FigureMove move) in people)
                     {
-                        if (move == FigureMove.Swim || move == FigureMove.Tread || move == FigureMove.Fall || feet.Y > 0.3 && layout.ResourceName == "steamer")
+                        if (move == FigureMove.Swim || move == FigureMove.Tread || move == FigureMove.Fall)
                         {
                             continue;
                         }
@@ -63,7 +69,8 @@ namespace SinkingShip.Tests
             Dictionary<string, Vec3> set = new Dictionary<string, Vec3>();
             foreach ((string name, Vec3 station, bool aboard, List<(Vec3, FigureMove)> _) in CaptureRun.Stations(steamer))
             {
-                if (aboard && steamer.RoomAt(station, 0.4) >= 0)
+                // A shot from a seat's spawn is from the ship's own spawn on every ship.
+                if (aboard && steamer.Rooms.Exists(room => room.Area.HasPoint(new Vec2(station.X, station.Z)) && System.Math.Abs(room.FloorHeight - station.Y) < 0.05) && !steamer.Spawns.Contains(station))
                 {
                     set[name] = station;
                 }

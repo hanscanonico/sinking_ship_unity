@@ -74,7 +74,7 @@ namespace SinkingShip.Game
                 return new Moved(station, default, station.Y, false);
             }
 
-            int room = _from.RoomAt(station, 0.4);
+            int room = RoomUnder(_from, station);
             if (room >= 0)
             {
                 ShipRoom source = _from.Rooms[room];
@@ -91,7 +91,17 @@ namespace SinkingShip.Game
                 ShipPlatform? deck = DeckLike(under);
                 if (deck != null)
                 {
-                    return Into(station, under.Area, under.Height, deck.Area, deck.Height);
+                    // Across the whole of that deck, not the piece of it the station stands on.
+                    Rect2 whole = under.Area;
+                    foreach (ShipPlatform piece in _from.Platforms)
+                    {
+                        if (piece.Name == under.Name && Math.Abs(piece.Height - under.Height) < 0.01)
+                        {
+                            whole = whole.Merge(piece.Area);
+                        }
+                    }
+
+                    return Into(station, whole, under.Height, deck.Area, deck.Height);
                 }
             }
 
@@ -265,15 +275,43 @@ namespace SinkingShip.Game
             return decks;
         }
 
+        /// <summary>The room whose floor a station stands on: its plan holds the station, its floor at the station's feet.</summary>
+        private static int RoomUnder(ShipLayout layout, Vec3 point)
+        {
+            int found = -1;
+            for (int index = 0; index < layout.Rooms.Count; index++)
+            {
+                ShipRoom room = layout.Rooms[index];
+                if (room.Area.HasPoint(new Vec2(point.X, point.Z)) && room.FloorHeight <= point.Y + 0.2 && point.Y - room.FloorHeight < 0.6
+                    && (found == -1 || room.FloorHeight > layout.Rooms[found].FloorHeight))
+                {
+                    found = index;
+                }
+            }
+
+            return found;
+        }
+
+        /// <summary>The deck a station stands on, or the nearest one as high within two metres: a station may stand over a hatch between two.</summary>
         private static ShipPlatform? DeckUnder(ShipLayout layout, Vec3 point)
         {
             ShipPlatform? found = null;
+            double nearest = 2.0;
+            Vec2 plan = new Vec2(point.X, point.Z);
             foreach (ShipPlatform deck in layout.Platforms)
             {
-                if (deck.Area.HasPoint(new Vec2(point.X, point.Z)) && deck.Height <= point.Y + 0.4 && point.Y - deck.Height < 1.0
-                    && (found == null || deck.Height > found.Height))
+                if (deck.Height > point.Y + 0.4 || point.Y - deck.Height >= 1.0)
+                {
+                    continue;
+                }
+
+                double dx = Math.Max(Math.Max(deck.Area.Position.X - plan.X, plan.X - deck.Area.End.X), 0.0);
+                double dz = Math.Max(Math.Max(deck.Area.Position.Y - plan.Y, plan.Y - deck.Area.End.Y), 0.0);
+                double off = SimMath.Sqrt((dx * dx) + (dz * dz));
+                if (off < nearest - 1e-9 || (off <= 1e-9 && found != null && deck.Height > found.Height))
                 {
                     found = deck;
+                    nearest = off;
                 }
             }
 
@@ -302,15 +340,23 @@ namespace SinkingShip.Game
                 return at;
             }
 
-            for (double reach = 0.25; reach <= 5.0; reach += 0.25)
+            // Inside the room or deck it went to; else anywhere near on a deck of hers as high.
+            for (int pass = 0; pass < 2; pass++)
             {
-                for (int turn = 0; turn < 16; turn++)
+                for (double reach = 0.25; reach <= (pass == 0 ? 5.0 : 8.0); reach += 0.25)
                 {
-                    double angle = turn * Math.PI / 8.0;
-                    Vec3 tried = new Vec3(at.X + (reach * SimMath.Cos(angle)), at.Y, at.Z + (reach * SimMath.Sin(angle)));
-                    if (inside.HasPoint(new Vec2(tried.X, tried.Z)) && IsClear(tried, others, radius))
+                    for (int turn = 0; turn < 16; turn++)
                     {
-                        return tried;
+                        double angle = turn * Math.PI / 8.0;
+                        Vec3 tried = new Vec3(at.X + (reach * SimMath.Cos(angle)), at.Y, at.Z + (reach * SimMath.Sin(angle)));
+                        Vec2 plan = new Vec2(tried.X, tried.Z);
+                        bool within = pass == 0
+                            ? inside.HasPoint(plan)
+                            : _to.Platforms.Exists(deck => Math.Abs(deck.Height - at.Y) < 0.05 && Inner(deck.Area, radius).HasPoint(plan));
+                        if (within && IsClear(tried, others, radius))
+                        {
+                            return tried;
+                        }
                     }
                 }
             }
@@ -320,7 +366,14 @@ namespace SinkingShip.Game
 
         private bool IsClear(Vec3 at, List<Vec3> others, double radius)
         {
-            Rect2 body = new Rect2(new Vec2(at.X, at.Z), Vec2.Zero).Grow(radius);
+            // On a deck of hers, not over a hatch or a hole in it.
+            Vec2 feet = new Vec2(at.X, at.Z);
+            if (!_to.Platforms.Exists(deck => Math.Abs(deck.Height - at.Y) < 0.05 && deck.Area.HasPoint(feet)))
+            {
+                return false;
+            }
+
+            Rect2 body = new Rect2(feet, Vec2.Zero).Grow(radius);
             foreach (ShipBlocker blocker in _to.Blockers)
             {
                 if (blocker.Bottom < at.Y + 1.8 && blocker.Top > at.Y + 0.05 && blocker.Area.Intersects(body))
