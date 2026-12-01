@@ -4,7 +4,9 @@ namespace SinkingShip.Game
 {
     /// <summary>
     /// How one seat's figure is drawn, so the seats are people of 1912 and no two the same:
-    /// who it is — a man of middling build, a heavy man, a slight youth, or a woman —; a
+    /// who it is — a man of middling build, a heavy man, a slight youth, a broad stoker, or a
+    /// woman of middling build, a fuller one or a slender one, each a body of its own made from
+    /// MakeHuman's macros (tools/figures/person.py) —; a
     /// man, buttoned to the throat whatever his class, as a deckhand or a steerage man in a
     /// collarless shirt under a waistcoat or braces and a flat cap, a second-class passenger
     /// in a Norfolk jacket over a waistcoat, a starched collar and a tie, or a first-class
@@ -27,7 +29,7 @@ namespace SinkingShip.Game
         public const string SkinSlot = "Skin";
 
         /// <summary>The figures of Assets/Art/Figures, by their folders' names: FigureKit holds one person each, in this order.</summary>
-        public static readonly string[] Figures = { "person", "woman", "stout", "slight" };
+        public static readonly string[] Figures = { "person", "woman", "stout", "slight", "broad", "fuller", "slender" };
 
         /// <summary>How many seats there are before a look comes round again: as many as a ship has at most.</summary>
         public const int Round = 16;
@@ -36,6 +38,15 @@ namespace SinkingShip.Game
         public const int Woman = 1;
         public const int Stout = 2;
         public const int Slight = 3;
+        public const int Broad = 4;
+        public const int Fuller = 5;
+        public const int Slender = 6;
+
+        /// <summary>Whether a figure of Figures is a woman's: the woman, the fuller or the slender one.</summary>
+        public static bool WomanOf(int figure)
+        {
+            return figure == Woman || figure == Fuller || figure == Slender;
+        }
 
         /// <summary>The sets of clothes a man may wear, by their mesh's name in his file.</summary>
         public static readonly string[] Outfits = { "Hand", "Jacket", "Suit" };
@@ -75,14 +86,14 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// Who each of sixteen seats is (the most a ship has), in Figures' order: of any eight
-        /// seats in a row, two or three women, a heavy man and a slight one, the rest of
-        /// middling build — and each seat past the eighth, whose colour comes round again, is
-        /// someone else than the seat eight before it.
+        /// seats in a row, two or three women of two builds or three, a heavy man and a slight
+        /// one, the rest of middling build or broad — and each seat past the eighth, whose
+        /// colour comes round again, is someone else than the seat eight before it.
         /// </summary>
         private static readonly int[] Who =
         {
-            Man, Woman, Stout, Slight, Woman, Man, Man, Stout,
-            Woman, Slight, Man, Woman, Stout, Slight, Woman, Man,
+            Man, Woman, Stout, Slight, Slender, Broad, Man, Stout,
+            Fuller, Slight, Broad, Woman, Stout, Slight, Slender, Man,
         };
 
         private static readonly Color[] Hairs =
@@ -177,7 +188,7 @@ namespace SinkingShip.Game
         {
             int at = ((seat % Colours.Length) + Colours.Length) % Colours.Length;
             Figure = Who[((seat % Round) + Round) % Round];
-            IsWoman = Figure == Woman;
+            IsWoman = WomanOf(Figure);
             Outfit = IsWoman ? Blouse : Outfits[at % Outfits.Length];
             bool suit = Outfit == "Suit";
             Feet = suit ? "Shoes" : "Boots";

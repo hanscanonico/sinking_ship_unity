@@ -342,6 +342,22 @@ namespace SinkingShip.Game
                     new SeatFigures.Staged(new Vec3(-8.2, 0.0, 1.2), 175.0, FigureMove.Idle, 0.8f, 3),
                     new SeatFigures.Staged(new Vec3(-8.7, 0.0, 2.4), 200.0, FigureMove.Idle, 0.1f, 4),
                 }),
+
+            // Every build side by side, facing the eye, in a row along her deck: a man of
+            // middling build (seat 0), a heavy man (2), a slight one (3), a broad one (5); a
+            // woman of middling build (1), a slender one (4) and a fuller one (8).
+            new Shot(
+                "1061_every_build_in_a_row", false, new Vec3(-13.2, 0.0, 0.0), 0.0, -2.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-9.4, 0.0, -3.0), 180.0, FigureMove.Idle, 0.0f, 0),
+                    new SeatFigures.Staged(new Vec3(-9.4, 0.0, -2.0), 180.0, FigureMove.Idle, 0.2f, 2),
+                    new SeatFigures.Staged(new Vec3(-9.4, 0.0, -1.0), 180.0, FigureMove.Idle, 0.4f, 3),
+                    new SeatFigures.Staged(new Vec3(-9.4, 0.0, 0.0), 180.0, FigureMove.Idle, 0.6f, 5),
+                    new SeatFigures.Staged(new Vec3(-9.4, 0.0, 1.0), 180.0, FigureMove.Idle, 0.8f, 1),
+                    new SeatFigures.Staged(new Vec3(-9.4, 0.0, 2.0), 180.0, FigureMove.Idle, 0.1f, 4),
+                    new SeatFigures.Staged(new Vec3(-9.4, 0.0, 3.0), 180.0, FigureMove.Idle, 0.3f, 8),
+                }),
             new Shot(
                 "901_two_women_from_the_front", false, new Vec3(-11.0, 0.0, 2.6), 0.0, -4.0,
                 new[]

@@ -140,11 +140,12 @@ def clothes(tex, folder, name, write=True):
     return {part: part_of.count(part) for part in parts}
 
 
-def head(tex, folder, pack, shared=None, skins_of=None, hair_set="Hair", legs_from=0.6):
+def head(tex, folder, pack, shared=None, skins_of=None, hair_set="Hair", legs_from=0.6, hair_from=None):
     """The skins, the eyes, the hair and the brows' maps, and the head's meshes joined into
     the body. A figure whose skins or hair are the person's own reads their maps from the
     person's folder, shared, and writes only what is its own: skins_of, its skins by name,
-    and the hair of its own set (hair_set, its slot's name) when that is not the person's.
+    and the hair of its own set (hair_set, its slot's name) when that is not the person's,
+    unless another figure's folder already has it (hair_from).
     Nothing of the body is kept under legs_from, where the clothes always cover it."""
     body = bpy.data.objects["Body"]
     eyes = bpy.data.objects["Eyes"]
@@ -166,7 +167,9 @@ def head(tex, folder, pack, shared=None, skins_of=None, hair_set="Hair", legs_fr
 
     # Hair and brows take the game's tint: their own shading about the grey, their alpha kept.
     hair_name = hair_set.lower() if hair_set == "Hair" else "hair_" + hair_set[len("Hair"):].lower()
-    if shared == folder or hair_set != "Hair":
+    if hair_from is not None:
+        head_of_hair = written(hair_from, hair_name + "_base")
+    elif shared == folder or hair_set != "Hair":
         strands = tex.shrink(tex.read(tex.source_image(hair, "diffuse")), 1024)
         shown = strands[:, :, 3] > 0.5
         mean = float(tex.luminance(strands)[shown].mean())
@@ -483,6 +486,9 @@ def hair_up(rig):
 HAT_CENTRE = Vector((0.0, -0.018, 1.655))
 HAT_SLOPE = 0.13
 HAT_BRIM = 0.085
+# How far the woman's own head stands out to the hat's band, against the crown less a few
+# millimetres (hat()): the hat is made to her, and let out only for a head that stands further.
+HAT_HEAD = 1.054
 
 
 def hat(tex, rig):
@@ -494,6 +500,18 @@ def hat(tex, rig):
     around = 32
     # height over the band's foot, half width, half length: the crown, up from the band
     crown = ((0.000, 0.104, 0.130), (0.030, 0.107, 0.132), (0.062, 0.101, 0.120), (0.082, 0.089, 0.106), (0.094, 0.064, 0.076))
+    # Made for the woman's head: a fuller or older one is a little larger, and the hat is let
+    # out round it, whatever of her head stands at its band or over it staying inside it.
+    body = bpy.data.objects["Body"]
+    reach_most = 0.0
+    for vert in body.data.vertices:
+        at = vert.co
+        band = centre.z + slope * (at.y - centre.y)
+        if at.z > band - 0.012 and at.z > centre.z - 0.12:
+            reach = math.hypot(at.x / (crown[0][1] - 0.006), (at.y - centre.y) / (crown[0][2] - 0.006))
+            reach_most = max(reach_most, reach)
+    fit = max(1.0, reach_most / HAT_HEAD)
+    print("dress: Hat let out", round(fit, 3), "for a head of", round(reach_most, 3))
     mesh = bmesh.new()
     layer = mesh.loops.layers.uv.new("UVMap")
     rings = []
@@ -502,8 +520,8 @@ def hat(tex, rig):
         made = []
         for step in range(around):
             angle = 2.0 * math.pi * step / around
-            x = math.sin(angle) * half_x
-            y = -math.cos(angle) * half_y
+            x = math.sin(angle) * half_x * fit
+            y = -math.cos(angle) * half_y * fit
             made.append(mesh.verts.new((centre.x + x, centre.y + y, centre.z + rise + slope * y - drop)))
         return made
 

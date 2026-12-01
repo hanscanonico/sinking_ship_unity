@@ -115,7 +115,7 @@ namespace SinkingShip.Game
 
         private static readonly ArmPose Hauling = new ArmPose(
             new Vector3(-0.13f, -0.20f, 0.33f),
-            new Vector3(0.16f, 0.07f, 0.40f),
+            new Vector3(0.16f, 0.06f, 0.39f),
             new Vector3(0f, 1f, 0.4f),
             new Vector3(0f, 1f, 0.2f),
             new Vector3(0.2f, 0f, 1f),

@@ -6,7 +6,7 @@ namespace SinkingShip.Game
     /// <summary>
     /// What a seat's figure is made of (Assets/Art/Figures), as FigureAuthoring gathers it:
     /// the person — a rigged model whose meshes are its body and everything it may wear — and
-    /// the figures of other builds beside it (a woman, a heavy man, a slight one: FigureLook),
+    /// the figures of other builds beside it (a woman, a heavy man, a slight one, a broad one, a fuller and a slender woman: FigureLook),
     /// the clip of each FigureMove, which plays on any of them through its humanoid, and the
     /// material of each of their material slots by the slot's name. A figure only draws a
     /// seat: nothing here is read for the match.

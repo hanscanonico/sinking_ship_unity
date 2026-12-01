@@ -66,19 +66,33 @@ WORN_WOMAN = {
 
 # Every figure of Assets/Art/Figures, by its folder's name: its build (MakeHuman's macro
 # targets over MACRO's), what it wears, and whether the maps of what it wears are its own —
-# the person writes those of the men's clothes, skins and hair, which the stout and the
-# slight man wear too.
+# the person writes those of the men's clothes, skins and hair, which the other men wear too,
+# and the woman those of her blouse, skins and hair, which the other women wear. Every one is
+# made to HEIGHT; the game stands each a little shorter as its look has it.
+WOMAN_SKIN = "skins/middleage_caucasian_female/middleage_caucasian_female.mhmat"
+
 FIGURES = {
     "person": dict(macro={}, worn=WORN, skin=SKIN, outfits=OUTFITS, own=True),
     # A heavy man of fifty, broad in the middle.
     "stout": dict(macro=dict(age=0.75, weight=1.0, muscle=0.35, proportions=0.35), worn=WORN, skin=SKIN, outfits=OUTFITS, own=False),
     # A thin youth, narrow in the shoulder.
     "slight": dict(macro=dict(age=0.42, weight=0.15, muscle=0.35, proportions=0.6), worn=WORN, skin=SKIN, outfits=OUTFITS, own=False),
+    # A broad working man, a stoker or a docker: heavy in the shoulder and arm, not the belly.
+    "broad": dict(macro=dict(age=0.5, weight=0.7, muscle=0.95, proportions=0.45), worn=WORN, skin=SKIN, outfits=OUTFITS, own=False),
     # A woman in her thirties.
     "woman": dict(
         macro=dict(gender=0.0, age=0.52, muscle=0.45, weight=0.48),
-        worn=WORN_WOMAN, skin="skins/middleage_caucasian_female/middleage_caucasian_female.mhmat",
-        outfits=(("Blouse", "Boots"),), own=True,
+        worn=WORN_WOMAN, skin=WOMAN_SKIN, outfits=(("Blouse", "Boots"),), own=True, woman=True,
+    ),
+    # A fuller woman past fifty.
+    "fuller": dict(
+        macro=dict(gender=0.0, age=0.75, muscle=0.35, weight=1.0, proportions=0.35),
+        worn=WORN_WOMAN, skin=WOMAN_SKIN, outfits=(("Blouse", "Boots"),), own=False, woman=True,
+    ),
+    # A slender young woman.
+    "slender": dict(
+        macro=dict(gender=0.0, age=0.38, muscle=0.4, weight=0.1, proportions=0.65),
+        worn=WORN_WOMAN, skin=WOMAN_SKIN, outfits=(("Blouse", "Boots"),), own=False, woman=True,
     ),
 }
 
@@ -205,10 +219,15 @@ def dress(rig, figure="person"):
     pack = LocationService.get_user_data()
     own = folder(figure)
     person = folder("person")
-    if figure == "woman":
-        print("dress: Blouse", made.clothes(tex, own, "Blouse"))
+    if FIGURES[figure].get("woman"):
+        mine = FIGURES[figure]["own"]
+        hers = own if mine else folder("woman")
+        print("dress: Blouse", made.clothes(tex, hers, "Blouse", write=mine))
         print("dress: Boots", made.clothes(tex, person, "Boots", write=False))
-        made.head(tex, own, pack, shared=person, skins_of=made.SKINS_WOMAN, hair_set="HairUp", legs_from=0.0)
+        made.head(
+            tex, own, pack, shared=person, skins_of=made.SKINS_WOMAN if mine else {}, hair_set="HairUp", legs_from=0.0,
+            hair_from=None if mine else hers,
+        )
         made.stockings()
         made.hair_up(rig)
         made.skirt(tex, rig, "Blouse")

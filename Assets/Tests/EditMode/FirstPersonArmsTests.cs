@@ -178,8 +178,9 @@ namespace SinkingShip.Tests
             FirstPersonArms arms = new FirstPersonArms(kit, eye.transform, new Material(Shader.Find("HDRP/Lit")));
             try
             {
-                // A seat of every figure: a man of middling build, a woman, a heavy man, a slight one.
-                foreach (int seat in new[] { 0, 1, 2, 3, 4, 5 })
+                // A seat of every figure: a man of middling build, a woman, a heavy man, a slight
+                // one, a slender woman, a broad man and a fuller woman.
+                foreach (int seat in new[] { 0, 1, 2, 3, 4, 5, 8 })
                 {
                     FigureLook look = new FigureLook(seat);
                     foreach (ArmMove move in ArmPoses.Moves)
