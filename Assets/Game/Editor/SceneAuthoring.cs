@@ -919,6 +919,13 @@ namespace SinkingShip.Game.Editor
         /// <summary>How white spray glows on the screen whatever the exposure, as a share of white.</summary>
         private const float SprayGlow = 0.22f;
 
+        /// <summary>
+        /// How far from the eye the sun casts shadows, in metres: past it her decks and the sea
+        /// are seen too small for a shadow map to resolve them, and every caster out there is a
+        /// GPU's cost each frame (#152's Titanic: 160 m cost what 80 m does not).
+        /// </summary>
+        public const float SunShadowMetres = 80f;
+
         /// <summary>The decal of rust along her waterline: the scan's rust where its alpha has it, rough and matte.</summary>
         private static Material Rust()
         {
@@ -993,14 +1000,15 @@ namespace SinkingShip.Game.Editor
             Set(fog.depthExtent, 96f);
 
             HDShadowSettings shadows = Add<HDShadowSettings>(profile);
-            Set(shadows.maxShadowDistance, 160f);
+            Set(shadows.maxShadowDistance, SunShadowMetres);
             Set(shadows.cascadeShadowSplitCount, 4);
 
             // Her rooms are seen from a few metres off: the first three cascades end at 4.8, 12.8
-            // and 40 m, not 8, 24 and 48, so a deckhead's shadow is fine where an eye inside sees it.
-            Set(shadows.cascadeShadowSplit0, 0.03f);
-            Set(shadows.cascadeShadowSplit1, 0.08f);
-            Set(shadows.cascadeShadowSplit2, 0.25f);
+            // and 40 m, not 8, 24 and 48, so a deckhead's shadow is fine where an eye inside sees it;
+            // the last runs on to SunShadowMetres.
+            Set(shadows.cascadeShadowSplit0, 4.8f / SunShadowMetres);
+            Set(shadows.cascadeShadowSplit1, 12.8f / SunShadowMetres);
+            Set(shadows.cascadeShadowSplit2, 40f / SunShadowMetres);
 
             ContactShadows contact = Add<ContactShadows>(profile);
             Set(contact.enable, true);

@@ -2110,6 +2110,7 @@ namespace SinkingShip.Game
                     }
                 }
 
+                Unshortened();
                 yield return new WaitForSecondsRealtime(SettleSeconds);
 
                 ScreenCapture.CaptureScreenshot(Path.Combine(folder, shot.Name + ".png"));
@@ -2367,6 +2368,13 @@ namespace SinkingShip.Game
             ("bloom", FrameSettingsField.Bloom),
         };
 
+        /// <summary>What the costs put back to time against this build: the sun's shadow reach it was shortened from (SceneAuthoring.SunShadowMetres).</summary>
+        private static class Shortened
+        {
+            public const float ShadowMetres = 160f;
+            public const float DecalMetres = 1000f;
+        }
+
         /// <summary>Frames let go by after a part of the look is turned off or on, and frames then timed.</summary>
         public const int CostSettleFrames = 40;
         public const int CostFrames = 120;
@@ -2426,6 +2434,59 @@ namespace SinkingShip.Game
             told.Append("    no lamps' shadows (" + shadowing.Count.ToString(plain) + " lamps) " + median[0].ToString("F1", plain)
                 + " ms (they cost " + (whole - median[0]).ToString("F1", plain) + "; " + Split(median) + ")" + (char)10);
 
+            // What this build saves, put back as it was before it, inside the same run: each
+            // timed against this build Paired times in turn, so a machine busy with something
+            // else for a stretch weighs on both alike.
+            List<LODGroup> culled = new List<LODGroup>();
+            foreach (LODGroup levels in FindObjectsByType<LODGroup>(FindObjectsSortMode.None))
+            {
+                if (levels.lodCount == 1 && levels.enabled)
+                {
+                    culled.Add(levels);
+                }
+            }
+
+            float[] now = new float[4 + Weighed.Length];
+            float[] then = new float[4 + Weighed.Length];
+            yield return Paired(() => culled.ForEach(levels => levels.enabled = false), () => culled.ForEach(levels => levels.enabled = true), now, then);
+            told.Append("    her rooms' fittings culled (" + culled.Count.ToString(plain) + " stretches) " + Weighing(now) + (char)10
+                + "      never culled " + Weighing(then) + (char)10);
+
+            List<(HDShadowSettings Shadows, float Distance, float[] Splits)> sunned = new List<(HDShadowSettings, float, float[])>();
+            foreach (Volume volume in FindObjectsByType<Volume>(FindObjectsSortMode.None))
+            {
+                if (volume.sharedProfile != null && volume.profile.TryGet(out HDShadowSettings sun) && sun.maxShadowDistance.overrideState)
+                {
+                    sunned.Add((sun, sun.maxShadowDistance.value, new[] { sun.cascadeShadowSplit0.value, sun.cascadeShadowSplit1.value, sun.cascadeShadowSplit2.value }));
+                }
+            }
+
+            void Reach(bool before)
+            {
+                foreach ((HDShadowSettings sun, float distance, float[] splits) in sunned)
+                {
+                    float metres = before ? Shortened.ShadowMetres : distance;
+                    sun.maxShadowDistance.value = metres;
+                    sun.cascadeShadowSplit0.value = before ? 4.8f / metres : splits[0];
+                    sun.cascadeShadowSplit1.value = before ? 12.8f / metres : splits[1];
+                    sun.cascadeShadowSplit2.value = before ? 40f / metres : splits[2];
+                }
+            }
+
+            yield return Paired(() => Reach(true), () => Reach(false), now, then);
+            told.Append("    the sun's shadows to " + (sunned.Count > 0 ? sunned[0].Distance : 0f).ToString("F0", plain) + " m " + Weighing(now) + (char)10
+                + "      to " + Shortened.ShadowMetres.ToString("F0", plain) + " m " + Weighing(then) + (char)10);
+
+            List<(DecalProjector Decal, float Reach)> decals = new List<(DecalProjector, float)>();
+            foreach (DecalProjector decal in FindObjectsByType<DecalProjector>(FindObjectsSortMode.None))
+            {
+                decals.Add((decal, decal.drawDistance));
+            }
+
+            yield return Paired(() => decals.ForEach(held => held.Decal.drawDistance = Shortened.DecalMetres), () => decals.ForEach(held => held.Decal.drawDistance = held.Reach), now, then);
+            told.Append("    her decals drawn to their reach (" + decals.Count.ToString(plain) + " decals) " + Weighing(now) + (char)10
+                + "      to " + Shortened.DecalMetres.ToString("F0", plain) + " m " + Weighing(then) + (char)10);
+
             List<(string Named, ProfilerRecorder Recorder)> counted = new List<(string Named, ProfilerRecorder Recorder)>();
             foreach ((string named, ProfilerCategory category, string counter) in Counters)
             {
@@ -2438,6 +2499,144 @@ namespace SinkingShip.Game
             QualitySettings.vSyncCount = vSync;
             loop.Hold = false;
             view.Watched = -1;
+        }
+
+        /// <summary>
+        /// A look this build shortened put back as it was for the shots, to hold the two side by
+        /// side: --unshorten=fittings (her rooms' fittings never culled), sun (the sun's shadows
+        /// to Shortened.ShadowMetres), decals (every decal to Shortened.DecalMetres), comma-separated.
+        /// </summary>
+        private static void Unshortened()
+        {
+            string given = Array.Find(Environment.GetCommandLineArgs(), arg => arg.StartsWith("--unshorten=", StringComparison.Ordinal)) ?? string.Empty;
+            if (given.Length == 0)
+            {
+                return;
+            }
+
+            string[] parts = given.Substring("--unshorten=".Length).Split(',');
+            if (Array.IndexOf(parts, "fittings") >= 0)
+            {
+                foreach (LODGroup levels in FindObjectsByType<LODGroup>(FindObjectsSortMode.None))
+                {
+                    levels.enabled = levels.lodCount != 1 && levels.enabled;
+                }
+            }
+
+            if (Array.IndexOf(parts, "sun") >= 0)
+            {
+                foreach (Volume volume in FindObjectsByType<Volume>(FindObjectsSortMode.None))
+                {
+                    if (volume.sharedProfile != null && volume.profile.TryGet(out HDShadowSettings sun) && sun.maxShadowDistance.overrideState)
+                    {
+                        sun.maxShadowDistance.value = Shortened.ShadowMetres;
+                        sun.cascadeShadowSplit0.value = 4.8f / Shortened.ShadowMetres;
+                        sun.cascadeShadowSplit1.value = 12.8f / Shortened.ShadowMetres;
+                        sun.cascadeShadowSplit2.value = 40f / Shortened.ShadowMetres;
+                    }
+                }
+            }
+
+            if (Array.IndexOf(parts, "decals") >= 0)
+            {
+                foreach (DecalProjector decal in FindObjectsByType<DecalProjector>(FindObjectsSortMode.None))
+                {
+                    decal.drawDistance = Shortened.DecalMetres;
+                }
+            }
+        }
+
+        /// <summary>How many times each of a pair is timed, in turn.</summary>
+        public const int PairedTurns = 3;
+
+        /// <summary>
+        /// A pair timed in turn, PairedTurns times each, beginning with the first as things
+        /// stand: the median of each one's medians into its own — the frame, the main thread,
+        /// the render thread, the graphics card (Median), then each of Weighed's counters, which
+        /// no other load on the machine moves. Leaves the first.
+        /// </summary>
+        private static IEnumerator Paired(Action second, Action first, float[] firstInto, float[] secondInto)
+        {
+            int parts = firstInto.Length;
+            List<float>[] firsts = new List<float>[parts];
+            List<float>[] seconds = new List<float>[parts];
+            for (int part = 0; part < parts; part++)
+            {
+                firsts[part] = new List<float>();
+                seconds[part] = new List<float>();
+            }
+
+            float[] timed = new float[parts];
+            for (int turn = 0; turn < PairedTurns; turn++)
+            {
+                first();
+                yield return Weigh(timed);
+                for (int part = 0; part < parts; part++)
+                {
+                    firsts[part].Add(timed[part]);
+                }
+
+                second();
+                yield return Weigh(timed);
+                for (int part = 0; part < parts; part++)
+                {
+                    seconds[part].Add(timed[part]);
+                }
+            }
+
+            first();
+            for (int part = 0; part < parts; part++)
+            {
+                firsts[part].Sort();
+                seconds[part].Sort();
+                firstInto[part] = firsts[part][firsts[part].Count / 2];
+                secondInto[part] = seconds[part][seconds[part].Count / 2];
+            }
+        }
+
+        /// <summary>The counters a pair is weighed by besides its time (Paired).</summary>
+        private static readonly (string Named, ProfilerCategory Category, string Counter)[] Weighed =
+        {
+            ("draw calls", ProfilerCategory.Render, "Draw Calls Count"),
+            ("shadow casters", ProfilerCategory.Render, "Shadow Casters Count"),
+            ("triangles", ProfilerCategory.Render, "Triangles Count"),
+        };
+
+        /// <summary>A stretch's Median into into[0] to into[3], and the median of each of Weighed's counters over it after.</summary>
+        private static IEnumerator Weigh(float[] into)
+        {
+            ProfilerRecorder[] recorders = new ProfilerRecorder[Weighed.Length];
+            for (int at = 0; at < Weighed.Length; at++)
+            {
+                recorders[at] = ProfilerRecorder.StartNew(Weighed[at].Category, Weighed[at].Counter, CostFrames);
+            }
+
+            yield return Median(into);
+            for (int at = 0; at < Weighed.Length; at++)
+            {
+                List<long> values = new List<long>();
+                for (int sample = 0; recorders[at].Valid && sample < recorders[at].Count; sample++)
+                {
+                    values.Add(recorders[at].GetSample(sample).Value);
+                }
+
+                values.Sort();
+                into[4 + at] = values.Count == 0 ? 0f : values[values.Count / 2];
+                recorders[at].Dispose();
+            }
+        }
+
+        /// <summary>A pair's line in captures.txt: its time, each part's, and each of Weighed's counters.</summary>
+        private static string Weighing(float[] median)
+        {
+            CultureInfo plain = CultureInfo.InvariantCulture;
+            StringBuilder line = new StringBuilder(median[0].ToString("F1", plain) + " ms (" + Split(median));
+            for (int at = 0; at < Weighed.Length; at++)
+            {
+                line.Append(" · " + Weighed[at].Named + " " + median[4 + at].ToString("F0", plain));
+            }
+
+            return line.Append(")").ToString();
         }
 
         /// <summary>
