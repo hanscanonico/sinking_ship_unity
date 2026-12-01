@@ -65,36 +65,67 @@ namespace SinkingShip.Core
         /// <summary>Godot's roundi, whole: a 64-bit one.</summary>
         public static long RoundToLong(double value) => (long)RoundHalfAway(value);
 
-        /// <summary>Two to the 128th: the least a number rounds to that no 32-bit float holds.</summary>
-        private static readonly double SingleOverflow = PowerOfTwo(128);
-
         /// <summary>
         /// The 32-bit float nearest a number, a tie going to the even one, as a cast to one
-        /// rounds it: worked in whole numbers of the float's last place, so every runtime
-        /// agrees. Past the greatest 32-bit float it is infinite.
+        /// rounds it: worked on the double's bits as whole numbers — its significand cut to
+        /// the float's last place, a half rounded to the even one —, so every runtime agrees
+        /// and nothing is divided. Past the greatest 32-bit float it is infinite.
         /// </summary>
         public static double RoundToSingle(double value)
         {
-            if (value == 0.0 || double.IsNaN(value) || double.IsInfinity(value))
+            long bits = BitConverter.DoubleToInt64Bits(value);
+            int biased = (int)((bits >> 52) & 0x7FF);
+            if (biased == 0x7FF || (bits & long.MaxValue) == 0L)
             {
                 return value;
             }
 
-            int exponent = (int)((BitConverter.DoubleToInt64Bits(value) >> 52) & 0x7FF) - 1023;
+            long negative = bits & long.MinValue;
+            int exponent = biased - 1023;
+
+            // The significand as a whole number of the double's last place, its leading one written in.
+            long significand = (bits & FractionBits) | (biased == 0 ? 0L : HiddenBit);
+
+            // How many of its low bits fall below the float's last place: 29 for a normal float, more under 2^-126.
+            int below = exponent < -126 ? 29 + (-126 - exponent) : 29;
+            if (below > 54)
+            {
+                return BitConverter.Int64BitsToDouble(negative);
+            }
+
+            long kept = significand >> below;
+            long rest = significand & ((1L << below) - 1L);
+            long half = 1L << (below - 1);
+            if (rest > half || (rest == half && (kept & 1L) != 0L))
+            {
+                kept += 1L;
+            }
+
             if (exponent < -126)
             {
-                exponent = -126;
+                // Whole numbers of 2^-149, the float's smallest step: exactly a double.
+                double small = kept * PowerOfTwo(-149);
+                return negative != 0L ? -small : small;
             }
 
-            double place = PowerOfTwo(exponent - 23);
-            double rounded = RoundHalfEven(value / place) * place;
-            if (Math.Abs(rounded) >= SingleOverflow)
+            if (kept == 1L << 24)
             {
-                return value > 0.0 ? double.PositiveInfinity : double.NegativeInfinity;
+                kept >>= 1;
+                exponent += 1;
             }
 
-            return rounded;
+            if (exponent > 127)
+            {
+                return negative != 0L ? double.NegativeInfinity : double.PositiveInfinity;
+            }
+
+            return BitConverter.Int64BitsToDouble(negative | ((long)(exponent + 1023) << 52) | ((kept << 29) & FractionBits));
         }
+
+        /// <summary>A double's 52 bits of fraction, and the leading one a normal double does not store.</summary>
+        private const long FractionBits = (1L << 52) - 1L;
+
+        private const long HiddenBit = 1L << 52;
 
         public static double Sqrt(double value) => Math.Sqrt(value);
 

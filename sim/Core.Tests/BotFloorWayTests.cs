@@ -306,6 +306,30 @@ namespace SinkingShip.Core.Tests
         }
 
         /// <summary>
+        /// A way round to inside No. 1 hatch's coaming, where no body stands: no square round it
+        /// stands, so no search could end there, and none is made — it would settle every square
+        /// of her forecastle it could reach to find nothing, as a bot hunting a target against her
+        /// rail did on the ferry's bridge, a tick of 20 ms. One that gives the way to the square it
+        /// came nearest (shortBy) still looks.
+        /// </summary>
+        [Test]
+        public void NoWayIsSearchedForToWhereNoBodyStands()
+        {
+            BrawlRules rules = TestData.Rules();
+            Surfaces surfaces = _graph.Surfaces();
+            BotFloorWay way = new BotFloorWay(_graph, rules, 1);
+            List<int> keep = new List<int> { surfaces.Under(ByNo1Hatch, rules.StepHeight) };
+            foreach (bool fine in new[] { false, true })
+            {
+                Assert.That(way.Find(ByNo1Hatch, InNo1Hatch, keep, fine), Is.Empty, "no way in, fine " + fine);
+                Assert.That(way.Settled(), Is.Zero, "no square settled, fine " + fine);
+            }
+
+            way.Find(ByNo1Hatch, InNo1Hatch, keep, false, 1.0);
+            Assert.That(way.Settled(), Is.GreaterThan(100), "a way to the nearest square looked for");
+        }
+
+        /// <summary>
         /// A look from where no body could stand — inside No. 1 hatch's coaming, where a bot's
         /// reckoning, carried on by a walk the coaming stopped, can put it — finds no way round and
         /// walks at the route's point; the next, from where it stands, still finds the way round the

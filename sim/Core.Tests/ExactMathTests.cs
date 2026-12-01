@@ -197,6 +197,51 @@ namespace SinkingShip.Core.Tests
         }
 
         /// <summary>
+        /// Every place a double can round to a 32-bit float awkwardly — a float, the halfway
+        /// point between it and the next, a double's last place either side of both — at every
+        /// exponent a float has, through its subnormals, to the edge of its overflow and under
+        /// its least step, rounds as a cast to a float rounds it.
+        /// </summary>
+        [Test]
+        public void EveryFloatsEdgesRoundAsACastRoundsThem()
+        {
+            Numbers numbers = new Numbers(11);
+            List<double> asked = new List<double>
+            {
+                SimMath.PowerOfTwo(-150), SimMath.PowerOfTwo(-151), SimMath.PowerOfTwo(-149) * 1.5,
+                SimMath.PowerOfTwo(-1022), SimMath.PowerOfTwo(-1074), (double)float.MaxValue,
+                SimMath.PowerOfTwo(128) - SimMath.PowerOfTwo(103), SimMath.PowerOfTwo(128) - SimMath.PowerOfTwo(104),
+                SimMath.PowerOfTwo(128), SimMath.PowerOfTwo(1023), double.MaxValue, double.Epsilon,
+            };
+            for (int exponent = -150; exponent <= 128; exponent++)
+            {
+                for (int i = 0; i < 64; i++)
+                {
+                    // A float of that exponent, or a subnormal one under 2^-126.
+                    double step = SimMath.PowerOfTwo(SimMath.Max(exponent, -126) - 23);
+                    double whole = SimMath.Floor(numbers.Within(1.0) * 8388608.0) + 8388608.0;
+                    double near = exponent < -126 ? SimMath.Floor(numbers.Within(1.0) * 8388608.0) * step : whole * step;
+                    double halfway = near + (step * 0.5);
+                    foreach (double at in new[] { near, halfway })
+                    {
+                        long bits = BitConverter.DoubleToInt64Bits(at);
+                        asked.Add(at);
+                        asked.Add(BitConverter.Int64BitsToDouble(bits + 1));
+                        asked.Add(BitConverter.Int64BitsToDouble(bits - 1));
+                    }
+                }
+            }
+
+            foreach (double a in asked)
+            {
+                foreach (double signed in new[] { a, -a })
+                {
+                    Assert.That(Hex(SimMath.RoundToSingle(signed)), Is.EqualTo(Hex((double)(float)signed)), "to a 32-bit float, " + Hex(signed));
+                }
+            }
+        }
+
+        /// <summary>
         /// Two to every whole power is what doubling or halving one that many times comes to,
         /// written in its bits or not: down through the subnormals to nothing, up to infinity.
         /// </summary>
