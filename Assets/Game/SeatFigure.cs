@@ -57,6 +57,8 @@ namespace SinkingShip.Game
 
         private readonly GameObject _root;
         private readonly Renderer[] _drawn;
+        private readonly Renderer[] _unsea;
+        private bool _keepsSeaOff;
         private readonly SeatCharge _charge;
         private PlayableGraph _graph;
         private AnimationMixerPlayable _mixer;
@@ -87,7 +89,13 @@ namespace SinkingShip.Game
             return move == FigureMove.Run ? _runStride : _walkStride;
         }
 
-        public SeatFigure(FigureKit kit, FigureLook look, Transform parent, string named, int seed = 0)
+        /// <summary>
+        /// A person dressed as its look has it under a node. Given the sea's excluder, every
+        /// mesh it wears has a copy in it, on the same bones (KeepSeaOff): the HDRP sea is drawn
+        /// over whatever stands nearer than its face, and a body down inside her is no wall of
+        /// hers, so without its own shape in the excluder the sea shows through it (#218).
+        /// </summary>
+        public SeatFigure(FigureKit kit, FigureLook look, Transform parent, string named, int seed = 0, Material? excluder = null)
         {
             _root = UnityEngine.Object.Instantiate(kit.Figure(look.Figure), parent, false);
             _root.name = named;
@@ -143,6 +151,29 @@ namespace SinkingShip.Game
                 }
             }
 
+            // The sea kept off it: its skin again in the excluder, near and far as it is drawn.
+            System.Collections.Generic.Dictionary<Renderer, Renderer> copies = new System.Collections.Generic.Dictionary<Renderer, Renderer>();
+            if (excluder != null)
+            {
+                foreach (Renderer mesh in drawn)
+                {
+                    copies[mesh] = Unsea((SkinnedMeshRenderer)mesh, excluder);
+                }
+            }
+
+            _unsea = new Renderer[copies.Count];
+            copies.Values.CopyTo(_unsea, 0);
+            foreach (System.Collections.Generic.List<Renderer> level in new[] { near, far })
+            {
+                foreach (Renderer mesh in level.ToArray())
+                {
+                    if (copies.TryGetValue(mesh, out Renderer copy))
+                    {
+                        level.Add(copy);
+                    }
+                }
+            }
+
             LODGroup levels = _root.AddComponent<LODGroup>();
             levels.fadeMode = LODFadeMode.None;
             levels.SetLODs(new[] { new LOD(FarAt, near.ToArray()), new LOD(0f, far.ToArray()) });
@@ -189,6 +220,50 @@ namespace SinkingShip.Game
             _turned = false;
             _weights[(int)FigureMove.Idle] = 1f;
             _graph.Play();
+        }
+
+        /// <summary>A copy of a mesh it wears, skinned on the same bones, in the sea's excluder and off until asked for.</summary>
+        private static Renderer Unsea(SkinnedMeshRenderer mesh, Material excluder)
+        {
+            GameObject made = new GameObject(mesh.name + " sea excluder");
+            made.transform.SetParent(mesh.transform.parent, false);
+            made.transform.localPosition = mesh.transform.localPosition;
+            made.transform.localRotation = mesh.transform.localRotation;
+            made.transform.localScale = mesh.transform.localScale;
+            SkinnedMeshRenderer kept = made.AddComponent<SkinnedMeshRenderer>();
+            kept.sharedMesh = mesh.sharedMesh;
+            kept.bones = mesh.bones;
+            kept.rootBone = mesh.rootBone;
+            for (int shape = 0; shape < mesh.sharedMesh.blendShapeCount; shape++)
+            {
+                kept.SetBlendShapeWeight(shape, mesh.GetBlendShapeWeight(shape));
+            }
+
+            Material[] unsea = new Material[mesh.sharedMesh.subMeshCount];
+            Array.Fill(unsea, excluder);
+            kept.sharedMaterials = unsea;
+            kept.localBounds = mesh.localBounds;
+            kept.shadowCastingMode = ShadowCastingMode.Off;
+            kept.enabled = false;
+            return kept;
+        }
+
+        /// <summary>
+        /// Whether its own shape keeps the sea off it, as MatchView.KeepsSeaOff has it where it
+        /// stands: only down in her, where no sea beyond her can be cut out in its shape (#175).
+        /// </summary>
+        public void KeepSeaOff(bool keep)
+        {
+            if (keep == _keepsSeaOff)
+            {
+                return;
+            }
+
+            _keepsSeaOff = keep;
+            foreach (Renderer copy in _unsea)
+            {
+                copy.enabled = keep;
+            }
         }
 
         /// <summary>How high its collar stands over its origin as it treads water or swims, in metres: what rides it in the sea.</summary>

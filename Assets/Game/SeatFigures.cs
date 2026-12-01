@@ -60,10 +60,12 @@ namespace SinkingShip.Game
         private readonly float[] _landed;
         private readonly List<SeatFigure> _staged = new List<SeatFigure>();
         private readonly List<int> _stagedLooks = new List<int>();
+        private readonly Material? _excluder;
 
-        public SeatFigures(FigureKit kit, Transform parent, int seats, BrawlRules rules, IReadOnlyList<BonusKind> kinds)
+        public SeatFigures(FigureKit kit, Transform parent, int seats, BrawlRules rules, IReadOnlyList<BonusKind> kinds, Material? excluder = null)
         {
             _kit = kit;
+            _excluder = excluder;
             _rules = rules;
             _kinds = kinds;
             _parent = parent;
@@ -72,7 +74,7 @@ namespace SinkingShip.Game
             _landed = new float[seats];
             for (int seat = 0; seat < seats; seat++)
             {
-                _seats[seat] = new SeatFigure(kit, new FigureLook(seat), parent, "Figure " + seat, seat);
+                _seats[seat] = new SeatFigure(kit, new FigureLook(seat), parent, "Figure " + seat, seat, excluder);
                 _landed[seat] = float.MaxValue;
             }
         }
@@ -89,8 +91,9 @@ namespace SinkingShip.Game
         /// it in: crawling in a crawl space, the sea's face that far over a swimmer's feet.
         /// </summary>
         public void Show(
-            int seat, Vector3 feet, Quaternion stands, uint layers, Dictionary<string, object> entry, bool crawling, float sea, float seconds)
+            int seat, Vector3 feet, Quaternion stands, uint layers, Dictionary<string, object> entry, bool crawling, float sea, float seconds, bool keepsSeaOff = false)
         {
+            _seats[seat].KeepSeaOff(keepsSeaOff);
             Vec3 velocity = (Vec3)entry["vel"];
             float speed = (float)System.Math.Sqrt((velocity.X * velocity.X) + (velocity.Z * velocity.Z));
             FigureMove move = FigureMoves.Of(entry, speed, crawling);
@@ -120,7 +123,7 @@ namespace SinkingShip.Game
         /// Stands figures for a picture at places of hers, under her node, each a still of a
         /// move; none, and the stage is cleared. within says whether a point of hers is inside her.
         /// </summary>
-        public void Stage(Transform ship, IReadOnlyList<Staged> staged, System.Func<Vec3, bool> within, float sea)
+        public void Stage(Transform ship, IReadOnlyList<Staged> staged, System.Func<Vec3, bool> within, float sea, System.Func<Vec3, bool>? keepsSeaOff = null)
         {
             for (int at = 0; at < staged.Count; at++)
             {
@@ -128,12 +131,12 @@ namespace SinkingShip.Game
                 if (at < _staged.Count && _stagedLooks[at] != one.Look)
                 {
                     _staged[at].Destroy();
-                    _staged[at] = new SeatFigure(_kit, new FigureLook(one.Look), _parent, "Staged " + at, at);
+                    _staged[at] = new SeatFigure(_kit, new FigureLook(one.Look), _parent, "Staged " + at, at, _excluder);
                     _stagedLooks[at] = one.Look;
                 }
                 else if (at >= _staged.Count)
                 {
-                    _staged.Add(new SeatFigure(_kit, new FigureLook(one.Look), _parent, "Staged " + at, at));
+                    _staged.Add(new SeatFigure(_kit, new FigureLook(one.Look), _parent, "Staged " + at, at, _excluder));
                     _stagedLooks.Add(one.Look);
                 }
 
@@ -144,6 +147,7 @@ namespace SinkingShip.Game
                 int full = Ticks.FromSeconds(_rules.ChargeFull);
                 _staged[at].Charge(one.Action, one.Charge >= 0f ? full : 0, Mathf.Max(one.Charge, 0f), one.Moving, Time.deltaTime);
                 _staged[at].Wear(one.Bonuses, _kinds);
+                _staged[at].KeepSeaOff(keepsSeaOff != null && keepsSeaOff(one.Feet));
             }
 
             for (int at = staged.Count; at < _staged.Count; at++)

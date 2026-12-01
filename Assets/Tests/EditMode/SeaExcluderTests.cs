@@ -4,6 +4,7 @@ using NUnit.Framework;
 using SinkingShip.Core;
 using SinkingShip.Core.Sinking;
 using SinkingShip.Game;
+using UnityEditor;
 using UnityEngine;
 
 namespace SinkingShip.Tests
@@ -84,6 +85,47 @@ namespace SinkingShip.Tests
             Assert.That(material, Is.Not.Null, "no SeaExcluder.mat: make scene");
             Assert.That(material!.shader, Is.EqualTo(shader));
             StringAssert.Contains("Offset -1, -1", File.ReadAllText("Assets/Game/Shaders/SeaExcluder.shader"));
+        }
+
+        [Test]
+        public void APersonKeepsTheSeaOffInItsOwnShapeOnlyWhenAsked()
+        {
+            FigureKit? kit = AssetDatabase.LoadAssetAtPath<FigureKit>("Assets/Art/Figures/FigureKit.asset");
+            Assert.That(kit, Is.Not.Null, "no FigureKit.asset: make scene");
+            Material excluder = new Material(Shader.Find("HDRP/Lit"));
+            GameObject holder = new GameObject("holder");
+            try
+            {
+                // Every look of a crowd: its every mesh worn has a copy in the excluder on its bones (#218).
+                for (int look = 0; look < 8; look++)
+                {
+                    SeatFigure figure = new SeatFigure(kit!, new FigureLook(look), holder.transform, "Figure " + look, look, excluder);
+                    List<SkinnedMeshRenderer> worn = new List<SkinnedMeshRenderer>();
+                    List<SkinnedMeshRenderer> kept = new List<SkinnedMeshRenderer>();
+                    foreach (SkinnedMeshRenderer mesh in figure.Root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                    {
+                        (mesh.sharedMaterial == excluder ? kept : worn).Add(mesh);
+                    }
+
+                    Assert.That(kept.Count, Is.EqualTo(worn.Count), "look " + look + ": a copy of each mesh worn");
+                    foreach (SkinnedMeshRenderer copy in kept)
+                    {
+                        Assert.That(copy.enabled, Is.False, "off until it is down in her");
+                        Assert.That(worn.Exists(mesh => mesh.sharedMesh == copy.sharedMesh && mesh.rootBone == copy.rootBone), Is.True, copy.name);
+                    }
+
+                    figure.KeepSeaOff(true);
+                    Assert.That(kept.TrueForAll(copy => copy.enabled), Is.True, "look " + look + ": on down in her");
+                    figure.KeepSeaOff(false);
+                    Assert.That(kept.TrueForAll(copy => !copy.enabled), Is.True, "look " + look + ": off again");
+                    figure.Destroy();
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(holder);
+                Object.DestroyImmediate(excluder);
+            }
         }
     }
 }
