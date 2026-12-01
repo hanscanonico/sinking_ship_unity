@@ -505,6 +505,7 @@ namespace SinkingShip.Game.Editor
                 Daylight(),
                 SignAuthoring.Inked("RedLetters", SignAuthoring.Red),
                 Surface("Tarpaulin", "canvas", 0.5f, new Color(0.3f, 0.3f, 0.25f), 1.5f, 0.6f),
+                Surface("Damask", "damask", 0.28f, new Color(1f, 0.99f, 0.96f), 1.6f, 0f),
             };
             SerializedObject fields = new SerializedObject(kit);
             SerializedProperty list = fields.FindProperty("meshes");

@@ -25,7 +25,7 @@ namespace SinkingShip.Game
         /// <summary>Grains of white water a sheet throws, and a spurt; billows of mist a stretch throws.</summary>
         public const int SheetGrains = 160;
         public const int SpurtGrains = 50;
-        public const int MistGrains = 16;
+        public const int MistGrains = 28;
 
         /// <summary>A drop of white water across, at least and at most, in metres, and how deep under the sea and across a sheet it starts.</summary>
         public const float LeastDrop = 0.16f;
@@ -42,7 +42,7 @@ namespace SinkingShip.Game
         /// sea and across the gash it starts; how much of its life it climbs before it stops and
         /// drifts; and how hard the wind and its own weight take it then, in m/s².
         /// </summary>
-        public const float MistPuff = 2.8f;
+        public const float MistPuff = 1.9f;
         public const float MistLife = 3.6f;
         public const float MistFrom = 0.3f;
         public const float MistAcross = 0.4f;
@@ -66,11 +66,11 @@ namespace SinkingShip.Game
         /// across, rising ChurnRise a second for ChurnLife seconds.
         /// </summary>
         public const float ChurnLift = 0.35f;
-        public const float ChurnRate = 22f;
-        public const float ChurnPuff = 1.4f;
+        public const float ChurnRate = 26f;
+        public const float ChurnPuff = 0.9f;
         public const float ChurnRise = 0.25f;
         public const float ChurnLife = 1.8f;
-        public const float ChurnOpacity = 0.6f;
+        public const float ChurnOpacity = 0.22f;
 
         /// <summary>The most patches of foam at once: the stretches and the boils of one strike, and decks going under.</summary>
         public const int Patches = Froths + GashPlanner.BoilsAlong + 8;
@@ -98,7 +98,7 @@ namespace SinkingShip.Game
 
         /// <summary>How strong each kind shows: its material's alpha.</summary>
         public const float WaterOpacity = 0.95f;
-        public const float MistOpacity = 0.55f;
+        public const float MistOpacity = 0.14f;
 
         /// <summary>
         /// Near the eye, white water is thrown as specks, never a blob in its face: a grain within
@@ -239,7 +239,7 @@ namespace SinkingShip.Game
         /// </summary>
         public static readonly Color InsideColour = new Color(0.66f, 0.74f, 0.74f);
         public const float InsideOpacity = 0.55f;
-        public const float InsideMist = 0.22f;
+        public const float InsideMist = 0.14f;
 
         /// <summary>Whether the cue playing is thrown inside her.</summary>
         private bool _inside;
@@ -319,8 +319,10 @@ namespace SinkingShip.Game
             Faded(fx._stream);
 
             fx._mist = System(made.transform, "Mist", spray, MistOpacity, Mists * MistGrains * 2, ParticleSystemRenderMode.Billboard);
-            AnimationCurve swelling = new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.08f, 0.5f), new Keyframe(MistStops, 1f), new Keyframe(0.8f, 0.85f), new Keyframe(1f, 0f));
+            // Spray mist, not cotton: each wisp swells as it spreads and thins away, never shrinks to a ball.
+            AnimationCurve swelling = new AnimationCurve(new Keyframe(0f, 0.35f), new Keyframe(MistStops, 1f), new Keyframe(1f, MistSpread));
             Sized(fx._mist, swelling);
+            Misty(fx._mist);
             ParticleSystem.ForceOverLifetimeModule drift = fx._mist.forceOverLifetime;
             drift.enabled = true;
             drift.space = ParticleSystemSimulationSpace.World;
@@ -334,8 +336,9 @@ namespace SinkingShip.Game
             stops.limit = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 30f), new Keyframe(MistStops, 0.6f), new Keyframe(1f, 0.8f)));
 
             fx._churn = System(made.transform, "Churn", spray, ChurnOpacity, 3000, ParticleSystemRenderMode.Billboard);
-            AnimationCurve churning = new AnimationCurve(new Keyframe(0f, 0.3f), new Keyframe(0.25f, 1f), new Keyframe(0.7f, 0.9f), new Keyframe(1f, 0f));
+            AnimationCurve churning = new AnimationCurve(new Keyframe(0f, 0.4f), new Keyframe(0.3f, 1f), new Keyframe(1f, MistSpread));
             Sized(fx._churn, churning);
+            Misty(fx._churn);
 
             fx._steam = System(made.transform, "Steam", spray, SteamOpacity, 1500, ParticleSystemRenderMode.Billboard);
             Sized(fx._steam, new AnimationCurve(new Keyframe(0f, 1f / SteamGrown), new Keyframe(0.6f, 0.8f), new Keyframe(1f, 1f)));
@@ -1041,8 +1044,8 @@ namespace SinkingShip.Game
             {
                 grain.position = at + (along * Next()) + (Vector3.up * MistFrom) + (across * ((Next() * 2f) - 1f) * MistAcross);
                 grain.velocity = Spread(toward, 14f) * (speed * Mathf.Lerp(0.55f, 1f, Next()));
-                grain.startSize = puff * Mathf.Lerp(0.6f, 1f, Next());
-                grain.startLifetime = MistLife * Mathf.Lerp(0.8f, 1f, Next());
+                grain.startSize = puff * Mathf.Lerp(0.45f, 1f, Next());
+                grain.startLifetime = MistLife * Mathf.Lerp(0.7f, 1f, Next());
                 grain.rotation = Next() * 360f;
                 (_inside ? _mistIn : _mist).Emit(grain, 1);
             }
@@ -1170,6 +1173,37 @@ namespace SinkingShip.Game
         }
 
         /// <summary>Thinning away over its life, as smoke and steam do.</summary>
+        /// <summary>How much bigger a wisp of mist or churn is at its end than at its fullest: it spreads as it thins.</summary>
+        public const float MistSpread = 1.3f;
+
+        /// <summary>How brightly mist glows of the spray's own glow, and its cool grey: lit by what is round it, not white whatever the light.</summary>
+        public const float MistGlow = 0.3f;
+        public static readonly Color MistColour = new Color(0.86f, 0.9f, 0.92f);
+
+        /// <summary>
+        /// Mist rather than cotton: each wisp fades in fast and thins out over the rest of its
+        /// life, turning slowly as it goes, in a cool grey that glows MistGlow of the spray's
+        /// glow, so a cloud of many faint ones reads as spray hanging in the air.
+        /// </summary>
+        private static void Misty(ParticleSystem system)
+        {
+            ParticleSystem.ColorOverLifetimeModule colour = system.colorOverLifetime;
+            colour.enabled = true;
+            Gradient thinning = new Gradient();
+            thinning.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.1f), new GradientAlphaKey(0.45f, 0.55f), new GradientAlphaKey(0f, 1f) });
+            colour.color = new ParticleSystem.MinMaxGradient(thinning);
+            ParticleSystem.RotationOverLifetimeModule turning = system.rotationOverLifetime;
+            turning.enabled = true;
+            turning.z = new ParticleSystem.MinMaxCurve(-0.4f, 0.4f);
+            Material own = system.GetComponent<ParticleSystemRenderer>().sharedMaterial;
+            Color tint = own.GetColor("_BaseColor");
+            own.SetColor("_BaseColor", new Color(MistColour.r, MistColour.g, MistColour.b, tint.a));
+            own.SetColor("_EmissiveColor", own.GetColor("_EmissiveColor") * MistGlow);
+            own.SetColor("_EmissiveColorLDR", own.GetColor("_EmissiveColorLDR") * MistGlow);
+        }
+
         private static void Faded(ParticleSystem system)
         {
             ParticleSystem.ColorOverLifetimeModule colour = system.colorOverLifetime;

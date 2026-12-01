@@ -103,5 +103,8 @@ namespace SinkingShip.Game
 
         /// <summary>Tarred hatch tarpaulin: weathered canvas, dark and a little glossy. Never a model's own: DeckFittings has a hatch's Canvas drawn in it.</summary>
         Tarpaulin,
+
+        /// <summary>A laid table's white damask, its figure woven in, shown by its sheen. Never a model's own: FurnitureFittings has a cloth's Linen drawn in it.</summary>
+        Damask,
     }
 }

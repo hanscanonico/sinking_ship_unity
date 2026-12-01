@@ -209,7 +209,7 @@ namespace SinkingShip.Tests
             Assert.That(cues.FindAll(cue => cue.What == FxCue.Kind.Rent), Has.Count.EqualTo(rents.Count), "torn again after a replay is sought");
         }
 
-        /// <summary>A rent is ragged and pinched to nothing at its ends, its lip ringing a smaller hole, facing the way it was told to.</summary>
+        /// <summary>A rent is ragged and pinched to nothing at its ends, its torn plate ringing a smaller hole and bent out of her side the way it was told to face.</summary>
         [Test]
         public void ARentIsPinchedAtItsEndsAndFacesOut()
         {
@@ -221,16 +221,40 @@ namespace SinkingShip.Tests
             Assert.That(grownTop.Y - grownBottom.Y, Is.GreaterThan(top.Y - bottom.Y), "the lip rings the hole");
 
             Mesh mesh = GashRents.Shape(new Vec3(0, 0, 5), new Vec3(2, 0, 5), 0.5, new Vec3(0, 0, 1));
-            Assert.That(mesh.subMeshCount, Is.EqualTo(2), "lip and hole");
+            Assert.That(mesh.subMeshCount, Is.EqualTo(2), "plate and hole");
             Vector3 starboard = Axes.Point(new Vec3(0, 0, 1));
             Vector3[] normals = mesh.normals;
-            int[] lip = mesh.GetTriangles(0);
             Vector3[] points = mesh.vertices;
-            // A quad at its middle, open: its front face first, six corners to a face.
-            int at = GashRents.Tears / 2 * 12;
-            Vector3 faced = Vector3.Cross(points[lip[at + 1]] - points[lip[at]], points[lip[at + 2]] - points[lip[at]]);
-            Assert.That(Vector3.Dot(normals[lip[at]], starboard), Is.GreaterThan(0.99f), "its front face looks the way it was told");
-            Assert.That(Vector3.Dot(faced, normals[lip[at]]), Is.GreaterThan(0f), "wound as Unity draws a front face toward its normal");
+
+            // Every face is drawn both ways, each wound as Unity draws a front face toward its normal.
+            foreach (int layer in new[] { 0, 1 })
+            {
+                int[] faces = mesh.GetTriangles(layer);
+                int toward = 0;
+                for (int at = 0; at < faces.Length; at += 3)
+                {
+                    Vector3 faced = Vector3.Cross(points[faces[at + 1]] - points[faces[at]], points[faces[at + 2]] - points[faces[at]]);
+                    Assert.That(Vector3.Dot(faced, normals[faces[at]]), Is.GreaterThan(0f), "wound toward its normal");
+                    toward += Vector3.Dot(normals[faces[at]], starboard) > 0.99f ? 1 : 0;
+                }
+
+                Assert.That(toward, Is.GreaterThan(0), "some of it looks the way it was told");
+            }
+
+            // Her plate is bent out of her side round the hole, the way it faces.
+            float hole = float.MinValue;
+            foreach (int index in mesh.GetTriangles(1))
+            {
+                hole = Mathf.Max(hole, Vector3.Dot(points[index], starboard));
+            }
+
+            float plate = float.MinValue;
+            foreach (int index in mesh.GetTriangles(0))
+            {
+                plate = Mathf.Max(plate, Vector3.Dot(points[index], starboard));
+            }
+
+            Assert.That(plate - hole, Is.GreaterThan(0.05f), "its torn plate stands out of her side");
             Object.DestroyImmediate(mesh);
         }
 

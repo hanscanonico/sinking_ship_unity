@@ -95,8 +95,12 @@ namespace SinkingShip.Game
             public string Part = string.Empty;
             public Matrix4x4 Place;
             public Finish? Covered;
+            public (Finish From, Finish To)[]? Recoated;
             public RoomFurniture.Piece Piece = null!;
         }
+
+        /// <summary>A laid table's cloth in white damask (Finish.Damask), where the model has plain linen.</summary>
+        public static readonly (Finish From, Finish To)[] Damasked = { (Finish.Linen, Finish.Damask) };
 
         public static bool Has(ModelKit? kit)
         {
@@ -127,7 +131,7 @@ namespace SinkingShip.Game
             {
                 Vec2 middle = placed.Piece.Blocker.Area.GetCenter();
                 Vector3 probe = Axes.Point(middle.X, placed.Piece.Blocker.Bottom + 0.3, middle.Y);
-                fittings.Add(placed.Part, placed.Place, fittings.Inside(probe), covered: placed.Covered);
+                fittings.Add(placed.Part, placed.Place, fittings.Inside(probe), covered: placed.Covered, recoated: placed.Recoated);
             }
         }
 
@@ -188,6 +192,7 @@ namespace SinkingShip.Game
                         placed.Add(new Placed
                         {
                             Part = bare ? Bare : Cloth,
+                            Recoated = bare ? null : Damasked,
                             Place = At(middle, bottom, along, outward, new Vector3(length / ClothBox.x, depth / ClothBox.y, top / made)),
                             Covered = covered,
                             Piece = piece,
