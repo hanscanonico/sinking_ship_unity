@@ -452,7 +452,9 @@ transcripts (who goes out, when, where), not on hashes.
   shell is shaded as one skin (`HullDrawing`), and her ends are drawn as a ship's — a
   rounded counter under her poop, a bow up to her forecastle — where her data has only
   the pod she floats by (`HullShape.Lift`).
-- **A face that looks into one of her cells is indoors**: `MeshBuilder` sorts it into a
+- **A face that looks into one of her cells is indoors** — not one that looks at the strip
+  of a cell's box under its roof's eaves, outside its walls (`Eaves`, `ShipDrawing.Indoors`,
+  which her models' parts are sorted by too): `MeshBuilder` sorts it into a
   second mesh on the rendering layer `MatchView.Inside`, which the sky does not light (the
   volume profile's indirect lighting controller) and her lamps do — `ShipLamps`, as the
   pose has each room lit, shadowed near the eye, a great room's lamps electroliers of as
