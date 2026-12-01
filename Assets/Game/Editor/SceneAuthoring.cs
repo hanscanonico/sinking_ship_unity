@@ -52,8 +52,8 @@ namespace SinkingShip.Game.Editor
         /// <summary>The HDRP asset the game runs on (the first quality level): the one given SSR, clouds and decal layers.</summary>
         public const string FidelityPath = "Assets/Settings/HDRP High Fidelity.asset";
 
-        private const string ExcluderMaterial =
-            "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/Material/MaterialWaterExclusion.mat";
+        /// <summary>The shader of the sea's excluder: HDRP's, its depth drawn a hair toward the eye (#226).</summary>
+        public const string ExcluderShader = "Assets/Game/Shaders/SeaExcluder.shader";
 
         /// <summary>Lux at the top of the atmosphere: the sky dims it on the way down.</summary>
         private const float SunLux = 120000f;
@@ -267,7 +267,7 @@ namespace SinkingShip.Game.Editor
             viewFields.FindProperty("indoors").objectReferenceValue = indoors;
             viewFields.FindProperty("underCellWater").objectReferenceValue = underWater;
             viewFields.FindProperty("excluder").objectReferenceValue =
-                AssetDatabase.LoadAssetAtPath<Material>(ExcluderMaterial);
+                Excluder();
             viewFields.FindProperty("kit").objectReferenceValue = Kit(paints);
             viewFields.FindProperty("figures").objectReferenceValue = FigureAuthoring.Kit();
             Fill(viewFields.FindProperty("paints"), paints);
@@ -301,7 +301,7 @@ namespace SinkingShip.Game.Editor
             structureFields.FindProperty("loop").objectReferenceValue = loop;
             structureFields.FindProperty("view").objectReferenceValue = view;
             structureFields.FindProperty("excluder").objectReferenceValue =
-                AssetDatabase.LoadAssetAtPath<Material>(ExcluderMaterial);
+                Excluder();
             SerializedProperty structurePaints = structureFields.FindProperty("paints");
             structurePaints.arraySize = paints.Length;
             for (int paint = 0; paint < paints.Length; paint++)
@@ -524,7 +524,7 @@ namespace SinkingShip.Game.Editor
             }
 
             Fill(fields.FindProperty("finishes"), finishes);
-            fields.FindProperty("excluder").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>(ExcluderMaterial);
+            fields.FindProperty("excluder").objectReferenceValue = Excluder();
             fields.FindProperty("letters").objectReferenceValue = letters;
             fields.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(kit);
@@ -660,6 +660,28 @@ namespace SinkingShip.Game.Editor
             material.SetFloat("_Smoothness", smoothness);
             material.SetFloat("_Metallic", 0f);
             HDMaterial.ValidateMaterial(material);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>
+        /// The sea's excluder, every copy of what keeps the sea out of her drawn in it: HDRP's
+        /// water exclusion, its depth a hair toward the eye (SeaExcluder.shader), so a copy lies
+        /// on the face it copies and passes the depth test there — lifted off its face instead,
+        /// the copies of two faces at an outside corner parted and the sea showed between (#226).
+        /// </summary>
+        private static Material Excluder()
+        {
+            string path = MaterialFolder + "/SeaExcluder.mat";
+            Shader shader = AssetDatabase.LoadAssetAtPath<Shader>(ExcluderShader);
+            Material? material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader);
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            material.shader = shader;
             EditorUtility.SetDirty(material);
             return material;
         }
