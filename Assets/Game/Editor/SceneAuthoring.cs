@@ -136,10 +136,12 @@ namespace SinkingShip.Game.Editor
             Material body = Paint("Body", new Color(0.5f, 0.5f, 0.5f), 0.3f);
             Material[] water =
             {
-                Water("InnerWaterShallow", new Color(0.05f, 0.11f, 0.10f, 0.42f), 0.45f),
-                Water("InnerWater", new Color(0.02f, 0.06f, 0.06f, 0.86f), 0.65f),
+                // See-through enough that the floor under her water shows, darkening as it
+                // deepens: at 0.86 a cell's water read as a black slab laid on her deck (#227).
+                Water("InnerWaterShallow", new Color(0.06f, 0.13f, 0.12f, 0.32f), 0.45f),
+                Water("InnerWater", new Color(0.03f, 0.09f, 0.085f, 0.62f), 0.65f),
                 Froth(),
-                Glowing(Water("InnerWaterPocket", new Color(0.03f, 0.08f, 0.08f, 0.8f), 0.55f)),
+                Glowing(Water("InnerWaterPocket", new Color(0.03f, 0.09f, 0.09f, 0.62f), 0.55f)),
             };
             Material globe = Paint("Globe", new Color(0.9f, 0.88f, 0.8f), 0.8f);
             Material rust = Rust();

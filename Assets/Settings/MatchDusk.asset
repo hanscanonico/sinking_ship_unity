@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-2214704428984457014
+--- !u!114 &-5508398567735663849
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -164,9 +164,9 @@ MonoBehaviour:
   m_Name: MatchDusk
   m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.VolumeProfile
   components:
-  - {fileID: -2214704428984457014}
-  - {fileID: 4472261835505665027}
---- !u!114 &4472261835505665027
+  - {fileID: -5508398567735663849}
+  - {fileID: 7781175587863217707}
+--- !u!114 &7781175587863217707
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
