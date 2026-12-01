@@ -46,6 +46,44 @@ namespace SinkingShip.Tests
             Assert.That(FrontMask.Less(new List<double> { 0, 4 }, new List<double>(), left), Is.EqualTo(1));
         }
 
+        /// <summary>
+        /// Her water seen from far off is all drawn the first time, and kept as drawn between
+        /// the frames each far cell is drawn again in turn (InnerWater.Every): the same sheets
+        /// as drawn with no eye at all while the pose holds.
+        /// </summary>
+        [Test]
+        public void FarWaterIsDrawnInTurnAndKeptBetween()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            MatchRules rules = MatchRules.Load(Path.Combine(root, "Data"));
+            MatchConfig config = new MatchChoices().WithSeed("1701").Config(rules)!;
+            SinkSchedule schedule = MatchSim.Create(config).Schedule;
+            ShipStructure structure = config.Ship.Structure!;
+            ShipPose pose = schedule.PoseAt(schedule.HitTick() + (240 * Ticks.Rate));
+            Vector3 at = Axes.Point(pose.Transform.Origin);
+            Quaternion turn = Axes.Rotation(pose.Transform.Basis);
+            InnerWater whole = new InnerWater(structure);
+            whole.Show(pose.Levels, at, turn, pose, pose, 1.0);
+            Vector3[] drawn = whole.Mesh.vertices;
+            Assert.That(drawn.Length, Is.GreaterThan(0), "she has water in her by then");
+
+            InnerWater seen = new InnerWater(structure);
+            Vec3 far = new Vec3(1e4, 0.0, 0.0);
+            for (int frame = 0; frame < InnerWater.Every * 2; frame++)
+            {
+                seen.Show(pose.Levels, at, turn, pose, pose, 1.0, double.NaN, far);
+                Assert.That(seen.Mesh.vertexCount, Is.EqualTo(drawn.Length), $"frame {frame}");
+            }
+
+            // Out of the eye's way, a dry or full cell asks nothing of her shell and draws nothing:
+            // the same sheets every way.
+            Vector3[] kept = seen.Mesh.vertices;
+            for (int corner = 0; corner < drawn.Length; corner++)
+            {
+                Assert.That(kept[corner], Is.EqualTo(drawn[corner]));
+            }
+        }
+
         [Test]
         public void ASpreadingCellIsDrawnOnlyWhereItsFrontsHaveRun()
         {

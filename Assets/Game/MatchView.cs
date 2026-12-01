@@ -747,7 +747,8 @@ namespace SinkingShip.Game
 
                     // At the moment drawn, so each cell's water sloshes as she turns (CellSlosh).
                     double moment = ((int)previous["tick"] + (((int)current["tick"] - (int)previous["tick"]) * (double)alpha)) / Ticks.Rate;
-                    piece.Water.Show(levels, pieceAt, pieceTurn, pieceNow, pieceThen, alpha, moment);
+                    Vec3 eyeHere = Axes.ToSim(piece.Holder.InverseTransformPoint(eyes.transform.position));
+                    piece.Water.Show(levels, pieceAt, pieceTurn, pieceNow, pieceThen, alpha, moment, eyeHere);
                     piece.Pours?.Show(levels, pieceThen, pieceNow, pieceAt, pieceTurn, _poured);
                 }
 
