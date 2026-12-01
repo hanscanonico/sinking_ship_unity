@@ -73,7 +73,7 @@ namespace SinkingShip.Game
                     : Lantern(placed, made.transform, fittings.Kit, cube);
                 _glows.Add(glow);
                 _tints.Add(placed.Kind == DeckLightPlaces.Kind.Door ? (Color?)null : GlassTint(placed.Kind));
-                _lights.Add(MakeLight(made, placed.Kind));
+                _lights.Add(MakeLight(made, placed));
                 _shown.Add(ShipPower.Power.Dark);
                 _was.Add(ShipPower.Power.Dark);
                 _dropped.Add(double.NegativeInfinity);
@@ -163,13 +163,61 @@ namespace SinkingShip.Game
             }
         }
 
-        /// <summary>A point light at a light's glass, lighting the open air.</summary>
-        private static Light MakeLight(GameObject made, DeckLightPlaces.Kind kind)
+        /// <summary>
+        /// How wide a lantern shows its light, in degrees, and which way, in her ship space: a
+        /// sidelight from right ahead to two points abaft its beam, its screen board hiding it
+        /// across her bow and its lantern from abaft; her stern light across the six points either
+        /// side of right astern (the rules of 1912). A door's lamp shows every way.
+        /// </summary>
+        public const float SideArc = 112.5f;
+        public const float SternArc = 135f;
+
+        /// <summary>The way a light's lantern faces and throws its light: a sidelight's the middle of its arc, forward of its beam; the stern light's right astern; a door's lamp out of its wall.</summary>
+        public static Vec3 Facing(DeckLightPlaces.Light placed)
         {
-            Light light = made.AddComponent<Light>();
-            HDAdditionalLightData data = made.AddComponent<HDAdditionalLightData>();
+            if (placed.Kind != DeckLightPlaces.Kind.Port && placed.Kind != DeckLightPlaces.Kind.Starboard)
+            {
+                return placed.Out;
+            }
+
+            double forward = (90.0 - (SideArc * 0.5)) * System.Math.PI / 180.0;
+            Vec3 beam = new Vec3(0.0, 0.0, placed.Kind == DeckLightPlaces.Kind.Starboard ? 1.0 : -1.0);
+            return (beam * System.Math.Cos(forward)) + (new Vec3(1.0, 0.0, 0.0) * System.Math.Sin(forward));
+        }
+
+        /// <summary>
+        /// A light at a light's glass, lighting the open air: a door's lamp every way, a
+        /// lantern's only across its arc (SideArc, SternArc) — a sidelight's green was thrown
+        /// back over the deckhouse it stands on and through her wheelhouse's walls (#235).
+        /// </summary>
+        private static Light MakeLight(GameObject light, DeckLightPlaces.Light placed)
+        {
+            DeckLightPlaces.Kind kind = placed.Kind;
             bool door = kind == DeckLightPlaces.Kind.Door;
-            light.type = LightType.Point;
+            GameObject made = light;
+            if (!door)
+            {
+                // Turned on a node of its own: the lantern's boxes hang off the light's node unturned.
+                made = new GameObject("Beam");
+                made.transform.SetParent(light.transform, false);
+                made.transform.localRotation = Quaternion.LookRotation(Axes.Point(Facing(placed)), Vector3.up);
+            }
+
+            Light lamp = made.AddComponent<Light>();
+            HDAdditionalLightData data = made.AddComponent<HDAdditionalLightData>();
+            lamp.type = door ? LightType.Point : LightType.Spot;
+            if (!door)
+            {
+                lamp.spotAngle = kind == DeckLightPlaces.Kind.Stern ? SternArc : SideArc;
+                lamp.innerSpotAngle = lamp.spotAngle * 0.9f;
+            }
+
+            return Lit(lamp, data, kind);
+        }
+
+        private static Light Lit(Light light, HDAdditionalLightData data, DeckLightPlaces.Kind kind)
+        {
+            bool door = kind == DeckLightPlaces.Kind.Door;
             light.lightUnit = LightUnit.Lumen;
             light.range = door ? DoorRange : LanternRange;
             light.shadows = LightShadows.None;
@@ -201,6 +249,7 @@ namespace SinkingShip.Game
         private Renderer Lantern(DeckLightPlaces.Light placed, Transform light, ModelKit kit, Mesh cube)
         {
             Vec3 outward = placed.Out;
+            Vec3 facing = Facing(placed);
             bool stern = placed.Kind == DeckLightPlaces.Kind.Stern;
             Material dark = kit.Of(Finish.Iron);
             Vec3 lantern = DeckLightPlaces.Lantern;
@@ -213,15 +262,19 @@ namespace SinkingShip.Game
             }
             else
             {
-                body = placed.Mount + new Vec3(0.0, DeckLightPlaces.LanternLift, 0.0) + (outward * (DeckLightPlaces.ScreenDepth + (lantern.Z * 0.5)));
+                // Its lantern turned to the middle of its arc, stood off its board as far as its turned corner reaches back.
+                double turned = System.Math.Sqrt(System.Math.Max(0.0, 1.0 - (facing.Dot(outward) * facing.Dot(outward))));
+                double off = (lantern.X * 0.5 * turned) + (lantern.Z * 0.5 * facing.Dot(outward));
+                body = placed.Mount + new Vec3(0.0, DeckLightPlaces.LanternLift, 0.0) + (outward * (DeckLightPlaces.ScreenDepth + off));
                 Color board = Color.Lerp(ColourOf(placed.Kind), Color.black, BoardShade);
                 Box(light, placed, "Screen", placed.Mount + (outward * (DeckLightPlaces.ScreenDepth * 0.5)), outward, new Vec3(DeckLightPlaces.Screen.X, DeckLightPlaces.Screen.Y, DeckLightPlaces.ScreenDepth), kit.Of(Finish.White), cube, board);
             }
 
-            Box(light, placed, "Body", body, outward, lantern, dark, cube, null);
+            Box(light, placed, "Body", body, facing, lantern, dark, cube, null);
             Vec3 capSize = DeckLightPlaces.LanternCap;
-            Box(light, placed, "Cap", body + new Vec3(0.0, (lantern.Y + capSize.Y) * 0.5, 0.0), outward, capSize, dark, cube, null);
-            return Box(light, placed, "Glass", placed.Glass, outward, DeckLightPlaces.LanternGlass, kit.Of(Finish.Glow), cube, GlassTint(placed.Kind));
+            Box(light, placed, "Cap", body + new Vec3(0.0, (lantern.Y + capSize.Y) * 0.5, 0.0), facing, capSize, dark, cube, null);
+            Vec3 pane = stern ? placed.Glass : body + (facing * ((lantern.Z + DeckLightPlaces.LanternGlass.Z) * 0.5));
+            return Box(light, placed, "Glass", pane, facing, DeckLightPlaces.LanternGlass, kit.Of(Finish.Glow), cube, GlassTint(placed.Kind));
         }
 
         /// <summary>A lantern's glass unlit: its colour, darkened.</summary>
