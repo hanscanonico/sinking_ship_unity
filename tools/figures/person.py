@@ -89,6 +89,8 @@ FACES = {
 # much bigger that world was made after (body()).
 MOVES = {}
 GROWN = [1.0]
+# The base mesh's lips, by their vertices' indices: what a moustache is laid along.
+LIPS = set()
 
 # Every figure of Assets/Art/Figures, by its folder's name: its build (MakeHuman's macro
 # targets over MACRO's), what it wears, and whether the maps of what it wears are its own —
@@ -237,6 +239,9 @@ def faces_of(base):
     marks.data.foreach_set("value", list(range(1, count + 1)))
     turn = base.matrix_world.to_3x3()
     targets = LocationService.get_mpfb_data("targets")
+    lips = base.vertex_groups["lips"].index
+    LIPS.clear()
+    LIPS.update(vert.index for vert in base.data.vertices if any(group.group == lips and group.weight > 0.5 for group in vert.groups))
     MOVES.clear()
     for face, paths in FACES.items():
         moved = {}
@@ -322,6 +327,7 @@ def dress(rig, figure="person"):
         for name in made.MORE_HAIR:
             made.capped(source=name)
         made.cap(tex, rig)
+        print("dress: Moustache", made.moustache(tex, rig, person, LIPS))
         # The cut of 1912 (tailor.py): every man buttoned to the throat, whatever his class.
         cut = sibling("tailor")
         print("tailor: Hand", cut.collarless(tex, rig))

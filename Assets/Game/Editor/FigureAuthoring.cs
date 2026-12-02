@@ -100,6 +100,8 @@ namespace SinkingShip.Game.Editor
                 ("HairUp", Flat("FigureHairUp", "hair_up", Color.white, 0.32f, true)),
                 ("HairCrop", Flat("FigureHairCrop", "hair_crop", Color.white, 0.32f, true)),
                 ("HairSlick", Flat("FigureHairSlick", "hair_slick", Color.white, 0.45f, true)),
+                // A moustache's cards: a few strands of the hair's own, their ends cut out of its wisps.
+                ("Moustache", Flat("FigureMoustache", "hair", Color.white, 0.32f, true)),
                 ("Blouse", Cloth("FigureBlouse", "blouse")),
                 ("Skirt", Tweed("FigureSkirt", 0.22f, true)),
                 ("Hat", Tweed("FigureHat", 0.04f)),
