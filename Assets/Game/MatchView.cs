@@ -862,12 +862,12 @@ namespace SinkingShip.Game
                         chunk.MovedAt = Time.unscaledTime;
                         bool first = !chunk.Made;
                         chunk.Made = true;
-                        piece.Recache |= first;
+                        piece.Recache |= first && _keepingStill;
                         if (chunk.Still && !first)
                         {
                             chunk.Still = false;
                             chunk.Kept.ForEach(drawn => drawn.staticShadowCaster = false);
-                            piece.Recache = true;
+                            piece.Recache |= _keepingStill;
                         }
 
                         chunk.Open.Clear();
@@ -893,8 +893,8 @@ namespace SinkingShip.Game
                     if (!chunk.Still && Time.unscaledTime - chunk.MovedAt > Unstill)
                     {
                         chunk.Still = true;
-                        chunk.Kept.ForEach(drawn => drawn.staticShadowCaster = true);
-                        piece.Recache = true;
+                        chunk.Kept.ForEach(drawn => drawn.staticShadowCaster = _keepingStill);
+                        piece.Recache |= _keepingStill;
                     }
                 }
 
@@ -1025,6 +1025,7 @@ namespace SinkingShip.Game
         {
             set
             {
+                _keepingStill = value;
                 foreach (Piece piece in _pieces)
                 {
                     piece.RailingsIndoorsDrawn.staticShadowCaster = value;
@@ -1037,6 +1038,8 @@ namespace SinkingShip.Game
                 }
             }
         }
+
+        private bool _keepingStill = true;
 
         /// <summary>How many seconds a run of her props inside her stays drawn into her lamps' shadows every frame after one of them last moved.</summary>
         public const float Unstill = 2f;
@@ -1204,7 +1207,7 @@ namespace SinkingShip.Game
             ShipDrawing.Railings(piece.RailingBuilder, piece.Layout, railingHeight, gone);
             piece.RailingBuilder.Into(piece.Railings);
             piece.RailingIndoorBuilder.Into(piece.RailingsIndoors);
-            piece.Recache = true;
+            piece.Recache |= _keepingStill;
             if (piece.RailingsUnsea != null)
             {
                 piece.RailingUnsea.Into(piece.RailingsUnsea);
