@@ -76,28 +76,40 @@ namespace SinkingShip.Game
         /// Her funnel's smoke, the Godot game's (FxPlanner._smoke_level, SinkingFx._show_smoke,
         /// FxGrains.funnel_smoke): from her last funnel, none before the sinking starts, thicker
         /// in SmokeSteps steps of its progress, and none once the funnel is half down. Puffs
-        /// rise off its top, slow, spread and drift downwind for SmokeLife seconds, growing
-        /// from SmokeBorn to SmokeGrown times their size, blown SmokeBlown times SmokeWind; each fades out by its size,
-        /// since HDRP's lit material takes no colour from a particle.
+        /// rise off its top, slow, and stream off downwind as a long trail for SmokeLife
+        /// seconds, growing from SmokeBorn to SmokeGrown times their size and thinning as they
+        /// go: each is drawn as the frames of the smoke's trail sheet (tools/fetch_textures.py,
+        /// TRAIL_SIDE), fainter a frame at a time, since HDRP's lit material takes no colour,
+        /// and so no fade, from a particle. Puffs that faded by shrinking, over a short life,
+        /// stood as one dark puff on a stalk over her funnel (#234).
         /// </summary>
         public const double SmokeSteps = 12.0;
-        public const float SmokeLife = 5.5f;
-        public const int SmokeGrains = 44;
+        public const float SmokeLife = 16f;
+        public const int SmokeGrains = 160;
         public const float SmokeOpacity = 0.55f;
-        public const float SmokeBorn = 1.6f;
-        public const float SmokeGrown = 3.0f;
-        public const float SmokePuff = 1.8f;
+        public const float SmokeBorn = 0.5f;
+        public const float SmokeGrown = 8.0f;
+        public const float SmokePuff = 2.4f;
 
-        /// <summary>How see-through the thinnest smoke is at most, as a share of SmokeOpacity; and how much the air slows a puff, a second.</summary>
+        /// <summary>How see-through the thinnest smoke is at most, as a share of SmokeOpacity.</summary>
         public const float SmokeFaintest = 0.6f;
-        public const float SmokeDrag = 0.08f;
 
         /// <summary>
-        /// How much harder than SmokeWind the funnel's smoke is blown: at SmokeWind alone its
-        /// puffs piled up over the funnel into one dark blob with a gap under it (#232); blown,
-        /// they stream off downwind as a plume.
+        /// How fast a puff rises off the funnel's top, in metres a second, slowing to the
+        /// wind's own rise over SmokeRising of its life. A drag on it in Unity's way, by the
+        /// puff's size, stopped the puffs dead, the wind's drift with them, in one blob.
         /// </summary>
-        public const float SmokeBlown = 3f;
+        public const float SmokeRise = 2.0f;
+        public const float SmokeRising = 0.2f;
+
+        /// <summary>The trail sheet's frames along a side: a puff ages through its square.</summary>
+        public const int SmokeFrames = 4;
+
+        /// <summary>
+        /// How fast the funnel's smoke drifts downwind, in metres a second along SmokeWind, so
+        /// its trail streams SmokeDrift times SmokeLife off her funnel.
+        /// </summary>
+        public const float SmokeDrift = 5f;
 
         /// <summary>The wind the smoke drifts in, in the sim's axes, as an acceleration.</summary>
         public static readonly Vec3 SmokeWind = new Vec3(-0.45, 0.1, 0.12);
@@ -427,24 +439,34 @@ namespace SinkingShip.Game
             shape.shapeType = ParticleSystemShapeType.Cone;
             shape.angle = 12f;
             shape.radius = Mathf.Min(radius * 0.6f, 0.45f);
-            ParticleSystem.ForceOverLifetimeModule force = system.forceOverLifetime;
-            force.enabled = true;
-            force.space = ParticleSystemSimulationSpace.World;
-            Vector3 wind = Axes.Point(SmokeWind) * SmokeBlown;
-            force.x = wind.x;
-            force.y = wind.y;
-            force.z = wind.z;
-            ParticleSystem.LimitVelocityOverLifetimeModule drag = system.limitVelocityOverLifetime;
-            drag.enabled = true;
-            drag.drag = SmokeDrag;
-            drag.limit = 100f;
+            // It drifts downwind at SmokeDrift, rising off the funnel at SmokeRise first.
+            ParticleSystem.VelocityOverLifetimeModule drift = system.velocityOverLifetime;
+            drift.enabled = true;
+            drift.space = ParticleSystemSimulationSpace.World;
+            Vector3 wind = Axes.Point(SmokeWind.Normalized()) * SmokeDrift;
+            AnimationCurve steady = AnimationCurve.Constant(0f, 1f, 1f);
+            drift.x = new ParticleSystem.MinMaxCurve(wind.x, steady);
+            drift.z = new ParticleSystem.MinMaxCurve(wind.z, steady);
+            float rise = Mathf.Max(SmokeRise, wind.y);
+            drift.y = new ParticleSystem.MinMaxCurve(
+                rise, new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(SmokeRising, wind.y / rise), new Keyframe(1f, wind.y / rise)));
 
-            // Born at SmokeBorn of its size right over the funnel, no gap under it, grows to SmokeGrown and goes out by it.
+            // Born at SmokeBorn of its size right over the funnel, no gap under it, and spreading to SmokeGrown down its trail.
             AnimationCurve grows = new AnimationCurve(
-                new Keyframe(0f, SmokeBorn / SmokeGrown), new Keyframe(0.5f, 0.9f), new Keyframe(1f, 0f));
+                new Keyframe(0f, SmokeBorn / SmokeGrown, 2f, 2f), new Keyframe(1f, 1f, 0.3f, 0.3f));
             ParticleSystem.SizeOverLifetimeModule size = system.sizeOverLifetime;
             size.enabled = true;
-            size.size = new ParticleSystem.MinMaxCurve(SmokeGrown, grows);
+            size.size = new ParticleSystem.MinMaxCurve(1f, grows);
+
+            // Ageing through the trail sheet's frames, each fainter than the last.
+            ParticleSystem.TextureSheetAnimationModule ages = system.textureSheetAnimation;
+            ages.enabled = true;
+            ages.mode = ParticleSystemAnimationMode.Grid;
+            ages.numTilesX = SmokeFrames;
+            ages.numTilesY = SmokeFrames;
+            ages.animation = ParticleSystemAnimationType.WholeSheet;
+            ages.frameOverTime = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0f, 1f, 1f));
+            ages.cycleCount = 1;
             ParticleSystem.RotationOverLifetimeModule turn = system.rotationOverLifetime;
             turn.enabled = true;
             turn.z = new ParticleSystem.MinMaxCurve(-0.3f, 0.3f);
@@ -488,8 +510,9 @@ namespace SinkingShip.Game
                 funnel.Level = level;
                 float strength = (float)level;
                 ParticleSystem.MainModule main = funnel.Smoke.main;
-                main.startSpeed = new ParticleSystem.MinMaxCurve(0.6f + (strength * 0.6f), 1.0f + (strength * 1.0f));
-                main.startSize = new ParticleSystem.MinMaxCurve(SmokePuff * (0.3f + (strength * 1.1f)), SmokePuff * (0.5f + (strength * 1.9f)));
+                main.startSpeed = new ParticleSystem.MinMaxCurve(0.1f + (strength * 0.2f), 0.3f + (strength * 0.4f));
+                main.startSize = new ParticleSystem.MinMaxCurve(
+                    SmokeGrown * SmokePuff * (0.3f + (strength * 1.1f)), SmokeGrown * SmokePuff * (0.5f + (strength * 1.9f)));
                 ParticleSystem.EmissionModule emission = funnel.Smoke.emission;
                 emission.rateOverTime = strength > 0f ? SmokeGrains / SmokeLife : 0f;
                 Material material = funnel.Smoke.GetComponent<ParticleSystemRenderer>().sharedMaterial;

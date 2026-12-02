@@ -272,25 +272,47 @@ PUFF = [
 ]
 
 
-def puff(out):
-    """A puff of smoke: white, its alpha a soft disc broken by PUFF, falling to nothing at the edge."""
-    size = 128
-    base = Image.new("RGBA", (size, size))
+# A funnel's trail is TRAIL_SIDE by TRAIL_SIDE frames of the puff, one a step of its life: its
+# billows turned on by TRAIL_TURN of a phase a frame, ever softer, and fading as (1 - age) to
+# TRAIL_FADE, since HDRP's lit material takes no colour, and so no fade, from a particle.
+TRAIL_SIDE = 4
+TRAIL_TURN = 0.45
+TRAIL_FADE = 1.6
+
+
+def puff_frame(image, left, top, size, turn, soft, strength):
+    """One puff into IMAGE at (LEFT, TOP), SIZE square: its billows' phases on by TURN, SOFT
+    of their depth, its alpha STRENGTH of the puff's."""
     for row in range(size):
         v = (row + 0.5) / size * 2.0 - 1.0
         for column in range(size):
             u = (column + 0.5) / size * 2.0 - 1.0
             billow = 0.0
             for across, up, depth, phase in PUFF:
-                billow += math.sin(math.pi * (across * u + up * v) + phase) * depth
+                billow += math.sin(math.pi * (across * u + up * v) + phase + turn) * depth * soft
             # Kept inside its square however far a billow thins it, so no puff ends in a straight line.
             reach = math.sqrt(u * u + v * v) * 1.45 * (1.0 + billow * 0.35)
             body = max(0.0, 1.0 - reach)
-            alpha = body * body * (3.0 - 2.0 * body) * (0.75 + billow * 0.5)
-            base.putpixel((column, row), (255, 255, 255, int(round(max(0.0, min(1.0, alpha)) * 255))))
+            alpha = body * body * (3.0 - 2.0 * body) * (0.75 + billow * 0.5) * strength
+            image.putpixel((left + column, top + row), (255, 255, 255, int(round(max(0.0, min(1.0, alpha)) * 255))))
+
+
+def puff(out):
+    """A puff of smoke: white, its alpha a soft disc broken by PUFF, falling to nothing at the
+    edge; and a funnel's trail, the puff as it ages a frame at a time (TRAIL_SIDE)."""
+    size = 128
+    base = Image.new("RGBA", (size, size))
+    puff_frame(base, 0, 0, size, 0.0, 1.0, 1.0)
+    frames = TRAIL_SIDE * TRAIL_SIDE
+    trail = Image.new("RGBA", (size * TRAIL_SIDE, size * TRAIL_SIDE))
+    for frame in range(frames):
+        age = frame / (frames - 1)
+        left, top = (frame % TRAIL_SIDE) * size, (frame // TRAIL_SIDE) * size
+        puff_frame(trail, left, top, size, frame * TRAIL_TURN, 1.0 - (age * 0.6), (1.0 - age) ** TRAIL_FADE)
     folder = os.path.join(out, "smoke")
     os.makedirs(folder, exist_ok=True)
     base.save(os.path.join(folder, "smoke_base.png"), optimize=True)
+    trail.save(os.path.join(folder, "smoke_trail.png"), optimize=True)
     print("worked out smoke")
 
 
