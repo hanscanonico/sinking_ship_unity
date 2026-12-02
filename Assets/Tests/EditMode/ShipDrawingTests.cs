@@ -156,6 +156,49 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>
+        /// A doorway's head within a deckhouse's roof, rising to its top: both rims, both their
+        /// tops stood proud in one plane, and the head's white fought the roof's planks in a torn
+        /// patch over the barque's charthouse door (#282). Over every head, one face looks up
+        /// within a hand of its top: the roof's.
+        /// </summary>
+        [TestCase("barque")]
+        [TestCase("trawler")]
+        [TestCase("tug")]
+        public void ADoorwaysHeadUnderARoofLeavesItsTopToTheRoof(string ship)
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            ShipLayout layout = new Fleet(Path.Combine(root, "Data")).Layout(ship)!;
+            MeshBuilder open = new MeshBuilder(ShipDrawing.Paints);
+            MeshBuilder indoor = new MeshBuilder(ShipDrawing.Paints);
+            ShipDrawing.Body(layout, open, indoor, new MeshBuilder(1));
+            Dictionary<Vector2Int, List<Vector3[]>>[] meshes = { Flats(open.ToMesh("open")), Flats(indoor.ToMesh("indoor")) };
+            int heads = 0;
+            foreach (ShipBlocker head in layout.Blockers)
+            {
+                if (!ShipDrawing.Roofed(layout, head) || head.Top - head.Bottom > RoomWalls.WallMax)
+                {
+                    continue;
+                }
+
+                Vector2 middle = new Vector2((float)head.Area.GetCenter().X, (float)head.Area.GetCenter().Y);
+                Vector3 at = Axes.Point(middle.x, head.Top, middle.y);
+                List<float> heights = new List<float>();
+                foreach (Dictionary<Vector2Int, List<Vector3[]>> mesh in meshes)
+                {
+                    heights.AddRange(Facing(mesh, at, 1f, 0.03f));
+                }
+
+                Assert.That(heights.Count, Is.EqualTo(1), ship + ": over the head at " + at + ", faces at " + string.Join(", ", heights));
+                heads++;
+            }
+
+            if (ship == "barque")
+            {
+                Assert.That(heads, Is.GreaterThanOrEqualTo(2), "the charthouse's two doorways' heads");
+            }
+        }
+
+        /// <summary>
         /// The lip a roof's rim overhangs its walls by is drawn as what it looks down into, as the
         /// Titanic's aft deckhouse's, a tenth of a metre past its aft wall, in the open air:
         /// drawn as one face with the rest of its underside, whose middle is in the house, it was
