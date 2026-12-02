@@ -1116,6 +1116,15 @@ namespace SinkingShip.Game
             }
         }
 
+        /// <summary>Every lamp of hers casting a shadow has its kept shadow drawn again (ShipLamps.Recache): CaptureRun, before a shot.</summary>
+        public void RecacheLamps()
+        {
+            foreach (Piece piece in _pieces)
+            {
+                piece.Lamps?.Recache();
+            }
+        }
+
         /// <summary>Her lamps near the eye and their shadows, piece by piece (ShipLamps.Tell), for captures.txt.</summary>
         public void TellLamps(System.Text.StringBuilder into)
         {

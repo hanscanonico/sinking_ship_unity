@@ -37,6 +37,13 @@ namespace SinkingShip.Game
         public const int SettleFrames = 120;
         public const int WriteFrames = 5;
 
+        /// <summary>
+        /// Frames let go by after every lamp's kept shadow is asked to be drawn again, before a
+        /// shot is taken (MatchView.RecacheLamps): HDRP draws a kept shadow in the frame after it
+        /// is asked, and a few more let the picture's own history (TAA) forget the look before.
+        /// </summary>
+        public const int ShadowFrames = 12;
+
         /// <summary>Ticks stepped a frame on the way to a shot's moment.</summary>
         public const int TicksPerFrame = 90;
 
@@ -2512,6 +2519,14 @@ namespace SinkingShip.Game
 
                 Unshortened();
                 yield return new WaitForSecondsRealtime(SettleSeconds);
+
+                // Her lamps' kept shadows drawn again as she stands now, so no shot shows one kept
+                // while something else stood or was undrawn (the saloon's far wall, #271).
+                view.RecacheLamps();
+                for (int frame = 0; frame < ShadowFrames; frame++)
+                {
+                    yield return null;
+                }
 
                 ScreenCapture.CaptureScreenshot(Path.Combine(folder, shot.Name + ".png"));
                 for (int frame = 0; frame < WriteFrames; frame++)
