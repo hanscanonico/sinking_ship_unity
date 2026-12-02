@@ -205,7 +205,9 @@ namespace SinkingShip.Game
                 if (ceiling >= room.FloorHeight + RoomWalls.Headroom + BucketsHigh
                     && walls.Clear(shelf, room.FloorHeight + RoomWalls.Headroom, room.FloorHeight + RoomWalls.Headroom + BucketsHigh))
                 {
-                    Put(placed, MachineryFittings.Buckets, room, wall.At(wall.Middle, RoomWalls.Headroom), wall.Right, wall.Normal, true);
+                    // Their shelf at a head's height, as a public room's (PublicFittings.BucketsFoot): set
+                    // down at it, the rack stood 0.8 m higher, up through the deck over a low passage (#282).
+                    Put(placed, MachineryFittings.Buckets, room, wall.At(wall.Middle, RoomWalls.Headroom - PublicFittings.BucketsFoot), wall.Right, wall.Normal, true);
                     return;
                 }
             }

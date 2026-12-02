@@ -91,6 +91,38 @@ namespace SinkingShip.Tests
             Assert.That(rails, Is.GreaterThan(0), ship + " has no handrails");
         }
 
+        /// <summary>
+        /// The fire buckets over a passage's door hang their shelf at a head's height, as a public
+        /// room's do (PublicFittings.BucketsFoot), and stand under the deckhead: set 0.8 m higher,
+        /// the Titanic's E deck passage's stood up through the D deck reception room's carpet
+        /// over it, a rack in the middle of the lounge (#282).
+        /// </summary>
+        [TestCase("small_titanic")]
+        [TestCase("titanic")]
+        public void APassagesFireBucketsHangUnderItsDeckhead(string ship)
+        {
+            ModelKit kit = Kit();
+            ShipLayout layout = Ship(ship);
+            RoomWalls walls = new RoomWalls(layout);
+            int buckets = 0;
+            foreach (CorridorFittings.Placed placed in CorridorFittings.Placements(walls))
+            {
+                if (placed.Part != MachineryFittings.Buckets)
+                {
+                    continue;
+                }
+
+                buckets++;
+                Bounds part = Drawn(kit, placed);
+                Vector3 at = placed.Place.GetColumn(3);
+                double ceiling = walls.Ceiling(placed.Room, at.z, at.x) - ShipDrawing.DeckThickness;
+                Assert.That(part.max.y, Is.LessThanOrEqualTo((float)ceiling + Tolerance), ship + ": the buckets in " + placed.Room.Name + " reach " + part.max.y + " over its deckhead at " + ceiling);
+                Assert.That(part.min.y, Is.LessThan((float)(placed.Room.FloorHeight + RoomWalls.Headroom) + Tolerance), ship + ": the buckets in " + placed.Room.Name + " hang over a head's height");
+            }
+
+            Assert.That(buckets, Is.GreaterThan(0), ship + " has no fire buckets in a passage");
+        }
+
         [Test]
         public void ARailRunsAHandsHeightOverTheFloorAndUpItsStair()
         {
