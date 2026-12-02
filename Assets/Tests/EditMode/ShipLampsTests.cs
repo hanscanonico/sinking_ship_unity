@@ -235,6 +235,85 @@ namespace SinkingShip.Tests
             }
         }
 
+        /// <summary>
+        /// Few enough of her lights are lit near the eye for the screen's tiles to list them all
+        /// (#273): in the Titanic's first-class smoking room, the nearest of her lamps, her rooms'
+        /// bounced light and their walls', within their budgets — every deck's rooms within Reach
+        /// came to some fifteen hundred —, the room the eye stands in among them.
+        /// </summary>
+        [Test]
+        public void ALitShipKeepsHerLightsNearTheEyeWithinTheScreensLists()
+        {
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(UnityEngine.Application.dataPath, ".."));
+            SinkingShip.Core.ShipLayout layout = new SinkingShip.Core.Fleet(System.IO.Path.Combine(root, "Data")).Layout("titanic")!;
+            UnityEngine.GameObject holder = new UnityEngine.GameObject("lamps");
+            try
+            {
+                ShipLamps lamps = new ShipLamps(layout, holder.transform, null!, null!, null);
+                SinkingShip.Core.Sinking.ShipStructure structure = layout.Structure!;
+                SinkingShip.Core.ShipPose pose = new SinkingShip.Core.ShipPose(0.0, 0.0, 0.0, SinkingShip.Core.Transform3D.Identity)
+                {
+                    Levels = new double[structure.Cells.Count],
+                    Lit = new byte[structure.Cells.Count],
+                    Cells = new CellMap(structure),
+                };
+                for (int cell = 0; cell < structure.Cells.Count; cell++)
+                {
+                    pose.Levels[cell] = -100.0;
+                    pose.Lit[cell] = (byte)SinkingShip.Core.Sinking.ShipPower.Power.Main;
+                }
+
+                // The eye of capture 702, in her first-class smoking room.
+                SinkingShip.Core.Vec3 eye = new SinkingShip.Core.Vec3(-65.3, 7.1, -3.5);
+                lamps.Show(pose, 1.0);
+                lamps.Shade(eye);
+                int on = 0;
+                int bounces = 0;
+                int walls = 0;
+                bool own = false;
+                foreach (UnityEngine.Light light in holder.GetComponentsInChildren<UnityEngine.Light>(true))
+                {
+                    if (!light.enabled)
+                    {
+                        continue;
+                    }
+
+                    if (light.name == "Bounce")
+                    {
+                        bounces++;
+                    }
+                    else if (light.name == "Wall")
+                    {
+                        walls++;
+                    }
+                    else if (light.name.StartsWith("Lamp"))
+                    {
+                        on++;
+                        own |= light.name.Contains("first-class smoking room");
+                    }
+                }
+
+                Assert.That(on, Is.InRange(10, ShipLamps.MostLamps), "her nearest lamps, and no more");
+                Assert.That(bounces, Is.InRange(1, ShipLamps.MostRooms));
+                Assert.That(walls, Is.InRange(4, 4 * ShipLamps.MostWalled));
+                Assert.That(own, Is.True, "the room the eye stands in is lit");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(holder);
+            }
+        }
+
+        /// <summary>A room a deck over or under the eye is as far as Storey times the height between them, and one along its deck as far as Away has it.</summary>
+        [Test]
+        public void ARoomOnAnotherDeckIsFartherThanItsHeight()
+        {
+            (SinkingShip.Core.Rect2, double, double) room = (new SinkingShip.Core.Rect2(new SinkingShip.Core.Vec2(0.0, 0.0), new SinkingShip.Core.Vec2(4.0, 4.0)), 0.0, 2.5);
+            Assert.That(ShipLamps.Seen(room, new SinkingShip.Core.Vec3(7.0, 1.6, 2.0)), Is.EqualTo(3.0).Within(1e-9), "along its deck");
+            Assert.That(ShipLamps.Seen(room, new SinkingShip.Core.Vec3(2.0, 5.5, 2.0)), Is.EqualTo(3.0 * ShipLamps.Storey).Within(1e-9), "a deck over it");
+            Assert.That(ShipLamps.Seen(room, new SinkingShip.Core.Vec3(2.0, 1.6, 2.0)), Is.Zero, "in it");
+        }
+
         /// <summary>The day through a pane, given back by a room's floor: the glass's luminance times pi over its area, over the floor, at the floor's Bounce.</summary>
         [Test]
         public void AFloorGivesBackTheDayThroughItsGlass()
