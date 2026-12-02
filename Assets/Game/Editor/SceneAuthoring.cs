@@ -77,6 +77,29 @@ namespace SinkingShip.Game.Editor
         /// <summary>How many metres a tile of the slow blotches over a large surface is: no multiple of a scan's width.</summary>
         private const float MacroMetres = 13.7f;
 
+        /// <summary>
+        /// How strong the slow blotches against tiling are on her shell's paint: at 0.7 on her
+        /// black and 0.9 on her red they read on a long hull as camouflage, and the red in soft
+        /// round discs (#234); a hull's paint weathers evenly, so they are kept faint.
+        /// </summary>
+        public const float HullBlotches = 0.2f;
+
+        /// <summary>
+        /// The most polish the paint of her deckheads and of her plating's inside takes: the
+        /// scan's gloss in full made a tug's bulwark, seen along it in the sun, a mirror of the
+        /// sea with her rails ghosting in it (#234).
+        /// </summary>
+        public const float CeilingGloss = 0.35f;
+
+        /// <summary>A surface's polish held under so much at most, whatever its scan's gloss.</summary>
+        private static Material Matte(Material material, float most)
+        {
+            material.SetFloat("_SmoothnessRemapMax", most);
+            HDMaterial.ValidateMaterial(material);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
         /// <summary>How many metres a tile of the ice is: its scan of snow laid at the width it was taken (Iceberg lays the ice out in metres).</summary>
         private const float IceMetres = 3.0f;
 
@@ -109,10 +132,10 @@ namespace SinkingShip.Game.Editor
             Material[] paints =
             {
                 Surface("Deck", "deck_planks", 1.4f, Color.white, 1f, 0.9f),
-                Surface("Ceiling", "painted_plate", 2.5f, White, 0.7f, 0.1f),
+                Matte(Surface("Ceiling", "painted_plate", 2.5f, White, 0.7f, 0.1f), CeilingGloss),
                 Surface("House", "painted_plate", 2.5f, White, 0.8f, 0.12f),
-                Surface("Hull", "painted_plate", 2.5f, Black, 1f, 0.7f),
-                Surface("HullBottom", "painted_plate", 2.5f, RedOxide, 1f, 0.9f),
+                Surface("Hull", "painted_plate", 2.5f, Black, 1f, HullBlotches),
+                Surface("HullBottom", "painted_plate", 2.5f, RedOxide, 1f, HullBlotches),
                 Surface("Funnel", "painted_plate", 2.5f, Buff, 0.8f, 0.3f),
                 Surface("FunnelTop", "painted_plate", 2.5f, Black, 0.8f, 0.6f),
                 Surface("Steel", "painted_iron", 1f, DarkIron, 1f, 0f),

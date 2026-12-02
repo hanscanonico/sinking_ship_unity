@@ -36,8 +36,12 @@ namespace SinkingShip.Game
         /// <summary>How many quarters a ring is painted in, alternating its two paints.</summary>
         public const int RingBands = 4;
 
-        /// <summary>How bright a bonus's own light is, in nits for a mark of full white.</summary>
-        public const float BonusGlow = 40f;
+        /// <summary>
+        /// How bright a bonus's own light is, in nits for a mark of full white: enough to show in
+        /// a dark room in its kind's colour. At 40 a room's exposure opened to it and it blew out
+        /// to a white featureless cylinder (#234).
+        /// </summary>
+        public const float BonusGlow = 5f;
 
         /// <summary>
         /// How far over a bonus's top its badge's middle floats, how wide the badge is, in
