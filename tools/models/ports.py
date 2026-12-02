@@ -8,7 +8,8 @@ Each part's pivot is the middle of its glass on the face it stands on; it stands
                   and the rigol over it that turns the water running down her plating.
   porthole_inner  what shows in a cabin: the brass frame bolted to her side, the glazed
                   ring hinged in it and held by two swing bolts with wing nuts, and the
-                  iron deadlight hooked up over it.
+                  brass deadlight hooked up over it (#234: in white paint, a pale disc floating
+                  over each port on a saloon's panelling).
   window_frame    a deckhouse window WIDE by HIGH: a brass frame with rounded corners,
                   bolted on, round its pane. The same part on both faces of the wall.
 
@@ -71,7 +72,6 @@ def porthole_inner(at):
                     box((0.012, 0.012, 0.05), (0.198, -0.058, 0.0), 0.004, 1),
                     move(cylinder(0.011, 0.012, 8, "-Y", 0.002, 0.0), (0.198, -0.046, 0.0)))
         brass.append(move(bolt, matrix=turn_))
-    mesh(owner, "Brass", join(*brass))
     mesh(owner, "Dark", lathe([(0.0, 0.030), (0.151, 0.030)], 28, "-Y"))
 
     # The deadlight, swung up on its hinge over the port and hooked there.
@@ -81,7 +81,8 @@ def porthole_inner(at):
     move(lid, (0.0, -0.030, 0.236 + 0.182))
     hinge = join(box((0.07, 0.03, 0.026), (0.0, -0.018, 0.236)), move(cylinder(0.008, 0.09, 8, "X", 0.001, -0.045), (0.0, -0.034, 0.238)))
     hook = tube([(0.0, -0.004, 0.650), (0.0, -0.058, 0.650), (0.0, -0.058, 0.600)], 0.005, 6)
-    mesh(owner, "White", join(lid, hinge, hook))
+    brass_lid = [lid, hinge, hook]
+    mesh(owner, "Brass", join(*brass, *brass_lid))
     return owner
 
 
