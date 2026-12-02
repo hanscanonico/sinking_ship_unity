@@ -931,7 +931,7 @@ namespace SinkingShip.Game
         private static readonly string[] TitanicShots =
         {
             "140_", "141_", "142_", "143_", "144_", "145_", "146_", "147_", "148_", "970_", "971_", "510_", "511_", "1100_", "1101_", "1065_", "1066_",
-            "604_", "605_", "606_", "607_", "608_", "609_",
+            "604_", "605_", "606_", "607_", "608_", "609_", "1210_", "1211_", "1212_",
         };
 
         /// <summary>The shots set on the freighter, as her hull parts.</summary>
