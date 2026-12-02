@@ -770,6 +770,49 @@ namespace SinkingShip.Game
             }
         }
 
+        /// <summary>
+        /// The lamps within ShadowReach of the eye, nearest first, a line each: how far, whether
+        /// it casts its shadow, whether HDRP has placed and drawn its kept shadow, and where its
+        /// light stands in her (CaptureRun's captures.txt: why a room is lit one way or another).
+        /// </summary>
+        public void Tell(System.Text.StringBuilder into, Vec3 eye)
+        {
+            System.Globalization.CultureInfo plain = System.Globalization.CultureInfo.InvariantCulture;
+            List<(double Far, int Lamp)> near = new List<(double Far, int Lamp)>();
+            for (int index = 0; index < _lamps.Count; index++)
+            {
+                double far = (_places[index] - eye).Length();
+                if (far < ShadowReach)
+                {
+                    near.Add((far, index));
+                }
+            }
+
+            near.Sort((a, b) => a.Far != b.Far ? a.Far.CompareTo(b.Far) : a.Lamp.CompareTo(b.Lamp));
+            into.Append("    swing tilt ").Append(Tilt.ToString("F3", plain)).Append("°, lamps within ").Append(ShadowReach.ToString(plain)).Append(" m: ").Append(near.Count.ToString(plain)).Append((char)10);
+            foreach ((double far, int index) in near)
+            {
+                Light lamp = _lamps[index];
+                HDAdditionalLightData data = lamp.GetComponent<HDAdditionalLightData>();
+                Vector3 at = lamp.transform.position;
+                into.Append("      lamp ").Append(index.ToString(plain)).Append(' ').Append(lamp.gameObject.name)
+                    .Append(" · ").Append(far.ToString("F2", plain)).Append(" m · ").Append(lamp.enabled ? "on" : "off")
+                    .Append(" · shadows ").Append(lamp.shadows.ToString())
+                    .Append(" · placed ").Append(HDCachedShadowManager.instance.LightHasBeenPlacedInAtlas(data) ? "yes" : "no")
+                    .Append(" · drawn ").Append(HDCachedShadowManager.instance.LightHasBeenPlaceAndRenderedAtLeastOnce(data) ? "yes" : "no")
+                    .Append(" · at ").Append(at.x.ToString("F3", plain)).Append(' ').Append(at.y.ToString("F3", plain)).Append(' ').Append(at.z.ToString("F3", plain));
+                Light? down = _downs[index];
+                if (down != null)
+                {
+                    HDAdditionalLightData downData = down.GetComponent<HDAdditionalLightData>();
+                    into.Append(" · down ").Append(down.shadows.ToString())
+                        .Append(HDCachedShadowManager.instance.LightHasBeenPlacedInAtlas(downData) ? " placed" : " unplaced");
+                }
+
+                into.Append((char)10);
+            }
+        }
+
         /// <summary>What of her lamps glows: each lamp's globe or bulb (FarCull leaves it drawn).</summary>
         public HashSet<Renderer> Glowing()
         {

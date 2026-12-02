@@ -1116,6 +1116,18 @@ namespace SinkingShip.Game
             }
         }
 
+        /// <summary>Her lamps near the eye and their shadows, piece by piece (ShipLamps.Tell), for captures.txt.</summary>
+        public void TellLamps(System.Text.StringBuilder into)
+        {
+            foreach (Piece piece in _pieces)
+            {
+                if (piece.Lamps != null)
+                {
+                    piece.Lamps.Tell(into, Axes.ToSim(piece.Holder.InverseTransformPoint(eyes.transform.position)));
+                }
+            }
+        }
+
         /// <summary>How many groups FarCull holds over her pieces, and how many it leaves undrawn now.</summary>
         public (int Held, int Culled) FarCulled()
         {

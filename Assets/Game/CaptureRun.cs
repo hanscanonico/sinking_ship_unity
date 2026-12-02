@@ -2520,6 +2520,11 @@ namespace SinkingShip.Game
                 }
 
                 told.Append(Told(shot.Name, runner));
+                if (shot.Name.StartsWith("12", StringComparison.Ordinal) || shot.Name.StartsWith("140_", StringComparison.Ordinal))
+                {
+                    view.TellLamps(told);
+                }
+
                 if (shot.Name.StartsWith(ExcluderShot, StringComparison.Ordinal))
                 {
                     yield return ExcluderCost(told);
