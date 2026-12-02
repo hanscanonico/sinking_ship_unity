@@ -15,7 +15,7 @@ map is painted or generated. What the table can ask of a set:
   size    the edge of the packed maps, in pixels
   turn    a quarter turn, so the scan's seams run the way the ship's do (the normals turn too)
   plain   the base colour as its luminance about a mean, so a paint's colour is the
-          material's tint and the scan gives only its wear
+          material's tint and the scan gives only its wear (after floor, where a set has both)
   matte   no metal in the mask: a painted surface is its paint
   floor   no texel darker than this share of the mean, and no occlusion or roughness under it: lifts the scan's
           dirt out of clean snow
@@ -62,7 +62,7 @@ SETS = {
     "tweed": ("poly_wool_herringbone", 1024, {"plain": 0.735, "matte": True}),
     "canvas": ("rough_linen", 1024, {"plain": 0.9, "matte": True}),
     "damask": ("quatrefoil_jacquard_fabric", 1024, {"plain": 0.92, "matte": True}),
-    "ice": ("snow_02", 2048, {"floor": 0.85, "matte": True}),
+    "ice": ("snow_02", 2048, {"floor": 0.85, "plain": 0.85, "matte": True}),
     "panelling": ("wooden_panels", 2048, {"plain": 0.9, "matte": True}),
     "wall_tile": ("long_white_tiles", 2048, {"turn": True, "matte": True}),
     "floor_tile": ("checkered_pavement_tiles", 2048, {"matte": True}),
@@ -136,8 +136,6 @@ def pack(cache, out, name, source, size, options):
     arm = sized(fetch(cache, source, "arm", res).convert("RGB"), size)
     if options.get("turn"):
         base, normal, arm = turned(base), turned_normal(normal), turned(arm)
-    if "plain" in options:
-        base = plain(base, options["plain"])
     if "floor" in options:
         base, dirt = floored(base, options["floor"])
         # Its dirt lies in grooves: they are laid flat in the normals with it, and so does every slope steeper
@@ -145,6 +143,10 @@ def pack(cache, out, name, source, size, options):
         steep = normal.split()[2].point(lambda value: 255 if value < 236 else 0)
         grooves = ImageChops.lighter(dirt, steep.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(3)))
         normal = Image.composite(Image.new("RGB", normal.size, (128, 128, 255)), normal, grooves)
+    # After the floor, which finds the scan's dirt by its own darks: what the floor's blur leaves
+    # of a long mark is damped with the rest of the scan's swings.
+    if "plain" in options:
+        base = plain(base, options["plain"])
     occlusion, roughness, metal = arm.split()
     if options.get("matte"):
         metal = Image.new("L", arm.size, 0)
