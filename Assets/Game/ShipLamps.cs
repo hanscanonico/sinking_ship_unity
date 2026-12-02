@@ -109,6 +109,26 @@ namespace SinkingShip.Game
         /// <summary>How near the eye, in metres, a room's lamp is for its walls to be given their light: as near as a lamp casts its shadow, so the screen's lists of lights stay short.</summary>
         public const float WallReach = ShadowReach;
 
+        /// <summary>
+        /// How many times over the height between the eye and a room counts in how far it is
+        /// (Seen), and how many of the lights nearest the eye are lit at once: her lamps, her
+        /// rooms' bounced light, and her rooms' walls' (four boxes each). HDRP lists at most 64
+        /// lights to a tile of the screen and drops the rest, in squares (#220, #273); these keep
+        /// the lights that light what the eye sees under it, with her panes' day (WindowDaylight.Most).
+        /// </summary>
+        public const double Storey = 4.0;
+        public const int MostLamps = 48;
+        public const int MostRooms = 24;
+        public const int MostWalled = 4;
+
+        /// <summary>
+        /// How many times as far a lamp or room behind the eye counts in that ranking, and how
+        /// far behind the eye, in metres, it must lie to count so: a lamp just behind still
+        /// lights the floor before the eye.
+        /// </summary>
+        public const double Behind = 3.0;
+        public const double Leeway = 4.0;
+
         /// <summary>How high over its room's floor a lamp hangs.</summary>
         public const double Height = 2.12;
 
@@ -160,6 +180,9 @@ namespace SinkingShip.Game
         private readonly float[] _glass;
         private readonly List<Vec3> _places = new List<Vec3>();
         private readonly List<(double Far, int Lamp)> _near = new List<(double Far, int Lamp)>();
+        private readonly List<(double Far, int Lamp)> _lampsBy = new List<(double Far, int Lamp)>();
+        private readonly List<(double Far, int Lamp)> _roomsBy = new List<(double Far, int Lamp)>();
+        private int[] _rank = System.Array.Empty<int>();
         private readonly HashSet<int> _shadowed = new HashSet<int>();
         private readonly MaterialPropertyBlock _glow = new MaterialPropertyBlock();
 
@@ -228,6 +251,7 @@ namespace SinkingShip.Game
             }
 
             _glass = new float[_lamps.Count];
+            _rank = new int[_lamps.Count];
         }
 
         /// <summary>How far into her room from a pane a point is asked which room the pane lets the day into, in metres.</summary>
@@ -529,6 +553,47 @@ namespace SinkingShip.Game
             return System.Math.Sqrt((x * x) + (y * y) + (z * z));
         }
 
+        /// <summary>
+        /// How far a room is from the eye as the eye sees her (#273): Away, the height between
+        /// them counted Storey times over. Her decks lie between the eye and a room over or under
+        /// its own, which it sees only down a stair or a hatch; counted as near as one along its
+        /// deck, a Titanic's lit rooms within Reach on every deck came to some fifteen hundred
+        /// lights, and the screen's tiles, each listing at most 64, dropped them in squares.
+        /// </summary>
+        public static double Seen((Rect2 Area, double Floor, double Top) room, Vec3 point)
+        {
+            Vec2 low = room.Area.Position;
+            Vec2 high = room.Area.Position + room.Area.Size;
+            double x = System.Math.Max(0.0, System.Math.Max(low.X - point.X, point.X - high.X));
+            double y = Storey * System.Math.Max(0.0, System.Math.Max(room.Floor - point.Y, point.Y - room.Top));
+            double z = System.Math.Max(0.0, System.Math.Max(low.Y - point.Z, point.Z - high.Y));
+            return System.Math.Sqrt((x * x) + (y * y) + (z * z));
+        }
+
+        /// <summary>How far a lamp in a room is from the eye as the eye sees her: along her deck to the lamp, and Storey times the height between the eye and its room.</summary>
+        public static double Seen((Rect2 Area, double Floor, double Top) room, Vec3 lamp, Vec3 point)
+        {
+            double x = lamp.X - point.X;
+            double z = lamp.Z - point.Z;
+            double y = Storey * System.Math.Max(0.0, System.Math.Max(room.Floor - point.Y, point.Y - room.Top));
+            return System.Math.Sqrt((x * x) + (y * y) + (z * z));
+        }
+
+        /// <summary>How far before the eye, in metres along the way it looks (ahead, a unit vector; zero for every way), a point lies: below zero, behind it.</summary>
+        public static double Ahead(Vec3 point, Vec3 eye, Vec3 ahead) => (point - eye).Dot(ahead);
+
+        /// <summary>How far before the eye the furthest of a room's floor corners lies: a room is behind the eye only if all of it is.</summary>
+        public static double Ahead((Rect2 Area, double Floor, double Top) room, Vec3 eye, Vec3 ahead)
+        {
+            Vec2 low = room.Area.Position;
+            Vec2 high = room.Area.Position + room.Area.Size;
+            double a = Ahead(new Vec3(low.X, room.Floor, low.Y), eye, ahead);
+            double b = Ahead(new Vec3(low.X, room.Floor, high.Y), eye, ahead);
+            double c = Ahead(new Vec3(high.X, room.Floor, low.Y), eye, ahead);
+            double d = Ahead(new Vec3(high.X, room.Floor, high.Y), eye, ahead);
+            return System.Math.Max(System.Math.Max(a, b), System.Math.Max(c, d));
+        }
+
         /// <summary>How bright, in lux, a room's floor throws back up what so many lumens of its lamp bring down onto so many square metres of it.</summary>
         public static float BounceLux(float lumens, float floor)
         {
@@ -603,21 +668,22 @@ namespace SinkingShip.Game
         /// every frame, as the eye goes, so a lamp near enough to be seen never lights
         /// through a wall for want of its shadow.
         /// </summary>
-        public void Shade(Vec3 eye)
+        public void Shade(Vec3 eye) => Shade(eye, default);
+
+        /// <summary>
+        /// Shade, with the way the eye looks (this ship space, any length; zero for every way):
+        /// a lamp or room behind the eye lights nothing on the screen, so it counts Behind times
+        /// as far in the ranking of the lit, and the lights before the eye down a long room are
+        /// not left dark for those at its back (#273).
+        /// </summary>
+        public void Shade(Vec3 eye, Vec3 facing)
         {
+            Vec3 ahead = facing.Length() > 0.0 ? facing / facing.Length() : default;
             _near.Clear();
+            _lampsBy.Clear();
+            _roomsBy.Clear();
             for (int index = 0; index < _lamps.Count; index++)
             {
-                double far = (_places[index] - eye).Length();
-                bool on = index < _set.Count && _set[index] > (int)ShipPower.Power.Dark;
-                if (far < ShadowReach && on)
-                {
-                    _near.Add((far, index));
-                }
-
-                // HDRP fades a lamp out by Reach from the eye: one further off is not lit at all,
-                // and not handed to the renderer to cull, sort and drop each frame — on the
-                // Titanic, some three thousand lights a frame.
                 while (_inReach.Count <= index)
                 {
                     _inReach.Add(true);
@@ -629,11 +695,48 @@ namespace SinkingShip.Game
                     _wallsNear.Add(true);
                 }
 
+                bool on = index < _set.Count && _set[index] > (int)ShipPower.Power.Dark;
+                double lamp = Seen(_rooms[index], _places[index], eye);
+                if (lamp < Reach)
+                {
+                    _lampsBy.Add((lamp * (Ahead(_places[index], eye, ahead) < -Leeway ? Behind : 1.0), index));
+                    if (on && lamp < ShadowReach)
+                    {
+                        _near.Add((lamp, index));
+                    }
+                }
+
                 // What a room gives back is lit by how near its room is, not its first lamp.
-                double room = _bounces[index] != null ? Away(_rooms[index], eye) : far;
-                bool reached = far < Reach;
-                bool roomNear = room < Reach;
-                bool near = room < WallReach;
+                if (_bounces[index] != null)
+                {
+                    double room = Seen(_rooms[index], eye);
+                    if (room < Reach)
+                    {
+                        _roomsBy.Add((room * (Ahead(_rooms[index], eye, ahead) < -Leeway ? Behind : 1.0), index));
+                    }
+                }
+            }
+
+            // The nearest, as the eye sees her: of her lamps the MostLamps, of her rooms the
+            // MostRooms give back their light and the MostWalled their walls theirs.
+            _lampsBy.Sort((a, b) => a.Far.CompareTo(b.Far));
+            _roomsBy.Sort((a, b) => a.Far.CompareTo(b.Far));
+            System.Array.Clear(_rank, 0, _rank.Length);
+            for (int at = 0; at < _lampsBy.Count && at < MostLamps; at++)
+            {
+                _rank[_lampsBy[at].Lamp] |= 1;
+            }
+
+            for (int at = 0; at < _roomsBy.Count && at < MostRooms; at++)
+            {
+                _rank[_roomsBy[at].Lamp] |= at < MostWalled && _roomsBy[at].Far < WallReach ? 6 : 2;
+            }
+
+            for (int index = 0; index < _lamps.Count; index++)
+            {
+                bool reached = (_rank[index] & 1) != 0;
+                bool roomNear = (_rank[index] & 2) != 0;
+                bool near = (_rank[index] & 4) != 0;
                 if (_inReach[index] != reached || _roomNear[index] != roomNear || _wallsNear[index] != near)
                 {
                     _inReach[index] = reached;
