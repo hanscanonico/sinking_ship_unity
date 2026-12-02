@@ -902,14 +902,14 @@ namespace SinkingShip.Game.Editor
         private static readonly Color PourFoam = new Color(0.85f, 0.88f, 0.88f);
 
         /// <summary>
-        /// A puff of her funnel's coal smoke: the worked-out puff (tools/fetch_textures.py,
-        /// PUFF) as a see-through, matte, sooty grey lit by the sky and the sun, fogged with
+        /// A puff of her funnel's coal smoke: the worked-out puff ageing along its trail
+        /// (tools/fetch_textures.py, PUFF, TRAIL_SIDE; StructureView.SmokeFrames) as a see-through, matte, sooty grey lit by the sky and the sun, fogged with
         /// the air; how strong it is its colour's alpha (StructureView.ShowSmoke).
         /// </summary>
         private static Material Smoke()
         {
             Material material = Lit("Smoke");
-            material.SetTexture("_BaseColorMap", Map("smoke", "base"));
+            material.SetTexture("_BaseColorMap", Map("smoke", "trail"));
             material.SetTextureScale("_BaseColorMap", Vector2.one);
             material.SetColor("_BaseColor", new Color(0.32f, 0.31f, 0.30f, 0f));
             material.SetTexture("_NormalMap", null);

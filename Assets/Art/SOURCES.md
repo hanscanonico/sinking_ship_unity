@@ -37,7 +37,9 @@ All fetched 2026-11-28, as the 2K (or 1K) JPG maps `diff`, `nor_gl` and `arm`.
 ## Not a scan
 
 `smoke/smoke_base.png` is no picture of anything either: a puff of her funnel's smoke, a soft
-disc broken by eight sine waves, worked out by `tools/fetch_textures.py` (`PUFF`).
+disc broken by eight sine waves, worked out by `tools/fetch_textures.py` (`PUFF`). `smoke/smoke_trail.png`
+is the same puff in sixteen frames as it ages down her funnel's trail, its billows turned and
+softened and its alpha fading a frame at a time (`TRAIL_SIDE`).
 
 `drop/drop_base.png` is no picture of anything: a drop of white water thrown up as she is
 struck, a soft round disc, worked out by `tools/fetch_textures.py` (`drop`).
