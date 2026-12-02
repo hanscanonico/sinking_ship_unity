@@ -530,7 +530,7 @@ namespace SinkingShip.Game.Editor
                 Fire("Fire", new Color(1f, 0.3f, 0.04f), FireNits),
                 Paint("Signal", new Color(0.42f, 0.035f, 0.03f), 0.55f),
                 Paint("Lane", new Color(0.78f, 0.64f, 0.06f), 0.35f),
-                Metal("Mirror", new Color(0.9f, 0.9f, 0.88f), 0.96f),
+                Silvered(Metal("Mirror", new Color(0.9f, 0.9f, 0.88f), 0.96f)),
                 Surface("Serge", "tweed", 0.25f, new Color(0.16f, 0.19f, 0.3f), 0.7f, 0f),
                 SignAuthoring.Letters(kit.Letters, out SignFont letters),
                 Surface("Faience", "wall_tile", 1.27f, new Color(0.2f, 0.36f, 0.6f), 1f, 0.1f),
@@ -602,6 +602,21 @@ namespace SinkingShip.Game.Editor
         public const float TarnishMetres = 0.06f;
         public const float TarnishColour = 0.15f;
         public const float TarnishPolish = 0.1f;
+
+        /// <summary>
+        /// A mirror's silvering, which takes no screen-space reflection: inside her what a face
+        /// mirrors is held down to IndoorReflection, the screen's own with the sky's, and the
+        /// screen's take a smooth face's light before a probe's. A mirror showed its room black
+        /// wherever the screen held it, and the eye's room only round its edges (#224); with
+        /// none, it shows the eye's room as its probe has it (EyeReflection).
+        /// </summary>
+        private static Material Silvered(Material material)
+        {
+            material.SetFloat("_ReceivesSSR", 0f);
+            HDMaterial.ValidateMaterial(material);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
 
         /// <summary>Bare polished metal of a colour: a fine tarnish over it, so it is not a mirror all over.</summary>
         private static Material Metal(string named, Color colour, float smoothness)
