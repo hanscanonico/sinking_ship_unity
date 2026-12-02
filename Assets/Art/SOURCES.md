@@ -195,6 +195,9 @@ checksum; `tools/export_figure.py` writes `person.fbx`):
   figure's body carries nine blend shapes summed from MakeHuman's own face targets (MPFB's
   `data/targets`: the jaw's width, the chin, the nose's length, breadth and point, the cheeks'
   bones and volume, the laugh lines), which the game weighs per seat.
+- A moustache (added 2026-12-02), from the same CC0 assets and nothing new: hair cards laid
+  over a man's upper lip by `dress.py`, each cut from the strands of his head of hair's own
+  texture (`hair_base`, the pack's short02), its free end in the wisps of the sideburn's tip.
 - The men's clothes cut to 1912 by `tailor.py` (added 2026-12-01), out of the same pack and
   nothing new: the hand's shirt has its turned-down collar and open neck cut away and is
   closed again by a placket and a neckband laid on its own cloth — a collarless shirt —,
