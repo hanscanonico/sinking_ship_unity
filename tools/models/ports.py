@@ -74,10 +74,13 @@ def porthole_inner(at):
         brass.append(move(bolt, matrix=turn_))
     mesh(owner, "Dark", lathe([(0.0, 0.030), (0.151, 0.030)], 28, "-Y"))
 
-    # The deadlight, swung up on its hinge over the port and hooked there.
-    lid = join(lathe([(0.0, 0.0), (0.176, 0.0), (0.180, 0.004), (0.180, 0.012), (0.170, 0.016), (0.0, 0.016)], 24, "-Y"),
-               box((0.03, 0.012, 0.30), (0.0, -0.020, 0.0)),
-               box((0.30, 0.012, 0.03), (0.0, -0.020, 0.0)))
+    # The deadlight, swung up on its hinge over the port and hooked there: a cast disc dished
+    # out toward the room, a boss in its middle where the dog bears when it is closed. No
+    # flat face on it: a cross of flat ribs over it mirrored one bright texel of the room's
+    # probe and glowed as a lit "+" (#278).
+    lid = lathe([(0.0, 0.0), (0.176, 0.0), (0.180, 0.004), (0.180, 0.012), (0.172, 0.016), (0.140, 0.020),
+                 (0.100, 0.023), (0.060, 0.025), (0.034, 0.026), (0.030, 0.030), (0.024, 0.036),
+                 (0.014, 0.040), (0.0, 0.041)], 24, "-Y")
     move(lid, (0.0, -0.030, 0.236 + 0.182))
     hinge = join(box((0.07, 0.03, 0.026), (0.0, -0.018, 0.236)), move(cylinder(0.008, 0.09, 8, "X", 0.001, -0.045), (0.0, -0.034, 0.238)))
     hook = tube([(0.0, -0.004, 0.650), (0.0, -0.058, 0.650), (0.0, -0.058, 0.600)], 0.005, 6)
