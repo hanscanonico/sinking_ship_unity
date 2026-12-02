@@ -139,7 +139,9 @@ namespace SinkingShip.Game
                 case RoomKind.FirstCorridor:
                     return new Lining(ShipPaint.CabinWall, ShipPaint.Carpet, ShipPaint.CabinWall, ShipPaint.Panelling);
                 case RoomKind.Service:
-                    return new Lining(ShipPaint.WallTile, ShipPaint.QuarryTile, ShipPaint.Ceiling);
+                    // A gymnasium's floor is a chequer of linoleum tiles, not a galley's red quarry
+                    // tile: under its two lamps the red stood black down its length (#279).
+                    return new Lining(ShipPaint.WallTile, named.Contains("gymnasium") ? ShipPaint.FloorTile : ShipPaint.QuarryTile, ShipPaint.Ceiling);
                 case RoomKind.Bath:
                     return new Lining(ShipPaint.WallTile, ShipPaint.FloorTile, ShipPaint.Ceiling);
                 case RoomKind.Squash:
