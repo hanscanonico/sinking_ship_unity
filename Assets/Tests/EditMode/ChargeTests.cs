@@ -155,6 +155,7 @@ namespace SinkingShip.Tests
                 figure.Pose(Vector3.zero, Quaternion.identity, MatchView.OpenAir, FigureMove.Windup, 0.9f, 1f);
                 figure.Charge(PlayerState.PlayerAction.Windup, 0, 0f, 0f, 0.1f);
                 Assert.That(charge.HandsGlow, Is.EqualTo(ChargeLook.WindupGlow));
+                Assert.That(charge.ThroughSkin, Is.Zero, "a person across the room glows as before");
                 Assert.That(charge.Sparks, Is.EqualTo(0), "a wind-up has no sparks");
 
                 for (int frame = 0; frame < 20; frame++)
@@ -211,7 +212,7 @@ namespace SinkingShip.Tests
         }
 
         [Test]
-        public void ASeatsOwnArmsGlowAtHalfAndSparkOffTheirFists()
+        public void ASeatsOwnArmsGlowAtAQuarterThroughTheirSkinAndSparkOffTheirFists()
         {
             FigureKit kit = Kit();
             GameObject eye = new GameObject("eye");
@@ -220,6 +221,10 @@ namespace SinkingShip.Tests
             {
                 arms.Stage(0, ArmMove.Windup, 0f, false);
                 Assert.That(arms.Charge.HandsGlow, Is.EqualTo(ChargeLook.WindupGlow * ChargeLook.OwnGlow).Within(1e-4f));
+
+                // Never past the screen's white at their fullest, and given off through the skin (#277).
+                Assert.That(SeatCharge.HandsBright * ChargeLook.OwnGlow * (ChargeLook.WindupGlow + ChargeLook.ChargeGlow), Is.LessThan(1f));
+                Assert.That(arms.Charge.ThroughSkin, Is.EqualTo(1f));
                 Assert.That(arms.Charge.Sparks, Is.EqualTo(0));
                 for (int frame = 0; frame < 20; frame++)
                 {

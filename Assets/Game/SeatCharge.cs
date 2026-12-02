@@ -84,6 +84,10 @@ namespace SinkingShip.Game
         private const int DotSide = 32;
 
         private static readonly int EmissiveColor = Shader.PropertyToID("_EmissiveColor");
+        private static readonly int AlbedoAffectEmissive = Shader.PropertyToID("_AlbedoAffectEmissive");
+
+        /// <summary>How much of the skin's own colour its glow is given off through: all of it on a seat's own arms, under its eye (#277), none on a person seen across a room.</summary>
+        public float ThroughSkin => _own ? 1f : 0f;
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly int BaseColorMap = Shader.PropertyToID("_BaseColorMap");
 
@@ -429,6 +433,7 @@ namespace SinkingShip.Game
 
                 mesh.GetPropertyBlock(_block, slot);
                 _block.SetColor(EmissiveColor, colour);
+                _block.SetFloat(AlbedoAffectEmissive, ThroughSkin);
                 mesh.SetPropertyBlock(_block, slot);
             }
         }

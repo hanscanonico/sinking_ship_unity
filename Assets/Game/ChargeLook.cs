@@ -21,8 +21,14 @@ namespace SinkingShip.Game
         public const float ChargePulse = 14f;
         public const float FlashFade = 0.15f;
 
-        /// <summary>The share of that a seat's own hands show, under its eye: enough to feel the shove land, not so much they wash out.</summary>
-        public const float OwnGlow = 0.5f;
+        /// <summary>
+        /// The share of that a seat's own hands show, under its eye: enough to feel the shove
+        /// land, not so much they wash out. At half, a charge's ember was half again the screen's
+        /// white on hands a dim room lights at a few per cent, and they read as flat orange gloves
+        /// (#277); at a quarter, and given off through the skin's own colour (SeatCharge), the
+        /// hands keep their knuckles and nails under it.
+        /// </summary>
+        public const float OwnGlow = 0.25f;
 
         /// <summary>Bands a seat wears at most, one a kind.</summary>
         public const int MostBands = 3;
