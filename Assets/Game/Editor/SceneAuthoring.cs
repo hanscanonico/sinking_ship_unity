@@ -1228,7 +1228,8 @@ namespace SinkingShip.Game.Editor
         /// The look under the water in one of her cells, over indoors' while the eye is under it
         /// (EyeWater): a murk that leaves a wall UnderWaterMetres off half seen, everywhere at
         /// whatever height she has sunk to, its colour that of the water as her lamps light it
-        /// (MatchView sets it); the light through it filtered toward green and dulled.
+        /// (MatchView sets it); the light through it filtered toward green and dulled, and the
+        /// eye held from opening wide on its dark (EyeWater.CellExposure, EyeWater.SeaExposure).
         /// </summary>
         private static VolumeProfile UnderWaterProfile()
         {
@@ -1242,8 +1243,17 @@ namespace SinkingShip.Game.Editor
             Set(fog.colorMode, FogColorMode.ConstantColor);
             Set(fog.color, EyeWater.MainMurk);
             ColorAdjustments filter = Add<ColorAdjustments>(profile);
-            Set(filter.colorFilter, new Color(0.62f, 0.86f, 0.82f));
-            Set(filter.saturation, -25f);
+            Set(filter.colorFilter, EyeWater.Filter);
+            Set(filter.saturation, EyeWater.Saturation);
+
+            // The eye held from opening wide on the dark under the water (#280); EyeWater sets
+            // how far, in her cells and under the sea.
+            Exposure exposure = Add<Exposure>(profile);
+            Set(exposure.mode, ExposureMode.AutomaticHistogram);
+            Set(exposure.meteringMode, MeteringMode.Average);
+            Set(exposure.histogramPercentages, new Vector2(40f, 95f));
+            Set(exposure.limitMin, EyeWater.CellExposure);
+            Set(exposure.limitMax, 13.4f);
             EditorUtility.SetDirty(profile);
             return profile;
         }
