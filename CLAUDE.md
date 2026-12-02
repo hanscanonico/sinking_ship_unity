@@ -634,7 +634,7 @@ transcripts (who goes out, when, where), not on hashes.
   casts no shadow, and keeps the sea off itself inside her. It shows only from a seat's own
   eyes — not a station's, a detached view's or the menu's, nor once the seat is out —, and
   `CaptureRun` poses it for its pictures (`MatchView.StagedArms`, shots 90 to 95 and 166).
-  A shove coming glows on its hands at half a figure's, and a charge's sparks rise off its
+  A shove coming glows on its hands at a quarter of a figure's, through its skin's own colour, and a charge's sparks rise off its
   fists and spread away from the eye, never back through it (`SeatCharge`).
   `--capsules` (`make capture CAPSULES=1`) draws the capsules instead, to time what the
   people cost.
