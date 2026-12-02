@@ -702,11 +702,6 @@ namespace SinkingShip.Game
             // which no room holds, is the open air too (RoomSpace; make capture SHIP=titanic SHOTS=1101).
             new Shot("1101_her_promenade_where_her_house_steps_in", false, new Vec3(1.0, 5.5, 12.4), -35.0, 0.0, 3.0),
 
-            // The trawler's forecastle deckhead where it meets her faired bow, seen from beside
-            // its side wall: her deck plating's edge along her side, cut at her stations, with
-            // no serrated white sliver of sky between them (#236; make capture SHIP=trawler SHOTS=1102).
-            new Shot("1102_her_forecastle_deckhead_along_her_bow", false, new Vec3(9.5, 0.0, 3.6), 30.0, 2.0, 9.0),
-
             // Her rooms' deckheads, beams and cornices, and their dado rails, early and lit
             // (DeckheadBeams, Cornices, MeshBuilder.DadoRail): the steamer's cabin, hold, saloon
             // and a cabin's side against her shell; the Titanic's stateroom, smoking room, hold,
@@ -936,9 +931,6 @@ namespace SinkingShip.Game
             "604_", "605_", "606_", "607_", "608_", "609_",
         };
 
-        /// <summary>The shots set on the trawler, by her own forecastle.</summary>
-        private static readonly string[] TrawlerShots = { "1102_" };
-
         /// <summary>The shots set on the freighter, as her hull parts.</summary>
         private static readonly string[] FreighterShots = { "130_", "131_", "132_", "133_" };
 
@@ -980,8 +972,7 @@ namespace SinkingShip.Game
             {
                 string from = Array.Exists(TitanicShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal))
                     ? "titanic"
-                    : Array.Exists(FreighterShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal)) ? "freighter"
-                    : Array.Exists(TrawlerShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal)) ? "trawler" : "steamer";
+                    : Array.Exists(FreighterShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal)) ? "freighter" : "steamer";
                 if (shot.Spawn >= 0 || layout.ResourceName == from || layout.ResourceName.Length == 0)
                 {
                     moved.Add(shot);
