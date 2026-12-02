@@ -25,6 +25,9 @@ GODOT_MODELS = os.environ.get(
 BERGS = ("tabular", "drydock", "wedge")
 GROWLERS = ("a", "b", "c")
 
+# The least angle between two faces of the ice, in degrees, that is drawn as a ledge.
+LEDGE = 80.0
+
 
 def read(name):
     """The mesh of the Godot game's model NAME, as a bmesh in its own frame."""
@@ -40,8 +43,9 @@ def read(name):
 
 def ice(part_name, model, at):
     owner = part(part_name, at)
-    # Sharp only at a real ledge: the ice is smooth across its facets.
-    mesh(owner, "Ice", read(model), 50.0)
+    # Sharp only at a real ledge: the ice is smooth across its facets. At 50 degrees the
+    # folds of a face were split too, a hard seam with a step across the berg (#281).
+    mesh(owner, "Ice", read(model), LEDGE)
     return owner
 
 

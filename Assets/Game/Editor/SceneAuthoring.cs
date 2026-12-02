@@ -103,6 +103,22 @@ namespace SinkingShip.Game.Editor
         /// <summary>How many metres a tile of the ice is: its scan of snow laid at the width it was taken (Iceberg lays the ice out in metres).</summary>
         private const float IceMetres = 3.0f;
 
+        /// <summary>
+        /// The ice laid on the berg by its own place, not by its corners': blended from the three
+        /// planes of its frame (HDRP's triplanar mapping), IceMetres to a tile. Each face laid on
+        /// the one plane it lies nearest (Iceberg.Faces) broke the scan off along every edge where
+        /// two faces chose two planes, a hard seam with a step across the berg's face (#281).
+        /// </summary>
+        private static Material Ice(Material material)
+        {
+            material.SetFloat("_UVBase", 5f); // HDRP's UVBaseMapping.Triplanar, which it keeps internal.
+            material.SetFloat("_ObjectSpaceUVMapping", 1f);
+            material.SetFloat("_TexWorldScale", 1f / IceMetres);
+            HDMaterial.ValidateMaterial(material);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
         /// <summary>How deep the snow scan's relief is drawn on the ice: its prints and dents at full strength read as dark worms on a berg (#232).</summary>
         private const float IceRelief = 0.25f;
 
@@ -520,7 +536,7 @@ namespace SinkingShip.Game.Editor
                 Paint("Pane", new Color(0.012f, 0.016f, 0.02f), 0.96f),
                 paints[(int)ShipPaint.EngineFloor],
                 Surface("Canvas", "canvas", 1.0f, new Color(0.86f, 0.82f, 0.70f), 1f, 0.3f),
-                Surface("Ice", "ice", IceMetres, new Color(0.86f, 0.93f, 1.0f), IceRelief, 0f),
+                Ice(Surface("Ice", "ice", 1f, new Color(0.86f, 0.93f, 1.0f), IceRelief, 0f)),
                 Surface("Linen", "canvas", 0.6f, new Color(1f, 0.99f, 0.95f), 0.6f, 0f),
                 Surface("Baize", "canvas", 0.4f, new Color(0.13f, 0.36f, 0.17f), 0.5f, 0f),
                 Surface("Upholstery", "tweed", 0.25f, new Color(0.42f, 0.07f, 0.08f), 0.7f, 0f),
