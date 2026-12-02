@@ -108,8 +108,9 @@ namespace SinkingShip.Game
         Damask,
 
         /// <summary>
-        /// A pane seen from outside her with a lit room behind it, which glows warm as that room's
-        /// lamps light it (LitPanes, LitPanes.Nits), the sky mirrored over it. Never a model's own:
+        /// A pane seen from outside her with a room behind it, which shows that room in depth as
+        /// its lamps and the day light it (LitPanes, LitPane.shadergraph), the sky mirrored over
+        /// it. Never a model's own:
         /// PortFittings sets it down apart, a hair proud of a pane's Dark, for each cell behind one.
         /// </summary>
         Lamplit,

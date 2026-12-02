@@ -559,20 +559,28 @@ namespace SinkingShip.Game.Editor
             return kit;
         }
 
+        /// <summary>The graph a pane seen from the open air with a room of hers behind it shows the room by (Finish.Lamplit; tools/shaders/pane_graph.py writes it).</summary>
+        public const string LitPaneGraph = "Assets/Game/Shaders/LitPane.shadergraph";
+
         /// <summary>
-        /// A pane with a lit room behind it, seen from outside her (Finish.Lamplit): dark glass
-        /// that mirrors the sky, glowing at LitPanes.Nits in her lamps' colour, which LitPanes
-        /// dims or puts out as the room's power goes.
+        /// A pane with a room of hers behind it, seen from outside her (Finish.Lamplit):
+        /// LitPane.shadergraph, dark glass that mirrors the sky over the room behind it seen in
+        /// depth, lit to its _Glow, which LitPanes sets as the room is lit and the day goes.
+        /// Laid flat at LitPanes.Nits, a lit pane at dusk was one flat orange (#275).
         /// </summary>
         private static Material Lamplit()
         {
-            Material material = Lit("Lamplit");
-            material.SetColor("_BaseColor", new Color(0.012f, 0.016f, 0.02f));
-            material.SetFloat("_Metallic", 0f);
-            material.SetFloat("_Smoothness", 0.96f);
-            HDMaterial.SetUseEmissiveIntensity(material, true);
-            HDMaterial.SetEmissiveIntensity(material, LitPanes.Nits, EmissiveIntensityUnit.Nits);
-            HDMaterial.SetEmissiveColor(material, Mathf.CorrelatedColorTemperatureToRGB(ShipLamps.Kelvin));
+            string path = MaterialFolder + "/Lamplit.mat";
+            Shader shader = AssetDatabase.LoadAssetAtPath<Shader>(LitPaneGraph);
+            Material? material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader);
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            material.shader = shader;
+            material.SetColor(LitPanes.GlowName, Color.black);
             HDMaterial.ValidateMaterial(material);
             EditorUtility.SetDirty(material);
             return material;
