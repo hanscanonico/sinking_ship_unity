@@ -121,6 +121,14 @@ namespace SinkingShip.Game
         public const int MostRooms = 24;
         public const int MostWalled = 4;
 
+        /// <summary>
+        /// How many times as far a lamp or room behind the eye counts in that ranking, and how
+        /// far behind the eye, in metres, it must lie to count so: a lamp just behind still
+        /// lights the floor before the eye.
+        /// </summary>
+        public const double Behind = 3.0;
+        public const double Leeway = 4.0;
+
         /// <summary>How high over its room's floor a lamp hangs.</summary>
         public const double Height = 2.12;
 
@@ -571,6 +579,21 @@ namespace SinkingShip.Game
             return System.Math.Sqrt((x * x) + (y * y) + (z * z));
         }
 
+        /// <summary>How far before the eye, in metres along the way it looks (ahead, a unit vector; zero for every way), a point lies: below zero, behind it.</summary>
+        public static double Ahead(Vec3 point, Vec3 eye, Vec3 ahead) => (point - eye).Dot(ahead);
+
+        /// <summary>How far before the eye the furthest of a room's floor corners lies: a room is behind the eye only if all of it is.</summary>
+        public static double Ahead((Rect2 Area, double Floor, double Top) room, Vec3 eye, Vec3 ahead)
+        {
+            Vec2 low = room.Area.Position;
+            Vec2 high = room.Area.Position + room.Area.Size;
+            double a = Ahead(new Vec3(low.X, room.Floor, low.Y), eye, ahead);
+            double b = Ahead(new Vec3(low.X, room.Floor, high.Y), eye, ahead);
+            double c = Ahead(new Vec3(high.X, room.Floor, low.Y), eye, ahead);
+            double d = Ahead(new Vec3(high.X, room.Floor, high.Y), eye, ahead);
+            return System.Math.Max(System.Math.Max(a, b), System.Math.Max(c, d));
+        }
+
         /// <summary>How bright, in lux, a room's floor throws back up what so many lumens of its lamp bring down onto so many square metres of it.</summary>
         public static float BounceLux(float lumens, float floor)
         {
@@ -645,8 +668,17 @@ namespace SinkingShip.Game
         /// every frame, as the eye goes, so a lamp near enough to be seen never lights
         /// through a wall for want of its shadow.
         /// </summary>
-        public void Shade(Vec3 eye)
+        public void Shade(Vec3 eye) => Shade(eye, default);
+
+        /// <summary>
+        /// Shade, with the way the eye looks (this ship space, any length; zero for every way):
+        /// a lamp or room behind the eye lights nothing on the screen, so it counts Behind times
+        /// as far in the ranking of the lit, and the lights before the eye down a long room are
+        /// not left dark for those at its back (#273).
+        /// </summary>
+        public void Shade(Vec3 eye, Vec3 facing)
         {
+            Vec3 ahead = facing.Length() > 0.0 ? facing / facing.Length() : default;
             _near.Clear();
             _lampsBy.Clear();
             _roomsBy.Clear();
@@ -667,7 +699,7 @@ namespace SinkingShip.Game
                 double lamp = Seen(_rooms[index], _places[index], eye);
                 if (lamp < Reach)
                 {
-                    _lampsBy.Add((lamp, index));
+                    _lampsBy.Add((lamp * (Ahead(_places[index], eye, ahead) < -Leeway ? Behind : 1.0), index));
                     if (on && lamp < ShadowReach)
                     {
                         _near.Add((lamp, index));
@@ -680,7 +712,7 @@ namespace SinkingShip.Game
                     double room = Seen(_rooms[index], eye);
                     if (room < Reach)
                     {
-                        _roomsBy.Add((room, index));
+                        _roomsBy.Add((room * (Ahead(_rooms[index], eye, ahead) < -Leeway ? Behind : 1.0), index));
                     }
                 }
             }

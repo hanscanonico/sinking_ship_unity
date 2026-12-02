@@ -941,7 +941,7 @@ namespace SinkingShip.Game
                 Vec3 eyeOnPiece = Axes.ToSim(piece.Holder.InverseTransformPoint(eyes.transform.position));
                 piece.Daylight?.Show(pieceNow, eyeOnPiece, DaylightNits());
                 piece.Reflection?.Show(eyeOnPiece, Time.unscaledTime);
-                piece.Lamps?.Shade(eyeOnPiece);
+                piece.Lamps?.Shade(eyeOnPiece, Axes.ToSim(piece.Holder.InverseTransformDirection(eyes.transform.forward)));
                 piece.Fires?.Waver(drawnAt, eyeOnPiece);
                 if (StagedSwing is float swung)
                 {

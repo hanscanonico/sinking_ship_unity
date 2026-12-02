@@ -341,6 +341,21 @@ namespace SinkingShip.Tests
             Assert.That(ShipLamps.Away(room, new SinkingShip.Core.Vec3(-6.0, 2.0, 28.0)), Is.EqualTo(10.0).Within(1e-9));
         }
 
+        /// <summary>A point or a room is before the eye by how far along the way it looks; a room is behind it only if all of its floor is (#273).</summary>
+        [Test]
+        public void ARoomIsBehindTheEyeOnlyIfAllOfItIs()
+        {
+            var eye = new SinkingShip.Core.Vec3(10.0, 2.0, 5.0);
+            var ahead = new SinkingShip.Core.Vec3(1.0, 0.0, 0.0);
+            Assert.That(ShipLamps.Ahead(new SinkingShip.Core.Vec3(25.0, 2.0, 0.0), eye, ahead), Is.EqualTo(15.0).Within(1e-9));
+            Assert.That(ShipLamps.Ahead(new SinkingShip.Core.Vec3(2.0, 2.0, 9.0), eye, ahead), Is.EqualTo(-8.0).Within(1e-9));
+            var round = (new SinkingShip.Core.Rect2(new SinkingShip.Core.Vec2(0.0, 0.0), new SinkingShip.Core.Vec2(30.0, 20.0)), 1.0, 4.0);
+            Assert.That(ShipLamps.Ahead(round, eye, ahead), Is.EqualTo(20.0).Within(1e-9), "the room the eye stands in reaches before it");
+            var aft = (new SinkingShip.Core.Rect2(new SinkingShip.Core.Vec2(-20.0, 0.0), new SinkingShip.Core.Vec2(12.0, 10.0)), 1.0, 4.0);
+            Assert.That(ShipLamps.Ahead(aft, eye, ahead), Is.EqualTo(-18.0).Within(1e-9), "a room wholly aft of an eye looking forward");
+            Assert.That(ShipLamps.Ahead(aft, eye, default), Is.EqualTo(0.0), "no way looked: nothing is behind");
+        }
+
         /// <summary>A lamp further than Reach from the eye, which HDRP would fade to nothing, is off; one within it is on again.</summary>
         [Test]
         public void ALampOutOfReachOfTheEyeIsOff()
