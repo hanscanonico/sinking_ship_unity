@@ -721,6 +721,7 @@ namespace SinkingShip.Game
                 piece.Glass = new BrokenGlass(LitPanes.Others(fittings.Aparts));
                 piece.LitPanes = new LitPanes(fittings.Aparts, holder);
                 piece.Daylight = fittings.Daylit.Count > 0 ? new WindowDaylight(fittings.Daylit, holder) : null;
+                piece.Lamps.Glaze(fittings.Daylit);
                 piece.Reflection = new EyeReflection(layout, piece.Cells, holder);
                 if (index == 0)
                 {
@@ -874,6 +875,7 @@ namespace SinkingShip.Game
                 {
                     piece.Glass?.Show(pieceNow);
                     piece.LitPanes?.Show(pieceNow, DaylightNits());
+                    piece.Lamps?.Day(pieceNow, DaylightNits());
                     piece.Fires?.Show(pieceNow);
                 }
 

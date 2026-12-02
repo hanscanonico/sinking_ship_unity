@@ -142,6 +142,22 @@ namespace SinkingShip.Game
 
         /// <summary>Per lamp, the area of its room's floor, in square metres.</summary>
         private readonly List<float> _floors = new List<float>();
+
+        /// <summary>The colour of the day let in through her panes, in kelvin: the sky's, not the sun's.</summary>
+        public const float DayKelvin = 6500f;
+
+        /// <summary>Per lamp, the light its room's lamps give back now, in lux, and in what colour; and the day's.</summary>
+        private readonly List<float> _lampLux = new List<float>();
+        private readonly List<Color> _lampColour = new List<Color>();
+        private readonly List<float> _dayLux = new List<float>();
+
+        /// <summary>The panes that let the day into a room with lamps, each with the lamp that gives back its room's light.</summary>
+        private readonly List<(int Lamp, WindowDaylight.Pane Pane)> _glazing = new List<(int Lamp, WindowDaylight.Pane Pane)>();
+
+        /// <summary>Per room of the layout, the lamp that gives back its light (the room's first), or none.</summary>
+        private readonly Dictionary<int, int> _giverOf = new Dictionary<int, int>();
+        private readonly RoomIndex _roomIndex;
+        private readonly float[] _glass;
         private readonly List<Vec3> _places = new List<Vec3>();
         private readonly List<(double Far, int Lamp)> _near = new List<(double Far, int Lamp)>();
         private readonly HashSet<int> _shadowed = new HashSet<int>();
@@ -164,6 +180,7 @@ namespace SinkingShip.Game
             Mesh sphere = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
             CellMap? cells = layout.Structure != null ? new CellMap(layout.Structure) : null;
             RoomKind[] kinds = RoomKinds.Of(layout);
+            _roomIndex = new RoomIndex(layout);
             for (int index = 0; index < layout.Rooms.Count; index++)
             {
                 ShipRoom room = layout.Rooms[index];
@@ -192,6 +209,7 @@ namespace SinkingShip.Game
                     if (at == 0)
                     {
                         GivesBack(lamp, room, place, Deckhead(cells, room, place));
+                        _giverOf[index] = lamp;
                     }
                     else
                     {
@@ -203,8 +221,107 @@ namespace SinkingShip.Game
                     _roomBulbs.Add(bulbs);
                     _roomLamps.Add(hung.Count);
                     _floors.Add((float)(room.Area.Size.X * room.Area.Size.Y));
+                    _lampLux.Add(0f);
+                    _lampColour.Add(Color.white);
+                    _dayLux.Add(0f);
                 }
             }
+
+            _glass = new float[_lamps.Count];
+        }
+
+        /// <summary>How far into her room from a pane a point is asked which room the pane lets the day into, in metres.</summary>
+        private const double PaneInto = 0.3;
+
+        /// <summary>Takes the panes that let the day in (WindowDaylight), each given to the lamp that gives back its room's light; a pane into a room with no lamp gives none back.</summary>
+        public void Glaze(IReadOnlyList<WindowDaylight.Pane> panes)
+        {
+            _glazing.Clear();
+            foreach (WindowDaylight.Pane pane in panes)
+            {
+                int room = _roomIndex.RoomAround(Axes.ToSim(pane.At + (pane.Inward * (float)PaneInto)), PaneInto);
+                if (room >= 0 && _giverOf.TryGetValue(room, out int lamp))
+                {
+                    _glazing.Add((lamp, pane));
+                }
+            }
+        }
+
+        /// <summary>How many panes let the day into a room whose floor gives it back.</summary>
+        public int Glazed => _glazing.Count;
+
+        /// <summary>
+        /// How bright, in lux, a room's floor gives back the day let in through so many square
+        /// metres of glass so many nits bright, over so many square metres of floor: what the day
+        /// lights on its floor — the glass's luminance times pi over its area, spread over the
+        /// floor — of which the floor gives back its Bounce, up and across (Walls), as it gives
+        /// back its lamps'. Laid only on the panes, the day lit a windowed room's floor and walls
+        /// and grazed its deckhead, which stood dim by day under its lamps (#225, the gymnasium).
+        /// It rides the room's own boxes of light: no light more, so no tile's list longer (#220).
+        /// </summary>
+        public static float DayLux(float nits, float glass, float floor)
+        {
+            return Bounce * Mathf.PI * nits * glass / Mathf.Max(1f, floor);
+        }
+
+        /// <summary>Gives back the day let in through each room's dry panes (WindowDaylight.Dry) under a pose, the day so many nits bright through them.</summary>
+        public void Day(ShipPose pose, float nits)
+        {
+            System.Array.Clear(_glass, 0, _glass.Length);
+            if (nits > 0f)
+            {
+                foreach ((int lamp, WindowDaylight.Pane pane) in _glazing)
+                {
+                    if (WindowDaylight.Dry(pose, pane))
+                    {
+                        _glass[lamp] += pane.Wide * pane.High;
+                    }
+                }
+            }
+
+            for (int index = 0; index < _lamps.Count; index++)
+            {
+                if (_bounces[index] == null)
+                {
+                    continue;
+                }
+
+                float day = DayLux(nits, _glass[index], _floors[index]);
+                if (Mathf.Abs(day - _dayLux[index]) > 0.01f * Mathf.Max(1f, day))
+                {
+                    _dayLux[index] = day;
+                    Give(index);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Sets what a room gives back on its first lamp's boxes of light: its lamps' and the
+        /// day's, in lux, each in its colour; on while either is and the room is near the eye.
+        /// </summary>
+        private void Give(int index)
+        {
+            Light? back = _bounces[index];
+            if (back == null)
+            {
+                return;
+            }
+
+            float lamps = _lampLux[index];
+            float day = _dayLux[index];
+            float given = lamps + day;
+            Color colour = given > 0f
+                ? ((_lampColour[index] * lamps) + (Mathf.CorrelatedColorTemperatureToRGB(DayKelvin) * day)) / given
+                : Color.white;
+            back.intensity = given;
+            back.color = colour;
+            foreach (Light wall in _walls[index]!)
+            {
+                wall.intensity = given * Walls;
+                wall.color = colour;
+            }
+
+            Switch(index);
         }
 
         /// <summary>How far a lamp hung so high over its room's floor lights: Range, and as much again as it hangs over Height — a lamp under the deckhead of a boiler room reaches her floor.</summary>
@@ -390,8 +507,8 @@ namespace SinkingShip.Game
             light.lightUnit = LightUnit.Lux;
             light.areaSize = size;
             light.range = range;
-            light.useColorTemperature = true;
-            light.colorTemperature = Kelvin;
+            light.useColorTemperature = false;
+            light.color = Mathf.CorrelatedColorTemperatureToRGB(Kelvin);
             light.shadows = LightShadows.None;
             data.affectSpecular = false;
             data.fadeDistance = Reach;
@@ -612,7 +729,7 @@ namespace SinkingShip.Game
                 down.enabled = downOn;
             }
 
-            bool lit = shown > (int)ShipPower.Power.Dark;
+            bool lit = shown > (int)ShipPower.Power.Dark || (index < _dayLux.Count && _dayLux[index] > 0f);
             bool given = lit && (index >= _roomNear.Count || _roomNear[index]);
             Light? back = _bounces[index];
             if (back != null && back.enabled != given)
@@ -714,17 +831,12 @@ namespace SinkingShip.Game
 
                 // What its room gives back of all its lamps send out, in their colour: up from its
                 // floor, and across onto its walls.
-                Light? back = _bounces[index];
-                if (back != null)
+                if (_bounces[index] != null)
                 {
-                    float given = BounceLux(lit == ShipPower.Power.Emergency ? lumens * _roomLamps[index] : Lumens * _roomBulbs[index], _floors[index]);
-                    back.intensity = given;
-                    back.color = lamp.color;
-                    foreach (Light wall in _walls[index]!)
-                    {
-                        wall.intensity = given * Walls;
-                        wall.color = lamp.color;
-                    }
+                    _lampLux[index] = lit == ShipPower.Power.Dark ? 0f
+                        : BounceLux(lit == ShipPower.Power.Emergency ? lumens * _roomLamps[index] : Lumens * _roomBulbs[index], _floors[index]);
+                    _lampColour[index] = Mathf.CorrelatedColorTemperatureToRGB(Kelvin) * lamp.color;
+                    Give(index);
                 }
 
                 // A globe that sends so many lumens every way is this bright to look at: its

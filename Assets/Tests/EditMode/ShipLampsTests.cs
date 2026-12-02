@@ -123,7 +123,7 @@ namespace SinkingShip.Tests
                     Assert.That((uint)data.lightlayersMask, Is.EqualTo(MatchView.Inside), "it lights only what is inside her");
                     Assert.That(light.type, Is.EqualTo(UnityEngine.LightType.Box), "a box of light the size of its room's floor");
                     Assert.That(light.lightUnit, Is.EqualTo(UnityEngine.Rendering.LightUnit.Lux));
-                    Assert.That(light.intensity, Is.GreaterThan(0f));
+                    Assert.That(light.intensity, light.enabled ? Is.GreaterThan(0f) : Is.EqualTo(0f), "a dark room's lamps give back nothing");
                     Assert.That(UnityEngine.Vector3.Dot(holder.transform.InverseTransformDirection(light.transform.forward), UnityEngine.Vector3.up), Is.GreaterThan(0.999f), "thrown straight up from the floor");
                     Assert.That(light.areaSize.x * light.areaSize.y, Is.GreaterThan(1f));
                     Assert.That(light.transform.localPosition.y, Is.LessThan(-1.0f), "on its room's floor, under its lamp");
@@ -159,6 +159,88 @@ namespace SinkingShip.Tests
             {
                 UnityEngine.Object.DestroyImmediate(holder);
             }
+        }
+
+        /// <summary>
+        /// A windowed room's floor gives back the day let in through its panes as it gives back
+        /// its lamps' (#225, the gymnasium): on the same box of light, no light more, brighter by
+        /// the day's share while the day is up and back to its lamps' once it is down.
+        /// </summary>
+        [Test]
+        public void AWindowedRoomGivesBackTheDayOnItsOwnLight()
+        {
+            ModelKit? kit = UnityEditor.AssetDatabase.LoadAssetAtPath<ModelKit>("Assets/Art/Models/ModelKit.asset");
+            Assume.That(kit, Is.Not.Null, "no ModelKit.asset: make scene");
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(UnityEngine.Application.dataPath, ".."));
+            SinkingShip.Core.ShipLayout layout = SinkingShip.Core.MatchRules.Load(System.IO.Path.Combine(root, "Data")).Ship!;
+            UnityEngine.GameObject holder = new UnityEngine.GameObject("lamps");
+            try
+            {
+                Fittings fittings = new Fittings(kit!, layout);
+                PortFittings.Dress(fittings);
+                ShipLamps lamps = new ShipLamps(layout, holder.transform, null!, null!, null);
+                int lights = holder.GetComponentsInChildren<UnityEngine.Light>(true).Length;
+                lamps.Glaze(fittings.Daylit);
+                Assert.That(lamps.Glazed, Is.GreaterThan(0), "the steamer's panes let the day into rooms with lamps");
+
+                // Afloat high over the sea, so every pane is dry.
+                SinkingShip.Core.Sinking.ShipStructure structure = layout.Structure!;
+                SinkingShip.Core.ShipPose pose = new SinkingShip.Core.ShipPose(0.0, 0.0, 0.0, new SinkingShip.Core.Transform3D(SinkingShip.Core.Basis.Identity, new SinkingShip.Core.Vec3(0.0, 50.0, 0.0)))
+                {
+                    Levels = new double[structure.Cells.Count],
+                    Lit = new byte[structure.Cells.Count],
+                    Cells = new CellMap(structure),
+                };
+                for (int cell = 0; cell < structure.Cells.Count; cell++)
+                {
+                    pose.Levels[cell] = -100.0;
+                }
+
+                lamps.Show(pose);
+                System.Collections.Generic.Dictionary<UnityEngine.Light, float> dark = new System.Collections.Generic.Dictionary<UnityEngine.Light, float>();
+                foreach (UnityEngine.Light light in holder.GetComponentsInChildren<UnityEngine.Light>(true))
+                {
+                    if (light.name == "Bounce")
+                    {
+                        Assert.That(light.enabled, Is.False, "no power and no day: nothing given back");
+                        dark[light] = light.intensity;
+                    }
+                }
+
+                float nits = WindowDaylight.Nits(WindowDaylight.HighSun);
+                lamps.Day(pose, nits);
+                int daylit = 0;
+                foreach (UnityEngine.Light light in dark.Keys)
+                {
+                    if (light.enabled)
+                    {
+                        daylit++;
+                        Assert.That(light.intensity, Is.GreaterThan(0f));
+                        Assert.That(light.color.b, Is.GreaterThan(light.color.r * 0.8f), "in the day's colour, not a filament's");
+                    }
+                }
+
+                Assert.That(daylit, Is.GreaterThan(0), "a room with no power gives back the day");
+                Assert.That(holder.GetComponentsInChildren<UnityEngine.Light>(true).Length, Is.EqualTo(lights), "no light more");
+
+                lamps.Day(pose, 0f);
+                foreach (UnityEngine.Light light in dark.Keys)
+                {
+                    Assert.That(light.enabled, Is.False, "the day down, a dark room gives back nothing");
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(holder);
+            }
+        }
+
+        /// <summary>The day through a pane, given back by a room's floor: the glass's luminance times pi over its area, over the floor, at the floor's Bounce.</summary>
+        [Test]
+        public void AFloorGivesBackTheDayThroughItsGlass()
+        {
+            Assert.That(ShipLamps.DayLux(1000f, 2f, 20f), Is.EqualTo(ShipLamps.Bounce * UnityEngine.Mathf.PI * 1000f * 2f / 20f).Within(1e-3f));
+            Assert.That(ShipLamps.DayLux(0f, 2f, 20f), Is.EqualTo(0f));
         }
 
         /// <summary>A room's floor throws back up its share of its lamp's lumens over its area, in lux: a cabin's more than a saloon's.</summary>
