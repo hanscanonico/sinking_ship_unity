@@ -86,7 +86,7 @@ namespace SinkingShip.Game
         public const double SmokeSteps = 12.0;
         public const float SmokeLife = 16f;
         public const int SmokeGrains = 160;
-        public const float SmokeOpacity = 0.55f;
+        public const float SmokeOpacity = 0.42f;
         public const float SmokeBorn = 0.5f;
         public const float SmokeGrown = 8.0f;
         public const float SmokePuff = 2.4f;

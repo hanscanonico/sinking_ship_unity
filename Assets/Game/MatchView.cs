@@ -139,6 +139,10 @@ namespace SinkingShip.Game
         [Tooltip("Drops of white water: as the spray, round (GashFx).")]
         private Material? drops = null;
 
+        [SerializeField]
+        [Tooltip("Puffs of mist, steam and soot: as the spray, its picture the smoke's trail sheet, thinning as they age (GashFx.Thinned).")]
+        private Material? puffs = null;
+
         /// <summary>What the sinking shows (SinkingFx); null without the spray's material.</summary>
         private SinkingFx? _fx;
         private LensDrops? _lens;
@@ -445,7 +449,7 @@ namespace SinkingShip.Game
             _marks = new BrawlMarks(config.Seats, config.Rules, _ship, waterline);
             if (spray != null && drops != null)
             {
-                _fx = new SinkingFx(loop.Sim.Schedule, layout, transform, spray, drops, wash, eyes.transform, config.MatchSeed, SeaAt, Atmosphere(config));
+                _fx = new SinkingFx(loop.Sim.Schedule, layout, transform, spray, drops, wash, eyes.transform, config.MatchSeed, SeaAt, Atmosphere(config), puffs);
                 _lens = LensDrops.Make(transform);
                 _fx.Wetness = new DeckWetness(layout, loop.Sim.Schedule);
                 _fx.Marks = _marks;

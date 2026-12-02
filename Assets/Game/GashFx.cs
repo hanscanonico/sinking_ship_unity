@@ -278,23 +278,32 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// Steam: SteamRate puffs a second at full, SteamPuff across, rising SteamRise metres a
-        /// second, swelling to SteamGrown times their size over SteamLife seconds. A belch:
-        /// SootPuffs puffs at once, SootPuff across, thrown up SootRise a second, lasting
-        /// SootLife, swelling to SootGrown times; SootGrey their colour.
+        /// second, swelling to SteamGrown times their size over SteamLife seconds — a quick white
+        /// burst, gone as it spreads, where at 3.2 seconds and never fading a drowned furnace's
+        /// steam stood as a cotton puff (#276). A belch: SootPuffs puffs at once, SootPuff
+        /// across, thrown up SootRise a second, lasting SootLife, swelling to SootGrown times;
+        /// SootColour their coal smoke's grey-brown, not the black ball 0.1 grey made of them.
         /// </summary>
         public const float SteamRate = 22f;
         public const float SteamPuff = 1.3f;
-        public const float SteamRise = 2.2f;
-        public const float SteamLife = 3.2f;
-        public const float SteamGrown = 3.5f;
-        public const float SteamOpacity = 0.75f;
-        public const int SootPuffs = 40;
+        public const float SteamRise = 3.5f;
+        public const float SteamLife = 1.4f;
+        public const float SteamGrown = 4.5f;
+        public const float SteamOpacity = 0.6f;
+        public const int SootPuffs = 18;
         public const float SootPuff = 1.1f;
         public const float SootRise = 3.5f;
         public const float SootLife = 5f;
         public const float SootGrown = 3f;
-        public const float SootOpacity = 0.5f;
-        public const float SootGrey = 0.1f;
+        public const float SootOpacity = 0.3f;
+        public static readonly Color SootColour = new Color(0.3f, 0.27f, 0.23f);
+
+        /// <summary>
+        /// How much of its own colour soot gives off whatever the light, as spray glows white: a
+        /// puff is a card turned to the eye, so with the sun beyond it only the sky lit it, and
+        /// forty of them, at 0.1 grey and none glowing, stood as one black ball (#276).
+        /// </summary>
+        public const float SootGlow = 0.5f;
 
         private sealed class Laying
         {
@@ -310,7 +319,7 @@ namespace SinkingShip.Game
         /// Its particle systems, made under a parent, each in its own copy of the spray's
         /// material, and its patches of foam, each a copy of her wash; none without it.
         /// </summary>
-        public static GashFx Make(Transform parent, Material spray, Material drops, WaterDecal? wash, int seed, System.Func<Vector3, float>? seaAt = null)
+        public static GashFx Make(Transform parent, Material spray, Material drops, WaterDecal? wash, int seed, System.Func<Vector3, float>? seaAt = null, Material? puffs = null)
         {
             GameObject made = new GameObject("Gash");
             made.transform.SetParent(parent, false);
@@ -340,6 +349,7 @@ namespace SinkingShip.Game
             AnimationCurve swelling = new AnimationCurve(new Keyframe(0f, 0.35f), new Keyframe(MistStops, 1f), new Keyframe(1f, MistSpread));
             Sized(fx._mist, swelling);
             Misty(fx._mist);
+            Thinned(fx._mist, puffs);
             ParticleSystem.ForceOverLifetimeModule drift = fx._mist.forceOverLifetime;
             drift.enabled = true;
             drift.space = ParticleSystemSimulationSpace.World;
@@ -356,19 +366,23 @@ namespace SinkingShip.Game
             AnimationCurve churning = new AnimationCurve(new Keyframe(0f, 0.4f), new Keyframe(0.3f, 1f), new Keyframe(1f, MistSpread));
             Sized(fx._churn, churning);
             Misty(fx._churn);
+            Thinned(fx._churn, puffs);
 
             fx._steam = System(made.transform, "Steam", spray, SteamOpacity, 1500, ParticleSystemRenderMode.Billboard);
             Sized(fx._steam, new AnimationCurve(new Keyframe(0f, 1f / SteamGrown), new Keyframe(0.6f, 0.8f), new Keyframe(1f, 1f)));
             Faded(fx._steam);
+            Thinned(fx._steam, puffs);
             Drifting(fx._steam, 0.5f);
 
             fx._soot = System(made.transform, "Soot", spray, SootOpacity, SootPuffs * 6, ParticleSystemRenderMode.Billboard);
             Sized(fx._soot, new AnimationCurve(new Keyframe(0f, 1f / SootGrown), new Keyframe(0.5f, 0.75f), new Keyframe(1f, 1f)));
             Faded(fx._soot);
+            Thinned(fx._soot, puffs);
             Drifting(fx._soot, 0.8f);
             Material sooty = fx._soot.GetComponent<ParticleSystemRenderer>().sharedMaterial;
-            sooty.SetColor("_BaseColor", new Color(SootGrey, SootGrey, SootGrey, SootOpacity));
-            sooty.SetColor("_EmissiveColor", Color.black);
+            sooty.SetColor("_BaseColor", new Color(SootColour.r, SootColour.g, SootColour.b, SootOpacity));
+            sooty.SetColor("_EmissiveColor", SootColour * SootGlow);
+            sooty.SetColor("_EmissiveColorLDR", SootColour * SootGlow);
 
             fx._dust = Tinted(made.transform, "Dust", spray, DustColour, 600);
             fx._splinters = Tinted(made.transform, "Splinters", drops, SplinterColour, 300);
@@ -1229,6 +1243,35 @@ namespace SinkingShip.Game
             own.SetColor("_EmissiveColor", own.GetColor("_EmissiveColor") * MistGlow);
             own.SetColor("_EmissiveColorLDR", own.GetColor("_EmissiveColorLDR") * MistGlow);
         }
+
+        /// <summary>
+        /// A puff that thins away as it ages, drawn as the frames of the puffs' sheet (the funnel
+        /// smoke's trail sheet, StructureView.SmokeFrames), each fainter than the last: HDRP's
+        /// lit material takes no colour from a particle, so Faded and Misty fade nothing, and
+        /// each puff stood whole to the end of its life, a ball of cotton or of soot (#276).
+        /// Without the puffs' material it keeps its own.
+        /// </summary>
+        private static void Thinned(ParticleSystem system, Material? puffs)
+        {
+            if (puffs == null)
+            {
+                return;
+            }
+
+            Material own = system.GetComponent<ParticleSystemRenderer>().sharedMaterial;
+            own.SetTexture("_BaseColorMap", puffs.GetTexture("_BaseColorMap"));
+            ParticleSystem.TextureSheetAnimationModule ages = system.textureSheetAnimation;
+            ages.enabled = true;
+            ages.mode = ParticleSystemAnimationMode.Grid;
+            ages.numTilesX = StructureView.SmokeFrames;
+            ages.numTilesY = StructureView.SmokeFrames;
+            ages.animation = ParticleSystemAnimationType.WholeSheet;
+            ages.frameOverTime = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0f, 1f, 1f));
+            ages.cycleCount = 1;
+        }
+
+        /// <summary>Whether a system thins as it ages through the puffs' sheet (Thinned).</summary>
+        public static bool Thins(ParticleSystem system) => system.textureSheetAnimation.enabled;
 
         private static void Faded(ParticleSystem system)
         {

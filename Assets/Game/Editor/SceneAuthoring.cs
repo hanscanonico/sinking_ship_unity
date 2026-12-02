@@ -303,6 +303,7 @@ namespace SinkingShip.Game.Editor
             viewFields.FindProperty("sea").objectReferenceValue = surface;
             viewFields.FindProperty("spray").objectReferenceValue = Spray("Spray", "smoke", SprayGlow);
             viewFields.FindProperty("drops").objectReferenceValue = Spray("Drops", "drop", DropGlow);
+            viewFields.FindProperty("puffs").objectReferenceValue = Spray("Puffs", "smoke", SprayGlow, "trail");
             viewFields.FindProperty("wash").objectReferenceValue = foam;
             viewFields.FindProperty("pour").objectReferenceValue = Pour();
             viewFields.FindProperty("body").objectReferenceValue = body;
@@ -942,9 +943,15 @@ namespace SinkingShip.Game.Editor
         private static readonly Color PourWater = new Color(0.12f, 0.3f, 0.31f);
         private static readonly Color PourFoam = new Color(0.85f, 0.88f, 0.88f);
 
+        /// <summary>Her coal smoke's grey-brown, not near black: lit from behind against the sky its puffs read as a black ball (#276).</summary>
+        public static readonly Color SmokeColour = new Color(0.46f, 0.41f, 0.35f);
+
+        /// <summary>How much of its own colour her smoke gives off whatever the light (GashFx.SootGlow): its puffs are cards turned to the eye, black with the sun beyond them.</summary>
+        public const float SmokeGlow = 0.5f;
+
         /// <summary>
         /// A puff of her funnel's coal smoke: the worked-out puff ageing along its trail
-        /// (tools/fetch_textures.py, PUFF, TRAIL_SIDE; StructureView.SmokeFrames) as a see-through, matte, sooty grey lit by the sky and the sun, fogged with
+        /// (tools/fetch_textures.py, PUFF, TRAIL_SIDE; StructureView.SmokeFrames) as a see-through, matte, coal smoke's grey-brown (SmokeColour) lit by the sky and the sun, fogged with
         /// the air; how strong it is its colour's alpha (StructureView.ShowSmoke).
         /// </summary>
         private static Material Smoke()
@@ -952,7 +959,7 @@ namespace SinkingShip.Game.Editor
             Material material = Lit("Smoke");
             material.SetTexture("_BaseColorMap", Map("smoke", "trail"));
             material.SetTextureScale("_BaseColorMap", Vector2.one);
-            material.SetColor("_BaseColor", new Color(0.32f, 0.31f, 0.30f, 0f));
+            material.SetColor("_BaseColor", new Color(SmokeColour.r, SmokeColour.g, SmokeColour.b, 0f));
             material.SetTexture("_NormalMap", null);
             material.SetTexture("_MaskMap", null);
             material.SetTexture("_DetailMap", null);
@@ -963,6 +970,10 @@ namespace SinkingShip.Game.Editor
             material.SetFloat("_TransparentWritingMotionVec", 0f);
             // Its sheen fades with it: kept specular would draw each clear corner of a puff.
             material.SetFloat("_EnableBlendModePreserveSpecularLighting", 0f);
+            material.SetFloat("_UseEmissiveIntensity", 0f);
+            material.SetColor("_EmissiveColor", SmokeColour * SmokeGlow);
+            material.SetColor("_EmissiveColorLDR", SmokeColour * SmokeGlow);
+            material.SetFloat("_EmissiveExposureWeight", 0f);
             HDMaterial.SetSurfaceType(material, true);
             HDMaterial.ValidateMaterial(material);
             EditorUtility.SetDirty(material);
@@ -975,10 +986,10 @@ namespace SinkingShip.Game.Editor
         /// little whatever the exposure, as spray lit through stays white; how strong each kind
         /// shows its own copy's alpha.
         /// </summary>
-        private static Material Spray(string name, string map, float glow)
+        private static Material Spray(string name, string map, float glow, string picture = "base")
         {
             Material material = Lit(name);
-            material.SetTexture("_BaseColorMap", Map(map, "base"));
+            material.SetTexture("_BaseColorMap", Map(map, picture));
             material.SetTextureScale("_BaseColorMap", Vector2.one);
             material.SetColor("_BaseColor", new Color(0.93f, 0.96f, 0.98f, 1f));
             material.SetTexture("_NormalMap", null);
