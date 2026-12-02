@@ -568,6 +568,34 @@ namespace SinkingShip.Game
             return false;
         }
 
+        /// <summary>
+        /// Whether a blocker lies wholly within a larger roof's rim (Rim) that rises to its own top: a
+        /// doorway's head under a deckhouse's roof slab. Each a rim (RimBox), both their tops stood
+        /// RimProud proud in one plane, and the head's white fought the roof's planks in a torn
+        /// patch over the door (#282). Drawn BlockerShort short, as under a deck (Decked), its top
+        /// is the roof's to show.
+        /// </summary>
+        public static bool Roofed(ShipLayout layout, ShipBlocker blocker)
+        {
+            if (blocker.Shape != ShipBlocker.BlockerShape.Box)
+            {
+                return false;
+            }
+
+            Rect2 area = blocker.Area;
+            foreach (ShipBlocker roof in layout.Blockers)
+            {
+                if (Math.Abs(roof.Top - blocker.Top) < 0.01 && roof != blocker && roof.Shape == ShipBlocker.BlockerShape.Box
+                    && roof.Top - roof.Bottom <= RoomWalls.WallMax && roof.Area.GetArea() > area.GetArea()
+                    && roof.Area.Grow(0.01).Encloses(area) && Rim(layout, roof))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>How far a roof's rim stands proud of the walls under it, in metres: past their faces and over their tops, so the two never share a plane.</summary>
         public const float RimProud = 0.005f;
 
@@ -712,7 +740,7 @@ namespace SinkingShip.Game
         /// <summary>A blocker of hers as a box or a cylinder (a funnel in her colours), in the builder given.</summary>
         public static void Blocker(MeshBuilder mesh, ShipLayout layout, ShipBlocker blocker)
         {
-            float top = (float)blocker.Top - (Decked(layout, blocker) ? BlockerShort : 0f);
+            float top = (float)blocker.Top - (Decked(layout, blocker) || Roofed(layout, blocker) ? BlockerShort : 0f);
             float bottom = (float)blocker.Bottom;
             if (top <= bottom)
             {
