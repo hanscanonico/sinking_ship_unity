@@ -154,6 +154,7 @@ namespace SinkingShip.Game
             public float Seconds;
             public float Left;
             public float Owed;
+            public bool Inside;
         }
 
         private readonly List<Plume> _plumes = new List<Plume>();
@@ -473,7 +474,7 @@ namespace SinkingShip.Game
                     Lay((at + to) * 0.5f + (Level(toward) * (breadth * 0.5f)), Level(to - at), new Vector2(breadth, Vector3.Distance(at, to) + FrothReach), Level(toward), cue);
                     break;
                 case FxCue.Kind.Steam:
-                    _plumes.Add(new Plume { At = at, Strength = (float)cue.Strength, Seconds = (float)cue.Seconds, Left = (float)cue.Seconds });
+                    _plumes.Add(new Plume { At = at, Strength = (float)cue.Strength, Seconds = (float)cue.Seconds, Left = (float)cue.Seconds, Inside = cue.Inside });
                     break;
                 case FxCue.Kind.Dust:
                     Kicked(_dust, at, (float)cue.Strength, DustPuff);
@@ -996,15 +997,24 @@ namespace SinkingShip.Game
             return system;
         }
 
+        /// <summary>
+        /// Steam inside her, off a boiler front as its fire goes out, in puffs SteamInside the
+        /// size of the open air's and rising as much slower: a puff metres across in a stokehold
+        /// cut through its walls and its boiler fronts, a hard-edged white shard where each
+        /// crossed one (#227).
+        /// </summary>
+        public const float SteamInside = 0.35f;
+
         /// <summary>A puff of steam off a plume.</summary>
         private void Steamed(Plume plume)
         {
             float full = Mathf.Sqrt(Mathf.Clamp01(plume.Left / Mathf.Max(plume.Seconds, 0.01f)));
+            float scale = plume.Inside ? SteamInside : 1f;
             ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams
             {
-                position = plume.At + new Vector3(((Next() * 2f) - 1f) * 0.4f, 0f, ((Next() * 2f) - 1f) * 0.4f),
-                velocity = Spread(Vector3.up, 15f) * (SteamRise * Mathf.Lerp(0.6f, 1.1f, Next()) * Mathf.Lerp(0.5f, 1f, plume.Strength * full)),
-                startSize = SteamPuff * SteamGrown * Mathf.Lerp(0.6f, 1f, Next()) * Mathf.Lerp(0.6f, 1f, plume.Strength),
+                position = plume.At + (new Vector3(((Next() * 2f) - 1f) * 0.4f, 0f, ((Next() * 2f) - 1f) * 0.4f) * scale),
+                velocity = Spread(Vector3.up, 15f) * (SteamRise * scale * Mathf.Lerp(0.6f, 1.1f, Next()) * Mathf.Lerp(0.5f, 1f, plume.Strength * full)),
+                startSize = SteamPuff * SteamGrown * scale * Mathf.Lerp(0.6f, 1f, Next()) * Mathf.Lerp(0.6f, 1f, plume.Strength),
                 startLifetime = SteamLife * Mathf.Lerp(0.7f, 1f, Next()),
                 rotation = Next() * 360f,
             };

@@ -343,5 +343,35 @@ namespace SinkingShip.Tests
                 Object.DestroyImmediate(ship);
             }
         }
+
+        /// <summary>
+        /// Steam off a drowned boiler front inside her puffs small, under a stokehold's height,
+        /// where the open air's puffs swell metres across: one cut through her walls and her
+        /// boiler fronts in hard-edged white shards (#227).
+        /// </summary>
+        [Test]
+        public void SteamInsideHerPuffsSmall()
+        {
+            GameObject ship = new GameObject("ship");
+            Material spray = new Material(Shader.Find("HDRP/Lit"));
+            GashFx fx = GashFx.Make(ship.transform, spray, spray, null, 7);
+            try
+            {
+                fx.Play(new FxCue(FxCue.Kind.Steam, 0, new Vec3(0.0, 1.0, 0.0)) { Inside = true, Seconds = 2.0, Strength = 1.0 }, ship.transform);
+                fx.Advance(1f);
+                ParticleSystem steam = fx.transform.Find("Steam").GetComponent<ParticleSystem>();
+                ParticleSystem.Particle[] puffs = new ParticleSystem.Particle[steam.particleCount];
+                steam.GetParticles(puffs);
+                Assert.That(puffs.Length, Is.GreaterThan(5), "steaming");
+                foreach (ParticleSystem.Particle puff in puffs)
+                {
+                    Assert.That(puff.startSize, Is.LessThan(2f), "a puff under a stokehold's height");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(ship);
+            }
+        }
     }
 }
