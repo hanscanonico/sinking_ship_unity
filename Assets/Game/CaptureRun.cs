@@ -54,6 +54,15 @@ namespace SinkingShip.Game
         /// <summary>The shot after which the people's copies in the sea's excluder are timed, every one on against none, paired (ExcluderCost).</summary>
         public const string ExcluderShot = "1064_";
 
+        /// <summary>The women of shots 1067 and 1068: a fuller one walking, the woman and a slender one running, the woman crawling.</summary>
+        private static readonly SeatFigures.Staged[] Women =
+        {
+            new SeatFigures.Staged(new Vec3(-10.4, 0.0, 1.2), 0.0, FigureMove.Walk, 0.22f, 8),
+            new SeatFigures.Staged(new Vec3(-8.9, 0.0, 1.9), 0.0, FigureMove.Run, 0.30f, 1),
+            new SeatFigures.Staged(new Vec3(-7.4, 0.0, 2.6), 0.0, FigureMove.Run, 0.78f, 4),
+            new SeatFigures.Staged(new Vec3(-11.6, 0.0, 2.5), 0.0, FigureMove.Crawl, 0.4f, 17),
+        };
+
         /// <summary>
         /// The seconds of the match each frame of the timed stretch plays, whatever the frame's own
         /// time: a frame at 60 a second. The stretch — settled, timed, settled again — is so many
@@ -461,6 +470,12 @@ namespace SinkingShip.Game
                     new SeatFigures.Staged(new Vec3(-7.4, 0.0, 2.6), 0.0, FigureMove.Walk, 0.70f, 2),
                     new SeatFigures.Staged(new Vec3(-11.6, 0.0, 2.5), 0.0, FigureMove.Run, 0.78f, 3),
                 }),
+            // A woman's skirt hung from her hips (SkirtHang, #229): the three women's builds walking,
+            // running at two points of a stride and crawling, from her side and from behind.
+            new Shot(
+                "1067_women_running_from_the_side", false, new Vec3(-8.9, 0.0, -3.4), 90.0, -6.0, Women),
+            new Shot(
+                "1068_women_running_from_behind", false, new Vec3(-14.6, 0.0, 1.9), 0.0, -8.0, Women),
             new Shot(
                 "904_a_woman_crawling_and_climbing", false, new Vec3(-8.7, 0.0, -2.0), 90.0, -8.0,
                 new[]
