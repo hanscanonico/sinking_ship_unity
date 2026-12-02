@@ -489,14 +489,25 @@ namespace SinkingShip.Game
                 heights.Add(platform.Height);
             }
 
+            // Cut at every station as well as every PlateStep: her breadth runs straight only
+            // from station to station, and a plate across one — her bow's, faired every
+            // EndStep — fell short of her side there in a sliver the sky showed through, a
+            // serrated white edge along the deckhead (#236).
             int steps = (int)Math.Ceiling((foreEnd - aftEnd) / PlateStep);
+            SortedSet<double> cuts = new SortedSet<double>(shape.Stations);
+            for (int step = 0; step <= steps; step++)
+            {
+                cuts.Add(aftEnd + ((foreEnd - aftEnd) * step / steps));
+            }
+
+            List<double> ends = new List<double>(cuts);
             foreach (double height in heights)
             {
                 double y = height - PlateDrop;
-                for (int step = 0; step < steps; step++)
+                for (int step = 0; step + 1 < ends.Count; step++)
                 {
-                    double from = aftEnd + ((foreEnd - aftEnd) * step / steps);
-                    double to = aftEnd + ((foreEnd - aftEnd) * (step + 1) / steps);
+                    double from = ends[step];
+                    double to = ends[step + 1];
                     double x = (from + to) * 0.5;
                     for (int way = -1; way <= 1; way += 2)
                     {

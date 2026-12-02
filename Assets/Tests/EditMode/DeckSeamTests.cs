@@ -59,6 +59,55 @@ namespace SinkingShip.Tests
             Assert.That(unclosed, Is.Empty, string.Join("\n", unclosed.GetRange(0, System.Math.Min(20, unclosed.Count))));
         }
 
+        /// <summary>
+        /// Her deck plating reaches her side all along her, a hair in from it, where her side
+        /// curves in to her bow too: plated in straight steps across her stations, it fell
+        /// short of her faired bow at each, a sliver the sky showed through as a serrated white
+        /// edge along her forecastle's deckhead (#236, the trawler's shot 80).
+        /// </summary>
+        [TestCase("trawler")]
+        [TestCase("steamer")]
+        [TestCase("barque")]
+        public void HerPlatingReachesHerSideAlongHerCurves(string ship)
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            ShipLayout layout = new Fleet(Path.Combine(root, "Data")).Layout(ship)!;
+            MeshBuilder open = new MeshBuilder(ShipDrawing.Paints);
+            MeshBuilder indoor = new MeshBuilder(ShipDrawing.Paints);
+            ShipDrawing.Body(layout, open, indoor, new MeshBuilder(1));
+            List<Vector3[]> flats = Flats(open.ToMesh("open"));
+            flats.AddRange(Flats(indoor.ToMesh("indoor")));
+            HullShape shell = HullShape.Of(layout);
+            int tried = 0;
+            List<string> unreached = new List<string>();
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                Rect2 area = platform.Area;
+                for (double x = area.Position.X + 0.5; x < area.End.X - 0.5; x += 0.05)
+                {
+                    for (int way = -1; way <= 1; way += 2)
+                    {
+                        double breadth = shell.Breadth(x, platform.Height - HullDrawing.PlateDrop, way);
+                        if (double.IsNaN(breadth) || breadth < 0.5)
+                        {
+                            continue;
+                        }
+
+                        Vector3 at = Axes.Point(x, platform.Height, (breadth - 0.002) * way);
+                        tried++;
+                        if (!Covered(flats, at, ShipDrawing.DeckThickness))
+                        {
+                            unreached.Add(platform.Name + " at x " + x.ToString("F2") + (way > 0 ? " to starboard" : " to port"));
+                        }
+                    }
+                }
+            }
+
+            TestContext.WriteLine(ship + ": " + tried + " tried, " + unreached.Count + " short");
+            Assert.That(tried, Is.GreaterThan(100), "places along her side");
+            Assert.That(unreached, Is.Empty, string.Join("\n", unreached.GetRange(0, System.Math.Min(20, unreached.Count))));
+        }
+
         /// <summary>Whether a face looking up lies over a point, no further under it than a depth and not over it.</summary>
         private static bool Covered(List<Vector3[]> flats, Vector3 at, float depth)
         {
