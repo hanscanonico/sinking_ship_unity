@@ -8,6 +8,10 @@ GODOT_REPO ?= ../sinking_ship
 HERE := $(shell cygpath -m "$(CURDIR)" 2>/dev/null || echo "$(CURDIR)")
 UNITY_PROJECT = $$(cygpath -w . 2>/dev/null || pwd)
 PLAYER := Build/Windows/SinkingShip.exe
+# Every Unity job queues for this machine's shared slots (tools/unity_lock.sh): at most three
+# at once, none while RAM is short, one per worktree; CAPTURE_EXCLUSIVE=1 takes them all.
+LOCK := sh tools/unity_lock.sh
+PLAYER_SCRIPTS := Build/Windows/SinkingShip_Data/Managed/SinkingShip.Game.dll
 CAPTURES ?= $(HERE)/captures
 # The editor ProjectSettings/ProjectVersion.txt names, where Unity Hub puts it on Windows; UNITY= for any other place.
 HUB_UNITY := C:/Program Files/Unity/Hub/Editor/$(shell sed -n 's/^m_EditorVersion: //p' ProjectSettings/ProjectVersion.txt)/Editor/Unity.exe
@@ -110,7 +114,7 @@ verify: check format-check test
 import:
 	@test -n "$(UNITY)" || { echo "import: set UNITY to the editor named in ProjectSettings/ProjectVersion.txt"; exit 1; }
 	@mkdir -p Logs
-	"$(UNITY)" -batchmode -quit -projectPath "$$(cygpath -w . 2>/dev/null || pwd)" -logFile Logs/import.log; \
+	$(LOCK) "$(UNITY)" -batchmode -quit -projectPath "$$(cygpath -w . 2>/dev/null || pwd)" -logFile Logs/import.log; \
 	status=$$?; grep -E "error CS" Logs/import.log | sort -u; \
 	[ $$status -eq 0 ] && echo "import: PASS" || { echo "import: FAIL (Logs/import.log)"; exit 1; }
 
@@ -144,13 +148,13 @@ figures:
 
 # The match scene, its paints and its sky, written from Assets/Game/Editor/SceneAuthoring.cs.
 scene: need-unity
-	"$(UNITY)" -batchmode -quit -projectPath "$(UNITY_PROJECT)" -executeMethod SinkingShip.Game.Editor.SceneAuthoring.Build -logFile Logs/scene.log; \
+	$(LOCK) "$(UNITY)" -batchmode -quit -projectPath "$(UNITY_PROJECT)" -executeMethod SinkingShip.Game.Editor.SceneAuthoring.Build -logFile Logs/scene.log; \
 	status=$$?; grep -E "error CS|Exception" Logs/scene.log | sort -u; \
 	[ $$status -eq 0 ] && echo "scene: PASS" || { echo "scene: FAIL (Logs/scene.log)"; exit 1; }
 
 # The edit-mode tests (Assets/Tests/EditMode) under the editor's Mono: the sim's golden match.
 test-unity: need-unity
-	"$(UNITY)" -batchmode -projectPath "$(UNITY_PROJECT)" -runTests -testPlatform EditMode -testResults "$(HERE)/Logs/test-unity.xml" -logFile Logs/test-unity.log; \
+	$(LOCK) "$(UNITY)" -batchmode -projectPath "$(UNITY_PROJECT)" -runTests -testPlatform EditMode -testResults "$(HERE)/Logs/test-unity.xml" -logFile Logs/test-unity.log; \
 	status=$$?; grep -E "error CS|^mono match:" Logs/test-unity.log | sort -u; \
 	grep -oE '<test-run [^>]*' Logs/test-unity.xml | grep -oE '(result|total|passed|failed|inconclusive)="[^"]*"' | tr '\n' ' '; echo; \
 	[ $$status -eq 0 ] && echo "test-unity: PASS" || { echo "test-unity: FAIL (Logs/test-unity.xml, Logs/test-unity.log)"; exit 1; }
@@ -165,10 +169,10 @@ STAMP = { for tree in $(BUILT_FROM); do git rev-parse HEAD:$$tree; done; git sta
 REWRITTEN := Assets/Settings/HDRPDefaultResources/HDRenderPipelineGlobalSettings.asset ProjectSettings/GraphicsSettings.asset
 build: need-unity
 	@stamp=$$($(STAMP)); rm -f $(PLAYER).sources; yours=$$(git status --porcelain -- $(REWRITTEN)); \
-	"$(UNITY)" -batchmode -quit -projectPath "$(UNITY_PROJECT)" -buildTarget Win64 -executeMethod SinkingShip.Game.Editor.PlayerBuild.Windows -logFile Logs/build.log; \
+	$(LOCK) "$(UNITY)" -batchmode -quit -projectPath "$(UNITY_PROJECT)" -buildTarget Win64 -executeMethod SinkingShip.Game.Editor.PlayerBuild.Windows -logFile Logs/build.log; \
 	status=$$?; grep -E "error CS|^build: " Logs/build.log | sort -u; \
 	[ -n "$$yours" ] || git checkout -q -- $(REWRITTEN); \
-	[ $$status -eq 0 ] && test -f $(PLAYER) && echo "$$stamp" > $(PLAYER).sources && echo "build: PASS" || { echo "build: FAIL (Logs/build.log)"; exit 1; }
+	[ $$status -eq 0 ] && test -f $(PLAYER) || { echo "build: FAIL (Logs/build.log)"; exit 1; }; 	if ! test -f $(PLAYER_SCRIPTS) || grep -q "referenced script.*is missing" Logs/build.log; then 		echo "build: FAIL: the player has no scripts (a copied Library that did not import them): delete Library/Bee and Library/ScriptAssemblies, make import, make build"; exit 1; fi; 	echo "$$stamp" > $(PLAYER).sources && echo "build: PASS"
 
 # The game from a terminal: the built player on the match asked for, you at seat 0 and a bot
 # at every other. It builds the player first when there is none (REBUILD=1 builds it again)
@@ -199,7 +203,7 @@ play:
 capture:
 	@test -f $(PLAYER) || { echo "capture: no $(PLAYER): make build UNITY=… first"; exit 1; }
 	@mkdir -p Logs
-	sh tools/capture_watch.sh Logs/capture.log $(or $(MINUTES),60) $(PLAYER) -screen-fullscreen 0 -screen-width $(or $(W),1920) -screen-height $(or $(H),1080) -logFile "$(HERE)/Logs/capture.log" \
+	$(LOCK) sh tools/capture_watch.sh Logs/capture.log $(or $(MINUTES),60) $(PLAYER) -screen-fullscreen 0 -screen-width $(or $(W),1920) -screen-height $(or $(H),1080) -logFile "$(HERE)/Logs/capture.log" \
 		--capture="$(CAPTURES)" --watch --goal=survival --seed=$(or $(SEED),1701) \
 		$(if $(SHIP),--ship=$(SHIP)) $(if $(LATE),--late=$(LATE)) $(if $(FAST),--fast) $(if $(SHOTS),--shots=$(SHOTS)) $(if $(CAPSULES),--capsules) $(if $(TIME),--time=$(TIME)) --language=$(or $(LANGUAGE),en); \
 	status=$$?; grep -E "^(match|capture): |Exception" Logs/capture.log | sort -u; \

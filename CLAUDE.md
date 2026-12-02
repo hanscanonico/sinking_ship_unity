@@ -233,9 +233,9 @@ make models BLENDER="/path/to/blender"   # write every Assets/Art/Models/NAME/So
 make figures BLENDER="/path/to/blender"  # write every Assets/Art/Figures/NAME/Source~/NAME.blend out again as its NAME.fbx (tools/export_figure.py); ends on "figures: PASS"
 make scene UNITY="/path/to/Unity"        # rewrite Assets/Scenes/Match.unity, its paints, its model kit, its figure kit and its volume profiles from Assets/Game/Editor/SceneAuthoring.cs; ends on "scene: PASS"
 make test-unity UNITY="/path/to/Unity"   # the edit-mode tests under the editor's Mono: the golden match, the maths table and the data's numbers against the goldens of every platform; ends on "test-unity: PASS"
-make build UNITY="/path/to/Unity"        # a Windows player in Build/Windows (Mono), Data copied into its StreamingAssets; ends on "build: PASS"
+make build UNITY="/path/to/Unity"        # a Windows player in Build/Windows (Mono), Data copied into its StreamingAssets; fails on a player built without its scripts; ends on "build: PASS"
 make play SEED=7 SHIP=trawler            # the game from a terminal: that player on the match asked for, built first when there is none (SEATS=, SCENARIO=, GOAL=survival, FAST=1, BONUSES=0, WATCH=1, LANGUAGE=fr, TIME=dusk, W= H= a window, REBUILD=1; CONNECT=ws://HOST:PORT CREATE=1 or ROOM=CODE, NAME= to play online)
-make capture                             # that player shoots itself into captures/ at a few moments of a match, with captures.txt (SEED=, SHIP=, LATE=seconds, FAST=1, TIME=dusk, LANGUAGE=fr, English unless told, W= H= the window, CAPTURES=folder, SHOTS=50,51 only the shots whose names begin so, MINUTES=60 before a player still running is stopped; a player whose scripts are missing is stopped at once); ends on "capture: PASS"
+make capture                             # that player shoots itself into captures/ at a few moments of a match, with captures.txt (SEED=, SHIP=, LATE=seconds, FAST=1, TIME=dusk, LANGUAGE=fr, English unless told, W= H= the window, CAPTURES=folder, SHOTS=50,51 only the shots whose names begin so, MINUTES=60 before a player still running is stopped, MAXGB=10 before one that grows is; a player whose scripts are missing is stopped at once); ends on "capture: PASS"
 make export-data GODOT="/path/to/godot"  # rewrite Data/ from the Godot game's data/**/*.tres (GODOT_REPO=../sinking_ship); ends on "export: PASS"
 make export-fixtures GODOT="/path/to/godot"  # rewrite sim/Core.Tests/Fixtures/ from the Godot game's tests/fixtures the same way
 ```
@@ -765,8 +765,8 @@ transcripts (who goes out, when, where), not on hashes.
 ## Working here
 
 - Finished work ships without being asked: branch, push, open the PR as a draft at the
-  first commit, mark it ready and merge it when CI is green. A red PR gets fixed, not
-  merged.
+  first commit, mark it ready and merge it when CI is green (`sh tools/merge_pr.sh N`, which
+  refuses a draft, a conflict or a check not passed). A red PR gets fixed, not merged.
 - Every session works in its own worktree
   (`git worktree add ../sinking_ship_unity-worktrees/<slug> -b <branch> origin/main`),
   never in the main checkout, and never stashes. A Unity worktree needs its own `Library`
@@ -774,6 +774,10 @@ transcripts (who goes out, when, where), not on hashes.
   open the editor only for work that draws.
 - One Unity editor per project folder; batch-mode runs fail while an editor has the same
   folder open.
+- Every Unity job of the Makefile (import, scene, test-unity, build, a capture's player)
+  queues for this machine's shared slots (`tools/unity_lock.sh`, its header says how), so
+  several sessions' jobs never run it out of memory: start them and wait.
+  `CAPTURE_EXCLUSIVE=1` takes every slot, for frame times.
 - Issues live in GitHub Issues on `hanscanonico/sinking_ship_unity`, driven with `gh`.
 
 ## Bootstrap
