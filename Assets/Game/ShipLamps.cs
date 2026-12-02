@@ -746,7 +746,7 @@ namespace SinkingShip.Game
                 }
             }
 
-            _near.Sort((a, b) => a.Far.CompareTo(b.Far));
+            _near.Sort((a, b) => a.Far != b.Far ? a.Far.CompareTo(b.Far) : a.Lamp.CompareTo(b.Lamp));
             _shadowed.Clear();
             for (int at = 0; at < _near.Count && at < Shadowed; at++)
             {
@@ -755,18 +755,47 @@ namespace SinkingShip.Game
 
             for (int index = 0; index < _lamps.Count; index++)
             {
-                LightShadows wanted = _shadowed.Contains(index) ? LightShadows.Soft : LightShadows.None;
-                if (_lamps[index].shadows != wanted)
-                {
-                    _lamps[index].shadows = wanted;
-                }
+                bool wanted = _shadowed.Contains(index);
+                Shadow(_lamps[index], wanted);
 
                 // An electrolier's downlight is shadowed with its globe: one face of the atlas more.
                 Light? down = _downs[index];
-                if (down != null && down.shadows != wanted)
+                if (down != null)
                 {
-                    down.shadows = wanted;
+                    Shadow(down, wanted);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Has a lamp cast its shadow or not, and its kept shadow placed in HDRP's cached atlas
+        /// or taken out of it to match: HDRP does neither as a light's shadows are turned on or
+        /// off, only as it is enabled or its update mode changes. A lamp turned on was placed
+        /// only once something else asked for its shadow to be drawn again (Recache, as a prop
+        /// came to rest or a far group was shown), and until then cast none and lit through her
+        /// walls; one turned off kept its place, so the atlas filled with lamps gone by and a
+        /// near one found no room. Which lamps of a room were placed when a picture was taken
+        /// came down to the frame times of the run: the first-class dining saloon's far wall
+        /// was lit by a lamp's spot in one run and in its shadow in the next.
+        /// </summary>
+        public static void Shadow(Light lamp, bool cast)
+        {
+            LightShadows wanted = cast ? LightShadows.Soft : LightShadows.None;
+            if (lamp.shadows == wanted)
+            {
+                return;
+            }
+
+            lamp.shadows = wanted;
+            HDAdditionalLightData data = lamp.GetComponent<HDAdditionalLightData>();
+            if (cast)
+            {
+                // Placed and drawn, or drawn again where it still has its place.
+                data.RequestShadowMapRendering();
+            }
+            else
+            {
+                HDCachedShadowManager.instance.ForceEvictLight(data);
             }
         }
 

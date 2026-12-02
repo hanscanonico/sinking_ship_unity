@@ -2520,7 +2520,8 @@ namespace SinkingShip.Game
                 }
 
                 told.Append(Told(shot.Name, runner));
-                if (shot.Name.StartsWith("12", StringComparison.Ordinal) || shot.Name.StartsWith("140_", StringComparison.Ordinal))
+                // --tell-lamps: her lamps near the eye and their kept shadows, under each shot's line.
+                if (Array.Exists(Environment.GetCommandLineArgs(), arg => arg == "--tell-lamps"))
                 {
                     view.TellLamps(told);
                 }
