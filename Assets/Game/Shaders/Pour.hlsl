@@ -133,23 +133,32 @@ void PourSheet(float2 uv, out float3 colour, out float alpha, out float smoothne
 
     // Weakly it falls as strands with gaps between, thinning as it falls; a flood is one
     // sheet. The strands waver slowly, the water in them racing down.
-    float strands = PourNoise(float2(at.x * 9.0, (ride - clock * 0.45) * 0.6));
-    float gaps = lerp(0.35, -0.1, strength) + 0.12 * uv.y;
-    float sheet = smoothstep(gaps, gaps + 0.08, strands) * edge;
+    // Fine strands, a few centimetres across and long down the fall, in two sizes over each
+    // other, with soft sides: coarse ones (a tenth of a metre across, a metre and a half
+    // long) with hard edges read as a stack of see-through stepped bands, not water (#227).
+    float coarse = PourNoise(float2(at.x * 24.0, (ride - clock * 0.45) * 0.9));
+    float fine = PourNoise(float2(at.x * 57.0 + 3.7, (ride - clock * 0.7) * 1.6));
+    float strands = lerp(coarse, fine, 0.4);
+    float gaps = lerp(0.36, -0.15, strength) + 0.1 * uv.y;
+    float sheet = smoothstep(gaps - 0.12, gaps + 0.18, strands) * edge;
 
-    // Toward its foot it breaks into drops, falling with it, each its own size.
-    float2 grid = float2(at.x * 6.0, (ride - clock) * 5.0);
+    // Toward its foot it breaks into drops falling with it, each its own size: drawn out
+    // along the fall as falling water is, soft-edged, staggered so no row lines up.
+    float2 grid = float2(at.x * 16.0, (ride - clock) * 2.2);
+    grid.y += PourHash(float2(floor(grid.x), 1.3));
     float2 id = floor(grid);
-    float2 inside = frac(grid) - 0.5 + (float2(PourHash(id), PourHash(id + 3.1)) - 0.5) * 0.4;
-    float radius = 0.12 + 0.16 * PourHash(id + 7.7);
-    float drop = 1.0 - smoothstep(radius - 0.05, radius, length(inside));
-    float breaking = smoothstep(0.55, 0.9, uv.y) * (1.0 - 0.6 * strength);
-    float body = lerp(sheet, max(sheet * 0.5, drop * edge), breaking) * smoothstep(0.0, 0.03, uv.y);
+    float2 inside = frac(grid) - 0.5 + (float2(PourHash(id), PourHash(id + 3.1)) - 0.5) * float2(0.35, 0.5);
+    inside.y *= 0.35;
+    float radius = 0.1 + 0.18 * PourHash(id + 7.7);
+    float drop = (1.0 - smoothstep(radius * 0.3, radius, length(inside))) * step(0.3, PourHash(id + 1.9));
+    float breaking = smoothstep(0.5, 0.95, uv.y) * (1.0 - 0.6 * strength) * 0.7;
+    float body = lerp(sheet, max(sheet * 0.6, drop * edge), breaking) * smoothstep(0.0, 0.03, uv.y);
 
-    // White streaks of air it carries down, racing down with it; their slope across it
-    // catches the lamps as glints running down.
+    // White streaks of air it carries down, racing down with it, over all of it; their slope
+    // across it catches the lamps as glints running down.
     float streak = PourStreaks(at.x, ride, clock);
-    float white = smoothstep(0.42, 0.62, streak) * lerp(0.8, 0.95, strength);
+    float white = smoothstep(0.38, 0.7, streak) * lerp(0.85, 0.95, strength);
+    body = max(body, white * edge * smoothstep(0.0, 0.03, uv.y) * lerp(0.6, 0.9, strength));
     float slope = PourStreaks(at.x + 0.01, ride, clock) - PourStreaks(at.x - 0.01, ride, clock);
 
     // A trickle is mostly air; a sheet white at its lip, where it leaves the sill, and down
