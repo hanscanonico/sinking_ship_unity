@@ -268,6 +268,7 @@ namespace SinkingShip.Game
             public Transform Holder = null!;
             public Mesh Railings = null!;
             public Mesh RailingsIndoors = null!;
+            public MeshRenderer RailingsIndoorsDrawn = null!;
             public Mesh? RailingsUnsea;
             public readonly MeshBuilder RailingBuilder = new MeshBuilder(ShipDrawing.Paints);
             public readonly MeshBuilder RailingIndoorBuilder = new MeshBuilder(ShipDrawing.Paints);
@@ -289,6 +290,12 @@ namespace SinkingShip.Game
             public WindowDaylight? Daylight;
             public EyeReflection? Reflection;
             public CellMap? Cells;
+
+            /// <summary>What of it is left undrawn far from the eye (FarCull).</summary>
+            public FarCull? Far;
+
+            /// <summary>Whether its lamps' kept shadows are to be drawn again this frame: a crate of it moved or came to rest, a rail of it went.</summary>
+            public bool Recache;
 
             /// <summary>Halfway along it, in ship space: where the foam under her lies while it is the first piece standing.</summary>
             public float Middle;
@@ -648,7 +655,13 @@ namespace SinkingShip.Game
             piece.Railings = new Mesh { name = "railings" };
             Draw(holder, "Railings", piece.Railings, paints, OpenAir);
             piece.RailingsIndoors = new Mesh { name = "railings indoors" };
-            Draw(holder, "Railings indoors", piece.RailingsIndoors, paints, Indoors);
+
+            // What stands inside her and moves only as it is knocked about or gives way is kept
+            // in her lamps' shadows as her rooms are (ShipLamps.ShadowTurn), not drawn into every
+            // face of every lamp near the eye every frame: a rail as it goes, a crate while it
+            // moves (Unstill) is drawn there again.
+            piece.RailingsIndoorsDrawn = Draw(holder, "Railings indoors", piece.RailingsIndoors, paints, Indoors);
+            piece.RailingsIndoorsDrawn.staticShadowCaster = true;
             Func<Vector3, bool>? inside = layout.Structure != null ? ShipDrawing.Indoors(layout) : null;
             for (int from = 0; from < layout.Props.Count; from += PropsChunk)
             {
@@ -656,13 +669,13 @@ namespace SinkingShip.Game
                 chunk.Props.MarkDynamic();
                 Draw(holder, "Props", chunk.Props, paints, OpenAir);
                 chunk.PropsIndoors.MarkDynamic();
-                Draw(holder, "Props indoors", chunk.PropsIndoors, paints, Indoors);
+                chunk.Kept.Add(Draw(holder, "Props indoors", chunk.PropsIndoors, paints, Indoors));
                 if (kit != null)
                 {
                     chunk.ModelProps.MarkDynamic();
                     Draw(holder, "Props' models", chunk.ModelProps, kit.Materials, OpenAir);
                     chunk.ModelPropsIndoors.MarkDynamic();
-                    Draw(holder, "Props' models indoors", chunk.ModelPropsIndoors, kit.Materials, Indoors);
+                    chunk.Kept.Add(Draw(holder, "Props' models indoors", chunk.ModelPropsIndoors, kit.Materials, Indoors));
                 }
 
                 if (inside != null)
@@ -676,6 +689,7 @@ namespace SinkingShip.Game
                     Draw(holder, "Props' sea excluder", chunk.PropsUnsea, new[] { excluder }, OpenAir).shadowCastingMode = ShadowCastingMode.Off;
                 }
 
+                chunk.Kept.ForEach(drawn => drawn.staticShadowCaster = true);
                 piece.PropChunks.Add(chunk);
             }
 
@@ -738,6 +752,7 @@ namespace SinkingShip.Game
                 }
             }
 
+            piece.Far = new FarCull(holder, piece.Lamps != null ? piece.Lamps.Glowing() : new HashSet<Renderer>());
             return piece;
         }
         /// <summary>Milliseconds the last frame's drawing of the match took: its meshes, not the renderer.</summary>
@@ -852,6 +867,19 @@ namespace SinkingShip.Game
                 {
                     if (ShipDrawing.PropsMoved(propsThen, propsNow, alpha, chunk.Seen, chunk.From, chunk.To) || regrouped)
                     {
+                        // Its first making is no move, but her lamps may have kept their shadows
+                        // before it stood there: they draw them again, with it in them.
+                        chunk.MovedAt = Time.unscaledTime;
+                        bool first = !chunk.Made;
+                        chunk.Made = true;
+                        piece.Recache |= first && _keepingStill;
+                        if (chunk.Still && !first)
+                        {
+                            chunk.Still = false;
+                            chunk.Kept.ForEach(drawn => drawn.staticShadowCaster = false);
+                            piece.Recache |= _keepingStill;
+                        }
+
                         chunk.Open.Clear();
                         chunk.Indoor.Clear();
                         chunk.Unsea.Clear();
@@ -870,9 +898,31 @@ namespace SinkingShip.Game
                     }
                 }
 
+                foreach (PropChunk chunk in piece.PropChunks)
+                {
+                    if (!chunk.Still && Time.unscaledTime - chunk.MovedAt > Unstill)
+                    {
+                        chunk.Still = true;
+                        chunk.Kept.ForEach(drawn => drawn.staticShadowCaster = _keepingStill);
+                        piece.Recache |= _keepingStill;
+                    }
+                }
+
                 if (piece.Lamps != null && lampsDue)
                 {
                     piece.Lamps.Show(pieceNow, (int)current["tick"] / (double)Ticks.Rate);
+                }
+
+                if (piece.Recache)
+                {
+                    piece.Recache = false;
+                    piece.Lamps?.Recache();
+                }
+
+                // A lamp's kept shadow drawn while a group was undrawn lacks it: drawn again as it comes back.
+                if (piece.Far != null && piece.Far.Show(eyes.transform.position))
+                {
+                    piece.Lamps?.Recache();
                 }
 
                 if (piece.DeckLights != null && lampsDue)
@@ -941,6 +991,70 @@ namespace SinkingShip.Game
         /// <summary>How many of her props share a mesh: few enough that one crate knocked about makes few again.</summary>
         public const int PropsChunk = 32;
 
+        /// <summary>
+        /// Whether what stands in her rooms far from the eye is left undrawn (FarCull): off
+        /// draws it all, to time the two and hold their looks side by side (CaptureRun).
+        /// </summary>
+        public bool FarCulling
+        {
+            set
+            {
+                foreach (Piece piece in _pieces)
+                {
+                    if (piece.Far != null)
+                    {
+                        piece.Far.On = value;
+                        if (piece.Far.Show(eyes.transform.position))
+                        {
+                            piece.Lamps?.Recache();
+                        }
+                    }
+                }
+            }
+        }
+
+        /// <summary>How many groups FarCull holds over her pieces, and how many it leaves undrawn now.</summary>
+        public (int Held, int Culled) FarCulled()
+        {
+            int held = 0;
+            int culled = 0;
+            foreach (Piece piece in _pieces)
+            {
+                held += piece.Far?.Count ?? 0;
+                culled += piece.Far?.Culled ?? 0;
+            }
+
+            return (held, culled);
+        }
+
+        /// <summary>
+        /// Whether her props and railings inside her are kept in her lamps' shadows while still
+        /// (Unstill): off draws them into every lamp's shadow every frame, as before, to time the
+        /// two and hold their looks side by side (CaptureRun).
+        /// </summary>
+        public bool KeepingStill
+        {
+            set
+            {
+                _keepingStill = value;
+                foreach (Piece piece in _pieces)
+                {
+                    piece.RailingsIndoorsDrawn.staticShadowCaster = value;
+                    foreach (PropChunk chunk in piece.PropChunks)
+                    {
+                        chunk.Kept.ForEach(drawn => drawn.staticShadowCaster = value && chunk.Still);
+                    }
+
+                    piece.Lamps?.Recache();
+                }
+            }
+        }
+
+        private bool _keepingStill = true;
+
+        /// <summary>How many seconds a run of her props inside her stays drawn into her lamps' shadows every frame after one of them last moved.</summary>
+        public const float Unstill = 2f;
+
         /// <summary>A run of her props' indices drawn as meshes of their own (Piece.PropChunks).</summary>
         private sealed class PropChunk
         {
@@ -958,6 +1072,12 @@ namespace SinkingShip.Game
             public readonly PropModels.Gathered ModelsIndoors = new PropModels.Gathered();
             public readonly Mesh ModelProps = new Mesh { name = "props' models" };
             public readonly Mesh ModelPropsIndoors = new Mesh { name = "props' models indoors" };
+
+            /// <summary>Its renderers inside her, kept in her lamps' shadows while Still.</summary>
+            public readonly List<MeshRenderer> Kept = new List<MeshRenderer>();
+            public bool Still = true;
+            public bool Made;
+            public float MovedAt;
 
             /// <summary>Where its props were drawn last (ShipDrawing.PropsMoved).</summary>
             public readonly List<(int State, Vec3 At)> Seen = new List<(int State, Vec3 At)>();
@@ -1098,6 +1218,7 @@ namespace SinkingShip.Game
             ShipDrawing.Railings(piece.RailingBuilder, piece.Layout, railingHeight, gone);
             piece.RailingBuilder.Into(piece.Railings);
             piece.RailingIndoorBuilder.Into(piece.RailingsIndoors);
+            piece.Recache |= _keepingStill;
             if (piece.RailingsUnsea != null)
             {
                 piece.RailingUnsea.Into(piece.RailingsUnsea);
