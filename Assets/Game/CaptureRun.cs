@@ -1042,7 +1042,7 @@ namespace SinkingShip.Game
                     continue;
                 }
 
-                Vec3 eye = mover.Eye(station);
+                Vec3 eye = mover.Eye(station, shot.Feet, shot.YawDeg);
                 SeatFigures.Staged[]? people = null;
                 if (shot.People != null)
                 {
