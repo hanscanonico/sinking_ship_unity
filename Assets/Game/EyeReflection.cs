@@ -34,6 +34,14 @@ namespace SinkingShip.Game
         /// <summary>How far in from its walls the probe's reflection fades out, in metres.</summary>
         public const float Blend = 0.25f;
 
+        /// <summary>
+        /// How far past the room's walls, deckhead and floor the probe's box reaches, so its
+        /// fade (Blend) lies outside them. Laid on them, a mirror on a wall stood in the fade, at
+        /// next to none of the probe's weight, and showed the room black, while a chair in its
+        /// middle took the whole of it (#224).
+        /// </summary>
+        public const float Over = Blend + 0.05f;
+
         /// <summary>How tall a room is taken to be where no cell of hers says.</summary>
         public const float Headroom = 2.6f;
 
@@ -90,7 +98,7 @@ namespace SinkingShip.Game
         /// as the middle has it, where what stands along its walls is lit less. Seen whole, every
         /// varnished chair and sofa was a pale sheen of window over its wood.
         /// </summary>
-        public const float Seen = 0.3f;
+        public const float Seen = 0.5f;
 
         /// <summary>How much brighter than as rendered the probe lights a face inside her: what the sky's share there took off, by Seen.</summary>
         public static float Multiplier => Seen / Sky;
@@ -156,7 +164,7 @@ namespace SinkingShip.Game
                 _node.transform.localRotation = Quaternion.identity;
                 _node.SetActive(true);
                 Configure();
-                _probe.influenceVolume.boxSize = box.size;
+                _probe.influenceVolume.boxSize = box.size + (Vector3.one * (2f * Over));
                 _probe.settingsRaw.proxySettings.capturePositionProxySpace = new Vector3(0f, seen - box.center.y, 0f);
             }
 

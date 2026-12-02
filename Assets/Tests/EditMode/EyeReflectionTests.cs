@@ -54,6 +54,8 @@ namespace SinkingShip.Tests
                     Assert.That((uint)probe.lightLayers, Is.EqualTo(MatchView.Inside), room.Name + ": once woken");
                     Assert.That(box.Contains(Axes.Point(eye)), Is.True, room.Name + " found " + layout.Rooms[reflection.Room].Name + " box " + box + " eye " + Axes.Point(eye) + ": the eye stands in the box the probe mirrors");
                     Assert.That(probe.influenceVolume.boxSize.y, Is.GreaterThan(1.8f), room.Name + ": floor to deckhead");
+                    Vector3 past = (probe.influenceVolume.boxSize - box.size) * 0.5f;
+                    Assert.That(Mathf.Min(past.x, Mathf.Min(past.y, past.z)), Is.GreaterThan(EyeReflection.Blend), room.Name + ": its fade outside the room, so a mirror on its wall has the whole of it");
                     Assert.That((probe.transform.localPosition - box.center).magnitude, Is.LessThan(1e-3f));
                 }
 
