@@ -116,6 +116,7 @@ namespace SinkingShip.Tests
             Assert.That((bath.Wall, bath.Floor, bath.Dado), Is.EqualTo((ShipPaint.WallTile, ShipPaint.FloorTile, (ShipPaint?)null)));
             Lining galley = Of("galley");
             Assert.That((galley.Wall, galley.Floor), Is.EqualTo((ShipPaint.WallTile, ShipPaint.QuarryTile)));
+            Assert.That(Of("gymnasium").Floor, Is.EqualTo(ShipPaint.FloorTile), "a chequer of linoleum tiles, not the galley's red (#279)");
 
             Assert.That(Of("boiler room 1"), Is.EqualTo(RoomLining.Machinery));
             Assert.That(Of("reciprocating engine room"), Is.EqualTo(RoomLining.Machinery));
