@@ -631,17 +631,22 @@ def material_plain(name, tint, roughness):
 SKIRT_RINGS = (1.0, 0.97, 0.93, 0.88, 0.82, 0.76, 0.70, 0.64, 0.58, 0.52, 0.46, 0.40, 0.34, 0.28, 0.23, 0.18, 0.13)
 SKIRT_FLARE = 0.045
 SKIRT_AROUND = 32
-# The share of the skirt the legs carry at most, the hips the rest; of that the share the
-# shins carry at the hem, so it lies along them on all fours and lifts with a knee; how far
-# either side of its middle both legs share it, so the cloth between them is drawn across
-# from one to the other rather than parted down a seam like a pair of trousers; and the
-# share of its back the legs carry of what they carry of its front, so a leg thrown back
-# in a stride only stirs it and does not pull the back of it out after the heel like a
-# sheet: a skirt hangs from the hips behind and is pushed only by a knee coming forward.
-SKIRT_LEGS = 0.8
-SKIRT_SHINS = 0.5
-SKIRT_SEAM = 0.13
-SKIRT_BACK = 0.55
+# Below the hips it is carried by bones of its own, not the legs (SkirtHang in the game):
+# SKIRT_BONES of them round her, each hung from the middle of her hips at the height of
+# their joints and reaching to its hem, a bone SKIRT_HEM at its end. The game swings each
+# to hang plumb and to clear the knee and the heel that stand out its way, so the skirt
+# hangs from her hips as she leans and covers a leg thrown back. Over the hips the pelvis
+# carries it, under them the bones, the two shared between SKIRT_TOP over the joints and
+# SKIRT_FREE under them; round her each corner shared by the two bones either side of it.
+SKIRT_BONES = 8
+SKIRT_HEM = "_hem"
+SKIRT_TOP = 0.07
+SKIRT_FREE = 0.16
+
+
+def skirt_bone(index):
+    """The name of one of the bones a skirt hangs from, round her from her front toward her left."""
+    return "skirt_%02d" % index
 
 
 def skirt(tex, rig, source):
@@ -712,23 +717,42 @@ def skirt(tex, rig, source):
     rigged(obj, rig)
 
     knee = rig.data.bones["calf_l"].head_local.z
-    groups = {name: obj.vertex_groups.new(name=name) for name in ("pelvis", "thigh_l", "thigh_r", "calf_l", "calf_r")}
+    hips = (rig.data.bones["thigh_l"].head_local.z + rig.data.bones["thigh_r"].head_local.z) * 0.5
+    hem = SKIRT_RINGS[-1]
+    bpy.ops.object.select_all(action="DESELECT")
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    pelvis = rig.data.edit_bones["pelvis"]
+    origin = Vector((centre.x, centre.y, hips))
+    for index in range(SKIRT_BONES):
+        angle = 2.0 * math.pi * index / SKIRT_BONES
+        out = Vector((math.sin(angle), -math.cos(angle), 0.0))
+        end = Vector((centre.x, centre.y, hem)) + out * radius(hem, angle)
+        bone = rig.data.edit_bones.new(skirt_bone(index))
+        bone.head = origin
+        bone.tail = end
+        bone.parent = pelvis
+        bone.use_deform = True
+        tip = rig.data.edit_bones.new(skirt_bone(index) + SKIRT_HEM)
+        tip.head = end
+        tip.tail = end + (end - origin).normalized() * 0.05
+        tip.parent = bone
+        tip.use_connect = True
+        # Kept by the export, which writes only the bones that deform: it is where the game reads the bone's rest from.
+        tip.use_deform = True
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    groups = {name: obj.vertex_groups.new(name=name) for name in ["pelvis"] + [skirt_bone(index) for index in range(SKIRT_BONES)]}
     for vert in obj.data.vertices:
-        z = vert.co.z
-        # Never all on the legs: a stride's back leg would draw the hem out behind it like a sheet.
-        legs = SKIRT_LEGS * smoothstep(0.92, 0.45, z) if z < 0.92 else 0.0
-        # Behind (+y, away from her front) the legs carry less of it.
-        legs *= 1.0 - (1.0 - SKIRT_BACK) * smoothstep(centre.y - 0.03, centre.y + 0.08, vert.co.y)
-        shins = SKIRT_SHINS * smoothstep(knee + 0.04, knee - 0.22, z)
-        # Each side of it with its own leg, its middle front and back shared by both across a
-        # broad band: so a stride draws the cloth across between the legs, and a shin never
-        # comes through the side of it.
-        left = smoothstep(-SKIRT_SEAM, SKIRT_SEAM, vert.co.x)
-        weights = {
-            "pelvis": 1.0 - legs,
-            "thigh_l": legs * (1.0 - shins) * left, "thigh_r": legs * (1.0 - shins) * (1.0 - left),
-            "calf_l": legs * shins * left, "calf_r": legs * shins * (1.0 - left),
-        }
+        hung = smoothstep(hips + SKIRT_TOP, hips - SKIRT_FREE, vert.co.z)
+        angle = math.atan2(vert.co.x - centre.x, -(vert.co.y - centre.y)) % (2.0 * math.pi)
+        between = angle / (2.0 * math.pi) * SKIRT_BONES
+        first = int(math.floor(between)) % SKIRT_BONES
+        share = between - math.floor(between)
+        weights = {"pelvis": 1.0 - hung, skirt_bone(first): hung * (1.0 - share)}
+        after = skirt_bone((first + 1) % SKIRT_BONES)
+        weights[after] = weights.get(after, 0.0) + hung * share
         for name, weight in weights.items():
             if weight > 1e-4:
                 groups[name].add([vert.index], weight, "REPLACE")
