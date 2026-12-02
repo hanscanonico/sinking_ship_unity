@@ -52,6 +52,16 @@ namespace SinkingShip.Game
         /// </summary>
         public const int Shadowed = 32;
         public const int ShadowPixels = 256;
+
+        /// <summary>
+        /// How many shadow maps HDRP is let draw or keep a frame (the HDRP assets' maxShadowRequests,
+        /// SceneAuthoring): a lamp's six faces and its downlight's one for each of the Shadowed lamps,
+        /// and room over for the sun's cascades and her deck lights. At HDRP's 128 a frame the
+        /// Shadowed lamps' 200-odd faces ran past it, and whichever faces HDRP listed past it were
+        /// dropped that frame — a lamp near the eye lit through her walls, or not, by the order
+        /// HDRP took its lights in.
+        /// </summary>
+        public const int ShadowRequests = 512;
         public const float Reach = 24f;
 
         /// <summary>

@@ -1300,6 +1300,7 @@ namespace SinkingShip.Game.Editor
                 fields.FindProperty("m_RenderPipelineSettings.dynamicResolutionSettings.minPercentage").floatValue =
                     GraphicsQuality.ScaleMin * 100f;
                 fields.FindProperty("m_RenderPipelineSettings.dynamicResolutionSettings.maxPercentage").floatValue = 100f;
+                fields.FindProperty("m_RenderPipelineSettings.hdShadowInitParams.maxShadowRequests").intValue = ShipLamps.ShadowRequests;
                 if (path == FidelityPath)
                 {
                     fields.FindProperty("m_RenderPipelineSettings.supportSSR").boolValue = true;

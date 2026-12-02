@@ -78,6 +78,27 @@ namespace SinkingShip.Tests
         /// of what the lamp sends out, and dark once its room's power is gone.
         /// </summary>
         /// <summary>
+        /// Every HDRP asset lets a frame draw or keep the shadow maps of all the lamps shadowed near
+        /// the eye — six faces and a downlight each — and the sun's cascades besides (ShipLamps.ShadowRequests).
+        /// At HDRP's 128 the faces past it were dropped, in whatever order HDRP listed its lights.
+        /// </summary>
+        [Test]
+        public void EveryHdrpAssetHoldsTheShadowsOfTheLampsNearTheEye()
+        {
+            int assets = 0;
+            foreach (string guid in UnityEditor.AssetDatabase.FindAssets("t:HDRenderPipelineAsset", new[] { "Assets/Settings" }))
+            {
+                UnityEngine.Rendering.HighDefinition.HDRenderPipelineAsset asset = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.HighDefinition.HDRenderPipelineAsset>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
+                int requests = asset.currentPlatformRenderPipelineSettings.hdShadowInitParams.maxShadowRequests;
+                Assert.That(requests, Is.EqualTo(ShipLamps.ShadowRequests), asset.name);
+                assets++;
+            }
+
+            Assert.That(assets, Is.GreaterThanOrEqualTo(3));
+            Assert.That(ShipLamps.ShadowRequests, Is.GreaterThanOrEqualTo((ShipLamps.Shadowed * 7) + 4));
+        }
+
+        /// <summary>
         /// The lamps shadowed near the eye are just those HDRP keeps a cached shadow for (ShipLamps.Shadow):
         /// one turned on is registered for a place in its atlas at once, and one turned off gives its
         /// place up. HDRP did neither as a light's shadows were turned on or off, so a lamp cast its
