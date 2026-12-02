@@ -259,7 +259,8 @@ def more_hair(tex, folder, write=True):
 # his nose, combed out and down to either side and drooping past the corners of his mouth,
 # two layers deep. Its cards, how far over the lip each is rooted, how far past its top each
 # hangs, how far out at the corners it droops, how wide a card is, how far either side of
-# the middle it is parted, and how far off the skin
+# the middle it is parted, how much lower its root is at the corners (its top arched) and how
+# much narrower a card is there (its ends pointed), and how far off the skin
 # its root and its tip stand, in metres; and where on the hair's texture a card is cut from
 # (u across, v from the root to the tip): the strands of the sideburn's tip, thinning to wisps.
 MOUSTACHE_CARDS = 9
@@ -268,10 +269,12 @@ MOUSTACHE_HANG = 0.003
 MOUSTACHE_DROOP = 0.009
 MOUSTACHE_WIDE = 0.013
 MOUSTACHE_PART = 0.0015
+MOUSTACHE_ARCH = 0.65
+MOUSTACHE_TAPER = 0.45
 MOUSTACHE_OFF = (0.0012, 0.0035)
 MOUSTACHE_U = (0.49, 0.52)
 MOUSTACHE_CUT = 0.022
-MOUSTACHE_V = (0.63, 0.54)
+MOUSTACHE_V = (0.63, 0.53)
 
 
 def moustache(tex, rig, folder, lips):
@@ -306,12 +309,17 @@ def moustache(tex, rig, folder, lips):
             for row, along in enumerate((0.0, 0.5, 1.0)):
                 # Parted at the middle, combed out from it, and down past the lip toward the corners.
                 rx = x * (1.0 + 0.25 * along) + math.copysign(MOUSTACHE_PART, x)
-                rz = top + MOUSTACHE_ROOT - along * (MOUSTACHE_ROOT + MOUSTACHE_HANG * short + MOUSTACHE_DROOP * out * out)
+                # Rooted high under the nose and lower toward the corners, so its top arches.
+                root = top + MOUSTACHE_ROOT * (1.0 - MOUSTACHE_ARCH * out * out)
+                tip = top - MOUSTACHE_HANG * short - MOUSTACHE_DROOP * out * out
+                rz = root + (tip - root) * along
                 off = MOUSTACHE_OFF[0] + (MOUSTACHE_OFF[1] - MOUSTACHE_OFF[0]) * along + 0.001 * depth
                 point, normal = on(rx, rz, off)
                 across = Vector((1.0, 0.0, 0.0))
                 # Narrow at its root, full over the lip, thinning to its ends.
-                across = (across - normal * across.dot(normal)).normalized() * (MOUSTACHE_WIDE * (0.6 + 1.45 * along - 1.3 * along * along) * 0.5)
+                # Its roots overlapping, fullest over the lip, thinning to its ends, and narrower toward the corners.
+                wide = MOUSTACHE_WIDE * (1.0 - MOUSTACHE_TAPER * out)
+                across = (across - normal * across.dot(normal)).normalized() * (wide * (0.85 + 0.6 * along - 0.7 * along * along) * 0.5)
                 rows.append([mesh.verts.new(point - across), mesh.verts.new(point + across)])
             u = MOUSTACHE_U[0] + ((card * 7 + depth * 3) % 5) / 4.0 * (MOUSTACHE_U[1] - MOUSTACHE_U[0])
             for row in range(2):
