@@ -256,5 +256,41 @@ namespace SinkingShip.Tests
                 }
             }
         }
+
+        /// <summary>
+        /// The Titanic's hold carried onto the steamer stood the eye a hand under the treads of her
+        /// ladder-way down from the bosun's store, which filled the picture as chequer plate tiled
+        /// five times too coarse (#282): an eye is stood where no stair stands over its feet within
+        /// a head's height and a hand.
+        /// </summary>
+        [Test]
+        public void AHoldsEyeCarriedOntoTheSteamerStandsUnderNoStair()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            ShipLayout steamer = new Fleet(Path.Combine(root, "Data")).Layout("steamer")!;
+            int seen = 0;
+            foreach ((string name, Vec3 station, bool aboard, List<(Vec3, FigureMove)> _) in CaptureRun.Stations(steamer))
+            {
+                if (!aboard || !(name.StartsWith("144_", System.StringComparison.Ordinal) || name.StartsWith("606_", System.StringComparison.Ordinal)))
+                {
+                    continue;
+                }
+
+                seen++;
+                Rect2 body = new Rect2(new Vec2(station.X, station.Z), Vec2.Zero).Grow(0.3);
+                foreach (ShipRamp ramp in steamer.Ramps)
+                {
+                    if (!ramp.Area.Intersects(body))
+                    {
+                        continue;
+                    }
+
+                    double over = ramp.HeightAt(station.X, station.Z) - station.Y;
+                    Assert.That(over <= 0.05 || over >= CaptureStations.Headroom, Is.True, name + " at " + station + ": a stair " + over + " m over its feet");
+                }
+            }
+
+            Assert.That(seen, Is.EqualTo(2));
+        }
     }
 }

@@ -21,6 +21,9 @@ namespace SinkingShip.Game
         public const double PersonMargin = 0.6;
         public const double Clear = 0.45;
 
+        /// <summary>How high over a station's feet nothing of a stair may stand: a head, and a hand over it.</summary>
+        public const double Headroom = 2.0;
+
         /// <summary>The kinds of room that stand in for one another when a ship has none of a kind.</summary>
         private static readonly RoomKind[][] Akin =
         {
@@ -514,6 +517,27 @@ namespace SinkingShip.Game
             foreach (ShipBlocker blocker in _to.Blockers)
             {
                 if (blocker.Bottom < at.Y + 1.8 && blocker.Top > at.Y + 0.05 && blocker.Area.Intersects(body))
+                {
+                    return false;
+                }
+            }
+
+            // Nor under a stair or in its flight: a hold's eye was stood a hand under a ladder-way's
+            // treads, which then filled the picture as plate tiled five times too coarse (#282).
+            foreach (ShipRamp ramp in _to.Ramps)
+            {
+                if (!ramp.Area.Intersects(body))
+                {
+                    continue;
+                }
+
+                double x0 = Math.Max(body.Position.X, ramp.Area.Position.X);
+                double x1 = Math.Min(body.End.X, ramp.Area.End.X);
+                double z0 = Math.Max(body.Position.Y, ramp.Area.Position.Y);
+                double z1 = Math.Min(body.End.Y, ramp.Area.End.Y);
+                double a = ramp.HeightAt(x0, z0);
+                double b = ramp.HeightAt(x1, z1);
+                if (Math.Max(a, b) > at.Y + 0.05 && Math.Min(a, b) < at.Y + Headroom)
                 {
                     return false;
                 }
