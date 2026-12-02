@@ -910,6 +910,18 @@ namespace SinkingShip.Game
         public static List<(string Name, Vec3 Station, bool Aboard, List<(Vec3 Feet, FigureMove Move)> People)> Stations(ShipLayout layout)
         {
             List<(string, Vec3, bool, List<(Vec3, FigureMove)>)> stations = new List<(string, Vec3, bool, List<(Vec3, FigureMove)>)>();
+            foreach ((string name, Vec3 station, double _, bool aboard, List<(Vec3, FigureMove)> people) in Looks(layout))
+            {
+                stations.Add((name, station, aboard, people));
+            }
+
+            return stations;
+        }
+
+        /// <summary>The same with the yaw each shot looks along (0 her bow, 90 her starboard side): whom its eye sees.</summary>
+        public static List<(string Name, Vec3 Station, double YawDeg, bool Aboard, List<(Vec3 Feet, FigureMove Move)> People)> Looks(ShipLayout layout)
+        {
+            List<(string, Vec3, double, bool, List<(Vec3, FigureMove)>)> stations = new List<(string, Vec3, double, bool, List<(Vec3, FigureMove)>)>();
             foreach (Shot shot in Swept(layout, LateSeconds))
             {
                 List<(Vec3, FigureMove)> people = new List<(Vec3, FigureMove)>();
@@ -918,7 +930,7 @@ namespace SinkingShip.Game
                     people.Add((one.Feet, one.Move));
                 }
 
-                stations.Add((shot.Name, shot.Spawn >= 0 ? layout.Spawns[Math.Min(shot.Spawn, layout.Spawns.Count - 1)] : shot.Feet, shot.Aboard, people));
+                stations.Add((shot.Name, shot.Spawn >= 0 ? layout.Spawns[Math.Min(shot.Spawn, layout.Spawns.Count - 1)] : shot.Feet, shot.YawDeg, shot.Aboard, people));
             }
 
             return stations;
@@ -1030,6 +1042,7 @@ namespace SinkingShip.Game
                     continue;
                 }
 
+                Vec3 eye = mover.Eye(station);
                 SeatFigures.Staged[]? people = null;
                 if (shot.People != null)
                 {
@@ -1038,13 +1051,13 @@ namespace SinkingShip.Game
                     for (int at = 0; at < people.Length; at++)
                     {
                         SeatFigures.Staged one = shot.People[at];
-                        Vec3 feet = mover.Person(one.Feet, shot.Feet, station, stood, one.Move == FigureMove.Fall || one.Move == FigureMove.Swim || one.Move == FigureMove.Tread);
+                        Vec3 feet = mover.Person(one.Feet, shot.Feet, station, eye, shot.YawDeg, stood, one.Move == FigureMove.Fall || one.Move == FigureMove.Swim || one.Move == FigureMove.Tread);
                         stood.Add(feet);
                         people[at] = new SeatFigures.Staged(feet, one.FacingDeg, one.Move, one.Share, one.Look, one.Charge, one.Moving, one.Bonuses);
                     }
                 }
 
-                moved.Add(shot.Moved(mover.Eye(station), shot.YawDeg, shot.PitchDeg, people, true));
+                moved.Add(shot.Moved(eye, shot.YawDeg, shot.PitchDeg, people, true));
             }
 
             return moved;

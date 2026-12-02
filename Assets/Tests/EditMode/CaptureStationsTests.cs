@@ -61,6 +61,75 @@ namespace SinkingShip.Tests
             }
         }
 
+        /// <summary>
+        /// Each person the steamer's eye sees at a station is seen on every other ship: before the
+        /// eye and within CaptureStations.InView of its look. Carried onto the Titanic, her shots
+        /// of people on deck went eighteen metres down into a stokehold, the people stood where
+        /// they were from the station and the eye stood clear of a boiler apart from them; shot
+        /// 1054 looked down an empty aisle (#247). The tug's stair and the trawler's cabin are too
+        /// small to stand everyone before the eye, and are not held to it.
+        /// </summary>
+        [Test]
+        public void EveryPersonTheSteamersEyeSeesIsSeenOnEveryShip()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            ShipLayout steamer = new Fleet(Path.Combine(root, "Data")).Layout("steamer")!;
+            Dictionary<string, List<bool>> seen = new Dictionary<string, List<bool>>();
+            foreach ((string name, Vec3 station, double yaw, bool aboard, List<(Vec3 Feet, FigureMove Move)> people) in CaptureRun.Looks(steamer))
+            {
+                seen[name] = people.ConvertAll(one => aboard && CaptureStations.Seen(one.Feet - station, yaw));
+            }
+
+            Assert.That(seen["1054_men_crawling_climbing_and_shoving"], Has.All.True);
+            foreach (ShipLayout layout in Ships())
+            {
+                if (layout.ResourceName == "steamer" || layout.ResourceName == "tug" || layout.ResourceName == "trawler")
+                {
+                    continue;
+                }
+
+                foreach ((string name, Vec3 eye, double yaw, bool _, List<(Vec3 Feet, FigureMove Move)> people) in CaptureRun.Looks(layout))
+                {
+                    for (int at = 0; at < people.Count; at++)
+                    {
+                        if (seen.TryGetValue(name, out List<bool>? was) && was[at])
+                        {
+                            Vec3 feet = people[at].Feet;
+                            Assert.That(CaptureStations.Seen(feet - eye, yaw), Is.True, layout.ResourceName + " " + name + ": a person at " + feet + " is out of the sight of the eye at " + eye);
+                        }
+                    }
+                }
+            }
+        }
+
+        /// <summary>A station on the steamer's open deck goes to an open deck of the Titanic's, no deck over it: not down into a stokehold, which no room of her data holds.</summary>
+        [Test]
+        public void AStationOnTheSteamersOpenDeckIsUnderTheTitanicsSky()
+        {
+            ShipLayout? titanic = null;
+            foreach (ShipLayout layout in Ships())
+            {
+                if (layout.ResourceName == "titanic")
+                {
+                    titanic = layout;
+                }
+            }
+
+            Assert.That(titanic, Is.Not.Null);
+            int held = 0;
+            foreach ((string name, Vec3 eye, double _, bool _, List<(Vec3, FigureMove)> _) in CaptureRun.Looks(titanic!))
+            {
+                if (name.StartsWith("1054_", System.StringComparison.Ordinal) || name.StartsWith("53_", System.StringComparison.Ordinal))
+                {
+                    Vec2 plan = new Vec2(eye.X, eye.Z);
+                    Assert.That(titanic!.Platforms.Exists(deck => deck.Height > eye.Y + 0.01 && deck.Area.HasPoint(plan)), Is.False, name + " at " + eye + " stands under a deck of hers");
+                    held++;
+                }
+            }
+
+            Assert.That(held, Is.EqualTo(2));
+        }
+
         [Test]
         public void AStationInsideTheSteamerIsInsideEveryShip()
         {

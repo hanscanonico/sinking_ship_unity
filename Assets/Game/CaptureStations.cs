@@ -122,21 +122,29 @@ namespace SinkingShip.Game
             return new Vec3(toMiddle + ((point.X - fromMiddle) * scale), point.Y * scale, point.Z * scale);
         }
 
+        /// <summary>How far before the eye, in metres, and how far to either side of the way it looks, in degrees, a person it was set to see is held.</summary>
+        public const double Before = 0.8;
+        public const double InView = 40.0;
+
         /// <summary>
-        /// A person stood about a moved station: where it stood from the station, held inside the
-        /// room or deck the station went to, its feet on that floor, and stood clear of what stands
-        /// there and of the people stood before it; one in the air or the sea just where it was from
-        /// the station.
+        /// A person stood about a moved station, where the eye (Eye) and its yaw see it: where it
+        /// stood from the station, now from the eye — the eye is stood clear of what stands there,
+        /// and the people go with it —, held inside the room or deck the station went to, its feet
+        /// on that floor, and stood clear of what stands there and of the people stood before it.
+        /// One the eye looked at is brought in toward the eye, not across its look, where it stood
+        /// past a wall, and stood clear only where the eye still sees it (#247 left the steamer's
+        /// people level with the eye or behind it in a narrow room). One in the air or the sea is
+        /// just where it was from the eye.
         /// </summary>
-        public Vec3 Person(Vec3 person, Vec3 station, Moved moved, List<Vec3> others, bool aloft = false)
+        public Vec3 Person(Vec3 person, Vec3 station, Moved moved, Vec3 eye, double yawDeg, List<Vec3> others, bool aloft = false)
         {
             if (_same || !moved.Found)
             {
                 return person;
             }
 
-            // One in the air or in the sea keeps its place from the station: a swimmer off her side.
-            Vec3 at = moved.Station + (person - station);
+            // One in the air or in the sea keeps its place from the eye: a swimmer off her side.
+            Vec3 at = eye + (person - station);
             if (aloft)
             {
                 return at;
@@ -144,8 +152,52 @@ namespace SinkingShip.Game
 
             at = new Vec3(at.X, moved.Floor, at.Z);
             Rect2 inside = Inner(moved.Plan, PersonMargin);
+            Func<Vec3, bool>? seen = null;
+            if (Seen(person - station, yawDeg))
+            {
+                seen = place => Seen(place - eye, yawDeg);
+                at = Toward(eye, at, inside);
+            }
+
             at = new Vec3(Clamp(at.X, inside.Position.X, inside.End.X), at.Y, Clamp(at.Z, inside.Position.Y, inside.End.Y));
-            return ClearOf(at, inside, others, Clear);
+            return ClearOf(at, inside, others, Clear, seen);
+        }
+
+        /// <summary>Whether a point so far from an eye looking along a yaw (0 her bow, 90 her starboard side) is before it and within InView of its look.</summary>
+        public static bool Seen(Vec3 from, double yawDeg)
+        {
+            double yaw = yawDeg * Math.PI / 180.0;
+            double ahead = (from.X * SimMath.Cos(yaw)) + (from.Z * SimMath.Sin(yaw));
+            double side = (from.Z * SimMath.Cos(yaw)) - (from.X * SimMath.Sin(yaw));
+            return ahead >= Before && Math.Abs(side) <= ahead * Math.Tan(InView * Math.PI / 180.0);
+        }
+
+        /// <summary>A point brought in along the line from an eye till it is inside a plan, no nearer than Before; the point itself where it is inside, or the eye is not.</summary>
+        private static Vec3 Toward(Vec3 eye, Vec3 at, Rect2 inside)
+        {
+            Vec2 from = new Vec2(eye.X, eye.Z);
+            Vec2 way = new Vec2(at.X, at.Z) - from;
+            if (inside.HasPoint(new Vec2(at.X, at.Z)) || !inside.HasPoint(from) || way.Length() < 1e-6)
+            {
+                return at;
+            }
+
+            double share = 1.0;
+            share = Math.Min(share, Reach(from.X, way.X, inside.Position.X, inside.End.X));
+            share = Math.Min(share, Reach(from.Y, way.Y, inside.Position.Y, inside.End.Y));
+            share = Math.Max(share, Math.Min(1.0, Before / way.Length()));
+            return new Vec3(eye.X + (way.X * share), at.Y, eye.Z + (way.Y * share));
+        }
+
+        /// <summary>How much of a way from a point inside a span it goes before it leaves the span.</summary>
+        private static double Reach(double from, double way, double low, double high)
+        {
+            if (way > 1e-9)
+            {
+                return (high - from) / way;
+            }
+
+            return way < -1e-9 ? (low - from) / way : 1.0;
         }
 
         /// <summary>The eye's station stood clear of what stands there.</summary>
@@ -256,7 +308,12 @@ namespace SinkingShip.Game
             return high - low < 0.01 ? 0.0 : (height - low) / (high - low);
         }
 
-        /// <summary>Her decks open to the sky, large enough to stand people on: no room holds their middle.</summary>
+        /// <summary>
+        /// Her decks open to the sky, large enough to stand people on: no room holds their middle,
+        /// and no deck of hers stands over it (EndDeck.Roofed) — a liner's boiler rooms are in no
+        /// room of her data, and her tank top, the lowest of her decks, took the steamer's main
+        /// deck's stations eighteen metres down into a stokehold.
+        /// </summary>
         private static List<ShipPlatform> OpenDecks(ShipLayout layout)
         {
             List<ShipPlatform> decks = new List<ShipPlatform>();
@@ -264,7 +321,8 @@ namespace SinkingShip.Game
             {
                 Vec2 middle = deck.Area.GetCenter();
                 if (deck.Area.Size.X < 3.0 || deck.Area.Size.Y < 2.0
-                    || layout.RoomAt(new Vec3(middle.X, deck.Height, middle.Y), 0.4) >= 0)
+                    || layout.RoomAt(new Vec3(middle.X, deck.Height, middle.Y), 0.4) >= 0
+                    || EndDeck.Roofed(layout, deck))
                 {
                     continue;
                 }
@@ -333,27 +391,28 @@ namespace SinkingShip.Game
         }
 
         /// <summary>A point stood where a body that wide is clear of her blockers, her rails and the others, searched outward from it inside a plan.</summary>
-        private Vec3 ClearOf(Vec3 at, Rect2 inside, List<Vec3> others, double radius)
+        private Vec3 ClearOf(Vec3 at, Rect2 inside, List<Vec3> others, double radius, Func<Vec3, bool>? seen = null)
         {
-            if (IsClear(at, others, radius))
+            if (IsClear(at, others, radius) && (seen == null || seen(at)))
             {
                 return at;
             }
 
-            // Inside the room or deck it went to; else anywhere near on a deck of hers as high.
-            for (int pass = 0; pass < 2; pass++)
+            // Where the eye sees it, if it saw it, else anywhere: inside the room or deck it went
+            // to; else anywhere near on a deck of hers as high.
+            for (int pass = seen == null ? 2 : 0; pass < 4; pass++)
             {
-                for (double reach = 0.25; reach <= (pass == 0 ? 5.0 : 8.0); reach += 0.25)
+                for (double reach = 0.25; reach <= (pass % 2 == 0 ? 5.0 : 8.0); reach += 0.25)
                 {
                     for (int turn = 0; turn < 16; turn++)
                     {
                         double angle = turn * Math.PI / 8.0;
                         Vec3 tried = new Vec3(at.X + (reach * SimMath.Cos(angle)), at.Y, at.Z + (reach * SimMath.Sin(angle)));
                         Vec2 plan = new Vec2(tried.X, tried.Z);
-                        bool within = pass == 0
+                        bool within = pass % 2 == 0
                             ? inside.HasPoint(plan)
                             : _to.Platforms.Exists(deck => Math.Abs(deck.Height - at.Y) < 0.05 && Inner(deck.Area, radius).HasPoint(plan));
-                        if (within && IsClear(tried, others, radius))
+                        if (within && (pass >= 2 || seen!(tried)) && IsClear(tried, others, radius))
                         {
                             return tried;
                         }
