@@ -130,6 +130,100 @@ namespace SinkingShip.Tests
             Assert.That(held, Is.EqualTo(2));
         }
 
+        /// <summary>
+        /// A station in a cabin of the steamer's, over her waterline, stands on every ship in a room
+        /// over hers and in no shaft: the Titanic's cabin shots went to her firemen's spiral trunk,
+        /// a room of her steerage by its name, under her waterline (#274).
+        /// </summary>
+        [Test]
+        public void ACabinStationStandsOverHerWaterlineInNoShaft()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            ShipLayout steamer = new Fleet(Path.Combine(root, "Data")).Layout("steamer")!;
+            RoomKind[] kinds = RoomKinds.Of(steamer);
+            HashSet<string> cabins = new HashSet<string>();
+            foreach ((string name, Vec3 station, double _, bool aboard, List<(Vec3, FigureMove)> _) in CaptureRun.Looks(steamer))
+            {
+                int room = steamer.RoomAt(station, 0.4);
+                if (aboard && room >= 0 && kinds[room] == RoomKind.Steerage && !steamer.Spawns.Contains(station))
+                {
+                    cabins.Add(name);
+                }
+            }
+
+            Assert.That(cabins, Does.Contain("18_a_cabin"));
+            foreach (ShipLayout layout in Ships())
+            {
+                if (layout.ResourceName == "steamer" || layout.Structure == null)
+                {
+                    continue;
+                }
+
+                foreach ((string name, Vec3 eye, double _, bool _, List<(Vec3, FigureMove)> _) in CaptureRun.Looks(layout))
+                {
+                    if (!cabins.Contains(name))
+                    {
+                        continue;
+                    }
+
+                    int room = layout.RoomAt(eye, 0.4);
+                    Assert.That(eye.Y + 1.6, Is.GreaterThan(layout.Structure.WaterlineY), layout.ResourceName + " " + name + " at " + eye + ": under her waterline");
+                    Assert.That(room >= 0 && CaptureStations.Shaft(layout.Rooms[room].Name), Is.False, layout.ResourceName + " " + name + " at " + eye + ": in a shaft");
+                }
+            }
+        }
+
+        /// <summary>An eye whose look on the steamer was clear for CaptureStations.LookClear has it clear on the Titanic: not against a wall or a machine (#274).</summary>
+        [Test]
+        public void AnEyeWithAClearLookOnTheSteamerHasItOnTheTitanic()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            Fleet fleet = new Fleet(Path.Combine(root, "Data"));
+            ShipLayout steamer = fleet.Layout("steamer")!;
+            ShipLayout? titanic = null;
+            foreach (ShipLayout layout in Ships())
+            {
+                titanic = layout.ResourceName == "titanic" ? layout : titanic;
+            }
+
+            CaptureStations mover = new CaptureStations(steamer, titanic!);
+            Dictionary<string, (Vec3 Station, double Yaw)> set = new Dictionary<string, (Vec3, double)>();
+            foreach ((string name, Vec3 station, double yaw, bool aboard, List<(Vec3, FigureMove)> _) in CaptureRun.Looks(steamer))
+            {
+                if (aboard && !steamer.Spawns.Contains(station))
+                {
+                    set[name] = (station, yaw);
+                }
+            }
+
+            int held = 0;
+            List<string> blind = new List<string>();
+            foreach ((string name, Vec3 eye, double yaw, bool aboard, List<(Vec3, FigureMove)> _) in CaptureRun.Looks(titanic!))
+            {
+                if (!aboard || !set.TryGetValue(name, out (Vec3 Station, double Yaw) was) || !mover.LookedClear(was.Station, was.Yaw))
+                {
+                    continue;
+                }
+
+                // Only a station carried from the steamer's: not one the Titanic has of her own, nor one placed by her data.
+                CaptureStations.Moved moved = mover.Aboard(was.Station);
+                if (!moved.Found || (eye - mover.Eye(moved, was.Station, was.Yaw)).Length() > 1e-6)
+                {
+                    continue;
+                }
+
+                held++;
+                if (!CaptureStations.LooksClear(titanic!, eye, moved.Plan, yaw))
+                {
+                    blind.Add(name + " at " + eye);
+                }
+            }
+
+            // A cabin's door and its side against her shell, from a third-class cabin of hers too small to stand back in.
+            Assert.That(held, Is.GreaterThan(40));
+            Assert.That(blind.Count, Is.LessThanOrEqualTo(2), string.Join("; ", blind));
+        }
+
         [Test]
         public void AStationInsideTheSteamerIsInsideEveryShip()
         {

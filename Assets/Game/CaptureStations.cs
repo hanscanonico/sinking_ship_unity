@@ -200,15 +200,65 @@ namespace SinkingShip.Game
             return way < -1e-9 ? (low - from) / way : 1.0;
         }
 
-        /// <summary>The eye's station stood clear of what stands there.</summary>
-        public Vec3 Eye(Moved moved)
+        /// <summary>How far before the eye, in metres, its look is held clear of what stands at a head's height and inside the room or deck it went to.</summary>
+        public const double LookClear = 2.0;
+
+        /// <summary>
+        /// The eye's station stood clear of what stands there, and, looking along a yaw (0 her bow,
+        /// 90 her starboard side) where its look was clear on the ship it was set on (LookedClear),
+        /// with LookClear before it clear too where any such place is near: the barque's and the
+        /// freighter's eyes stood against a mast or a machine (#274). A look set close on a wall —
+        /// a porthole, a door's plate — is left as it was.
+        /// </summary>
+        public Vec3 Eye(Moved moved, Vec3 station = default, double yawDeg = double.NaN)
         {
             if (_same || !moved.Found)
             {
                 return moved.Station;
             }
 
-            return ClearOf(moved.Station, Inner(moved.Plan, Margin), new List<Vec3>(), 0.3);
+            Func<Vec3, bool>? looking = double.IsNaN(yawDeg) || !LookedClear(station, yawDeg)
+                ? null
+                : (Func<Vec3, bool>)(at => LooksClear(_to, at, moved.Plan, yawDeg));
+            return ClearOf(moved.Station, Inner(moved.Plan, Margin), new List<Vec3>(), 0.3, looking);
+        }
+
+        /// <summary>Whether the look from a station along a yaw was clear for LookClear on the ship it was set on: in the room or on the deck it stands on.</summary>
+        public bool LookedClear(Vec3 station, double yawDeg)
+        {
+            int room = RoomUnder(_from, station);
+            if (room >= 0)
+            {
+                return LooksClear(_from, station, _from.Rooms[room].Area, yawDeg);
+            }
+
+            ShipPlatform? deck = DeckUnder(_from, station);
+            return deck != null && LooksClear(_from, station, deck.Area.Grow(LookClear), yawDeg);
+        }
+
+        /// <summary>Whether the look from an eye's feet along a yaw is clear for LookClear: inside a plan, and through no blocker of a ship's at a head's height.</summary>
+        public static bool LooksClear(ShipLayout layout, Vec3 at, Rect2 plan, double yawDeg)
+        {
+            double yaw = yawDeg * Math.PI / 180.0;
+            Vec2 way = new Vec2(SimMath.Cos(yaw), SimMath.Sin(yaw));
+            for (double ahead = 0.25; ahead <= LookClear + 1e-9; ahead += 0.25)
+            {
+                Vec2 point = new Vec2(at.X, at.Z) + (way * ahead);
+                if (!plan.HasPoint(point))
+                {
+                    return false;
+                }
+
+                foreach (ShipBlocker blocker in layout.Blockers)
+                {
+                    if (blocker.Bottom < at.Y + 1.8 && blocker.Top > at.Y + 1.2 && blocker.Area.HasPoint(point))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
         }
 
         private Moved Into(Vec3 station, Rect2 fromPlan, double fromFloor, Rect2 toPlan, double toFloor)
@@ -221,7 +271,15 @@ namespace SinkingShip.Game
             return new Moved(new Vec3(x, toFloor + (station.Y - fromFloor), z), toPlan, toFloor, true);
         }
 
-        /// <summary>The room of the other ship most like one of this: of its kind, else of a kind akin, and of a size nearest its.</summary>
+        /// <summary>What a room named so is not, to stand a picture in, whatever its kind: a way up or down through her, a casing.</summary>
+        private static readonly string[] Shafts = { "trunk", "stair", "ladder", "escape", "lift", "shaft", "tunnel", "casing", "funnel" };
+
+        /// <summary>
+        /// The room of the other ship most like one of this: of its kind, else of a kind akin, and of
+        /// a size nearest its; of those, first one that is no shaft by its name (Shafts) and stands
+        /// as this one does over or under her waterline — the steamer's cabins, over hers, went to
+        /// the Titanic's firemen's spiral trunk, a room of her steerage by its name, under hers (#274).
+        /// </summary>
         private ShipRoom? RoomLike(ShipRoom source, RoomKind kind)
         {
             List<RoomKind> wanted = new List<RoomKind> { kind };
@@ -236,36 +294,56 @@ namespace SinkingShip.Game
             // Else any room a person lives or works in, but a passage: the tug has no cabin, and her mess stands in for one.
             wanted.Add(kind);
             double size = Math.Max(source.Area.GetArea(), 1.0);
-            for (int pass = 0; pass < wanted.Count; pass++)
+            // A hold or an engine room lies low in any ship: only a room people live in keeps its side of her waterline.
+            bool? dry = kind == RoomKind.Hold || kind == RoomKind.Engine ? null : Dry(_from, source.FloorHeight);
+            for (int strict = 2; strict >= 0; strict--)
             {
-                RoomKind each = wanted[pass];
-                bool any = pass == wanted.Count - 1;
-                ShipRoom? best = null;
-                double bestScore = double.MaxValue;
-                for (int index = 0; index < _to.Rooms.Count; index++)
+                for (int pass = 0; pass < wanted.Count; pass++)
                 {
-                    ShipRoom room = _to.Rooms[index];
-                    bool fits = any ? _toKinds[index] != RoomKind.Passage && _toKinds[index] != RoomKind.FirstCorridor : _toKinds[index] == each;
-                    if (!fits || room.CrawlSpace || room.Area.Size.X < 2.0 * Margin + 0.5 || room.Area.Size.Y < 2.0 * Margin + 0.5)
+                    RoomKind each = wanted[pass];
+                    bool any = pass == wanted.Count - 1;
+                    ShipRoom? best = null;
+                    double bestScore = double.MaxValue;
+                    for (int index = 0; index < _to.Rooms.Count; index++)
                     {
-                        continue;
+                        ShipRoom room = _to.Rooms[index];
+                        bool fits = any ? _toKinds[index] != RoomKind.Passage && _toKinds[index] != RoomKind.FirstCorridor : _toKinds[index] == each;
+                        if (!fits || room.CrawlSpace || room.Area.Size.X < 2.0 * Margin + 0.5 || room.Area.Size.Y < 2.0 * Margin + 0.5
+                            || (strict >= 1 && Shaft(room.Name))
+                            || (strict >= 2 && dry != null && Dry(_to, room.FloorHeight) is bool over && over != dry))
+                        {
+                            continue;
+                        }
+
+                        double score = Math.Abs(Math.Log(Math.Max(room.Area.GetArea(), 1.0) / size));
+                        if (score < bestScore - 1e-9)
+                        {
+                            best = room;
+                            bestScore = score;
+                        }
                     }
 
-                    double score = Math.Abs(Math.Log(Math.Max(room.Area.GetArea(), 1.0) / size));
-                    if (score < bestScore - 1e-9)
+                    if (best != null)
                     {
-                        best = room;
-                        bestScore = score;
+                        return best;
                     }
-                }
-
-                if (best != null)
-                {
-                    return best;
                 }
             }
 
             return null;
+        }
+
+        /// <summary>Whether a room's name says it is a shaft (Shafts).</summary>
+        public static bool Shaft(string name)
+        {
+            string lower = name.ToLowerInvariant();
+            return Array.Exists(Shafts, word => lower.Contains(word));
+        }
+
+        /// <summary>Whether an eye on a floor so high stands over her waterline; null where her data has none.</summary>
+        private static bool? Dry(ShipLayout layout, double floor)
+        {
+            return layout.Structure != null ? floor + 1.6 > layout.Structure.WaterlineY : (bool?)null;
         }
 
         /// <summary>The open deck of the other ship most like one of this: as high among her open decks, and large enough to stand on.</summary>
