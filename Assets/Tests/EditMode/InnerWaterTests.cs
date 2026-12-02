@@ -179,5 +179,23 @@ namespace SinkingShip.Tests
             Assert.That(checkedCount, Is.GreaterThan(100), "the water of spreading cells is drawn and held to their fronts");
             Assert.That(seen, Is.GreaterThan(0), "the steamer's water spreads over some floor");
         }
+
+        /// <summary>
+        /// Her water's paints let the floor under them show, shallow more than deep: at 0.86 a
+        /// cell's deep water read as a black slab laid on her deck (#227).
+        /// </summary>
+        [Test]
+        public void HerWaterShowsTheFloorUnderIt()
+        {
+            Material? shallow = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/InnerWaterShallow.mat");
+            Material? deep = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/InnerWater.mat");
+            Material? pocket = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/InnerWaterPocket.mat");
+            Assert.That(shallow, Is.Not.Null);
+            Assert.That(deep, Is.Not.Null);
+            Assert.That(pocket, Is.Not.Null);
+            Assert.That(deep!.GetColor("_BaseColor").a, Is.LessThan(0.7f), "deep water lets the floor show");
+            Assert.That(pocket!.GetColor("_BaseColor").a, Is.LessThan(0.7f), "under a pocket too");
+            Assert.That(shallow!.GetColor("_BaseColor").a, Is.LessThan(deep.GetColor("_BaseColor").a), "shallow more than deep");
+        }
     }
 }
