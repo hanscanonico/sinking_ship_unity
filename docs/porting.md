@@ -2,7 +2,8 @@
 
 The sim here is a translation of `../sinking_ship/core` and `../sinking_ship/ai` (about
 34,000 lines of GDScript in 150 files), not a redesign. These are the rules every port PR
-follows. `CLAUDE.md` holds the architecture; this file holds the mechanics.
+follows. `CLAUDE.md` holds the decisions, `docs/sim.md` what has been ported and
+`docs/presentation.md` how it is drawn; this file holds the mechanics.
 
 ## Translate, do not redesign
 

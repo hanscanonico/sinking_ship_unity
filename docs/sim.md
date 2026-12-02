@@ -1,0 +1,103 @@
+# What the sim holds
+
+An inventory of the sim and its tests, the data it reads, and what holds it to the Godot
+game. `CLAUDE.md` has the decisions and the commands; `docs/porting.md` the rules a port
+follows; `docs/presentation.md` how the game draws it.
+
+## The sim and its tests
+
+The repo holds the Unity project (Unity 6000.6.11f1, HDRP, the three HDRP quality assets
+in `Assets/Settings/`), the first scene (`docs/presentation.md`), and the sim
+with its tests: `Ticks`, `SimMath` over `ExactMath` (the sim's own trigonometry and
+power), `SimRng`, `SeedStreams`, `InputFrame`; the
+maths kit (`Vec2`, `Vec3`, `Vec4`, `Rect2`, `Aabb`, `Basis`, `Quat`, `Transform3D`,
+`Geometry2D`); a ship's parts (`ShipPlatform`,
+`ShipRamp`, `ShipBlocker`, `ShipRailing`, `ShipLadder`, `ShipBonusSpot`) and, in `Sinking/`,
+her `ShipStructure` with everything it holds, `CellMap`, `SeaPhysics`, `HitBands`,
+`IcebergHit` and the sinking physics' leaves: `Attitude`, `FloodState`, `HitDamage`,
+`TiltedBox`, `ShipMotion` over a `Seabed`, `LevelHull`, `HullGirder`, `LinearSystem`,
+`OpeningFlow` and `ShippedWater`; and the physics itself, `SinkStepper`, with her air
+(`SinkAir`), what gives way (`SinkFailures`, `FunnelStays`, `ShipPower`) and the openings it
+compiles (`SinkOpenings`): a hit's `HitDamage` and a `FloodState` in, the next `FloodState`
+out, to the last bit of the Godot game's on a ship as loaded. And what makes the
+hit and bakes the flood into a timeline: `SinkScenario` with its `SinkKeyframe`s, `SinkEvent`s
+and `SinkPacing` (the `PacedClock`), `HitMapper`, `Hydrostatics`, `PieceStructure`, the bake
+(`SinkBake` over `BakePiece`s, parted by `HullBreak`), `SinkTimeline`, the must-sink rule
+(`MustSink`), the flooding's invariants (`FloodWatch`, `WatchedStepper`) and what names
+a timeline's outcome (`OutcomeClassifier`): a ship, a scenario and a seed in, Godot's hit
+and Godot's timeline out, number for number until her hull parts once the test rounds what
+Godot rounds as it bakes (`SinkBakeGoldenTests`). The sinking's Godot tests are ported
+with it: the six ships' flooding, the wrecks, the Titanic's night and her sisters.
+And the ship as the sim sees her: `ShipLayout` with her `ShipRoom`s and `ShipProp`s (their
+`PropKind`s through `PropKinds`), `Surfaces` — the one door to spatial questions — over
+`SpatialIndex`, `PlaneShapes`, `FloorClearances`, `DoorLeaves`, `PropStands`,
+`FallenFunnels` (`FunnelFall`, `FunnelRest`), `ObstacleContacts` and `RailContacts`, with
+`RoomIndex` and `ShapeStock`; her `Faces` and `Pieces`; `SinkSchedule`, the one water
+authority, with `ShipPose`, `WaterFronts`, `Currents` and `AirVents`; `SimEvent`; and
+`Fleet`. `Surfaces` and `SinkSchedule` are held to the Godot game's answers at seeded
+points and sampled ticks (`SurfacesGoldenTests`, `SinkScheduleGoldenTests`): what is
+counted or chosen the same, what Godot works in 32-bit vectors to a float's precision.
+And the bodies and the brawl: `Movement` (with `BodyHeadroom`, `BodyHold`, `BodyWater`),
+`Hazards`, `Falls`, `ShoveResolver`, `SeatRules`, `BonusKind` and `BonusRules`, the whole
+of `BrawlRules`, `PlayerState` and `PropState`, and the match's data and state —
+`MatchRules`, `MatchConfig` (which owns the data root and hands the sea, the grid and the
+prop kinds down) and `MatchState` with `SnapshotField` and `BonusState`. `Movement` and
+`Hazards` are held to the Godot game's over seeded episodes on the steamer and
+`ShoveResolver` over seeded crowds (`MovementGoldenTests`, `ShoveResolverGoldenTests`).
+And the match itself: `MatchSim` — the one tick, `Create`, `Snapshot` and `FromSnapshot` —
+under `MatchRunner`, the one loop, with its `InputSource`s, `InputLog` and
+`SnapshotDigest`; what decides it and counts it (`MatchVerdict`, `MatchStats`,
+`SwimMeters`, `BonusPlan`, `GrabReach`, `StillPoints`, `SpectateOrder`); a match's
+`MatchChoices`, a match begun midway (`MatchJump`), its `MatchTranscript`, and the replay
+(`ByteCursor`, `ReplayFile`, `ReplayInputSource`, `ReplayTimeline`, `ReplayClock`,
+`ReplayRules`, `ReplayNames`, `ReplayListing`). `MatchSim` is
+held to the Godot game's with scripted seats (`MatchSimGoldenTests`): twenty-four brawls
+and the default match's first 750 ticks, event for event; and in the water on the trawler
+(`WetMatchGoldenTests`): twelve brawls as her deck goes under, a lifebuoy grabbed, a bonus
+taken and swimmers lost to the cold. Every Godot test of the sim's is ported with it, the
+tests that play a match among them; what is left belongs to the Godot game's scenes (`docs/porting.md`).
+And the bots, in `Runtime/Ai/` (namespace `SinkingShip.Core.Ai`), every file of the Godot
+game's `ai/`: the walk graph (`WalkGraph` with `WalkSearch`, `WalkDoors`, `WalkDoorLeaves`,
+`WalkPieces`, `WayThrough`), what a bot sees and stands on (`BotView`, `BotFloors`,
+`BotFooting`, `BotReckoning`), how it gets there (`BotFloorWay`, `BotStair`, `BotHeadway`,
+`BotSwim`, `BotSearch`, `BotRefuge`, `BotPockets`), what it goes for (`BotTargeting`,
+`BotBonuses`, `BotProps`, `CargoDodge`), its `BotProfile` and `BotPacing`, and the
+`BotBrain` under `BotInputSource`. The walk graph and the ways round over the floor are
+held to the Godot game's on seeded walks (`WalkGraphGoldenTests`,
+`BotFloorWayGoldenTests`), and the bots' own Godot tests are ported. `sim/Match` is the
+console that plays one match headless (`make match`), every seat a bot: its transcript is
+the Godot game's in kind — the same hit, the same sinking, bots out by the same causes at
+like times — never tick for tick (`docs/porting.md`, Transcripts).
+And the wire, in `Runtime/Net/` (namespace `SinkingShip.Core.Net`), the Godot game's `net/`
+but its WebSocket: a `Transport` (`LoopbackTransport` with its `NetClock` and
+`NetConditions`, `SharedTransport`), the `WireCodec` with its `SnapshotPacket`, the host
+(`MatchHost` over `SeatBuffer`s) and the client (`MatchClient` with its `SnapshotHistory`
+and `ContactWatch`), `LoopbackMatch` (a `PlayedMatch`), the `NetRules` and `ServerRules`
+of `Data/net` and the `TimelineStream` a server sends the sinking by; and the rooms over
+it (`RoomServer` with its `Room`s, `RoomCodec` and `RoomRoster`, `RoomClient` with the
+`RemoteMatch` it hands a scene and its `ClientSeat`, and the `Draws` codes and seeds come
+from, `SeededDraws`). Every Godot test of `net/` is ported. And the wire between
+processes beside the sim, not in it: `WebSocketTransport`, in its own package
+`Packages/com.sinkingship.socket` (asmdef `SinkingShip.Socket`, engine-free, built as
+`sim/Socket/Socket.csproj`), since a socket runs on threads and the sim may not, with the
+`SecureDraws` a server's room codes come from; its tests play over this machine's loopback,
+RoomServer's rooms among them. And the server, `sim/Server` (`make serve`, the Godot game's
+`--server`): `ServerLoop` steps RoomServer's rooms at 30 Hz over that socket, headless,
+with no Unity, as told by `ServerArgs`. And the game plays over it: the menu's Online
+(`docs/presentation.md`, Architecture).
+Not ported: the bulk of the bodies'
+Godot tests that play a `MatchSim` (`docs/porting.md` lists what is ported and what waits).
+`Data/` holds every `data/**/*.tres` of the Godot game as JSON (and its `locale/fr.po` and
+`es.po` as they are, in `Data/locale`, beside this port's own words), and
+`Runtime/Data/` the JSON reader and the loaders of the classes ported so far (`DataFiles`
+reads a resource written as a file of its own); a number Godot keeps in a 32-bit float
+is loaded as that float.
+`sim/Core.Tests/Fixtures/` holds the Godot tests' fixtures the same way, the test-only
+ships whole.
+
+## Held to the goldens under Unity
+
+`Assets/Tests/EditMode` plays the golden match under the editor's Mono
+(`make test-unity`) and holds it to the golden .NET is held to on Windows and on Linux,
+and works the table of the sim's maths and reads every number of `Data/` again, to the
+bit. It also holds what is drawn to her data's box, and the axes to their handedness.
