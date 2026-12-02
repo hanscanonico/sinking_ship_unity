@@ -32,8 +32,8 @@ namespace SinkingShip.Tests
         {
             float afternoon = WindowDaylight.Nits(WindowDaylight.HighSun);
             float day = LitPanes.DayGlow(afternoon);
-            Assert.That(day, Is.GreaterThan(LitPanes.Nits), "a room lit by the afternoon is brighter than by its lamps");
-            Assert.That(day, Is.LessThan(afternoon * 0.2f), "but dim against the day through its glass");
+            Assert.That(day, Is.GreaterThan(LitPanes.Nits * 0.25f), "a room lit by the afternoon shows");
+            Assert.That(day, Is.LessThan(afternoon * 0.05f), "but dim against the day through its glass");
             Color byDay = LitPanes.Light(ShipPower.Power.Dark, false, LitPanes.Glow(afternoon), day);
             Assert.That(byDay.maxColorComponent, Is.GreaterThan(0f), "an unlit room still shows by day");
             Color dusk = LitPanes.Light(ShipPower.Power.Main, false, LitPanes.Glow(0f), LitPanes.DayGlow(0f));

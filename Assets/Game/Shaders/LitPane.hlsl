@@ -44,10 +44,11 @@
 #define LitPaneCorner 0.3
 #define LitPaneCornerShade 0.6
 
-// Where the roll-off starts, in exposed units, and how fast what is past it grows after,
-// against its logarithm (Pane.hlsl's PaneRolled): a lit pane at dusk keeps its room in it,
-// not one flat orange (#275).
-#define LitPaneKnee 0.7
+// Where the roll-off of the walls' light starts, in exposed units, and how fast what is past it
+// grows after, against its logarithm (Pane.hlsl's PaneRolled): the room's light as a whole is
+// rolled off, its faces against it are not, so a lit pane at dusk keeps its room in it, not one
+// flat orange (#275).
+#define LitPaneKnee 0.5
 #define LitPaneRoll 0.3
 
 float3 LitPaneRolled(float3 light)
@@ -120,7 +121,7 @@ void LitPaneSurface_float(float4 UV, float3 View, float3 Position, out float3 Ba
     float3 back = dot(View, View) > 1e-8 ? normalize(View) : float3(0.0, 0.0, 1.0);
     float facing = saturate(back.z);
     float through = 1.0 - (0.04 + (0.96 * pow(1.0 - facing, 5.0)));
-    Emission = LitPaneRolled(_Glow.rgb * LitPaneRoom(UV.xy, -back) * through);
+    Emission = LitPaneRolled(_Glow.rgb * through) * LitPaneRoom(UV.xy, -back);
     BaseColor = float3(0.012, 0.016, 0.02);
     Smoothness = 0.96;
 }

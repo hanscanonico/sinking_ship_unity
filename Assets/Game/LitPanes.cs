@@ -41,11 +41,12 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// How bright the walls of a room are by day against the day through its panes
-        /// (WindowDaylight.Nits): a room lit by its own windows has a few hundredths of the open
-        /// day on its walls — some 400 lux in the afternoon on a cream lining —, which the eye on
-        /// her deck sees through the glass, dim under the sky the glass mirrors.
+        /// (WindowDaylight.Nits): a room lit by its own windows has a hundredth or two of the open
+        /// day on its walls, which the eye on her deck sees through the glass, dim under the sky
+        /// the glass mirrors. At 0.08 a deckhouse's panes stood brighter than its shaded white
+        /// walls, as paper lit from behind.
         /// </summary>
-        public const float DayShare = 0.08f;
+        public const float DayShare = 0.015f;
 
         /// <summary>A change of the glow, in nits, small enough not to light the panes again for.</summary>
         private const float Settled = 0.1f;
