@@ -92,9 +92,10 @@ namespace SinkingShip.Game
 #endif
 
         /// <summary>
-        /// Main-thread milliseconds of one piece of her making, by part: each part's time is
-        /// what ran on the main thread between the step before it and its own, the frames
-        /// between left out (Resume after each).
+        /// Milliseconds of one piece of her making, by part, on the thread that makes it: each
+        /// part's time is what ran between the step before it and its own, on the main thread
+        /// the frames between left out (Resume after each); a body's runs on several workers
+        /// added together (Add).
         /// </summary>
         public sealed class Parts
         {
@@ -124,6 +125,39 @@ namespace SinkingShip.Game
                 }
 
                 _watch.Restart();
+            }
+
+            /// <summary>Milliseconds of a part timed elsewhere added to it.</summary>
+            public void Add(string part, double ms)
+            {
+                int at = _names.IndexOf(part);
+                if (at < 0)
+                {
+                    _names.Add(part);
+                    _ms.Add(ms);
+                }
+                else
+                {
+                    _ms[at] += ms;
+                }
+            }
+
+            /// <summary>Another's milliseconds added to these, part by part: the runs of one body on several workers (Bodywork).</summary>
+            public void Add(Parts other)
+            {
+                for (int at = 0; at < other._names.Count; at++)
+                {
+                    int mine = _names.IndexOf(other._names[at]);
+                    if (mine < 0)
+                    {
+                        _names.Add(other._names[at]);
+                        _ms.Add(other._ms[at]);
+                    }
+                    else
+                    {
+                        _ms[mine] += other._ms[at];
+                    }
+                }
             }
 
             /// <summary>The main thread's milliseconds in all.</summary>

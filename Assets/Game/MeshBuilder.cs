@@ -871,6 +871,62 @@ namespace SinkingShip.Game
             }
         }
 
+        /// <summary>
+        /// A digest of everything gathered — every corner's place, normal, place on its paint
+        /// and tangent, and each paint's triangles — and how many corners and triangles: what a
+        /// change made for speed leaves as it was (BodyworkTests).
+        /// </summary>
+        public string Digest()
+        {
+            ulong hash = 14695981039346656037UL;
+            int triangles = 0;
+            void Mix(int bits)
+            {
+                unchecked
+                {
+                    for (int shift = 0; shift < 32; shift += 8)
+                    {
+                        hash = (hash ^ (byte)(bits >> shift)) * 1099511628211UL;
+                    }
+                }
+            }
+
+            void Float(float value)
+            {
+                Mix(BitConverter.SingleToInt32Bits(value));
+            }
+
+            for (int at = 0; at < _points.Count; at++)
+            {
+                Float(_points[at].x);
+                Float(_points[at].y);
+                Float(_points[at].z);
+                Float(_normals[at].x);
+                Float(_normals[at].y);
+                Float(_normals[at].z);
+                Float(_places[at].x);
+                Float(_places[at].y);
+                Float(_tangents[at].x);
+                Float(_tangents[at].y);
+                Float(_tangents[at].z);
+                Float(_tangents[at].w);
+            }
+
+            for (int paint = 0; paint < _triangles.Length; paint++)
+            {
+                Mix(paint);
+                Mix(_triangles[paint].Count);
+                foreach (int corner in _triangles[paint])
+                {
+                    Mix(corner);
+                }
+
+                triangles += _triangles[paint].Count / 3;
+            }
+
+            return _points.Count + " corners, " + triangles + " triangles, " + hash.ToString("x16", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         public Mesh ToMesh(string name)
         {
             Mesh mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };

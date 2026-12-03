@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using SinkingShip.Core;
 
 namespace SinkingShip.Game
@@ -7,7 +8,9 @@ namespace SinkingShip.Game
     /// A piece of her body worked out and not yet made a mesh (ShipDrawing.Body): its faces
     /// out of doors, indoors and for the sea's excluder. Pure arithmetic over its layout — no
     /// Unity object is touched —, so MatchView works each piece's out on a worker of its own
-    /// while it makes the rest; only the meshes are made on the main thread.
+    /// while it makes the rest; only the meshes are made on the main thread. A large ship's
+    /// body is shared out further, run by run (BodyRun), each run on a worker of its own and
+    /// appended in turn, as one builder would have drawn them.
     /// </summary>
     public sealed class Bodywork
     {
@@ -15,13 +18,53 @@ namespace SinkingShip.Game
         public readonly MeshBuilder Indoor = new MeshBuilder(ShipDrawing.Paints);
         public readonly MeshBuilder Unsea = new MeshBuilder(1);
 
-        /// <summary>What each step of working it out took on its worker (LoadClock): the load's log says it.</summary>
+        /// <summary>What each step of working it out took on its workers, all its runs' together (LoadClock): the load's log says it.</summary>
         public readonly LoadClock.Parts Took = new LoadClock.Parts();
 
-        public static Bodywork Of(ShipLayout layout, DrawnApart? apart, bool stairs, bool boats, bool vents, HashSet<ShipBlocker>? furnished = null)
+        /// <summary>How many runs it was shared out in (BodyRun.Of).</summary>
+        public int Runs = 1;
+
+        /// <summary>Each run's milliseconds on its worker, in Body's order (the load's log says them).</summary>
+        public readonly List<double> RunMs = new List<double>();
+
+        /// <summary>A piece's body worked out, in the runs given or those BodyRun.Of shares it out in.</summary>
+        public static Bodywork Of(ShipLayout layout, DrawnApart? apart, bool stairs, bool boats, bool vents, HashSet<ShipBlocker>? furnished = null, List<BodyRun>? runs = null)
         {
-            Bodywork made = new Bodywork();
-            ShipDrawing.Body(layout, made.Open, made.Indoor, made.Unsea, apart, stairs, boats, vents, furnished, made.Took.Took);
+            runs ??= BodyRun.Of(layout);
+            Bodywork made = new Bodywork { Runs = runs.Count };
+            if (runs.Count == 1)
+            {
+                ShipDrawing.Body(layout, made.Open, made.Indoor, made.Unsea, apart, stairs, boats, vents, furnished, made.Took.Took);
+                return made;
+            }
+
+            // Each run read off the same layout and frame, which nothing changes, into builders of its own.
+            System.Diagnostics.Stopwatch framing = System.Diagnostics.Stopwatch.StartNew();
+            ShipDrawing.BodyFrame? frame = ShipDrawing.BodyFrame.Of(layout);
+            made.Took.Add("her shell, cells, rooms and seams, once", framing.Elapsed.TotalMilliseconds);
+            List<Task<Bodywork>> drawing = new List<Task<Bodywork>>();
+            foreach (BodyRun run in runs)
+            {
+                drawing.Add(Task.Run(() =>
+                {
+                    System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+                    Bodywork part = new Bodywork();
+                    ShipDrawing.Body(layout, part.Open, part.Indoor, part.Unsea, apart, stairs, boats, vents, furnished, part.Took.Took, run, frame);
+                    part.RunMs.Add(watch.Elapsed.TotalMilliseconds);
+                    return part;
+                }));
+            }
+
+            foreach (Task<Bodywork> part in drawing)
+            {
+                Bodywork drawn = part.Result;
+                made.Open.Append(drawn.Open);
+                made.Indoor.Append(drawn.Indoor);
+                made.Unsea.Append(drawn.Unsea);
+                made.Took.Add(drawn.Took);
+                made.RunMs.AddRange(drawn.RunMs);
+            }
+
             return made;
         }
     }

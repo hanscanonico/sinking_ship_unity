@@ -417,7 +417,7 @@ namespace SinkingShip.Game
             bool vents = VentFittings.Has(kit);
             List<ShipLayout> layouts = new List<ShipLayout>();
             List<Task<Bodywork>?> bodies = new List<Task<Bodywork>?>();
-            double[] worked = new double[count];
+            double[] workedMs = new double[count];
             LoadClock.Mark("her drawing begun, " + count + (count == 1 ? " piece" : " pieces"));
             for (int index = 0; index < count; index++)
             {
@@ -433,27 +433,33 @@ namespace SinkingShip.Game
                 {
                     System.Diagnostics.Stopwatch working = System.Diagnostics.Stopwatch.StartNew();
                     Bodywork made = Bodywork.Of(part, apart, stairs, boats, vents, Furnished(part, furniture, gear, decks, machinery));
-                    worked[at] = working.Elapsed.TotalMilliseconds;
+                    workedMs[at] = working.Elapsed.TotalMilliseconds;
                     return made;
                 }));
             }
 
-            // Each piece made as its body comes, a frame's share at a time, the frames going on
-            // meanwhile; its body let go once made, so the next is not held beside it.
-            for (int index = 0; index < count; index++)
+            // Each piece made as its body comes, whichever comes first — the pieces she parts
+            // into are worked out long before the whole of her, and made meanwhile (#312) —, a
+            // frame's share at a time, the frames going on meanwhile; its body let go once made,
+            // so the next is not held beside it. Kept in their order once all are made.
+            for (int made = 0; made < count; made++)
             {
-                Built = (float)index / (count + 1);
-                while (!bodies[index]!.IsCompleted)
+                Built = (float)made / (count + 1);
+                int index = bodies.FindIndex(body => body != null && body.IsCompleted);
+                while (index < 0)
                 {
                     yield return null;
                     _slice.Restart();
+                    index = bodies.FindIndex(body => body != null && body.IsCompleted);
                 }
 
-                LoadClock.Mark("piece " + index + "'s body worked out (" + worked[index].ToString("F0", System.Globalization.CultureInfo.InvariantCulture)
-                    + " ms on a worker: " + bodies[index]!.Result.Took + ")");
+                Bodywork worked = bodies[index]!.Result;
+                LoadClock.Mark("piece " + index + "'s body worked out (" + workedMs[index].ToString("F0", System.Globalization.CultureInfo.InvariantCulture)
+                    + " ms on " + (worked.Runs == 1 ? "a worker" : worked.Runs + " workers") + ": " + worked.Took
+                    + (worked.RunMs.Count > 1 ? "; runs " + string.Join(" ", worked.RunMs.ConvertAll(ms => ms.ToString("F0", System.Globalization.CultureInfo.InvariantCulture))) + " ms" : string.Empty) + ")");
                 Piece piece = new Piece { Index = index, Layout = layouts[index] };
                 LoadClock.Parts took = new LoadClock.Parts();
-                IEnumerator making = Make(piece, bodies[index]!.Result, took);
+                IEnumerator making = Make(piece, worked, took);
                 bodies[index] = null;
                 int frames = 0;
                 while (making.MoveNext())
@@ -469,6 +475,7 @@ namespace SinkingShip.Game
                 _pieces.Add(piece);
             }
 
+            _pieces.Sort((one, other) => one.Index.CompareTo(other.Index));
             Built = (float)count / (count + 1);
             Transform ship = _pieces[0].Holder;
 
