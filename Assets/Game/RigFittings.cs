@@ -524,15 +524,23 @@ namespace SinkingShip.Game
 
             foreach (ShipBlocker blocker in layout.Blockers)
             {
+                // Only what stands under the line is asked any more of: a Titanic's eleven
+                // thousand blockers each went through her stairs and her decks for every line,
+                // fifteen seconds of her load (#298).
+                Rect2 area = blocker.Shape == ShipBlocker.BlockerShape.Cylinder
+                    ? new Rect2(blocker.Centre.X - blocker.Radius, blocker.Centre.Y - blocker.Radius, blocker.Radius * 2.0, blocker.Radius * 2.0)
+                    : blocker.Area;
+                if (!area.Grow(reach).Intersects(under, true))
+                {
+                    continue;
+                }
+
                 // A stair's side rail is a railing a body holds to, no top it stands on.
                 if (Array.IndexOf(spars, blocker) >= 0 || StairFittings.IsSideRail(layout, blocker))
                 {
                     continue;
                 }
 
-                Rect2 area = blocker.Shape == ShipBlocker.BlockerShape.Cylinder
-                    ? new Rect2(blocker.Centre.X - blocker.Radius, blocker.Centre.Y - blocker.Radius, blocker.Radius * 2.0, blocker.Radius * 2.0)
-                    : blocker.Area;
                 bool reached = blocker.Top - Floor(layout, blocker) <= rules.JumpHeight + rules.StepHeight;
                 Add(area, standing && !reached ? blocker.Top - (rules.BodyHeight + rules.JumpHeight) : blocker.Top);
             }

@@ -240,6 +240,13 @@ namespace SinkingShip.Game
         /// <summary>Runs the batch on: a frame of a wait or an until, or its next commands, up to the next that wants frames; answered once it is done.</summary>
         private void Run()
         {
+            // A batch waits, its frames uncounted, while her drawing is made (MatchLoop.Loading):
+            // nothing of her stands to be seen or played on, and the match itself waits.
+            if (_loop != null && _loop.Loading)
+            {
+                return;
+            }
+
             if (_waiting > 0)
             {
                 _waiting--;
@@ -672,7 +679,7 @@ namespace SinkingShip.Game
         {
             CultureInfo plain = CultureInfo.InvariantCulture;
             StringBuilder answer = new StringBuilder();
-            string phase = _loop == null || _loop.Sim == null ? "loading"
+            string phase = _loop == null || _loop.Sim == null || _loop.Loading ? "loading"
                 : _loop.InMenu ? "menu"
                 : _loop.Replay != null ? "replay"
                 : _loop.Over ? "over"

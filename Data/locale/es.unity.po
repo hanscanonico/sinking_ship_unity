@@ -31,6 +31,9 @@ msgstr "%s / %s para cambiar de vista una vez eliminado"
 
 # Match HUD
 
+msgid "Her decks are being laid out"
+msgstr "Preparando sus cubiertas"
+
 msgid "Watching   ·   %s\n%s / %s to switch"
 msgstr "Espectador   ·   %s\n%s / %s para cambiar"
 
