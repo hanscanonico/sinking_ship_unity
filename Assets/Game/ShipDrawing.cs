@@ -64,6 +64,8 @@ namespace SinkingShip.Game
         /// stairs — and their flights' stepped side rails, which the stairs' handrails stand
         /// for —, her boats and her ventilators too where their models are drawn for them
         /// (StairFittings, BoatFittings, VentFittings), and the boxes furnished given (FurnitureFittings).
+        /// Given a run, only that run of her body is drawn (BodyRun, Bodywork); given took, each
+        /// step's name is told it as the step is done (LoadClock).
         /// </summary>
         public static void Body(
             ShipLayout layout,
@@ -75,28 +77,34 @@ namespace SinkingShip.Game
             bool boats = false,
             bool vents = false,
             ISet<ShipBlocker>? furnished = null,
-            Action<string>? took = null)
+            Action<string>? took = null,
+            BodyRun? run = null,
+            BodyFrame? frame = null)
         {
+            run ??= BodyRun.Whole;
             MeshBuilder mesh = open;
             HullShape? shape = null;
             (RoomLining Linings, CellMap Cells)? lined = null;
-            if (layout.Structure != null && layout.Structure.Sections.Count > 1)
+            frame ??= BodyFrame.Of(layout);
+            took?.Invoke("shell, cells and seams");
+            if (frame != null)
             {
-                HullShape shell = HullShape.Of(layout);
+                HullShape shell = frame.Shell;
                 shape = shell;
                 LastDrawn last = new LastDrawn();
-                mesh.Indoors = Indoors(layout, last);
-                lined = Line(layout, mesh, last);
+                mesh.Indoors = Indoors(layout, last, frame);
+                lined = Line(layout, mesh, last, frame);
                 mesh.Indoor = indoor;
                 mesh.Excluder = excluder;
                 mesh.Fit = point => Fitted(shell, point);
             }
 
             // Her decks, deckheads and walls cut where a house's wall parts a room from the open air (Seams).
-            mesh.Seams = Seams(layout, mesh.Indoors);
-            took?.Invoke("shell, cells and seams");
-            foreach (ShipPlatform platform in layout.Platforms)
+            mesh.Seams = frame?.Seams;
+            took?.Invoke("rooms' linings");
+            for (int index = run.PlatformsFrom; index < Math.Min(run.PlatformsTo, layout.Platforms.Count); index++)
             {
+                ShipPlatform platform = layout.Platforms[index];
                 if (apart == null || !apart.Platforms.Contains(platform))
                 {
                     Platform(mesh, platform);
@@ -104,7 +112,7 @@ namespace SinkingShip.Game
             }
 
             took?.Invoke("decks");
-            if (lined != null)
+            if (lined != null && run.Beams)
             {
                 DeckheadBeams.Draw(mesh, DeckheadBeams.Of(layout, lined.Value.Linings, lined.Value.Cells, apart));
                 took?.Invoke("beams");
@@ -114,7 +122,7 @@ namespace SinkingShip.Game
 
             foreach (ShipRamp ramp in layout.Ramps)
             {
-                if (stairs)
+                if (stairs && run.Beams)
                 {
                     Stair(mesh, ramp);
                 }
@@ -122,8 +130,9 @@ namespace SinkingShip.Game
 
             took?.Invoke("stairs");
 
-            foreach (ShipBlocker blocker in layout.Blockers)
+            for (int index = run.BlockersFrom; index < Math.Min(run.BlockersTo, layout.Blockers.Count); index++)
             {
+                ShipBlocker blocker = layout.Blockers[index];
                 if ((apart == null || !apart.Blockers.Contains(blocker)) && !(boats && BoatFittings.IsBoat(layout, blocker)) && !(vents && VentFittings.IsVent(blocker))
                     && (furnished == null || !furnished.Contains(blocker)) && (stairs || !StairFittings.IsSideRail(layout, blocker)))
                 {
@@ -133,6 +142,10 @@ namespace SinkingShip.Game
             }
 
             took?.Invoke("walls and blocks");
+            if (!run.Hull)
+            {
+                return;
+            }
 
             // Her ladders hang outside her shell, and her shell is where it is.
             mesh.Seams = null;
@@ -180,14 +193,42 @@ namespace SinkingShip.Game
                 return;
             }
 
-            HullShape shell = HullShape.Of(layout);
+            BodyFrame frame = BodyFrame.Of(layout)!;
+            HullShape shell = frame.Shell;
             LastDrawn last = new LastDrawn();
-            open.Indoors = Indoors(layout, last);
-            Line(layout, open, last);
+            open.Indoors = Indoors(layout, last, frame);
+            Line(layout, open, last, frame);
             open.Indoor = indoor;
             open.Excluder = excluder;
             open.Fit = point => Fitted(shell, point);
-            open.Seams = Seams(layout, open.Indoors);
+            open.Seams = frame.Seams;
+        }
+
+        /// <summary>
+        /// What every run of one piece's body shares (Body, BodyRun): her drawn shell, her cells,
+        /// her rooms' space and the seams her walls cut her faces at (Seams), worked out once —
+        /// none of it changed once made, so read by the runs' workers at once, where each run
+        /// keeps its own sorting and linings, which remember what they were asked. Null for a
+        /// ship with no cells.
+        /// </summary>
+        public sealed class BodyFrame
+        {
+            public HullShape Shell = null!;
+            public CellMap Cells = null!;
+            public RoomSpace Rooms = null!;
+            public Action<Vector3, Vector3, Vector3, List<float>, List<float>>? Seams;
+
+            public static BodyFrame? Of(ShipLayout layout)
+            {
+                if (layout.Structure == null || layout.Structure.Sections.Count < 2)
+                {
+                    return null;
+                }
+
+                BodyFrame frame = new BodyFrame { Shell = HullShape.Of(layout), Cells = new CellMap(layout.Structure), Rooms = new RoomSpace(layout) };
+                frame.Seams = ShipDrawing.Seams(layout, Indoors(layout, null, frame));
+                return frame;
+            }
         }
 
         /// <summary>A wall is a box at least this high — a house's plating, or a block of hers as the casing aft of her verandah café —; a face of it parts indoors from out where points this far either side of it are sorted apart, asked at most every SeamEvery along it.</summary>
@@ -402,7 +443,7 @@ namespace SinkingShip.Game
         /// </summary>
         public static Func<Vector3, bool>? Indoors(ShipLayout layout)
         {
-            return Indoors(layout, null);
+            return Indoors(layout, null, null);
         }
 
         /// <summary>
@@ -428,7 +469,7 @@ namespace SinkingShip.Game
             }
         }
 
-        private static Func<Vector3, bool>? Indoors(ShipLayout layout, LastDrawn? last)
+        private static Func<Vector3, bool>? Indoors(ShipLayout layout, LastDrawn? last, BodyFrame? frame)
         {
             if (layout.Structure == null || layout.Structure.Sections.Count < 2)
             {
@@ -436,9 +477,9 @@ namespace SinkingShip.Game
             }
 
             ShipStructure structure = layout.Structure;
-            CellMap cells = new CellMap(structure);
-            HullShape shell = HullShape.Of(layout);
-            Eaves eaves = new Eaves(layout, cells, shell);
+            CellMap cells = frame?.Cells ?? new CellMap(structure);
+            HullShape shell = frame?.Shell ?? HullShape.Of(layout);
+            Eaves eaves = new Eaves(layout, cells, shell, frame?.Rooms);
             return point =>
             {
                 if (!Within(shell, point, 0f))
@@ -534,10 +575,10 @@ namespace SinkingShip.Game
         /// </summary>
         public static (RoomLining Linings, CellMap Cells)? Line(ShipLayout layout, MeshBuilder mesh)
         {
-            return Line(layout, mesh, null);
+            return Line(layout, mesh, null, null);
         }
 
-        private static (RoomLining Linings, CellMap Cells)? Line(ShipLayout layout, MeshBuilder mesh, LastDrawn? last)
+        private static (RoomLining Linings, CellMap Cells)? Line(ShipLayout layout, MeshBuilder mesh, LastDrawn? last, BodyFrame? frame)
         {
             if (layout.Structure == null || layout.Structure.Sections.Count < 2)
             {
@@ -545,8 +586,8 @@ namespace SinkingShip.Game
             }
 
             ShipStructure structure = layout.Structure;
-            CellMap cells = new CellMap(structure);
-            HullShape shell = HullShape.Of(layout);
+            CellMap cells = frame?.Cells ?? new CellMap(structure);
+            HullShape shell = frame?.Shell ?? HullShape.Of(layout);
             RoomLining linings = new RoomLining(layout);
             mesh.Coat = (point, normal, paint, top) =>
             {

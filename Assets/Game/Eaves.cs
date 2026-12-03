@@ -48,11 +48,13 @@ namespace SinkingShip.Game
         /// <summary>Per cell, the boxes of her blockers and decks round it, gathered when first asked for.</summary>
         private readonly Dictionary<int, List<Box>> _round = new Dictionary<int, List<Box>>();
 
-        public Eaves(ShipLayout layout, CellMap cells, HullShape shell)
+        /// <summary>Her eaves over her cells and her drawn shell; her rooms' space given, or made when first wanted.</summary>
+        public Eaves(ShipLayout layout, CellMap cells, HullShape shell, RoomSpace? rooms = null)
         {
             _layout = layout;
             _cells = cells;
             _shell = shell;
+            _rooms = rooms;
         }
 
         /// <summary>Whether a ship point in one of her cells is outside its walls, under the eaves of its roof.</summary>
