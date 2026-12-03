@@ -239,7 +239,13 @@ namespace SinkingShip.Game
 
         private readonly SortedDictionary<string, int> _counts = new SortedDictionary<string, int>();
 
-        /// <summary>What was set down, in a line: how many of each part, and how many triangles in all.</summary>
+        /// <summary>How many triangles each part's copies came to, by its name.</summary>
+        private readonly Dictionary<string, int> _costs = new Dictionary<string, int>();
+
+        /// <summary>
+        /// What was set down, in a line: how many of each part, and how many triangles in all;
+        /// then the parts whose copies came to the most triangles, the costliest first.
+        /// </summary>
         public string Told()
         {
             System.Text.StringBuilder told = new System.Text.StringBuilder("models: ");
@@ -248,7 +254,15 @@ namespace SinkingShip.Game
                 told.Append(count.Value).Append(' ').Append(count.Key).Append(", ");
             }
 
-            return told.Append(Triangles).Append(" triangles").ToString();
+            told.Append(Triangles).Append(" triangles").Append((char)10).Append("costliest models:");
+            List<KeyValuePair<string, int>> costs = new List<KeyValuePair<string, int>>(_costs);
+            costs.Sort((a, b) => b.Value != a.Value ? b.Value.CompareTo(a.Value) : string.CompareOrdinal(a.Key, b.Key));
+            for (int index = 0; index < costs.Count && index < 24; index++)
+            {
+                told.Append(index == 0 ? " " : ", ").Append(costs[index].Key).Append(' ').Append(costs[index].Value / 1000).Append('k');
+            }
+
+            return told.ToString();
         }
 
         /// <summary>Whether a point of her ship space, in Unity's axes, is in one of her cells.</summary>
@@ -315,6 +329,7 @@ namespace SinkingShip.Game
             Matrix4x4 turned = place.inverse.transpose;
             bool casts = Casting.Contains(part);
             Vector4 at = place.GetColumn(3);
+            int before = Triangles;
             int stretch = Mathf.FloorToInt(at.z / Along);
             int level = Mathf.FloorToInt(at.y / Deck);
             foreach (ModelKit.Piece piece in pieces)
@@ -369,6 +384,8 @@ namespace SinkingShip.Game
                     corners.Add(first + piece.Corners[index + (mirrored ? 1 : 2)]);
                 }
             }
+
+            _costs[part] = (_costs.TryGetValue(part, out int cost) ? cost : 0) + Triangles - before;
         }
 
         /// <summary>

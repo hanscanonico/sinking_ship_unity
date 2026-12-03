@@ -200,12 +200,12 @@ def wood_leaf(at):
     rails = [(z0, 0.23), (0.86, 1.02), (1.52, 1.62), (z1 - 0.12, z1)]
     upright, level = [], []
     for low, high in ((x0, x0 + stile), (x1 - stile, x1)):
-        upright.append(box((high - low, thick, z1 - z0), ((low + high) / 2, mid, (z0 + z1) / 2), 0.004))
+        upright.append(box((high - low, thick, z1 - z0), ((low + high) / 2, mid, (z0 + z1) / 2), 0.004, 1))
     for low, high in rails:
-        level.append(box((x1 - x0 - 2 * stile, thick, high - low), ((x0 + x1) / 2, mid, (low + high) / 2), 0.004))
+        level.append(box((x1 - x0 - 2 * stile, thick, high - low), ((x0 + x1) / 2, mid, (low + high) / 2), 0.004, 1))
     middle = (x0 + x1) / 2
     for (_, low), (high, _) in zip(rails, rails[1:]):
-        upright.append(box((muntin, thick, high - low), (middle, mid, (low + high) / 2), 0.004))
+        upright.append(box((muntin, thick, high - low), (middle, mid, (low + high) / 2), 0.004, 1))
         for left, right in ((x0 + stile, middle - muntin / 2), (middle + muntin / 2, x1 - stile)):
             centre = ((left + right) / 2, mid, (low + high) / 2)
             upright.append(box((right - left, 0.012, high - low), centre))
@@ -218,7 +218,7 @@ def wood_leaf(at):
         way = "-Y" if side < 0 else "Y"
         knob = lathe([(0.0, 0.0), (0.031, 0.0), (0.033, 0.002), (0.031, 0.005), (0.017, 0.008), (0.010, 0.014),
                       (0.010, 0.032), (0.016, 0.038), (0.026, 0.046), (0.029, 0.054), (0.026, 0.062),
-                      (0.016, 0.068), (0.0, 0.070)], 20, way)
+                      (0.016, 0.068), (0.0, 0.070)], 12, way)
         brass.append(move(knob, (x1 - 0.058, y, 1.0)))
         plate = box((0.024, 0.003, 0.058), (x1 - 0.058, y + side * 0.0015, 0.88), 0.001)
         brass.append(plate)
@@ -241,8 +241,8 @@ def wood_frame_bar(at):
 
 def wood_frame_block(at):
     owner = part("wood_frame_block", at)
-    block = box((0.082, 0.027, 0.082), (-0.039, -0.0135, 0.039), 0.003)
-    rose = lathe([(0.031, 0.0), (0.031, 0.003), (0.026, 0.006), (0.020, 0.003), (0.014, 0.007), (0.007, 0.008), (0.0, 0.010)], 20, "-Y")
+    block = box((0.082, 0.027, 0.082), (-0.039, -0.0135, 0.039), 0.003, 1)
+    rose = lathe([(0.031, 0.0), (0.031, 0.003), (0.026, 0.006), (0.020, 0.003), (0.014, 0.007), (0.007, 0.008), (0.0, 0.010)], 12, "-Y")
     mesh(owner, "Wood", join(block, move(rose, (-0.039, -0.027, 0.039))))
     return owner
 
