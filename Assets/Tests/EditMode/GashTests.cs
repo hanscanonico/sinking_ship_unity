@@ -320,6 +320,90 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>
+        /// A burst's grains are emitted together, each with what it was asked: as many as asked,
+        /// each just born (its life all left), turned, sized, and thrown from along the stretch
+        /// of the gash it bursts from (#312).
+        /// </summary>
+        [Test]
+        public void GrainsEmittedTogetherAreThoseAsked()
+        {
+            GameObject ship = new GameObject("ship");
+            Material spray = new Material(Shader.Find("HDRP/Lit"));
+            GashFx fx = GashFx.Make(ship.transform, spray, spray, null, 7);
+            try
+            {
+                fx.Play(new FxCue(FxCue.Kind.Strike, 0, new Vec3(0.0, 1.0, 0.0)) { End = new Vec3(4.0, 1.0, 0.0), Toward = new Vec3(0.0, 0.0, 1.0), Strength = 1.0, Rise = 2.0 }, ship.transform);
+                ParticleSystem water = fx.transform.Find("Water").GetComponent<ParticleSystem>();
+                ParticleSystem.Particle[] grains = new ParticleSystem.Particle[water.particleCount];
+                water.GetParticles(grains);
+                Assert.That(grains.Length, Is.EqualTo(GashFx.SheetGrains), "every grain asked");
+                foreach (ParticleSystem.Particle grain in grains)
+                {
+                    Assert.That(grain.remainingLifetime, Is.EqualTo(grain.startLifetime).And.GreaterThan(0f), "just born");
+                    Assert.That(grain.startSize, Is.GreaterThan(0f), "sized");
+                    Assert.That(grain.rotation, Is.InRange(0f, 360f), "turned");
+                    Assert.That(grain.velocity.magnitude, Is.GreaterThan(0f), "thrown");
+                    Assert.That(grain.position.x, Is.InRange(-GashFx.SheetDepth, GashFx.SheetDepth), "on the gash, across it");
+                    Assert.That(grain.position.z, Is.InRange(-GashFx.SheetDepth, 4f + GashFx.SheetDepth), "along it");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(ship);
+            }
+        }
+
+        /// <summary>
+        /// A jet works out only the grains its system has room for — a long gash asked thousands a
+        /// beat of a full system, which took a fifth of them (#312) —, and what the effects draw
+        /// after it is the same however many it took: a burst after a jet into a full system
+        /// throws its grains where it throws them after a jet into an empty one.
+        /// </summary>
+        [Test]
+        public void AJetTakesOnlyWhatItsSystemHasRoomFor()
+        {
+            FxCue jet = new FxCue(FxCue.Kind.Jet, 0, new Vec3(0.0, 1.0, 0.0))
+            {
+                End = new Vec3(6.0, 1.0, 0.0), Toward = new Vec3(0.0, 0.0, -1.0), Strength = 1.0, Rise = 3.0, Drop = 1.0, Radius = 0.3, Inside = true,
+            };
+            FxCue burst = new FxCue(FxCue.Kind.Spray, 0, new Vec3(0.0, 1.0, 0.0)) { End = new Vec3(2.0, 1.0, 0.0), Toward = new Vec3(0.0, 0.0, 1.0), Strength = 1.0, Rise = 2.0 };
+            Vector3[] Thrown(bool full)
+            {
+                GameObject ship = new GameObject("ship");
+                Material spray = new Material(Shader.Find("HDRP/Lit"));
+                GashFx fx = GashFx.Make(ship.transform, spray, spray, null, 7);
+                try
+                {
+                    ParticleSystem stream = fx.transform.Find("Stream inside").GetComponent<ParticleSystem>();
+                    if (full)
+                    {
+                        stream.Emit(stream.main.maxParticles);
+                    }
+
+                    int before = stream.particleCount;
+                    fx.Play(jet, ship.transform);
+                    Assert.That(stream.particleCount, Is.LessThanOrEqualTo(stream.main.maxParticles), "no more than it holds");
+                    Assert.That(stream.particleCount > before, Is.EqualTo(!full), full ? "none into a full system" : "a jet into an empty one");
+                    Assert.That(fx.Asked, Is.EqualTo(stream.particleCount - before), "no grain worked out but what its system took");
+                    fx.Play(burst, ship.transform);
+                    ParticleSystem water = fx.transform.Find("Water").GetComponent<ParticleSystem>();
+                    ParticleSystem.Particle[] grains = new ParticleSystem.Particle[water.particleCount];
+                    water.GetParticles(grains);
+                    return System.Array.ConvertAll(grains, grain => grain.position);
+                }
+                finally
+                {
+                    Object.DestroyImmediate(ship);
+                }
+            }
+
+            Vector3[] afterEmpty = Thrown(false);
+            Vector3[] afterFull = Thrown(true);
+            Assert.That(afterEmpty.Length, Is.GreaterThan(0), "the burst thrown");
+            Assert.That(afterFull, Is.EqualTo(afterEmpty), "the same grains after it, however many the jet took");
+        }
+
+        /// <summary>
         /// The sea jetting in through her gash streaks along its flight, inside her and out: a
         /// cloud of round drops hung in her hold and never read as water coming in (#227).
         /// </summary>
