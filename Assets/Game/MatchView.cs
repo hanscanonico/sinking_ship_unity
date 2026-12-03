@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using SinkingShip.Core;
@@ -346,13 +347,41 @@ namespace SinkingShip.Game
         /// <summary>The ship point the eyes look from, and where that is in the world: what a capture says of itself.</summary>
         public Vec3 EyeInShip { get; private set; }
 
-        private void Start()
+        /// <summary>
+        /// Whether all of her is made, and the match free to go on (MatchLoop.Loading): until
+        /// then nothing of her is drawn, and a capture or a play driver waits on it.
+        /// </summary>
+        public bool Ready { get; private set; }
+
+        /// <summary>How much of her is made, 0 to 1, for the hold the HUD shows meanwhile.</summary>
+        public float Built { get; private set; }
+
+        /// <summary>
+        /// The longest her making runs in a frame before it lets the frame go, in milliseconds:
+        /// a Titanic took minutes in one frame, the window not answering all the while, so
+        /// Windows called her hung (#298). A small ship is made in a frame or two still.
+        /// </summary>
+        public const double SliceMs = 50.0;
+
+        private readonly System.Diagnostics.Stopwatch _slice = new System.Diagnostics.Stopwatch();
+
+        /// <summary>Whether her making has run its slice of this frame.</summary>
+        private bool Due()
+        {
+            return _slice.Elapsed.TotalMilliseconds >= SliceMs;
+        }
+
+        private IEnumerator Start()
         {
             if (loop.Sim == null)
             {
-                return;
+                Ready = true;
+                yield break;
             }
 
+            // The match waits for her: its countdown begins once she stands to be seen.
+            loop.Loading = true;
+            _slice.Restart();
             MatchConfig config = loop.Sim.Config;
             ShipLayout layout = config.Ship;
             _eyeWater = new EyeWater(underCellWater);
@@ -381,7 +410,7 @@ namespace SinkingShip.Game
             bool boats = kit != null && kit.Has(BoatFittings.Boat) && kit.Has(BoatFittings.Davit);
             bool vents = VentFittings.Has(kit);
             List<ShipLayout> layouts = new List<ShipLayout>();
-            List<Task<Bodywork>> bodies = new List<Task<Bodywork>>();
+            List<Task<Bodywork>?> bodies = new List<Task<Bodywork>?>();
             for (int index = 0; index < count; index++)
             {
                 ShipLayout part = index == 0 ? layout : loop.Sim.Pieces.Layout(index);
@@ -394,15 +423,36 @@ namespace SinkingShip.Game
                 bodies.Add(Task.Run(() => Bodywork.Of(part, apart, stairs, boats, vents, Furnished(part, furniture, gear, decks, machinery))));
             }
 
+            // Each piece made as its body comes, a frame's share at a time, the frames going on
+            // meanwhile; its body let go once made, so the next is not held beside it.
             for (int index = 0; index < count; index++)
             {
-                _pieces.Add(Make(index, layouts[index], bodies[index].Result));
+                Built = (float)index / (count + 1);
+                while (!bodies[index]!.IsCompleted)
+                {
+                    yield return null;
+                    _slice.Restart();
+                }
+
+                Piece piece = new Piece { Index = index, Layout = layouts[index] };
+                IEnumerator making = Make(piece, bodies[index]!.Result);
+                bodies[index] = null;
+                while (making.MoveNext())
+                {
+                    yield return null;
+                    _slice.Restart();
+                }
+
+                _pieces.Add(piece);
             }
 
-            _ship = _pieces[0].Holder;
-            for (int index = 1; index < count; index++)
+            Built = (float)count / (count + 1);
+            Transform ship = _pieces[0].Holder;
+
+            if (Due())
             {
-                _pieces[index].Holder.gameObject.SetActive(false);
+                yield return null;
+                _slice.Restart();
             }
 
             Mesh capsule = Resources.GetBuiltinResource<Mesh>("Capsule.fbx");
@@ -445,15 +495,14 @@ namespace SinkingShip.Game
                 Cameras = new ViewCameras(config, loop.Arguments.Observer, loop.Arguments.ObserverSide, loop.LocalSeat < 0);
             }
 
-            loop.Stepped += Kick;
-            _marks = new BrawlMarks(config.Seats, config.Rules, _ship, waterline);
+            _marks = new BrawlMarks(config.Seats, config.Rules, ship, waterline);
             if (spray != null && drops != null)
             {
                 _fx = new SinkingFx(loop.Sim.Schedule, layout, transform, spray, drops, wash, eyes.transform, config.MatchSeed, SeaAt, Atmosphere(config), puffs);
                 _lens = LensDrops.Make(transform);
                 _fx.Wetness = new DeckWetness(layout, loop.Sim.Schedule);
                 _fx.Marks = _marks;
-                if (_ship != null)
+                if (ship != null)
                 {
                     List<Transform> nodes = new List<Transform>();
                     List<Vec2> spans = new List<Vec2>();
@@ -473,12 +522,12 @@ namespace SinkingShip.Game
 
                     if (paints.Length > (int)ShipPaint.Steel)
                     {
-                        _fx.Rents = new GashRents(_ship, paints[(int)ShipPaint.Steel], excluder);
+                        _fx.Rents = new GashRents(ship, paints[(int)ShipPaint.Steel], excluder);
                     }
                 }
                 LooseView? loose = GetComponent<LooseView>();
                 _fx.Wreckage = Flotsam.Make(transform, paints.Length > (int)ShipPaint.Tread ? paints[(int)ShipPaint.Tread] : null, loose != null ? loose.Belt : Array.Empty<Material>(), SeaAt);
-                if (_ship != null)
+                if (ship != null)
                 {
                     // A piece's wreckage on deck hangs under that piece, on its own decks.
                     DeckDebris[] debris = new DeckDebris[_pieces.Count];
@@ -489,8 +538,22 @@ namespace SinkingShip.Game
 
                     _fx.Debris = debris;
                 }
+            }
+
+            // Only now is she drawn, and stepped ticks shown on her: none was stepped before
+            // but online, where a match cannot wait and she only catches up.
+            _ship = ship;
+            loop.Stepped += Kick;
+            if (_fx != null)
+            {
                 loop.Stepped += Show;
             }
+
+            ship.gameObject.SetActive(true);
+
+            Built = 1f;
+            Ready = true;
+            loop.Loading = false;
         }
 
         private void OnDestroy()
@@ -629,10 +692,17 @@ namespace SinkingShip.Game
         /// A piece of her, made from its layout under a node of its own: her body, her railings
         /// and crates' meshes, the water inside it, its lamps and fittings, and its band of rust.
         /// </summary>
-        private Piece Make(int index, ShipLayout layout, Bodywork body)
+        /// <summary>A piece of her made from its body, a frame's share at a time (Due): a step each time the frame is to go on.</summary>
+        private IEnumerator Make(Piece piece, Bodywork body)
         {
-            Piece piece = new Piece { Index = index, Layout = layout };
+            int index = piece.Index;
+            ShipLayout layout = piece.Layout;
             piece.Holder = new GameObject(index == 0 ? "Ship" : "Piece " + index).transform;
+
+            // Out of sight while made: frames go by meanwhile, and a renderer first drawn half
+            // made — her railings' mesh still empty — is kept as it was then by the GPU resident
+            // drawer, her railings never drawn. Shown, whole, once all of her is made (Start).
+            piece.Holder.gameObject.SetActive(false);
             piece.Holder.SetParent(transform, false);
             Transform holder = piece.Holder;
             MeshBuilder open = body.Open;
@@ -654,6 +724,11 @@ namespace SinkingShip.Game
             foreach (MeshRenderer drawn in Chunked(holder, "Sea excluder", unsea, new[] { excluder }, OpenAir))
             {
                 drawn.shadowCastingMode = ShadowCastingMode.Off;
+            }
+
+            if (Due())
+            {
+                yield return null;
             }
 
             piece.Railings = new Mesh { name = "railings" };
@@ -695,6 +770,10 @@ namespace SinkingShip.Game
 
                 chunk.Kept.ForEach(drawn => drawn.staticShadowCaster = true);
                 piece.PropChunks.Add(chunk);
+                if (Due())
+                {
+                    yield return null;
+                }
             }
 
             if (layout.Structure != null)
@@ -729,6 +808,10 @@ namespace SinkingShip.Game
                 }
 
                 piece.Middle = Weather(layout.Structure, holder);
+                if (Due())
+                {
+                    yield return null;
+                }
             }
 
             Fittings? fittings = kit != null ? new Fittings(kit, layout) : null;
@@ -737,10 +820,27 @@ namespace SinkingShip.Game
             if (fittings != null)
             {
                 piece.DeckLights = new DeckLights(layout, loop.Sim != null ? loop.Sim.Config.Rules.RailingHeight : 1.0, holder, fittings);
-                ShipFittings.Dress(fittings);
+                if (Due())
+                {
+                    yield return null;
+                }
+
+                foreach (bool _ in ShipFittings.Dressing(fittings))
+                {
+                    if (Due())
+                    {
+                        yield return null;
+                    }
+                }
+
                 if (loop.Sim != null)
                 {
                     RigFittings.Dress(fittings, loop.Sim.Config.Rules);
+                }
+
+                if (Due())
+                {
+                    yield return null;
                 }
 
                 fittings.Into(holder);
@@ -757,7 +857,6 @@ namespace SinkingShip.Game
             }
 
             piece.Far = new FarCull(holder, piece.Lamps != null ? piece.Lamps.Glowing() : new HashSet<Renderer>());
-            return piece;
         }
         /// <summary>Milliseconds the last frame's drawing of the match took: its meshes, not the renderer.</summary>
         public float DrawnMs { get; private set; }

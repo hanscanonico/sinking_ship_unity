@@ -219,6 +219,14 @@ namespace SinkingShip.Game
         public bool Hold { get; set; }
 
         /// <summary>
+        /// While set the match stands still, its countdown not yet begun: her drawing is still
+        /// being made (MatchView, a frame's share at a time), and nothing of her stands to be
+        /// seen. Set by the view alone; Hold and Paused are others'. Online a match cannot wait,
+        /// and the view only catches up.
+        /// </summary>
+        public bool Loading { get; set; }
+
+        /// <summary>
         /// The seconds each frame plays of the match, in place of the frame's own time; 0, the
         /// frame's own. The capture's timed frames play on a clock of their own (CaptureRun.PlayedFrameSeconds), so
         /// the moment they end on is the same however fast the frames came (#221).
@@ -486,7 +494,7 @@ namespace SinkingShip.Game
             }
 
             Look();
-            if (Hold || Paused || Runner.IsOver())
+            if (Hold || Paused || Loading || Runner.IsOver())
             {
                 Previous = Current;
                 Alpha = 0f;
@@ -856,7 +864,7 @@ namespace SinkingShip.Game
             }
 
             // Held (a play driver thinking), its clock stands as a live match's does.
-            int steps = Clock!.Advance(Hold ? 0f : Time.deltaTime, Replay!.AtEnd());
+            int steps = Clock!.Advance(Hold || Loading ? 0f : Time.deltaTime, Replay!.AtEnd());
             if (Clock.Paused || Replay.AtEnd())
             {
                 Previous = Current;

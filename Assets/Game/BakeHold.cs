@@ -66,9 +66,10 @@ namespace SinkingShip.Game
         /// <summary>
         /// A frame of the hold: the countdown's first number, held at so many seconds, the bake
         /// so long under way and so far on, 0…1 — the bar never going back; up only past the
-        /// grace, and down once no bake runs (waited below zero).
+        /// grace, and down once no bake runs (waited below zero). Its line says why, in English
+        /// as Language.T asks for it: her sinking's working out unless told otherwise.
         /// </summary>
-        public void Show(double countdownSeconds, float waited, double progress)
+        public void Show(double countdownSeconds, float waited, double progress, string? line = null)
         {
             bool shown = Due(waited);
             _hold.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
@@ -79,7 +80,7 @@ namespace SinkingShip.Game
             }
 
             _number.text = Number(countdownSeconds);
-            _line.text = Language.T(MainMenu.Working);
+            _line.text = Language.T(line ?? MainMenu.Working);
             _filled = Math.Max(_filled, Filled(progress));
             _fill.style.width = _filled;
         }

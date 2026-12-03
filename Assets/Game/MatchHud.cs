@@ -107,6 +107,13 @@ namespace SinkingShip.Game
         private int _placeSeat = -1;
         private UiWords? _words;
 
+        /// <summary>The hold shown while her drawing is made (MatchLoop.Loading), beside the HUD so it shows while the HUD does not; and how long it has been made so far.</summary>
+        private BakeHold? _building;
+        private float _buildingFor = -1f;
+
+        /// <summary>What the hold says while her drawing is made.</summary>
+        public const string Building = "Her decks are being laid out";
+
         private void OnEnable()
         {
             _root = GetComponent<UIDocument>().rootVisualElement;
@@ -201,6 +208,23 @@ namespace SinkingShip.Game
             }
 
             MatchSim? sim = loop.Sim;
+
+            // While her drawing is made the match waits on its first number, and the hold says
+            // why over a screen with nothing of her on it yet (#298); the menu has its own.
+            bool building = loop.Loading && !loop.InMenu && sim != null;
+            _buildingFor = building ? Math.Max(0f, _buildingFor) + Time.unscaledDeltaTime : -1f;
+            if (_building == null && _root.parent != null)
+            {
+                _building = new BakeHold(_root.parent);
+            }
+
+            _building?.Show(sim != null ? sim.Config.CountdownTicks / (double)Ticks.Rate : 0.0, _buildingFor, view.Built, Building);
+            if (building)
+            {
+                Show(_root, false);
+                return;
+            }
+
             Dictionary<string, object> snapshot = loop.Current;
             // A replay keeps its plate up to its last tick, the match's end among them.
             bool shown = sim != null && snapshot.Count != 0 && view.Station == null

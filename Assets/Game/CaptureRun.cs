@@ -2380,6 +2380,13 @@ namespace SinkingShip.Game
 
             Application.runInBackground = true;
             loop.Hold = true;
+
+            // Nothing is shot, stepped or timed before all of her is made (MatchView.Ready).
+            while (!view.Ready)
+            {
+                yield return null;
+            }
+
             Directory.CreateDirectory(folder);
             MatchRunner runner = loop.Runner;
             ShipLayout layout = runner.Sim.Config.Ship;

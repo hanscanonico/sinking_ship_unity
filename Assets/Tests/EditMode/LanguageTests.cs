@@ -224,6 +224,7 @@ namespace SinkingShip.Tests
             }
 
             Assert.That(asked.Count, Is.GreaterThan(80), "the scan finds the code's texts");
+            asked.Add(new KeyValuePair<string, string>("", MatchHud.Building));
             foreach (string english in ResultsText.Headings)
             {
                 asked.Add(new KeyValuePair<string, string>("", english));
