@@ -1013,13 +1013,56 @@ namespace SinkingShip.Game
             UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.buildIndex);
         }
 
+        /// <summary>
+        /// While a bench times the match (BenchRun), each step's parts in milliseconds by name:
+        /// the sim's step, its stats, its snapshot, and each of what is told of it (Stepped),
+        /// by its type and method. What a slow step was spent on: a frame's "sim steps" were
+        /// mostly the sinking's effects (#312). Null otherwise, and nothing is timed.
+        /// </summary>
+        public static Dictionary<string, List<float>>? StepParts;
+
+        private static readonly System.Diagnostics.Stopwatch PartWatch = new System.Diagnostics.Stopwatch();
+
+        private static void Part(string name)
+        {
+            if (StepParts == null)
+            {
+                return;
+            }
+
+            if (!StepParts.TryGetValue(name, out List<float>? times))
+            {
+                times = new List<float>();
+                StepParts[name] = times;
+            }
+
+            times.Add((float)PartWatch.Elapsed.TotalMilliseconds);
+            PartWatch.Restart();
+        }
+
         private void Step()
         {
             Previous = Current;
+            PartWatch.Restart();
             List<SimEvent> events = Runner!.Step();
+            Part("the sim");
             Stats!.Add(events);
+            Part("its stats");
             Current = Runner.Snapshot;
-            Stepped?.Invoke(Previous, Current, events);
+            Part("its snapshot");
+            if (StepParts != null && Stepped != null)
+            {
+                foreach (Delegate told in Stepped.GetInvocationList())
+                {
+                    ((Action<Dictionary<string, object>, Dictionary<string, object>, List<SimEvent>>)told)(Previous, Current, events);
+                    Part(told.Method.DeclaringType?.Name + "." + told.Method.Name);
+                }
+            }
+            else
+            {
+                Stepped?.Invoke(Previous, Current, events);
+            }
+
             if (Runner.IsOver())
             {
                 RecordReplay();

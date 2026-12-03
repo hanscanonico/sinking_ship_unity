@@ -51,6 +51,19 @@ namespace SinkingShip.Game
         /// </summary>
         public static string Memory()
         {
+            return Memory(out _);
+        }
+
+        /// <summary>The process's private memory in GB as Windows counts it, or NaN where it is not counted.</summary>
+        public static double PrivateGb()
+        {
+            Memory(out double gb);
+            return gb;
+        }
+
+        private static string Memory(out double privateGb)
+        {
+            privateGb = double.NaN;
             CultureInfo plain = CultureInfo.InvariantCulture;
             double gb = 1024.0 * 1024.0 * 1024.0;
             string managed = (System.GC.GetTotalMemory(false) / gb).ToString("F2", plain) + " GB managed";
@@ -58,6 +71,7 @@ namespace SinkingShip.Game
             Counters counters = new Counters { Size = (uint)Marshal.SizeOf(typeof(Counters)) };
             if (GetProcessMemoryInfo(GetCurrentProcess(), ref counters, counters.Size))
             {
+                privateGb = (ulong)counters.PrivateUsage / gb;
                 return ((ulong)counters.PrivateUsage / gb).ToString("F1", plain) + " GB private (at most "
                     + ((ulong)counters.PeakPagefileUsage / gb).ToString("F1", plain) + "), " + managed;
             }

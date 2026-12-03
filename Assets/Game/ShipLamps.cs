@@ -53,6 +53,9 @@ namespace SinkingShip.Game
         public const int Shadowed = 32;
         public const int ShadowPixels = 256;
 
+        /// <summary>How many lamps cast shadows now: Shadowed, but while `make bench COSTS=1` weighs what their shadows cost (BenchRun).</summary>
+        public static int ShadowedNow = Shadowed;
+
         /// <summary>
         /// How many shadow maps HDRP is let draw or keep a frame (the HDRP assets' maxShadowRequests,
         /// SceneAuthoring): a lamp's six faces and its downlight's one for each of the Shadowed lamps,
@@ -758,7 +761,7 @@ namespace SinkingShip.Game
 
             _near.Sort((a, b) => a.Far != b.Far ? a.Far.CompareTo(b.Far) : a.Lamp.CompareTo(b.Lamp));
             _shadowed.Clear();
-            for (int at = 0; at < _near.Count && at < Shadowed; at++)
+            for (int at = 0; at < _near.Count && at < ShadowedNow; at++)
             {
                 _shadowed.Add(_near[at].Lamp);
             }
