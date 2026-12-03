@@ -513,6 +513,95 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
+        /// A grain asked of a system: what an EmitParams would set of it — its place, its way,
+        /// its size and life, and its turn and seed where it is given them —, what it leaves the
+        /// system's modules give it as they would.
+        /// </summary>
+        private struct Grain
+        {
+            public Vector3 Position;
+            public Vector3 Velocity;
+            public float Size;
+            public float Life;
+            public float Rotation;
+            public bool IsTurned;
+            public uint Seed;
+            public bool IsSeeded;
+
+            public void Turned(float degrees)
+            {
+                Rotation = degrees;
+                IsTurned = true;
+            }
+
+            public void Seeded(uint seed)
+            {
+                Seed = seed;
+                IsSeeded = true;
+            }
+        }
+
+        /// <summary>The grains a loop asks of a system, and of a second one beside it (a cloud's dust and soot), till they are emitted (Emitted).</summary>
+        private readonly List<Grain> _grains = new List<Grain>();
+        private readonly List<Grain> _grainsToo = new List<Grain>();
+        private ParticleSystem.Particle[] _emitted = new ParticleSystem.Particle[256];
+
+        /// <summary>How many grains have been worked out and asked of the systems together (Emitted): a jet asks no more than its system has room for.</summary>
+        public int Asked { get; private set; }
+
+        /// <summary>
+        /// The grains asked of a system emitted together, then each given what it was asked with:
+        /// one call into the engine a grain made a jet of hundreds of grains a millisecond and more
+        /// of a tick, and the gashes of a sinking Titanic jet together (#312). Emitted grains are
+        /// the system's last; a system full emits fewer, as it would one at a time.
+        /// </summary>
+        private void Emitted(ParticleSystem into, List<Grain> grains)
+        {
+            int asked = grains.Count;
+            if (asked == 0)
+            {
+                return;
+            }
+
+            Asked += asked;
+
+            int before = into.particleCount;
+            into.Emit(asked);
+            int made = Mathf.Min(asked, into.particleCount - before);
+            if (made > 0)
+            {
+                if (_emitted.Length < made)
+                {
+                    _emitted = new ParticleSystem.Particle[Mathf.NextPowerOfTwo(made)];
+                }
+
+                int got = into.GetParticles(_emitted, made, before);
+                for (int at = 0; at < got; at++)
+                {
+                    Grain grain = grains[at];
+                    _emitted[at].position = grain.Position;
+                    _emitted[at].velocity = grain.Velocity;
+                    _emitted[at].startSize = grain.Size;
+                    _emitted[at].startLifetime = grain.Life;
+                    _emitted[at].remainingLifetime = grain.Life;
+                    if (grain.IsTurned)
+                    {
+                        _emitted[at].rotation = grain.Rotation;
+                    }
+
+                    if (grain.IsSeeded)
+                    {
+                        _emitted[at].randomSeed = grain.Seed;
+                    }
+                }
+
+                into.SetParticles(_emitted, got, before);
+            }
+
+            grains.Clear();
+        }
+
+        /// <summary>
         /// Every system stood still again: emitting sets a paused system playing, and one left
         /// playing would run on the wall's clock — through a pause, or a capture's hold — as
         /// well as Advance's.
@@ -733,17 +822,30 @@ namespace SinkingShip.Game
             float flight = Mathf.Sqrt(2f * drop / Gravity);
             float speed = reach / flight;
             int grains = Mathf.RoundToInt(JetGrains * Mathf.Lerp(0.4f, 1f, strength) * (1f + Vector3.Distance(at, to)));
-            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
-            for (int index = 0; index < grains; index++)
+            ParticleSystem into = _inside ? _streamIn : _stream;
+
+            // Only as many grains as its system has room for: a long gash asks thousands a beat,
+            // and its system, full, took a fifth of them, the rest worked out for nothing, a
+            // millisecond of the tick and more each (#312). Drawn from a generator of its own,
+            // seeded with one draw of the effects': what they draw after it is the same however
+            // many of its grains the system takes, which turns on the frames gone by.
+            System.Random own = new System.Random(_random.Next());
+            float Own() => (float)own.NextDouble();
+            int room = Mathf.Min(grains, into.main.maxParticles - into.particleCount);
+            float size = Mathf.Lerp(LeastDrop, MostDrop, strength) * JetWidth;
+            float life = Mathf.Clamp(flight * 1.3f, 0.3f, 1.6f);
+            for (int index = 0; index < room; index++)
             {
-                Vector3 from = Vector3.Lerp(at, to, Next()) + (Vector3.up * (((Next() * 2f) - 1f) * thick * 0.5f));
-                grain.position = from;
-                grain.velocity = (Spread(toward, 8f) * (speed * Mathf.Lerp(0.6f, 1f, Next()))) + (Vector3.up * (Next() * 0.4f));
-                grain.startSize = Mathf.Lerp(LeastDrop, MostDrop, strength) * Mathf.Lerp(0.25f, 0.45f, Next()) * JetWidth * Shown(from);
-                grain.startLifetime = Mathf.Clamp(flight * 1.3f, 0.3f, 1.6f);
-                grain.rotation = Next() * 360f;
-                (_inside ? _streamIn : _stream).Emit(grain, 1);
+                Vector3 from = Vector3.Lerp(at, to, Own()) + (Vector3.up * (((Own() * 2f) - 1f) * thick * 0.5f));
+                Grain grain = new Grain { Position = from };
+                grain.Velocity = (Spread(toward, 8f, own) * (speed * Mathf.Lerp(0.6f, 1f, Own()))) + (Vector3.up * (Own() * 0.4f));
+                grain.Size = size * Mathf.Lerp(0.25f, 0.45f, Own()) * Shown(from);
+                grain.Life = life;
+                grain.Turned(Own() * 360f);
+                _grains.Add(grain);
             }
+
+            Emitted(into, _grains);
 
             Vector3 landed = Vector3.Lerp(at, to, 0.5f) + (toward * reach) + (Vector3.down * drop);
             for (int index = 0; index < 2; index++)
@@ -766,16 +868,17 @@ namespace SinkingShip.Game
         private void Belch(Vector3 top, float strength)
         {
             int puffs = Mathf.RoundToInt(SootPuffs * Mathf.Lerp(0.5f, 1f, strength));
-            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
             for (int index = 0; index < puffs; index++)
             {
-                grain.position = top + (new Vector3((Next() * 2f) - 1f, (Next() * 2f) - 1f, (Next() * 2f) - 1f) * 0.4f);
-                grain.velocity = Spread(Vector3.up, 50f) * (SootRise * Mathf.Lerp(0.5f, 1.2f, Next()));
-                grain.startSize = SootPuff * SootGrown * Mathf.Lerp(0.6f, 1f, Next());
-                grain.startLifetime = SootLife * Mathf.Lerp(0.7f, 1f, Next());
-                grain.rotation = Next() * 360f;
-                _soot.Emit(grain, 1);
+                Grain grain = new Grain { Position = top + (new Vector3((Next() * 2f) - 1f, (Next() * 2f) - 1f, (Next() * 2f) - 1f) * 0.4f) };
+                grain.Velocity = Spread(Vector3.up, 50f) * (SootRise * Mathf.Lerp(0.5f, 1.2f, Next()));
+                grain.Size = SootPuff * SootGrown * Mathf.Lerp(0.6f, 1f, Next());
+                grain.Life = SootLife * Mathf.Lerp(0.7f, 1f, Next());
+                grain.Turned(Next() * 360f);
+                _grains.Add(grain);
             }
+
+            Emitted(_soot, _grains);
         }
 
         /// <summary>
@@ -788,25 +891,27 @@ namespace SinkingShip.Game
 
         private void Cloud(Vector3 at, float radius)
         {
-            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
             for (int index = 0; index < CloudPuffs; index++)
             {
                 Vector2 spot = new Vector2((Next() * 2f) - 1f, (Next() * 2f) - 1f);
                 spot = spot.sqrMagnitude > 1f ? spot.normalized : spot;
                 Vector3 outward = new Vector3(spot.x, 0f, spot.y);
-                grain.position = at + (outward * radius * 0.5f) + (Vector3.up * 0.2f);
-                grain.velocity = (outward * (radius * 0.6f)) + (Vector3.up * (CloudRise * Mathf.Lerp(0.4f, 1.2f, Next())));
-                grain.startSize = DustPuff * 10f * Mathf.Lerp(0.7f, 1.4f, Next()) * Shown(grain.position);
-                grain.startLifetime = DustLife * 6f * Mathf.Lerp(0.8f, 1.3f, Next());
-                grain.rotation = Next() * 360f;
-                _dust.Emit(grain, 1);
+                Grain grain = new Grain { Position = at + (outward * radius * 0.5f) + (Vector3.up * 0.2f) };
+                grain.Velocity = (outward * (radius * 0.6f)) + (Vector3.up * (CloudRise * Mathf.Lerp(0.4f, 1.2f, Next())));
+                grain.Size = DustPuff * 10f * Mathf.Lerp(0.7f, 1.4f, Next()) * Shown(grain.Position);
+                grain.Life = DustLife * 6f * Mathf.Lerp(0.8f, 1.3f, Next());
+                grain.Turned(Next() * 360f);
+                _grains.Add(grain);
 
                 // The soot shaken out of the funnel and off her decks: what reads in full sun.
-                grain.velocity = (outward * (radius * 0.35f)) + (Vector3.up * (CloudRise * Mathf.Lerp(0.8f, 1.8f, Next())));
-                grain.startSize = SootPuff * 1.4f * Mathf.Lerp(0.6f, 1.1f, Next()) * Shown(grain.position);
-                grain.startLifetime = SootLife * 0.7f * Mathf.Lerp(0.7f, 1f, Next());
-                _soot.Emit(grain, 1);
+                grain.Velocity = (outward * (radius * 0.35f)) + (Vector3.up * (CloudRise * Mathf.Lerp(0.8f, 1.8f, Next())));
+                grain.Size = SootPuff * 1.4f * Mathf.Lerp(0.6f, 1.1f, Next()) * Shown(grain.Position);
+                grain.Life = SootLife * 0.7f * Mathf.Lerp(0.7f, 1f, Next());
+                _grainsToo.Add(grain);
             }
+
+            Emitted(_dust, _grains);
+            Emitted(_soot, _grainsToo);
         }
 
         /// <summary>Wreckage thrown up where something heavy lands, raining down round it across a circle so wide (FailurePlanner): DebrisPieces splinters flung up and out, falling back.</summary>
@@ -814,18 +919,19 @@ namespace SinkingShip.Game
 
         private void Rained(Vector3 at, float radius)
         {
-            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
             for (int index = 0; index < DebrisPieces; index++)
             {
                 Vector3 way = Spread(Vector3.up, 60f);
                 float flight = Mathf.Lerp(0.8f, 1.4f, Next());
-                grain.position = at + (Vector3.up * 0.3f);
-                grain.velocity = new Vector3(way.x * radius / flight, Mathf.Lerp(3f, 6f, Next()), way.z * radius / flight);
-                grain.startSize = SplinterSize * Mathf.Lerp(0.8f, 2f, Next()) * Shown(at);
-                grain.startLifetime = flight * 1.5f;
-                grain.rotation = Next() * 360f;
-                _splinters.Emit(grain, 1);
+                Grain grain = new Grain { Position = at + (Vector3.up * 0.3f) };
+                grain.Velocity = new Vector3(way.x * radius / flight, Mathf.Lerp(3f, 6f, Next()), way.z * radius / flight);
+                grain.Size = SplinterSize * Mathf.Lerp(0.8f, 2f, Next()) * Shown(at);
+                grain.Life = flight * 1.5f;
+                grain.Turned(Next() * 360f);
+                _grains.Add(grain);
             }
+
+            Emitted(_splinters, _grains);
         }
 
         /// <summary>The plunge's spray raining before an eye at a point, looking along a way (world), so strong (0…1), for so many seconds more.</summary>
@@ -852,18 +958,22 @@ namespace SinkingShip.Game
             Vector3 across = Vector3.Cross(Vector3.up, _rainAhead).normalized;
             Vector3 middle = _rainEye + (_rainAhead * RainAhead) + (Vector3.up * RainOver) - (wind * RainUpwind);
             Vector3 falling = (wind + (Vector3.down * RainFall)).normalized * RainSpeed;
-            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
             for (; _rainOwed >= 1f; _rainOwed -= 1f)
             {
-                grain.position = middle
-                    + (across * (((Next() * 2f) - 1f) * RainBox.x * 0.5f))
-                    + (Vector3.up * (((Next() * 2f) - 1f) * RainBox.y * 0.5f))
-                    + (_rainAhead * (((Next() * 2f) - 1f) * RainBox.z * 0.5f));
-                grain.velocity = falling * Mathf.Lerp(0.85f, 1.15f, Next());
-                grain.startSize = RainDrop * Shown(grain.position);
-                grain.startLifetime = 1.2f;
-                _rain.Emit(grain, 1);
+                Grain grain = new Grain
+                {
+                    Position = middle
+                        + (across * (((Next() * 2f) - 1f) * RainBox.x * 0.5f))
+                        + (Vector3.up * (((Next() * 2f) - 1f) * RainBox.y * 0.5f))
+                        + (_rainAhead * (((Next() * 2f) - 1f) * RainBox.z * 0.5f)),
+                };
+                grain.Velocity = falling * Mathf.Lerp(0.85f, 1.15f, Next());
+                grain.Size = RainDrop * Shown(grain.Position);
+                grain.Life = 1.2f;
+                _grains.Add(grain);
             }
+
+            Emitted(_rain, _grains);
         }
 
         /// <summary>The grit of a deck giving way at a point of the world blowing on past an eye at another, the way from it to the eye, for DriftSeconds.</summary>
@@ -883,20 +993,24 @@ namespace SinkingShip.Game
                 _driftOwed += spent * DriftRate;
                 Vector3 across = Vector3.Cross(_driftAway, Vector3.up).normalized;
                 Vector3 middle = _driftEye - (_driftAway * DriftBehind) + (Vector3.up * DriftOver);
-                ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
                 for (; _driftOwed >= 1f; _driftOwed -= 1f)
                 {
-                    grain.position = middle
-                        + (_driftAway * (((Next() * 2f) - 1f) * DriftBox.x * 0.5f))
-                        + (Vector3.up * (((Next() * 2f) - 1f) * DriftBox.y * 0.5f))
-                        + (across * (((Next() * 2f) - 1f) * DriftBox.z * 0.5f));
-                    grain.velocity = Spread(_driftAway, 18f) * Mathf.Lerp(DriftSpeed.x, DriftSpeed.y, Next());
-                    grain.startSize = 0f;
-                    grain.startLifetime = DriftLife;
-                    grain.rotation = Next() * 360f;
-                    grain.randomSeed = (uint)(Next() * 1e6f);
-                    _drift.Emit(grain, 1);
+                    Grain grain = new Grain
+                    {
+                        Position = middle
+                            + (_driftAway * (((Next() * 2f) - 1f) * DriftBox.x * 0.5f))
+                            + (Vector3.up * (((Next() * 2f) - 1f) * DriftBox.y * 0.5f))
+                            + (across * (((Next() * 2f) - 1f) * DriftBox.z * 0.5f)),
+                    };
+                    grain.Velocity = Spread(_driftAway, 18f) * Mathf.Lerp(DriftSpeed.x, DriftSpeed.y, Next());
+                    grain.Size = 0f;
+                    grain.Life = DriftLife;
+                    grain.Turned(Next() * 360f);
+                    grain.Seeded((uint)(Next() * 1e6f));
+                    _grains.Add(grain);
                 }
+
+                Emitted(_drift, _grains);
             }
 
             Shrunk(_drift, _driftEye);
@@ -980,19 +1094,20 @@ namespace SinkingShip.Game
             // Down the rest of the run within a streak's life, and no further.
             float speed = (_runnelLength - spring) / RunnelLife;
             Vector3 across = Vector3.Cross(_runnelUp, _runnelDown).normalized;
-            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
             for (; _runnelOwed >= 1f; _runnelOwed -= 1f)
             {
                 Vector3 at = _runnelStart + (_runnelDown * (spring * Next())) + (across * (((Next() * 2f) - 1f) * RunnelHalf));
                 Vector3 way = Spread(_runnelDown, 6f);
                 way = (way - (_runnelUp * Vector3.Dot(way, _runnelUp))).normalized * (speed * Mathf.Lerp(0.6f, 1f, Next()));
-                grain.position = _runnelOn != null ? _runnelOn.InverseTransformPoint(at) : at;
-                grain.velocity = _runnelOn != null ? _runnelOn.InverseTransformDirection(way) : way;
-                grain.startSize = Runnel.y * 0.5f * Mathf.Lerp(0.6f, 1f, Next());
-                grain.startLifetime = RunnelLife;
-                grain.rotation = Next() * 360f;
-                _runnel.Emit(grain, 1);
+                Grain grain = new Grain { Position = _runnelOn != null ? _runnelOn.InverseTransformPoint(at) : at };
+                grain.Velocity = _runnelOn != null ? _runnelOn.InverseTransformDirection(way) : way;
+                grain.Size = Runnel.y * 0.5f * Mathf.Lerp(0.6f, 1f, Next());
+                grain.Life = RunnelLife;
+                grain.Turned(Next() * 360f);
+                _grains.Add(grain);
             }
+
+            Emitted(_runnel, _grains);
         }
 
         /// <summary>
@@ -1057,18 +1172,19 @@ namespace SinkingShip.Game
             float speed = Mathf.Sqrt(2f * Gravity * Mathf.Max(top - (SheetDepth + (drop * 0.5f)), 0.1f));
             float life = Mathf.Clamp(2f * speed / Gravity, 0.6f, 2.4f);
             Vector3 along = to - at;
-            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
             for (int index = 0; index < grains; index++)
             {
                 Vector3 from = at + (along * Next()) + (Random3() * SheetDepth);
                 Vector3 way = Spread(toward, spread);
-                grain.position = from;
-                grain.velocity = way * (speed * Mathf.Lerp(0.45f, 1f, Next()));
-                grain.startSize = drop * DropDrawn * Mathf.Lerp(0.6f, 1f, Next()) * Shown(from);
-                grain.startLifetime = life * Mathf.Lerp(0.8f, 1f, Next());
-                grain.rotation = Next() * 360f;
-                (_inside ? _waterIn : _water).Emit(grain, 1);
+                Grain grain = new Grain { Position = from };
+                grain.Velocity = way * (speed * Mathf.Lerp(0.45f, 1f, Next()));
+                grain.Size = drop * DropDrawn * Mathf.Lerp(0.6f, 1f, Next()) * Shown(from);
+                grain.Life = life * Mathf.Lerp(0.8f, 1f, Next());
+                grain.Turned(Next() * 360f);
+                _grains.Add(grain);
             }
+
+            Emitted(_inside ? _waterIn : _water, _grains);
         }
 
         private void Billow(Vector3 at, Vector3 to, Vector3 toward, float strength, float rise)
@@ -1080,16 +1196,17 @@ namespace SinkingShip.Game
             float speed = 2f * climb / (MistStops * MistLife);
             Vector3 along = to - at;
             Vector3 across = Vector3.Cross(along.normalized, Vector3.up);
-            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
             for (int index = 0; index < MistGrains; index++)
             {
-                grain.position = at + (along * Next()) + (Vector3.up * MistFrom) + (across * ((Next() * 2f) - 1f) * MistAcross);
-                grain.velocity = Spread(toward, 14f) * (speed * Mathf.Lerp(0.55f, 1f, Next()));
-                grain.startSize = puff * Mathf.Lerp(0.45f, 1f, Next());
-                grain.startLifetime = MistLife * Mathf.Lerp(0.7f, 1f, Next());
-                grain.rotation = Next() * 360f;
-                (_inside ? _mistIn : _mist).Emit(grain, 1);
+                Grain grain = new Grain { Position = at + (along * Next()) + (Vector3.up * MistFrom) + (across * ((Next() * 2f) - 1f) * MistAcross) };
+                grain.Velocity = Spread(toward, 14f) * (speed * Mathf.Lerp(0.55f, 1f, Next()));
+                grain.Size = puff * Mathf.Lerp(0.45f, 1f, Next());
+                grain.Life = MistLife * Mathf.Lerp(0.7f, 1f, Next());
+                grain.Turned(Next() * 360f);
+                _grains.Add(grain);
             }
+
+            Emitted(_inside ? _mistIn : _mist, _grains);
         }
 
         /// <summary>How much of its size a grain at a point is drawn at: Speck of it near the eye, all of it past Hushed and HushEase.</summary>
@@ -1131,7 +1248,15 @@ namespace SinkingShip.Game
         /// <summary>A way within so many degrees of another, unit.</summary>
         private Vector3 Spread(Vector3 way, float degrees)
         {
-            Quaternion turn = Quaternion.AngleAxis(Next() * 360f, way) * Quaternion.AngleAxis(Next() * degrees, Vector3.Cross(way, Vector3.right).sqrMagnitude > 1e-4f ? Vector3.Cross(way, Vector3.right) : Vector3.forward);
+            return Spread(way, degrees, _random);
+        }
+
+        /// <summary>Spread, drawing from a generator given.</summary>
+        private static Vector3 Spread(Vector3 way, float degrees, System.Random random)
+        {
+            float around = (float)random.NextDouble() * 360f;
+            float off = (float)random.NextDouble() * degrees;
+            Quaternion turn = Quaternion.AngleAxis(around, way) * Quaternion.AngleAxis(off, Vector3.Cross(way, Vector3.right).sqrMagnitude > 1e-4f ? Vector3.Cross(way, Vector3.right) : Vector3.forward);
             return (turn * way).normalized;
         }
 
@@ -1199,18 +1324,19 @@ namespace SinkingShip.Game
         private void Kicked(ParticleSystem into, Vector3 at, float stagger, float size)
         {
             float fastest = DustSpread + (DustPerStagger * stagger);
-            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
             for (int index = 0; index < DustGrains; index++)
             {
                 Vector3 way = Spread(Vector3.up, 80f);
                 way = new Vector3(way.x, way.y * 0.4f, way.z).normalized;
-                grain.position = at + (Vector3.up * 0.05f);
-                grain.velocity = way * Mathf.Lerp(DustSpread * 0.5f, fastest, Next());
-                grain.startSize = size * Mathf.Lerp(0.6f, 1.2f, Next()) * Shown(at);
-                grain.startLifetime = DustLife * Mathf.Lerp(0.8f, 1.4f, Next());
-                grain.rotation = Next() * 360f;
-                into.Emit(grain, 1);
+                Grain grain = new Grain { Position = at + (Vector3.up * 0.05f) };
+                grain.Velocity = way * Mathf.Lerp(DustSpread * 0.5f, fastest, Next());
+                grain.Size = size * Mathf.Lerp(0.6f, 1.2f, Next()) * Shown(at);
+                grain.Life = DustLife * Mathf.Lerp(0.8f, 1.4f, Next());
+                grain.Turned(Next() * 360f);
+                _grains.Add(grain);
             }
+
+            Emitted(into, _grains);
         }
 
         /// <summary>Thinning away over its life, as smoke and steam do.</summary>
