@@ -91,16 +91,19 @@ namespace SinkingShip.Game
         /// <summary>Whether a point looks out of its cell's side one way, that side so far off.</summary>
         private bool Open(int cell, Vec3 point, Vec3 way, double far)
         {
-            // Further in than PromenadeReach, only across what no room of hers holds (#204).
-            if (far > PromenadeReach && !Roomless(point, way, far))
-            {
-                return false;
-            }
-
+            // Past the side the open air first: most points of her look out of their cell's side
+            // into another cell, and walking across to the side (Roomless) is the dearer question,
+            // most of a Titanic's load when it was asked first (#298).
             Vec3 side = point + (way * (far + Edge));
             Vec3 past = point + (way * (far + Past));
             Vec3 beyond = past + (way * Clear);
             if (!OpenAir(_cells, _shell, past) || !OpenAir(_cells, _shell, beyond))
+            {
+                return false;
+            }
+
+            // Further in than PromenadeReach, only across what no room of hers holds (#204).
+            if (far > PromenadeReach && !Roomless(point, way, far))
             {
                 return false;
             }
@@ -208,7 +211,7 @@ namespace SinkingShip.Game
                 bool over = false;
                 bool under = false;
                 bool screened = false;
-                foreach (ShipBlocker blocker in _layout.Blockers)
+                foreach (ShipBlocker blocker in Near(at))
                 {
                     if (!Holds(blocker, at))
                     {
@@ -234,7 +237,7 @@ namespace SinkingShip.Game
                     under |= blocker.Top <= point.Y;
                 }
 
-                foreach (ShipPlatform platform in _layout.Platforms)
+                foreach (ShipPlatform platform in DecksNear(at))
                 {
                     if (platform.Contains(at.X, at.Z))
                     {
@@ -250,6 +253,77 @@ namespace SinkingShip.Game
             }
 
             return false;
+        }
+
+        /// <summary>The side of a square of her plan her blockers and decks are filed by, for Promenade, in metres.</summary>
+        private const double Square = 2.0;
+
+        /// <summary>Per square of her plan, her blockers and her decks whose plans reach into it, in her layout's order; filed when first asked for.</summary>
+        private Dictionary<(int, int), List<ShipBlocker>>? _blockers;
+        private Dictionary<(int, int), List<ShipPlatform>>? _decks;
+
+        private static readonly List<ShipBlocker> NoBlockers = new List<ShipBlocker>();
+        private static readonly List<ShipPlatform> NoDecks = new List<ShipPlatform>();
+
+        private static int Key(double along)
+        {
+            return (int)Math.Floor(along / Square);
+        }
+
+        /// <summary>
+        /// Her blockers whose plan may hold a point's, in her layout's order: Promenade asks it
+        /// at every step out from every point near a cell's side, and went through all of a
+        /// Titanic's blockers each time, most of her load (#298).
+        /// </summary>
+        private List<ShipBlocker> Near(Vec3 at)
+        {
+            if (_blockers == null)
+            {
+                _blockers = new Dictionary<(int, int), List<ShipBlocker>>();
+                foreach (ShipBlocker blocker in _layout.Blockers)
+                {
+                    bool square = blocker.Shape == ShipBlocker.BlockerShape.Box;
+                    Vec2 radius = new Vec2(blocker.Radius, blocker.Radius);
+                    Vec2 low = square ? blocker.Area.Position : blocker.Centre - radius;
+                    Vec2 high = square ? blocker.Area.End : blocker.Centre + radius;
+                    File(_blockers, low, high, blocker);
+                }
+            }
+
+            return _blockers.TryGetValue((Key(at.X), Key(at.Z)), out List<ShipBlocker>? near) ? near : NoBlockers;
+        }
+
+        /// <summary>Her decks whose plan may hold a point's, in her layout's order.</summary>
+        private List<ShipPlatform> DecksNear(Vec3 at)
+        {
+            if (_decks == null)
+            {
+                _decks = new Dictionary<(int, int), List<ShipPlatform>>();
+                foreach (ShipPlatform platform in _layout.Platforms)
+                {
+                    File(_decks, platform.Area.Position, platform.Area.End, platform);
+                }
+            }
+
+            return _decks.TryGetValue((Key(at.X), Key(at.Z)), out List<ShipPlatform>? near) ? near : NoDecks;
+        }
+
+        /// <summary>Files a thing under every square its plan, from its low corner to its high one, reaches into, edges and all.</summary>
+        private static void File<T>(Dictionary<(int, int), List<T>> squares, Vec2 low, Vec2 high, T thing)
+        {
+            for (int x = Key(low.X); x <= Key(high.X); x++)
+            {
+                for (int z = Key(low.Y); z <= Key(high.Y); z++)
+                {
+                    if (!squares.TryGetValue((x, z), out List<T>? held))
+                    {
+                        held = new List<T>();
+                        squares[(x, z)] = held;
+                    }
+
+                    held.Add(thing);
+                }
+            }
         }
 
         /// <summary>Whether a blocker's plan holds a point's.</summary>

@@ -18,6 +18,9 @@ namespace SinkingShip.Game
         /// <summary>The side of the squares her rooms are looked up in, in metres.</summary>
         private const double Square = 2.0;
 
+        /// <summary>The most deckheads Ceiling keeps before it forgets them all and starts again.</summary>
+        private const int MostKept = 65536;
+
         private readonly ShipLayout _layout;
         private readonly RoomWalls _walls;
         private readonly Dictionary<(ShipRoom, double, double), double> _ceilings = new Dictionary<(ShipRoom, double, double), double>();
@@ -78,6 +81,13 @@ namespace SinkingShip.Game
             (ShipRoom, double, double) key = (room, x, z);
             if (!_ceilings.TryGetValue(key, out double height))
             {
+                // Kept only so long: a point's look across a room asks of spots it never comes
+                // back to, and a Titanic's drawing asked of millions, a table that only grew (#298).
+                if (_ceilings.Count >= MostKept)
+                {
+                    _ceilings.Clear();
+                }
+
                 height = _walls.Ceiling(room, x, z);
                 _ceilings[key] = height;
             }

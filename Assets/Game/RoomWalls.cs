@@ -322,30 +322,53 @@ namespace SinkingShip.Game
         /// <summary>The height of a room's deckhead over a point (ShipSpace.ceiling): the lowest deck or slab over its floor there, or OpenRoom over it.</summary>
         public double Ceiling(ShipRoom room, double x, double z)
         {
+            // Allocating nothing: RoomSpace asks it at every step of every look a point of her
+            // drawing takes across a room, millions of times for a Titanic (#298). The lowest of
+            // what roofs the point either way, so the order they are met in is no matter.
             double height = room.FloorHeight + OpenRoom;
             bool roofed = false;
             Vec2 point = new Vec2(x, z);
-            List<ShipPlatform>? decks = null;
-            foreach (long key in Keys(new Rect2(point, Vec2.Zero)))
+            if (_decks.TryGetValue(Key(Math.Floor(x / Cell), Math.Floor(z / Cell)), out List<ShipPlatform>? decks))
             {
-                _decks.TryGetValue(key, out decks);
-            }
-
-            foreach (ShipPlatform platform in decks ?? new List<ShipPlatform>())
-            {
-                if (platform.Height > room.FloorHeight + 0.5 && platform.Contains(x, z) && (!roofed || platform.Height < height))
+                foreach (ShipPlatform platform in decks)
                 {
-                    height = platform.Height;
-                    roofed = true;
+                    if (platform.Height > room.FloorHeight + 0.5 && platform.Contains(x, z) && (!roofed || platform.Height < height))
+                    {
+                        height = platform.Height;
+                        roofed = true;
+                    }
                 }
             }
 
-            foreach (ShipBlocker slab in Near(new Rect2(point, Vec2.Zero).Grow(0.05)))
+            Rect2 near = new Rect2(point, Vec2.Zero).Grow(0.05);
+            _asked++;
+            int x1 = (int)Math.Floor(near.End.X / Cell);
+            int z0 = (int)Math.Floor(near.Position.Y / Cell);
+            int z1 = (int)Math.Floor(near.End.Y / Cell);
+            for (int column = (int)Math.Floor(near.Position.X / Cell); column <= x1; column++)
             {
-                if (slab.Shape == ShipBlocker.BlockerShape.Box && slab.Top - slab.Bottom <= WallMax && !IsWall(slab)
-                    && slab.Bottom > room.FloorHeight + Sliver && slab.Bottom < height && slab.Area.Grow(InsideBy).HasPoint(point))
+                for (int row = z0; row <= z1; row++)
                 {
-                    height = slab.Bottom;
+                    if (!_filed.TryGetValue(Key(column, row), out List<int>? held))
+                    {
+                        continue;
+                    }
+
+                    foreach (int index in held)
+                    {
+                        if (_seen[index] == _asked)
+                        {
+                            continue;
+                        }
+
+                        _seen[index] = _asked;
+                        ShipBlocker slab = _layout.Blockers[index];
+                        if (Of(slab).Intersects(near, true) && slab.Shape == ShipBlocker.BlockerShape.Box && slab.Top - slab.Bottom <= WallMax && !IsWall(slab)
+                            && slab.Bottom > room.FloorHeight + Sliver && slab.Bottom < height && slab.Area.Grow(InsideBy).HasPoint(point))
+                        {
+                            height = slab.Bottom;
+                        }
+                    }
                 }
             }
 
@@ -490,6 +513,12 @@ namespace SinkingShip.Game
             }
 
             return new Rect2(blocker.Centre - new Vec2(blocker.Radius, blocker.Radius), new Vec2(blocker.Radius * 2.0, blocker.Radius * 2.0));
+        }
+
+        /// <summary>The key a square of her plan is filed under, as Keys gives it.</summary>
+        private static long Key(double column, double row)
+        {
+            return ((long)(int)column << 32) ^ (uint)(int)row;
         }
 
         private static IEnumerable<long> Keys(Rect2 area)
