@@ -168,6 +168,22 @@ percentiles and worst; the sim's steps and the drawing of the match; garbage col
 the set-pass calls, draw calls, shadow casters, triangles and vertices of a frame — and
 quits. Run it on the same seed before and after a change, and put both in its PR.
 
+What a slow frame was spent on is said beside it. Each part of a step is timed apart
+(`MatchLoop.StepParts`): the sim's step, its stats and snapshot, and each of what is told of
+it by its type and method — a frame's "sim steps" were mostly the sinking's effects, not the
+sim. The process's private memory is read every ten seconds of the timing, and the engine's
+objects counted as it begins and ends (meshes and textures with their size, materials, game
+objects, lights, renderers, and what the engine, the graphics driver and the managed heap
+hold); the scene's renderers, lights and nodes are counted by name, and the shadow casters
+not kept in her lamps' kept shadows, which every lamp casting its shadow draws again each
+frame. `COSTS=1` then holds the match where the timing ended and weighs what each costly
+part of the look takes of a frame, each against everything on: each of the camera's costly
+frame settings off in turn, her lamps' shadows past a quarter and a half of `Shadowed`, what
+moves drawn into their kept shadows every frame, each kind of light by name, the sun's
+shadows, the shadows of what is inside her, and every light but the sun. A development
+player (`make build DEV=1`) also ranks every timed marker of the engine by what it costs a
+frame, every thread's samples summed: where a release player's main thread goes.
+
 A change made for speed to her drawing draws the same: her body is worked out the same
 to the bit, which a digest of every ship's builders before and after the change shows.
 Most of a Titanic's body is asking, of the points of her faces, whether they look into

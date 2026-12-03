@@ -15,6 +15,9 @@ namespace SinkingShip.Game.Editor
         public const string Folder = "Build/Windows";
         public const string Player = Folder + "/SinkingShip.exe";
 
+        /// <summary>The editor's argument that has the player built for development (`make build DEV=1`): its profiler's markers timed (BenchRun).</summary>
+        public const string DevelopmentFlag = "-developmentPlayer";
+
         public static void Windows()
         {
             BuildReport report = BuildPipeline.BuildPlayer(
@@ -23,7 +26,7 @@ namespace SinkingShip.Game.Editor
                     scenes = new[] { SceneAuthoring.ScenePath },
                     locationPathName = Player,
                     target = BuildTarget.StandaloneWindows64,
-                    options = BuildOptions.None,
+                    options = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), DevelopmentFlag) >= 0 ? BuildOptions.Development : BuildOptions.None,
                 });
             BuildSummary summary = report.summary;
             if (summary.result != BuildResult.Succeeded)
@@ -42,7 +45,8 @@ namespace SinkingShip.Game.Editor
             Copy("Data", data);
             Debug.Log(
                 "build: " + Player + " · " + (summary.totalSize / (1024 * 1024)) + " MB · "
-                + PlayerSettings.GetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone));
+                + PlayerSettings.GetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone)
+                + ((summary.options & BuildOptions.Development) != 0 ? " · development" : string.Empty));
         }
 
         private static void Copy(string from, string to)

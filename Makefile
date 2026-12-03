@@ -160,7 +160,8 @@ test-unity: need-unity
 	grep -oE '<test-run [^>]*' Logs/test-unity.xml | grep -oE '(result|total|passed|failed|inconclusive)="[^"]*"' | tr '\n' ' '; echo; \
 	[ $$status -eq 0 ] && echo "test-unity: PASS" || { echo "test-unity: FAIL (Logs/test-unity.xml, Logs/test-unity.log)"; exit 1; }
 
-# A Windows player in Build/Windows, Data copied into its StreamingAssets (PlayerBuild).
+# A Windows player in Build/Windows, Data copied into its StreamingAssets (PlayerBuild); DEV=1 a
+# development one, whose bench also ranks every timed marker of the engine (BenchRun).
 # What it was built from is kept beside it (STAMP: the commit's trees and whatever the
 # checkout has over them, by content, since a file git restores is new by its date).
 BUILT_FROM := Assets Packages Data ProjectSettings
@@ -170,7 +171,7 @@ STAMP = { for tree in $(BUILT_FROM); do git rev-parse HEAD:$$tree; done; git sta
 REWRITTEN := Assets/Settings/HDRPDefaultResources/HDRenderPipelineGlobalSettings.asset ProjectSettings/GraphicsSettings.asset
 build: need-unity
 	@stamp=$$($(STAMP)); rm -f $(PLAYER).sources; yours=$$(git status --porcelain -- $(REWRITTEN)); \
-	$(LOCK) "$(UNITY)" -batchmode -quit -projectPath "$(UNITY_PROJECT)" -buildTarget Win64 -executeMethod SinkingShip.Game.Editor.PlayerBuild.Windows -logFile Logs/build.log; \
+	$(LOCK) "$(UNITY)" -batchmode -quit -projectPath "$(UNITY_PROJECT)" -buildTarget Win64 -executeMethod SinkingShip.Game.Editor.PlayerBuild.Windows $(if $(DEV),-developmentPlayer) -logFile Logs/build.log; \
 	status=$$?; grep -E "error CS|^build: " Logs/build.log | sort -u; \
 	[ -n "$$yours" ] || git checkout -q -- $(REWRITTEN); \
 	[ $$status -eq 0 ] && test -f $(PLAYER) || { echo "build: FAIL (Logs/build.log)"; exit 1; }; 	if ! test -f $(PLAYER_SCRIPTS) || grep -q "referenced script.*is missing" Logs/build.log; then 		echo "build: FAIL: the player has no scripts (a copied Library that did not import them): delete Library/Bee and Library/ScriptAssemblies, make import, make build"; exit 1; fi; 	echo "$$stamp" > $(PLAYER).sources && echo "build: PASS"
@@ -214,13 +215,14 @@ capture:
 # A match timed (BenchRun): the built player loads it, plays SECONDS (30) of it once her
 # countdown is over, from the watched seat's eyes with VSync and the cap off, and quits; the
 # load's steps and the frames' times are printed (its `load:` and `bench:` lines). SEED= (1701),
-# SHIP= (titanic), W= H= the window (1920 by 1080), FAST=1, TIME=dusk. It takes every slot of
+# SHIP= (titanic), W= H= the window (1920 by 1080), FAST=1, TIME=dusk; COSTS=1 then holds the
+# match and weighs what each costly part of the look takes of a frame. It takes every slot of
 # the machine's queue (CAPTURE_EXCLUSIVE): a frame's time means nothing while another player
 # shares the card. Run it on the same seed before and after a change made for speed.
 bench:
 	@test -f $(PLAYER) || { echo "bench: no $(PLAYER): make build UNITY=… first"; exit 1; }
 	@mkdir -p Logs
-	@CAPTURE_EXCLUSIVE=1 MAXGB=$(or $(MAXGB),24) $(LOCK) sh tools/capture_watch.sh Logs/bench.log $(or $(MINUTES),20) $(PLAYER) -screen-fullscreen 0 -screen-width $(or $(W),1920) -screen-height $(or $(H),1080) -logFile "$(HERE)/Logs/bench.log" \
+	@CAPTURE_EXCLUSIVE=1 MAXGB=$(or $(MAXGB),24) $(if $(COSTS),BENCH_COSTS=1) $(LOCK) sh tools/capture_watch.sh Logs/bench.log $(or $(MINUTES),20) $(PLAYER) -screen-fullscreen 0 -screen-width $(or $(W),1920) -screen-height $(or $(H),1080) -logFile "$(HERE)/Logs/bench.log" \
 		--bench=$(or $(SECONDS),30) --watch --goal=survival --seed=$(or $(SEED),1701) --ship=$(or $(SHIP),titanic) $(if $(FAST),--fast) $(if $(TIME),--time=$(TIME)) --language=en; \
 	status=$$?; grep -E "^(load|bench|match|models|costliest models): |Exception" Logs/bench.log; \
 	[ $$status -eq 0 ] && grep -q "^bench: " Logs/bench.log && echo "bench: PASS" || { echo "bench: FAIL (Logs/bench.log)"; exit 1; }

@@ -5,7 +5,11 @@ using System.Globalization;
 using System.Text;
 using SinkingShip.Core;
 using Unity.Profiling;
+using Unity.Profiling.LowLevel;
+using Unity.Profiling.LowLevel.Unsafe;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace SinkingShip.Game
 {
@@ -14,10 +18,15 @@ namespace SinkingShip.Game
     /// (LoadClock), then, once her countdown is over, so many seconds of the match played
     /// from the watched seat's eyes with the cap and VSync off, every frame's time kept with
     /// the main thread's, the render thread's and the graphics card's share of it
-    /// (FrameTimingManager), the sim's steps and the drawing of the match; then a `bench:` line
-    /// of each, the engine's counters of what a frame draws, and the game quits. What a change
-    /// made for speed is judged on, run against the same seed before and after it. Watches
-    /// only: the match is played as it always is.
+    /// (FrameTimingManager), the sim's steps — each part of a step apart: the sim, its
+    /// snapshot and each of what is told of it (MatchLoop.StepParts) — and the drawing of the
+    /// match; then a `bench:` line of each, the engine's counters of what a frame draws, the
+    /// process's memory as it went and what of the engine's objects it holds, and the game
+    /// quits. With COSTS=1 the match is then held and the look's costly parts turned off in
+    /// turn (Costs); in a development player (`make build DEV=1`) every timed marker of the
+    /// engine is ranked by what it costs a frame (Markers). What a change made for speed is
+    /// judged on, run against the same seed before and after it. Watches only: the match is
+    /// played as it always is.
     /// </summary>
     public sealed class BenchRun : MonoBehaviour
     {
@@ -26,6 +35,15 @@ namespace SinkingShip.Game
 
         /// <summary>A frame slower than this is a hitch (two frames at 60 a second missed).</summary>
         public const float HitchMs = 33.4f;
+
+        /// <summary>Seconds of the timing between two readings of the process's memory: a match that grows as it plays shows it.</summary>
+        public const float MemoryEvery = 10f;
+
+        /// <summary>How many of the engine's markers a development player's bench says, the costliest first.</summary>
+        public const int MarkersTold = 90;
+
+        /// <summary>The environment's word that has the costs weighed (`make bench COSTS=1`).</summary>
+        public const string CostsVariable = "BENCH_COSTS";
 
         private MatchLoop _loop = null!;
         private MatchView _view = null!;
@@ -78,6 +96,10 @@ namespace SinkingShip.Game
                 counters[at] = ProfilerRecorder.StartNew(Counters[at].Category, Counters[at].Counter, 100000);
             }
 
+            string before = Objects();
+            List<double> memory = new List<double> { LoadClock.PrivateGb() };
+            List<(string Named, ProfilerRecorder Recorder)> markers = Markers();
+            MatchLoop.StepParts = new Dictionary<string, List<float>>();
             float timed = 0f;
             FrameTiming[] timing = new FrameTiming[1];
             while (timed < _seconds && _loop.Runner != null && !_loop.Runner.IsOver())
@@ -86,6 +108,11 @@ namespace SinkingShip.Game
                 float ms = Time.unscaledDeltaTime * 1000f;
                 timed += Time.unscaledDeltaTime;
                 frames.Add(ms);
+                if (timed >= memory.Count * MemoryEvery)
+                {
+                    memory.Add(LoadClock.PrivateGb());
+                }
+
                 steps.Add(_loop.SteppedMs);
                 drawn.Add(_view.DrawnMs);
                 FrameTimingManager.CaptureFrameTimings();
@@ -111,6 +138,15 @@ namespace SinkingShip.Game
             told.Append("bench: render thread ").Append(Spread(render)).Append((char)10);
             told.Append("bench: graphics card ").Append(Spread(gpu)).Append((char)10);
             told.Append("bench: sim steps ").Append(Spread(steps.FindAll(step => step > 0f))).Append((char)10);
+            foreach (KeyValuePair<string, List<float>> part in MatchLoop.StepParts)
+            {
+                float sum = 0f;
+                part.Value.ForEach(partMs => sum += partMs);
+                told.Append("bench: of a step, ").Append(part.Key).Append(' ').Append(Spread(part.Value)).Append(" · ")
+                    .Append((sum / Math.Max(1, part.Value.Count)).ToString("F2", plain)).Append(" on average").Append((char)10);
+            }
+
+            MatchLoop.StepParts = null;
             told.Append("bench: drawing the match ").Append(Spread(drawn)).Append((char)10);
             told.Append("bench: garbage collections ").Append((GC.CollectionCount(0) - collections).ToString(plain));
             for (int at = 0; at < Counters.Length; at++)
@@ -127,7 +163,26 @@ namespace SinkingShip.Game
                 counters[at].Dispose();
             }
 
+            told.Append(Ranked(markers));
+            if (Environment.GetEnvironmentVariable(CostsVariable) == "1")
+            {
+                yield return Costs(told);
+            }
+
             told.Append((char)10).Append("bench: ").Append(LoadClock.Memory());
+            told.Append((char)10).Append("bench: private memory every ").Append(MemoryEvery.ToString("F0", plain)).Append(" s:");
+            foreach (double gb in memory)
+            {
+                told.Append(' ').Append(gb.ToString("F2", plain));
+            }
+
+            told.Append(" GB");
+            told.Append((char)10).Append("bench: objects when timing began: ").Append(before);
+            told.Append((char)10).Append("bench: objects when it ended: ").Append(Objects());
+            told.Append((char)10).Append("bench: renderers by name: ").Append(Census<Renderer>(30));
+            told.Append((char)10).Append("bench: lights by name: ").Append(Census<Light>(12));
+            told.Append((char)10).Append("bench: game objects by name: ").Append(Census<Transform>(30));
+            told.Append((char)10).Append("bench: shadow casters not kept still: ").Append(Moving());
             Debug.Log(told.ToString());
             Application.Quit(0);
         }
@@ -157,5 +212,363 @@ namespace SinkingShip.Game
             ("triangles", ProfilerCategory.Render, "Triangles Count"),
             ("vertices", ProfilerCategory.Render, "Vertices Count"),
         };
+
+        /// <summary>
+        /// A recorder on every timed marker the engine has, in a development player (`make build
+        /// DEV=1`): what each costs a frame, every thread's samples summed. None in a release
+        /// player, which keeps no markers.
+        /// </summary>
+        private static List<(string Named, ProfilerRecorder Recorder)> Markers()
+        {
+            List<(string Named, ProfilerRecorder Recorder)> markers = new List<(string Named, ProfilerRecorder Recorder)>();
+            if (!Debug.isDebugBuild)
+            {
+                return markers;
+            }
+
+            List<ProfilerRecorderHandle> handles = new List<ProfilerRecorderHandle>();
+            ProfilerRecorderHandle.GetAvailable(handles);
+            foreach (ProfilerRecorderHandle handle in handles)
+            {
+                ProfilerRecorderDescription described = ProfilerRecorderHandle.GetDescription(handle);
+                if (described.UnitType == ProfilerMarkerDataUnit.TimeNanoseconds)
+                {
+                    markers.Add((described.Category.Name + "/" + described.Name, ProfilerRecorder.StartNew(described.Category, described.Name, 8192)));
+                }
+            }
+
+            return markers;
+        }
+
+        /// <summary>The markers' mean milliseconds a frame, the costliest MarkersTold, a `bench: marker` line each.</summary>
+        private static string Ranked(List<(string Named, ProfilerRecorder Recorder)> markers)
+        {
+            CultureInfo plain = CultureInfo.InvariantCulture;
+            List<(string Named, double Ms)> costs = new List<(string Named, double Ms)>();
+            foreach ((string named, ProfilerRecorder recorder) in markers)
+            {
+                if (recorder.Valid && recorder.Count > 0)
+                {
+                    double sum = 0.0;
+                    for (int sample = 0; sample < recorder.Count; sample++)
+                    {
+                        sum += recorder.GetSample(sample).Value;
+                    }
+
+                    costs.Add((named, sum / recorder.Count / 1e6));
+                }
+
+                recorder.Dispose();
+            }
+
+            costs.Sort((a, b) => b.Ms.CompareTo(a.Ms));
+            StringBuilder told = new StringBuilder();
+            for (int at = 0; at < costs.Count && at < MarkersTold; at++)
+            {
+                told.Append((char)10).Append("bench: marker ").Append(costs[at].Ms.ToString("F2", plain)).Append(" ms ").Append(costs[at].Named);
+            }
+
+            return told.ToString();
+        }
+
+        /// <summary>
+        /// How many of the engine's objects of each costly kind there are, loaded or made and not
+        /// destroyed, and what the engine holds: what a match that grows as it plays makes and
+        /// never lets go, said as the timing begins and as it ends.
+        /// </summary>
+        private static string Objects()
+        {
+            CultureInfo plain = CultureInfo.InvariantCulture;
+            const double mb = 1024.0 * 1024.0;
+            const double gb = mb * 1024.0;
+            long meshBytes = 0;
+            Mesh[] meshes = Resources.FindObjectsOfTypeAll<Mesh>();
+            foreach (Mesh mesh in meshes)
+            {
+                meshBytes += UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(mesh);
+            }
+
+            long textureBytes = 0;
+            Texture[] textures = Resources.FindObjectsOfTypeAll<Texture>();
+            foreach (Texture texture in textures)
+            {
+                textureBytes += UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(texture);
+            }
+
+            return meshes.Length.ToString(plain) + " meshes (" + (meshBytes / mb).ToString("F0", plain) + " MB), "
+                + Resources.FindObjectsOfTypeAll<Material>().Length.ToString(plain) + " materials, "
+                + textures.Length.ToString(plain) + " textures (" + (textureBytes / mb).ToString("F0", plain) + " MB), "
+                + Resources.FindObjectsOfTypeAll<RenderTexture>().Length.ToString(plain) + " render textures, "
+                + Resources.FindObjectsOfTypeAll<GameObject>().Length.ToString(plain) + " game objects, "
+                + Resources.FindObjectsOfTypeAll<Light>().Length.ToString(plain) + " lights, "
+                + Resources.FindObjectsOfTypeAll<Renderer>().Length.ToString(plain) + " renderers; "
+                + (UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / gb).ToString("F2", plain) + " GB the engine allocated, "
+                + (UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong() / gb).ToString("F2", plain) + " GB it reserved, "
+                + (UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver() / gb).ToString("F2", plain) + " GB for the graphics driver, "
+                + (UnityEngine.Profiling.Profiler.GetMonoHeapSizeLong() / gb).ToString("F2", plain) + " GB of managed heap";
+        }
+
+        /// <summary>The node's name a component is counted under: its own, to its first " · " (a lamp's room, a fitting's stretch).</summary>
+        private static string Kind(Component one)
+        {
+            string name = one.gameObject.name;
+            int cut = name.IndexOf(" · ", StringComparison.Ordinal);
+            return cut > 0 ? name.Substring(0, cut) : name;
+        }
+
+        /// <summary>A count by name, the most first, so many of them, in a line.</summary>
+        private static string Most(Dictionary<string, int> counts, int most)
+        {
+            List<KeyValuePair<string, int>> sorted = new List<KeyValuePair<string, int>>(counts);
+            sorted.Sort((a, b) => b.Value != a.Value ? b.Value.CompareTo(a.Value) : string.CompareOrdinal(a.Key, b.Key));
+            StringBuilder told = new StringBuilder();
+            for (int at = 0; at < sorted.Count && at < most; at++)
+            {
+                told.Append(at == 0 ? string.Empty : ", ").Append(sorted[at].Value).Append(' ').Append(sorted[at].Key);
+            }
+
+            return told.ToString();
+        }
+
+        /// <summary>How many of a kind of component the scene has by their nodes' names, the most first, and how many of them are on.</summary>
+        private static string Census<T>(int most)
+            where T : Component
+        {
+            Dictionary<string, int> counts = new Dictionary<string, int>();
+            int on = 0;
+            int all = 0;
+            foreach (T one in Resources.FindObjectsOfTypeAll<T>())
+            {
+                if (one.gameObject.scene.name == null)
+                {
+                    continue;
+                }
+
+                all++;
+                bool shown = one is Behaviour behaviour ? behaviour.isActiveAndEnabled
+                    : one is Renderer renderer ? renderer.enabled && renderer.gameObject.activeInHierarchy
+                    : one.gameObject.activeInHierarchy;
+                on += shown ? 1 : 0;
+                string kind = Kind(one);
+                counts[kind] = (counts.TryGetValue(kind, out int was) ? was : 0) + 1;
+            }
+
+            return all.ToString(CultureInfo.InvariantCulture) + " in all, " + on.ToString(CultureInfo.InvariantCulture) + " on: " + Most(counts, most);
+        }
+
+        /// <summary>
+        /// The renderers on that cast a shadow and are not kept in her lamps' kept shadows
+        /// (staticShadowCaster): what every lamp casting its shadow draws again every frame, by
+        /// name, those inside her said so.
+        /// </summary>
+        private static string Moving()
+        {
+            Dictionary<string, int> counts = new Dictionary<string, int>();
+            int all = 0;
+            foreach (Renderer drawn in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (!drawn.enabled || drawn.staticShadowCaster || drawn.shadowCastingMode == ShadowCastingMode.Off)
+                {
+                    continue;
+                }
+
+                all++;
+                string kind = Kind(drawn) + ((drawn.renderingLayerMask & MatchView.Inside) != 0 ? " (inside)" : string.Empty);
+                counts[kind] = (counts.TryGetValue(kind, out int was) ? was : 0) + 1;
+            }
+
+            return all.ToString(CultureInfo.InvariantCulture) + ": " + Most(counts, 40);
+        }
+
+        /// <summary>What of the look is turned off in turn, to say what a frame pays for it (Costs).</summary>
+        private static readonly FrameSettingsField[] Costly =
+        {
+            FrameSettingsField.SSGI, FrameSettingsField.SSR, FrameSettingsField.TransparentSSR, FrameSettingsField.VolumetricClouds,
+            FrameSettingsField.Volumetrics, FrameSettingsField.ContactShadows, FrameSettingsField.SSAO, FrameSettingsField.ShadowMaps,
+            FrameSettingsField.Water, FrameSettingsField.WaterExclusion, FrameSettingsField.Decals, FrameSettingsField.Antialiasing,
+            FrameSettingsField.Bloom, FrameSettingsField.Refraction, FrameSettingsField.TransparentObjects, FrameSettingsField.MotionVectors,
+            FrameSettingsField.AtmosphericScattering, FrameSettingsField.SubsurfaceScattering, FrameSettingsField.Transmission,
+            FrameSettingsField.ExposureControl, FrameSettingsField.Distortion, FrameSettingsField.LowResTransparent,
+            FrameSettingsField.CustomPass, FrameSettingsField.LensFlareDataDriven, FrameSettingsField.ReflectionProbe,
+            FrameSettingsField.ScreenSpaceShadows, FrameSettingsField.DepthOfField,
+        };
+
+        /// <summary>Frames let go by after a part of the look is turned off or on, and frames then timed.</summary>
+        public const int CostSettleFrames = 30;
+        public const int CostFrames = 90;
+
+        /// <summary>The median frame, main thread, render thread and graphics card, in milliseconds, of CostFrames once CostSettleFrames are let go by.</summary>
+        private static IEnumerator Median(float[] into)
+        {
+            for (int frame = 0; frame < CostSettleFrames; frame++)
+            {
+                yield return null;
+            }
+
+            List<float>[] lists = { new List<float>(), new List<float>(), new List<float>(), new List<float>() };
+            FrameTiming[] timing = new FrameTiming[1];
+            for (int frame = 0; frame < CostFrames; frame++)
+            {
+                yield return null;
+                lists[0].Add(Time.unscaledDeltaTime * 1000f);
+                FrameTimingManager.CaptureFrameTimings();
+                if (FrameTimingManager.GetLatestTimings(1, timing) != 0)
+                {
+                    lists[1].Add((float)timing[0].cpuMainThreadFrameTime);
+                    lists[2].Add((float)timing[0].cpuRenderThreadFrameTime);
+                    lists[3].Add((float)timing[0].gpuFrameTime);
+                }
+            }
+
+            for (int at = 0; at < 4; at++)
+            {
+                lists[at].Sort();
+                into[at] = lists[at].Count == 0 ? 0f : lists[at][lists[at].Count / 2];
+            }
+        }
+
+        /// <summary>A median's four times in a line.</summary>
+        private static string Said(float[] median)
+        {
+            CultureInfo plain = CultureInfo.InvariantCulture;
+            return "frame " + median[0].ToString("F1", plain) + " · main " + median[1].ToString("F1", plain) + " · render "
+                + median[2].ToString("F1", plain) + " · card " + median[3].ToString("F1", plain);
+        }
+
+        /// <summary>A `bench: cost of` line: what the frame saved with a part off against everything on.</summary>
+        private static void Cost(StringBuilder told, string what, float[] whole, float[] without)
+        {
+            CultureInfo plain = CultureInfo.InvariantCulture;
+            told.Append((char)10).Append("bench: cost of ").Append(what).Append(": card ").Append((whole[3] - without[3]).ToString("F1", plain))
+                .Append(" · main ").Append((whole[1] - without[1]).ToString("F1", plain)).Append(" · render ")
+                .Append((whole[2] - without[2]).ToString("F1", plain)).Append(" (").Append(Said(without)).Append(')');
+        }
+
+        /// <summary>
+        /// The match held where the timing ended, what each costly part of the look takes of a
+        /// frame: everything on; each of the camera's costly frame settings off in turn; her
+        /// lamps' shadows past so many lamps, and what moves drawn into their kept shadows every
+        /// frame; each kind of light by its nodes' name; the sun's shadows; the shadows of what is
+        /// inside her; every light but the sun; and everything on again, to see the run held
+        /// steady. Each against everything on, so what one part saves is said apart from the rest.
+        /// </summary>
+        private IEnumerator Costs(StringBuilder told)
+        {
+            Camera? eyes = Camera.main;
+            HDAdditionalCameraData? data = eyes != null ? eyes.GetComponent<HDAdditionalCameraData>() : null;
+            if (data == null)
+            {
+                yield break;
+            }
+
+            _loop.Hold = true;
+            float[] whole = new float[4];
+            float[] without = new float[4];
+            yield return Median(whole);
+            told.Append((char)10).Append("bench: costs, the match held · everything on: ").Append(Said(whole));
+            foreach (FrameSettingsField field in Costly)
+            {
+                bool was = data.renderingPathCustomFrameSettings.IsEnabled(field);
+                bool masked = data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field];
+                data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
+                data.renderingPathCustomFrameSettings.SetEnabled(field, false);
+                yield return Median(without);
+                data.renderingPathCustomFrameSettings.SetEnabled(field, was);
+                data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = masked;
+                Cost(told, field + (was ? string.Empty : " (off already)"), whole, without);
+            }
+
+            foreach (int shadowed in new[] { 0, ShipLamps.Shadowed / 4, ShipLamps.Shadowed / 2 })
+            {
+                ShipLamps.ShadowedNow = shadowed;
+                yield return Median(without);
+                ShipLamps.ShadowedNow = ShipLamps.Shadowed;
+                Cost(told, "her lamps' shadows past " + shadowed + " lamps", whole, without);
+            }
+
+            List<HDAdditionalLightData> mixed = new List<HDAdditionalLightData>();
+            foreach (HDAdditionalLightData light in FindObjectsByType<HDAdditionalLightData>(FindObjectsSortMode.None))
+            {
+                if (light.alwaysDrawDynamicShadows && light.GetComponent<Light>().type != LightType.Directional)
+                {
+                    mixed.Add(light);
+                }
+            }
+
+            mixed.ForEach(light => light.alwaysDrawDynamicShadows = false);
+            yield return Median(without);
+            mixed.ForEach(light => light.alwaysDrawDynamicShadows = true);
+            Cost(told, "what moves drawn into the lamps' kept shadows every frame", whole, without);
+
+            Light? sun = null;
+            Dictionary<string, List<Light>> kinds = new Dictionary<string, List<Light>>();
+            List<Light> lamps = new List<Light>();
+            foreach (Light light in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            {
+                if (!light.enabled)
+                {
+                    continue;
+                }
+
+                if (light.type == LightType.Directional)
+                {
+                    sun = light;
+                    continue;
+                }
+
+                lamps.Add(light);
+                string kind = Kind(light);
+                if (!kinds.TryGetValue(kind, out List<Light>? those))
+                {
+                    those = new List<Light>();
+                    kinds[kind] = those;
+                }
+
+                those.Add(light);
+            }
+
+            foreach (KeyValuePair<string, List<Light>> kind in kinds)
+            {
+                kind.Value.ForEach(light => light.enabled = false);
+                yield return Median(without);
+                kind.Value.ForEach(light => light.enabled = true);
+                Cost(told, "the lights named " + kind.Key + " (" + kind.Value.Count + " " + kind.Value[0].type + ")", whole, without);
+            }
+
+            if (sun != null)
+            {
+                LightShadows shadows = sun.shadows;
+                sun.shadows = LightShadows.None;
+                yield return Median(without);
+                sun.shadows = shadows;
+                Cost(told, "the sun's shadows", whole, without);
+            }
+
+            List<Renderer> inside = new List<Renderer>();
+            foreach (Renderer drawn in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if ((drawn.renderingLayerMask & MatchView.Inside) != 0 && (drawn.renderingLayerMask & MatchView.Weathered) == 0
+                    && drawn.shadowCastingMode != ShadowCastingMode.Off)
+                {
+                    inside.Add(drawn);
+                }
+            }
+
+            List<ShadowCastingMode> casting = inside.ConvertAll(drawn => drawn.shadowCastingMode);
+            inside.ForEach(drawn => drawn.shadowCastingMode = ShadowCastingMode.Off);
+            yield return Median(without);
+            for (int at = 0; at < inside.Count; at++)
+            {
+                inside[at].shadowCastingMode = casting[at];
+            }
+
+            Cost(told, "the shadows of what is inside her (" + inside.Count + " renderers)", whole, without);
+            lamps.ForEach(light => light.enabled = false);
+            yield return Median(without);
+            lamps.ForEach(light => light.enabled = true);
+            Cost(told, "every light but the sun (" + lamps.Count + ")", whole, without);
+            yield return Median(without);
+            told.Append((char)10).Append("bench: everything on again: ").Append(Said(without));
+        }
     }
 }
