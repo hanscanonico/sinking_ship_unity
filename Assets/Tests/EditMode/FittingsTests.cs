@@ -31,6 +31,52 @@ namespace SinkingShip.Tests
             return MatchRules.Load(Path.Combine(root, "Data")).Ship!;
         }
 
+        /// <summary>
+        /// A piece's fittings are dressed on a worker from the start of her drawing, into fittings
+        /// of their own, and appended after her lamps' (MatchView.Make, #312): what every family
+        /// and her rigging set down there, appended after what was set down first, is what they
+        /// set down here in turn, to the bit, touching no Unity object the kit's corners were not
+        /// read off first (ModelKit.Load) — the small Titanic, every family of hers at work, and
+        /// the barque's rig.
+        /// </summary>
+        [TestCase("small_titanic")]
+        [TestCase("barque")]
+        public void HerFittingsDressedOnAWorkerAreThoseDressedHere(string name)
+        {
+            ModelKit kit = Kit();
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            BrawlRules rules = MatchRules.Load(Path.Combine(root, "Data")).Rules!;
+            ShipLayout layout = new Fleet(Path.Combine(root, "Data")).Layout(name)!;
+
+            // Something set down first, as her lamps are hung before her families dress her.
+            void Lamps(Fittings into)
+            {
+                for (int at = 0; at < 5; at++)
+                {
+                    into.Add(LampFittings.Caged, Matrix4x4.TRS(new Vector3(0f, 3f, at * 4f), Quaternion.identity, Vector3.one), at % 2 == 0);
+                }
+            }
+
+            Fittings here = new Fittings(kit, layout);
+            Lamps(here);
+            ShipFittings.Dress(here);
+            RigFittings.Dress(here, rules);
+            kit.Load();
+            Fittings dressed = System.Threading.Tasks.Task.Run(() =>
+            {
+                Fittings there = new Fittings(kit, layout);
+                ShipFittings.Dress(there);
+                RigFittings.Dress(there, rules);
+                return there;
+            }).GetAwaiter().GetResult();
+            Fittings appended = new Fittings(kit, layout);
+            Lamps(appended);
+            appended.Append(dressed);
+            Assert.That(here.Triangles, Is.GreaterThan(1000), name + " dressed");
+            Assert.That(appended.Digest(), Is.EqualTo(here.Digest()), name + "'s fittings");
+            Assert.That(appended.Told(), Is.EqualTo(here.Told()), name + "'s models told");
+        }
+
         private static Bounds Of(ModelKit kit, string part)
         {
             IReadOnlyList<ModelKit.Piece> pieces = kit.Part(part);

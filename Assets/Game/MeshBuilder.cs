@@ -871,6 +871,35 @@ namespace SinkingShip.Game
             }
         }
 
+        /// <summary>Room made at once for what others hold, to be appended (Append): no list grown twice over on the way.</summary>
+        public void Reserve(IReadOnlyList<MeshBuilder> others)
+        {
+            int points = _points.Count;
+            int[] corners = new int[_triangles.Length];
+            for (int paint = 0; paint < corners.Length; paint++)
+            {
+                corners[paint] = _triangles[paint].Count;
+            }
+
+            foreach (MeshBuilder other in others)
+            {
+                points += other._points.Count;
+                for (int paint = 0; paint < corners.Length && paint < other._triangles.Length; paint++)
+                {
+                    corners[paint] += other._triangles[paint].Count;
+                }
+            }
+
+            _points.Capacity = Math.Max(_points.Capacity, points);
+            _normals.Capacity = Math.Max(_normals.Capacity, points);
+            _places.Capacity = Math.Max(_places.Capacity, points);
+            _tangents.Capacity = Math.Max(_tangents.Capacity, points);
+            for (int paint = 0; paint < corners.Length; paint++)
+            {
+                _triangles[paint].Capacity = Math.Max(_triangles[paint].Capacity, corners[paint]);
+            }
+        }
+
         /// <summary>
         /// A digest of everything gathered — every corner's place, normal, place on its paint
         /// and tangent, and each paint's triangles — and how many corners and triangles: what a

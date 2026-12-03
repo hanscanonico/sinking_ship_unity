@@ -268,6 +268,9 @@ namespace SinkingShip.Game
         /// </summary>
         private sealed class Piece
         {
+            /// <summary>What dressing its fittings took on a worker, family by family (LoadClock).</summary>
+            public LoadClock.Parts? Dressed;
+
             public int Index;
             public ShipLayout Layout = null!;
             public Transform Holder = null!;
@@ -421,13 +424,43 @@ namespace SinkingShip.Game
             LoadClock.Mark("her drawing begun, " + count + (count == 1 ? " piece" : " pieces"));
             for (int index = 0; index < count; index++)
             {
-                ShipLayout part = index == 0 ? layout : loop.Sim.Pieces.Drawn(index);
+                layouts.Add(index == 0 ? layout : loop.Sim.Pieces.Drawn(index));
+            }
+
+            // Each piece's fittings dressed at once, each on a worker of its own and first, the
+            // longest of her load's work, into fittings of their own: arithmetic over its layout
+            // and the kit's corners, read off its meshes here first (ModelKit.Load). Appended
+            // after its lamps' when it is made, as if dressed there in turn (Make, #312).
+            kit?.Load();
+            BrawlRules rules = loop.Sim.Config.Rules;
+            List<Task<(Fittings Dressed, LoadClock.Parts Took)>?> dressings = new List<Task<(Fittings Dressed, LoadClock.Parts Took)>?>();
+            foreach (ShipLayout part in layouts)
+            {
+                ModelKit? models = kit;
+                dressings.Add(models == null ? null : Task.Run(() =>
+                {
+                    LoadClock.Parts families = new LoadClock.Parts();
+                    Fittings dressed = new Fittings(models, part);
+                    families.Took("her cells");
+                    foreach (string family in ShipFittings.Dressing(dressed))
+                    {
+                        families.Took(family);
+                    }
+
+                    RigFittings.Dress(dressed, rules);
+                    families.Took("RigFittings");
+                    return (dressed, families);
+                }));
+            }
+
+            for (int index = 0; index < count; index++)
+            {
+                ShipLayout part = layouts[index];
                 DrawnApart? apart = DrawnApart.Of(part, loop.Sim.Schedule);
                 bool furniture = FurnitureFittings.Has(kit);
                 bool gear = GearFittings.Has(kit);
                 bool decks = DeckFittings.Has(kit);
                 bool machinery = MachineryFittings.Has(kit) && LowerFittings.Has(kit);
-                layouts.Add(part);
                 int at = index;
                 bodies.Add(Task.Run(() =>
                 {
@@ -438,41 +471,54 @@ namespace SinkingShip.Game
                 }));
             }
 
-            // Each piece made as its body comes, whichever comes first — the pieces she parts
-            // into are worked out long before the whole of her, and made meanwhile (#312) —, a
-            // frame's share at a time, the frames going on meanwhile; its body let go once made,
-            // so the next is not held beside it. Kept in their order once all are made.
-            for (int made = 0; made < count; made++)
+            // Each piece begun as its body comes, whichever comes first, and the pieces being made
+            // stepped in turn, a frame's share at a time, the frames going on meanwhile: the main
+            // thread makes one while another's fittings are dressed on a worker (Make), and the
+            // pieces she parts into, worked out long before the whole of her, are made meanwhile
+            // (#312). A body let go once its piece is begun; the pieces kept in their order once
+            // all are made.
+            List<(Piece Piece, IEnumerator Steps, LoadClock.Parts Took)> making = new List<(Piece Piece, IEnumerator Steps, LoadClock.Parts Took)>();
+            int[] frames = new int[count];
+            int finished = 0;
+            while (finished < count)
             {
-                Built = (float)made / (count + 1);
-                int index = bodies.FindIndex(body => body != null && body.IsCompleted);
-                while (index < 0)
+                for (int index = 0; index < count; index++)
                 {
-                    yield return null;
-                    _slice.Restart();
-                    index = bodies.FindIndex(body => body != null && body.IsCompleted);
+                    if (bodies[index] == null || !bodies[index]!.IsCompleted)
+                    {
+                        continue;
+                    }
+
+                    making.Add(Begin(index, layouts[index], bodies[index]!.Result, workedMs[index], dressings[index]));
+                    dressings[index] = null;
+                    bodies[index] = null;
                 }
 
-                Bodywork worked = bodies[index]!.Result;
-                LoadClock.Mark("piece " + index + "'s body worked out (" + workedMs[index].ToString("F0", System.Globalization.CultureInfo.InvariantCulture)
-                    + " ms on " + (worked.Runs == 1 ? "a worker" : worked.Runs + " workers") + ": " + worked.Took
-                    + (worked.RunMs.Count > 1 ? "; runs " + string.Join(" ", worked.RunMs.ConvertAll(ms => ms.ToString("F0", System.Globalization.CultureInfo.InvariantCulture))) + " ms" : string.Empty) + ")");
-                Piece piece = new Piece { Index = index, Layout = layouts[index] };
-                LoadClock.Parts took = new LoadClock.Parts();
-                IEnumerator making = Make(piece, worked, took);
-                bodies[index] = null;
-                int frames = 0;
-                while (making.MoveNext())
+                for (int at = 0; at < making.Count; at++)
                 {
-                    yield return null;
-                    frames++;
-                    _slice.Restart();
+                    (Piece piece, IEnumerator steps, LoadClock.Parts took) = making[at];
                     took.Resume();
+                    if (steps.MoveNext())
+                    {
+                        frames[piece.Index]++;
+                        continue;
+                    }
+
+                    LoadClock.Mark("piece " + piece.Index + " made over " + frames[piece.Index] + " frames, "
+                        + took.Total().ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + " ms of main thread: " + took
+                        + (piece.Dressed != null ? "; its fittings dressed on a worker in "
+                            + piece.Dressed.Total().ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + " ms: " + piece.Dressed : string.Empty));
+                    _pieces.Add(piece);
+                    making.RemoveAt(at--);
+                    finished++;
+                    Built = (float)finished / (count + 1);
                 }
 
-                LoadClock.Mark("piece " + index + " made over " + frames + " frames, "
-                    + took.Total().ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + " ms of main thread: " + took);
-                _pieces.Add(piece);
+                if (finished < count)
+                {
+                    yield return null;
+                    _slice.Restart();
+                }
             }
 
             _pieces.Sort((one, other) => one.Index.CompareTo(other.Index));
@@ -595,6 +641,18 @@ namespace SinkingShip.Game
             }
 
             LoadClock.Mark(first.ToString());
+        }
+
+        /// <summary>A piece begun, its body come: its making, said in the load's log (LoadClock), and what that takes.</summary>
+        private (Piece Piece, IEnumerator Steps, LoadClock.Parts Took) Begin(int index, ShipLayout layout, Bodywork body, double ms, Task<(Fittings Dressed, LoadClock.Parts Took)>? dressing)
+        {
+            System.Globalization.CultureInfo plain = System.Globalization.CultureInfo.InvariantCulture;
+            LoadClock.Mark("piece " + index + "'s body worked out (" + ms.ToString("F0", plain)
+                + " ms on " + (body.Runs == 1 ? "a worker" : body.Runs + " workers") + ": " + body.Took
+                + (body.RunMs.Count > 1 ? "; runs " + string.Join(" ", body.RunMs.ConvertAll(run => run.ToString("F0", plain))) + " ms" : string.Empty) + ")");
+            Piece piece = new Piece { Index = index, Layout = layout };
+            LoadClock.Parts took = new LoadClock.Parts();
+            return (piece, Make(piece, body, took, dressing), took);
         }
 
         /// <summary>How many of her first frames shown the load's log says the time of.</summary>
@@ -737,7 +795,7 @@ namespace SinkingShip.Game
         /// and crates' meshes, the water inside it, its lamps and fittings, and its band of rust.
         /// </summary>
         /// <summary>A piece of her made from its body, a frame's share at a time (Due): a step each time the frame is to go on.</summary>
-        private IEnumerator Make(Piece piece, Bodywork body, LoadClock.Parts took)
+        private IEnumerator Make(Piece piece, Bodywork body, LoadClock.Parts took, Task<(Fittings Dressed, LoadClock.Parts Took)>? dressing)
         {
             int index = piece.Index;
             ShipLayout layout = piece.Layout;
@@ -770,6 +828,12 @@ namespace SinkingShip.Game
                 drawn.shadowCastingMode = ShadowCastingMode.Off;
             }
 
+            // Her body let go once its meshes are made: a Titanic's is most of a gigabyte, and
+            // the managed heap never gives back what it grew to (#312).
+            body = null!;
+            open = null!;
+            indoor = null!;
+            unsea = null!;
             took.Took("body meshes");
             if (Due())
             {
@@ -873,24 +937,36 @@ namespace SinkingShip.Game
                     yield return null;
                 }
 
-                foreach (string family in ShipFittings.Dressing(fittings))
+                // Her fittings, dressed on a worker since her drawing began (Start), set down after
+                // her lamps' as if dressed here in turn; the main thread makes her other pieces
+                // meanwhile (#312).
+                while (dressing != null && !dressing.IsCompleted)
                 {
-                    took.Took(family);
-                    if (Due())
+                    yield return null;
+                }
+
+                if (dressing != null)
+                {
+                    // Appended on a worker too, the main thread making her other pieces meanwhile:
+                    // nothing here reads these fittings until they are hung (Into), and her lamps,
+                    // which set theirs down first, are hung. Let go once appended, as her body is.
+                    (Fittings dressed, LoadClock.Parts families) = dressing.GetAwaiter().GetResult();
+                    dressing = null;
+                    Fittings into = fittings;
+                    Task appended = Task.Run(() =>
+                    {
+                        families.Resume();
+                        into.Append(dressed);
+                        families.Took("appended after her lamps'");
+                    });
+                    while (!appended.IsCompleted)
                     {
                         yield return null;
                     }
-                }
 
-                if (loop.Sim != null)
-                {
-                    RigFittings.Dress(fittings, loop.Sim.Config.Rules);
-                }
-
-                took.Took("RigFittings");
-                if (Due())
-                {
-                    yield return null;
+                    appended.GetAwaiter().GetResult();
+                    piece.Dressed = families;
+                    took.Took("fittings appended");
                 }
 
                 fittings.Into(holder);
@@ -909,6 +985,13 @@ namespace SinkingShip.Game
 
             piece.Far = new FarCull(holder, piece.Lamps != null ? piece.Lamps.Glowing() : new HashSet<Renderer>());
             took.Took("boats, glass and far cull");
+
+            // What making her took collected at once — her body's builders and her fittings' lists,
+            // gigabytes for a Titanic —: her workers allocate faster than the incremental collector
+            // keeps up with over a load's long frames, and the heap grows to what it never gives
+            // back (#312).
+            GC.Collect();
+            took.Took("garbage collected");
         }
         /// <summary>Milliseconds the last frame's drawing of the match took: its meshes, not the renderer.</summary>
         public float DrawnMs { get; private set; }

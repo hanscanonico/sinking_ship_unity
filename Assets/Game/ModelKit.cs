@@ -69,6 +69,16 @@ namespace SinkingShip.Game
             return Part(name).Count != 0;
         }
 
+        /// <summary>
+        /// Every part's corners read off its meshes, on the main thread, as Part reads them when
+        /// first asked: so a worker may set parts down from them after (MatchView dresses a
+        /// piece's fittings on one), touching no mesh.
+        /// </summary>
+        public void Load()
+        {
+            _parts ??= Read();
+        }
+
         private Dictionary<string, List<Piece>> Read()
         {
             Dictionary<string, List<Piece>> parts = new Dictionary<string, List<Piece>>();

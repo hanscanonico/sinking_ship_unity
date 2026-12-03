@@ -55,14 +55,27 @@ namespace SinkingShip.Game
                 }));
             }
 
+            // Each run's builders let go as soon as they are appended, the joined ones given their
+            // room at once: a Titanic's body is most of a gigabyte, and the managed heap never
+            // gives back what it grew to.
+            List<Bodywork> drawn = new List<Bodywork>(drawing.Count);
             foreach (Task<Bodywork> part in drawing)
             {
-                Bodywork drawn = part.Result;
-                made.Open.Append(drawn.Open);
-                made.Indoor.Append(drawn.Indoor);
-                made.Unsea.Append(drawn.Unsea);
-                made.Took.Add(drawn.Took);
-                made.RunMs.AddRange(drawn.RunMs);
+                drawn.Add(part.Result);
+            }
+
+            drawing.Clear();
+            made.Open.Reserve(drawn.ConvertAll(part => part.Open));
+            made.Indoor.Reserve(drawn.ConvertAll(part => part.Indoor));
+            made.Unsea.Reserve(drawn.ConvertAll(part => part.Unsea));
+            for (int at = 0; at < drawn.Count; at++)
+            {
+                made.Open.Append(drawn[at].Open);
+                made.Indoor.Append(drawn[at].Indoor);
+                made.Unsea.Append(drawn[at].Unsea);
+                made.Took.Add(drawn[at].Took);
+                made.RunMs.AddRange(drawn[at].RunMs);
+                drawn[at] = null!;
             }
 
             return made;

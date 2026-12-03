@@ -179,8 +179,16 @@ A large ship's body is shared out between workers in runs (`BodyRun`) — runs o
 her beams and stairs, runs of her blockers, her ladders and hull, in `ShipDrawing.Body`'s
 order —, each into builders of its own over what they share worked out once (her shell, her
 cells, her rooms' space and her seams: `ShipDrawing.BodyFrame`), and appended in turn into
-the faces one builder draws, to the bit (`Bodywork`, `BodyworkTests`); and her pieces are
-made on the main thread in the order their bodies come, the pieces she parts into first.
+the faces one builder draws, to the bit (`Bodywork`, `BodyworkTests`). Each piece's
+fittings are dressed on a worker of their own from the start of her drawing, into fittings
+of their own — every family's work is arithmetic over her layout and the kit's corners,
+read off its meshes on the main thread first (`ModelKit.Load`) —, and appended, on a worker
+too, after those her lamps set down, as if set down there in turn (`Fittings.Append`, held
+to the bit by `FittingsTests`). Her pieces are made on the main thread side by side, each
+begun as its body comes and stepped a frame's share at a time, so one is made while another
+waits on its fittings; once a piece is made its body's builders and its fittings' lists,
+gigabytes for a Titanic, are collected at once, since the managed heap never gives back
+what it grew to.
 
 ## The Unity CLI
 
