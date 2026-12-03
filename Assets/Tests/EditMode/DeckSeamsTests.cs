@@ -9,10 +9,10 @@ using UnityEngine;
 namespace SinkingShip.Tests
 {
     /// <summary>
-    /// Her decks are cut along the outside face of a house's wall (ShipDrawing.Seams), so no piece
-    /// of a deck runs on under the wall from the room to the open air: one did under the Titanic's
-    /// verandah café windows, sorted out of doors by its middle, and the strip of it inside the
-    /// room was a white dash along the wall's foot (#236).
+    /// Her faces are cut along the outside face of a house's wall (ShipDrawing.Seams), so no piece
+    /// runs on past it from a room to the open air: a piece of deck did under the Titanic's
+    /// verandah café windows, and a piece of wall in a corner of the café, each sorted out of
+    /// doors by its middle, and the strip of it in the room was drawn in the sky's light (#236).
     /// </summary>
     public class DeckSeamsTests
     {
@@ -55,6 +55,24 @@ namespace SinkingShip.Tests
             // The middle of the café's floor: no wall stands there.
             List<float> cuts = AcrossTheCafesWall(titanic, new Vec3(-70.3, 5.5, -7.0), new Vec3(-70.3, 5.5, -6.4));
             Assert.That(cuts, Is.EqualTo(new List<float> { 0f, 1f }));
+        }
+        [Test]
+        public void AWallIsCutWhereTheCafesCornerMeetsTheOpenAir()
+        {
+            ShipLayout titanic = Titanic();
+            Action<Vector3, Vector3, Vector3, List<float>, List<float>> seams = ShipDrawing.Seams(titanic, ShipDrawing.Indoors(titanic))!;
+
+            // The face of the block forward of the café's aft corner that looks into the café: the
+            // box aft of the café stands across the part of it aft of x -74.9375, out of doors.
+            Vector3 corner = Axes.Point(new Vec3(-77.6875, 5.5, -3.0625));
+            Vector3 across = Axes.Point(new Vec3(-73.8125, 5.5, -3.0625)) - corner;
+            Vector3 up = Vector3.up * 2.875f;
+            List<float> columns = new List<float> { 0f, 1f };
+            List<float> rows = new List<float> { 0f, 1f };
+            seams(corner, across, up, columns, rows);
+            float behind = (float)((77.6875 - 74.9375) / 3.875);
+            Assert.That(columns.Exists(cut => Mathf.Abs(cut - behind) < 1e-3f), Is.True, "cut at " + string.Join(", ", columns));
+            Assert.That(rows, Is.EqualTo(new List<float> { 0f, 1f }));
         }
     }
 }

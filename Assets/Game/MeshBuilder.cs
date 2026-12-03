@@ -70,17 +70,18 @@ namespace SinkingShip.Game
         public Func<Vector3, Vector3>? Fit;
 
         /// <summary>
-        /// Where a level face — a deck, a deckhead — is cut besides its FitStep grid: given its
-        /// corner and its two edges from it, it adds the shares of the way along each edge where
-        /// it is cut (ShipDrawing.Seams: the outside faces of the walls of her houses). A piece of
-        /// a deck that ran on under a wall out to the open air was sorted all one way by its
-        /// middle, so where that lay past the wall, the hand's breadth of it inside the room was
-        /// drawn in the sky's light: white dashes along the foot of a deckhouse's wall (#236).
-        /// Null to cut it on the grid alone.
+        /// Where a face is cut besides its FitStep grid: given its corner and its two edges from
+        /// it, it adds the shares of the way along each edge where it is cut (ShipDrawing.Seams:
+        /// the outside faces of the walls of her houses). A piece that ran on past one, from a
+        /// room out to the open air, was sorted all one way by its middle, and where that lay
+        /// outside, the strip of it in the room was drawn in the sky's light (#236): white dashes
+        /// along the foot of a deckhouse's wall, where a piece of her deck ran on under it, and a
+        /// white slit floor to deckhead in a corner of her verandah café, where a piece of the
+        /// wall across it ran on behind the next. Null to cut it on the grid alone.
         /// </summary>
         public Action<Vector3, Vector3, Vector3, List<float>, List<float>>? Seams;
 
-        /// <summary>The nearest two cuts of a level face stand, in metres: a seam nearer a cut than this is not cut again.</summary>
+        /// <summary>The nearest two cuts of a face stand, in metres: a seam nearer a cut than this is not cut again.</summary>
         public const float SeamNear = 0.01f;
 
         private readonly List<Vector3> _points = new List<Vector3>();
@@ -123,7 +124,7 @@ namespace SinkingShip.Game
                 _rows.Add((float)row / along);
             }
 
-            if (Seams != null && Mathf.Abs(facing.normalized.y) > LevelFace)
+            if (Seams != null)
             {
                 Seams(a, b - a, d - a, _columns, _rows);
                 Tidy(_columns, (b - a).magnitude);
@@ -152,9 +153,6 @@ namespace SinkingShip.Game
                 RailAcross(paint, a, b, c, d, facing, rail, upward);
             }
         }
-
-        /// <summary>How near straight up or down a face's normal is for it to be level, and cut at Seams.</summary>
-        private const float LevelFace = 0.9f;
 
         /// <summary>A face's cuts along an edge so long, in order, none within SeamNear of the one before it or of the edge's far end.</summary>
         private static void Tidy(List<float> cuts, float length)
