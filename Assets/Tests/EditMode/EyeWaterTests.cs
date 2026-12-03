@@ -2,6 +2,8 @@ using NUnit.Framework;
 using SinkingShip.Core.Sinking;
 using SinkingShip.Game;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace SinkingShip.Tests
 {
@@ -75,6 +77,54 @@ namespace SinkingShip.Tests
         {
             Assert.That(EyeFill.Lumens, Is.LessThan(ShipLamps.Lumens * 0.25f));
             Assert.That(EyeFill.Lumens * EyeFill.EmergencyShare, Is.GreaterThan(0f));
+        }
+
+        /// <summary>
+        /// Under the water the eye is held from opening wide on the dark, its fill is fainter and
+        /// the light dulled toward a grey green, not flat cyan beside black (#280); under the sea
+        /// it opens no further than the day's, the volume's murk and filter left to HDRP's own.
+        /// </summary>
+        [Test]
+        public void UnderTheWaterTheEyeIsHeldFromOpeningWide()
+        {
+            Assert.That(EyeWater.CellExposure, Is.GreaterThan(4.4f), "less open than her lamp-lit rooms let it");
+            Assert.That(EyeWater.SeaExposure, Is.GreaterThan(9f), "less open than the dusk lets it");
+            Assert.That(EyeFill.UnderShare, Is.GreaterThan(0f).And.LessThan(0.5f));
+            Assert.That(EyeWater.Saturation, Is.LessThan(-30f), "dulled");
+            Assert.That(EyeWater.Filter.b, Is.LessThan(EyeWater.Filter.g), "green, not cyan");
+
+            GameObject made = new GameObject("under her water");
+            VolumeProfile profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            try
+            {
+                Volume volume = made.AddComponent<Volume>();
+                volume.sharedProfile = profile;
+                Fog fog = profile.Add<Fog>(true);
+                ColorAdjustments filter = profile.Add<ColorAdjustments>(true);
+                Exposure exposure = profile.Add<Exposure>(true);
+                exposure.limitMin.value = EyeWater.CellExposure;
+                EyeWater water = new EyeWater(volume);
+
+                water.Show(false, ShipPower.Power.Main, underSea: true);
+                volume.profile.TryGet(out Exposure held);
+                volume.profile.TryGet(out Fog murk);
+                Assert.That(water.UnderSea, Is.True);
+                Assert.That(volume.weight, Is.EqualTo(1f), "on under the sea");
+                Assert.That(held.limitMin.value, Is.EqualTo(EyeWater.SeaExposure));
+                Assert.That(murk.active, Is.False, "the sea's own murk is HDRP's");
+
+                water.Show(true, ShipPower.Power.Main);
+                Assert.That(held.limitMin.value, Is.EqualTo(EyeWater.CellExposure));
+                Assert.That(murk.active, Is.True);
+
+                water.Show(false, ShipPower.Power.Main);
+                Assert.That(volume.weight, Is.EqualTo(0f), "off out of the water");
+            }
+            finally
+            {
+                Object.DestroyImmediate(made);
+                Object.DestroyImmediate(profile);
+            }
         }
 
         private static float Luminance(Color colour)

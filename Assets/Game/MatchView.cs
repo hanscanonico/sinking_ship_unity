@@ -1471,8 +1471,10 @@ namespace SinkingShip.Game
             CellMap? cells = EyeCells();
             int cell = cells != null ? cells.CellAt(EyeInShip) : CellMap.None;
             ShipPower.Power lit = (ShipPower.Power)pose.LitAt(EyeInShip);
-            _eyeWater?.Show(EyeWater.UnderCell(cell, pose.WorldHeight(EyeInShip), pose.Levels), lit);
-            _eyeFill?.Show(lit, Time.unscaledDeltaTime);
+            bool under = EyeWater.UnderCell(cell, pose.WorldHeight(EyeInShip), pose.Levels);
+            bool underSea = cell == CellMap.None && eyes.transform.position.y < SeaAt(eyes.transform.position);
+            _eyeWater?.Show(under, lit, underSea);
+            _eyeFill?.Show(lit, Time.unscaledDeltaTime, under);
         }
 
         /// <summary>The water on the lens: wetted as the eye shown comes up out of the sea or her cell's water, dried as it goes, a cut to another eye finding it dry (LensDrops).</summary>

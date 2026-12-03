@@ -26,6 +26,13 @@ namespace SinkingShip.Game
         /// <summary>Its share on her emergency power, whose dim red lamps still light the room some.</summary>
         public const float EmergencyShare = 0.5f;
 
+        /// <summary>
+        /// How much of it is lent under the water: the murk takes most of what the eye could
+        /// make out, and at its full share every face before the eye stood flat, saturated cyan
+        /// beside black (#280).
+        /// </summary>
+        public const float UnderShare = 0.35f;
+
         /// <summary>How many seconds a whole share takes to come up or go down.</summary>
         public const float Fade = 0.8f;
 
@@ -75,10 +82,10 @@ namespace SinkingShip.Game
         /// <summary>Its share now.</summary>
         public float Shown => _share;
 
-        /// <summary>Steps the fill so many seconds toward what an eye in a cell lit so is lent.</summary>
-        public void Show(ShipPower.Power lit, float seconds)
+        /// <summary>Steps the fill so many seconds toward what an eye in a cell lit so is lent, UnderShare of it under the water.</summary>
+        public void Show(ShipPower.Power lit, float seconds, bool underWater = false)
         {
-            float target = Share(lit);
+            float target = Share(lit) * (underWater ? UnderShare : 1f);
             if (_share == target)
             {
                 return;
