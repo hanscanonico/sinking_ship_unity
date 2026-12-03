@@ -140,9 +140,9 @@ namespace SinkingShip.Game
 
                 _drawn[index] = level;
                 Light light = _lights[index];
-                light.enabled = near && level > 0f;
+                LightSwitch.Turn(light, near && level > 0f);
                 light.intensity = Lumens * level;
-                _washes[index].enabled = light.enabled;
+                LightSwitch.Turn(_washes[index], light.enabled);
                 _washes[index].intensity = WashLumens * level;
                 _glow.SetColor(EmissiveColor, Glow.linear * (Nits * level));
                 _glows[index]?.SetPropertyBlock(_glow);

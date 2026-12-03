@@ -242,6 +242,44 @@ namespace SinkingShip.Tests
             }
         }
 
+        /// <summary>
+        /// Of the Titanic's thousands of lights, HDRP holds only those on or casting a shadow,
+        /// wherever the eye is in her, and lets go of those it held as the eye goes on: each
+        /// light's HDRP data is on exactly while it is on or casts its shadow (LightSwitch, #312).
+        /// </summary>
+        [Test]
+        public void HdrpHoldsOnlyHerLightsOnOrCastingAShadow()
+        {
+            SinkingShip.Core.ShipLayout titanic = Titanic();
+            UnityEngine.GameObject holder = new UnityEngine.GameObject("lamps");
+            try
+            {
+                ShipLamps lamps = new ShipLamps(titanic, holder.transform, null!, null!, null);
+                lamps.Show(Afloat(), 1.0);
+                UnityEngine.Light[] lights = holder.GetComponentsInChildren<UnityEngine.Light>(true);
+                for (int index = 0; index < titanic.Rooms.Count; index += titanic.Rooms.Count / 6)
+                {
+                    SinkingShip.Core.ShipRoom room = titanic.Rooms[index];
+                    SinkingShip.Core.Vec2 middle = room.Area.Position + (room.Area.Size * 0.5);
+                    lamps.Shade(new SinkingShip.Core.Vec3(middle.X, room.FloorHeight + 1.6, middle.Y));
+                    int held = 0;
+                    foreach (UnityEngine.Light light in lights)
+                    {
+                        bool holds = light.enabled || light.shadows != UnityEngine.LightShadows.None;
+                        UnityEngine.Rendering.HighDefinition.HDAdditionalLightData data = light.GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>();
+                        Assert.That(data.enabled, Is.EqualTo(holds), light.name + (holds ? " is on or casts a shadow, but HDRP lets it go" : " is off and casts none, but HDRP holds it") + " in " + room.Name);
+                        held += holds ? 1 : 0;
+                    }
+
+                    Assert.That(held, Is.GreaterThan(0).And.LessThan(lights.Length / 20), "a few of her " + lights.Length + " lights held, in " + room.Name);
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(holder);
+            }
+        }
+
         [Test]
         public void ALampsRoomGivesBackItsLightAndGoesDarkWithIt()
         {

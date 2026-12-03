@@ -55,7 +55,7 @@ namespace SinkingShip.Game
             _light.color = Colour;
             _light.useColorTemperature = false;
             _light.shadows = LightShadows.None;
-            _light.enabled = false;
+            LightSwitch.Turn(_light, false);
             data.affectSpecular = false;
             data.affectsVolumetric = false;
             data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
@@ -93,7 +93,7 @@ namespace SinkingShip.Game
 
             _share = Faded(_share, target, seconds);
             _light.intensity = LumensAt(_share);
-            _light.enabled = _share > 0f;
+            LightSwitch.Turn(_light, _share > 0f);
         }
     }
 }

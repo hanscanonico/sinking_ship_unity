@@ -146,7 +146,7 @@ namespace SinkingShip.Game
                 float lumens = door ? DoorLumens : LanternLumens * Through;
                 float share = lit == ShipPower.Power.Emergency ? ShipLamps.EmergencyLumens / ShipLamps.Lumens : 1f;
                 Light light = _lights[index];
-                light.enabled = lit != ShipPower.Power.Dark;
+                LightSwitch.Turn(light, lit != ShipPower.Power.Dark);
                 light.intensity = lumens * share;
 
                 // What glows is as bright as its lamp: a bulb its candelas over the disc it
@@ -240,7 +240,7 @@ namespace SinkingShip.Game
             data.fadeDistance = Reach;
             data.affectsVolumetric = false;
             data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.OpenAir;
-            light.enabled = false;
+            LightSwitch.Turn(light, false);
             return light;
         }
 

@@ -196,7 +196,7 @@ namespace SinkingShip.Game
             told.Append((char)10).Append("bench: objects when timing began: ").Append(before);
             told.Append((char)10).Append("bench: objects when it ended: ").Append(Objects());
             told.Append((char)10).Append("bench: renderers by name: ").Append(Census<Renderer>(30));
-            told.Append((char)10).Append("bench: lights by name: ").Append(Census<Light>(12));
+            told.Append((char)10).Append("bench: lights by name: ").Append(Census<Light>(12)).Append(" · HDRP holding ").Append(Held().ToString(CultureInfo.InvariantCulture));
             told.Append((char)10).Append("bench: game objects by name: ").Append(Census<Transform>(30));
             told.Append((char)10).Append("bench: shadow casters not kept still: ").Append(Moving());
             Debug.Log(told.ToString());
@@ -322,6 +322,18 @@ namespace SinkingShip.Game
                 + (UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong() / gb).ToString("F2", plain) + " GB it reserved, "
                 + (UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver() / gb).ToString("F2", plain) + " GB for the graphics driver, "
                 + (UnityEngine.Profiling.Profiler.GetMonoHeapSizeLong() / gb).ToString("F2", plain) + " GB of managed heap";
+        }
+
+        /// <summary>How many lights HDRP holds in its lists, and goes over every frame: their HDRP data on, on nodes that are (LightSwitch).</summary>
+        private static int Held()
+        {
+            int held = 0;
+            foreach (HDAdditionalLightData data in FindObjectsByType<HDAdditionalLightData>(FindObjectsSortMode.None))
+            {
+                held += data.isActiveAndEnabled ? 1 : 0;
+            }
+
+            return held;
         }
 
         /// <summary>The node's name a component is counted under: its own, to its first " · " (a lamp's room, a fitting's stretch).</summary>
@@ -627,9 +639,9 @@ namespace SinkingShip.Game
 
             foreach (KeyValuePair<string, List<Light>> kind in kinds)
             {
-                kind.Value.ForEach(light => light.enabled = false);
+                kind.Value.ForEach(light => LightSwitch.Turn(light, false));
                 yield return Median(without);
-                kind.Value.ForEach(light => light.enabled = true);
+                kind.Value.ForEach(light => LightSwitch.Turn(light, true));
                 Cost(told, "the lights named " + kind.Key + " (" + kind.Value.Count + " " + kind.Value[0].type + ")", whole, without);
             }
 
@@ -661,9 +673,9 @@ namespace SinkingShip.Game
             }
 
             Cost(told, "the shadows of what is inside her (" + inside.Count + " renderers)", whole, without);
-            lamps.ForEach(light => light.enabled = false);
+            lamps.ForEach(light => LightSwitch.Turn(light, false));
             yield return Median(without);
-            lamps.ForEach(light => light.enabled = true);
+            lamps.ForEach(light => LightSwitch.Turn(light, true));
             Cost(told, "every light but the sun (" + lamps.Count + ")", whole, without);
             yield return Median(without);
             told.Append((char)10).Append("bench: everything on again: ").Append(Said(without));
