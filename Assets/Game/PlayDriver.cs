@@ -37,6 +37,7 @@ namespace SinkingShip.Game
     ///   turn DEG [UP]           the mouse moved as far as turns the look DEG to the right and UP up
     ///   mouse DX DY             the mouse moved by that many pixels
     ///   click ["TEXT"]          a left click on the view; with TEXT, on the button showing it
+    ///   pick LIST "CHOICE"      the list LIST (its label, else its name: ship) set to its choice CHOICE
     ///   until text "TEXT" [N]   frames run until TEXT shows on the screen, N at most (600)
     ///   until gone "TEXT" [N]   … until it no longer shows
     ///   until live|over|out [N] … until the match is live, has ended, the local seat is out
@@ -61,6 +62,9 @@ namespace SinkingShip.Game
         private int _batch = 1;
         private Queue<string> _commands = new Queue<string>();
         private bool _running;
+
+        /// <summary>Whether the batch asked the game to quit: it quits once the batch is answered.</summary>
+        private bool _quitting;
         private readonly StringBuilder _said = new StringBuilder();
         private readonly List<string> _shots = new List<string>();
         private readonly List<string> _happened = new List<string>();
@@ -292,6 +296,10 @@ namespace SinkingShip.Game
             Answer();
             _running = false;
             _batch++;
+            if (_quitting)
+            {
+                Application.Quit(0);
+            }
         }
 
         /// <summary>One frame of a wait: a tick of the match, while it is live and not paused.</summary>
@@ -370,10 +378,19 @@ namespace SinkingShip.Game
                     }
 
                     return true;
+                case "pick":
+                    if (words.Count < 3)
+                    {
+                        _error = "pick what? pick LIST \"CHOICE\"";
+                        return false;
+                    }
+
+                    return Pick(words[1], words[2]);
                 case "quit":
-                    Answer();
-                    Application.Quit(0);
-                    return false;
+                    // Answered as every batch is, then the game quits: nothing after it runs.
+                    _quitting = true;
+                    _commands.Clear();
+                    return true;
                 default:
                     _error = "no such command: " + verb;
                     return false;
@@ -577,6 +594,57 @@ namespace SinkingShip.Game
             return false;
         }
 
+        /// <summary>
+        /// The shown list of the screen's documents labelled a text set to its choice of another,
+        /// as a player picking it from the list opened would: what a click cannot open, since a
+        /// list's choices open in a panel of their own.
+        /// </summary>
+        private bool Pick(string label, string choice)
+        {
+            foreach (UIDocument document in FindObjectsByType<UIDocument>(FindObjectsSortMode.None))
+            {
+                if (document.rootVisualElement == null)
+                {
+                    continue;
+                }
+
+                DropdownField? found = null;
+                document.rootVisualElement.Query<DropdownField>().ForEach(list =>
+                {
+                    if (found == null && Shown(list) && list.enabledInHierarchy
+                        && string.Equals(Named(list), label, StringComparison.OrdinalIgnoreCase))
+                    {
+                        found = list;
+                    }
+                });
+                if (found == null)
+                {
+                    continue;
+                }
+
+                string? picked = found.choices.Find(one => string.Equals(one.Trim(), choice, StringComparison.OrdinalIgnoreCase));
+                if (picked == null)
+                {
+                    _error = "\"" + label + "\" has no choice \"" + choice + "\": " + string.Join(", ", found.choices);
+                    return false;
+                }
+
+                found.value = picked;
+                _waiting = 2;
+                return true;
+            }
+
+            _error = "no list \"" + label + "\" shown";
+            return false;
+        }
+
+        /// <summary>What a list is picked by: its label, else its name in the document (the menu's "ship").</summary>
+        private static string Named(DropdownField list)
+        {
+            string label = (list.label ?? string.Empty).Trim();
+            return label.Length != 0 ? label : (list.name ?? string.Empty).Trim();
+        }
+
         /// <summary>Whether an element is drawn: laid out, and neither it nor any it lies in hidden.</summary>
         private static bool Shown(VisualElement element)
         {
@@ -596,8 +664,8 @@ namespace SinkingShip.Game
             return true;
         }
 
-        /// <summary>Every text on the screen, top to bottom, and the buttons among them.</summary>
-        private static void OnScreen(List<string> texts, List<string> buttons)
+        /// <summary>Every text on the screen, top to bottom, and the buttons among them; each list as its label, its choice and the others.</summary>
+        private static void OnScreen(List<string> texts, List<string> buttons, List<string>? lists = null)
         {
             foreach (UIDocument document in FindObjectsByType<UIDocument>(FindObjectsSortMode.None))
             {
@@ -605,6 +673,15 @@ namespace SinkingShip.Game
                 {
                     continue;
                 }
+
+                document.rootVisualElement.Query<DropdownField>().ForEach(list =>
+                {
+                    string named = Named(list);
+                    if (lists != null && named.Length != 0 && Shown(list))
+                    {
+                        lists.Add(named + " = " + list.value + " (" + string.Join(", ", list.choices) + ")");
+                    }
+                });
 
                 document.rootVisualElement.Query<Toggle>().ForEach(toggle =>
                 {
@@ -709,11 +786,17 @@ namespace SinkingShip.Game
             _happened.Clear();
             List<string> texts = new List<string>();
             List<string> buttons = new List<string>();
-            OnScreen(texts, buttons);
+            List<string> lists = new List<string>();
+            OnScreen(texts, buttons, lists);
             answer.Append("screen:\n");
             for (int line = 0; line < texts.Count && line < TextLines; line++)
             {
                 answer.Append("  " + texts[line] + "\n");
+            }
+
+            if (lists.Count > 0)
+            {
+                answer.Append("lists: " + string.Join(" | ", lists) + "\n");
             }
 
             answer.Append("buttons: " + string.Join(" | ", buttons) + "\n");
