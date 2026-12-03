@@ -33,7 +33,7 @@ def bulkhead_light(at):
         (0.0, 0.0), (0.083, 0.0), (0.086, 0.003), (0.086, 0.010), (0.083, 0.013), (0.072, 0.014),
         (0.066, 0.018), (0.063, 0.030), (0.063, 0.034), (0.069, 0.035), (0.070, 0.037), (0.070, 0.041),
         (0.068, 0.042), (0.068, 0.045), (0.070, 0.046), (0.070, 0.050), (0.069, 0.052), (0.060, 0.053),
-        (0.057, 0.050), (0.057, 0.040), (0.0, 0.040)], 24))
+        (0.057, 0.050), (0.057, 0.040), (0.0, 0.040)], 16))
     for step in range(3):
         angle = math.radians(90 + 120 * step + 60)
         iron.append(move(hexagon(0.014, 0.007, "Z", 0.013), (0.076 * math.cos(angle), 0.076 * math.sin(angle), 0.0)))
@@ -49,8 +49,8 @@ def bulkhead_light(at):
     wire = 0.0032
     cage = 0.067
     foot, shoulder, end, eye = 0.056, 0.148, 0.222, 0.015
-    iron.append(tube(arc((0, 0, foot), cage, 0, 360, 20, "XY")[:-1], wire * 1.25, 6, closed=True))
-    iron.append(tube(arc((0, 0, 0.108), cage, 0, 360, 20, "XY")[:-1], wire, 5, closed=True))
+    iron.append(tube(arc((0, 0, foot), cage, 0, 360, 16, "XY")[:-1], wire * 1.25, 6, closed=True))
+    iron.append(tube(arc((0, 0, 0.108), cage, 0, 360, 16, "XY")[:-1], wire, 5, closed=True))
     iron.append(tube(arc((0, 0, end), eye, 0, 360, 12, "XY")[:-1], wire, 5, closed=True))
     for step in range(6):
         angle = math.radians(30 + 60 * step)
@@ -79,12 +79,12 @@ def bulkhead_light(at):
     for bend in range(1, 9):
         sweep = math.radians(90 * bend / 8)
         glass_profile.append((0.0535 * math.cos(sweep), 0.130 + 0.078 * math.sin(sweep)))
-    glass = lathe(glass_profile, 20)
+    glass = lathe(glass_profile, 16)
     turn(glass, "-Y")
     mesh(owner, "Glass", glass, 50.0)
 
     # The lamp in its holder.
-    holder = join(cylinder(0.019, 0.024, 20, "Z", 0.002, 0.038), cylinder(0.0155, 0.014, 20, "Z", 0.001, 0.060))
+    holder = join(cylinder(0.019, 0.024, 12, "Z", 0.002, 0.038), cylinder(0.0155, 0.014, 12, "Z", 0.001, 0.060))
     turn(holder, "-Y")
     mesh(owner, "Brass", holder)
     bulb_profile = [(0.013, 0.070), (0.014, 0.080), (0.020, 0.092), (0.027, 0.104), (0.030, 0.116)]
