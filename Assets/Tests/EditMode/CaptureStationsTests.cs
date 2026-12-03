@@ -173,6 +173,65 @@ namespace SinkingShip.Tests
             }
         }
 
+        /// <summary>
+        /// A station in a cabin of the steamer's stands on the Titanic in a room of hers with a berth
+        /// in it: by size alone her cabin shots stood in a bare locker 2 m square (#274).
+        /// </summary>
+        [Test]
+        public void ACabinStationStandsInARoomWithABerthOnTheTitanic()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            ShipLayout steamer = new Fleet(Path.Combine(root, "Data")).Layout("steamer")!;
+            RoomKind[] kinds = RoomKinds.Of(steamer);
+            Dictionary<string, (Vec3 Station, double Yaw)> cabins = new Dictionary<string, (Vec3, double)>();
+            foreach ((string name, Vec3 station, double yaw, bool aboard, List<(Vec3, FigureMove)> _) in CaptureRun.Looks(steamer))
+            {
+                int room = steamer.RoomAt(station, 0.4);
+                if (aboard && room >= 0 && kinds[room] == RoomKind.Steerage && !steamer.Spawns.Contains(station))
+                {
+                    cabins[name] = (station, yaw);
+                }
+            }
+
+            ShipLayout? titanic = null;
+            foreach (ShipLayout layout in Ships())
+            {
+                titanic = layout.ResourceName == "titanic" ? layout : titanic;
+            }
+
+            HashSet<ShipRoom> slept = new HashSet<ShipRoom>();
+            foreach (CabinFittings.Placed part in CabinFittings.Placements(titanic!, ShipDrawing.Indoors(titanic!)))
+            {
+                if (part.Part == FurnitureFittings.Berth || part.Part == CabinFittings.Folded)
+                {
+                    slept.Add(part.Room);
+                }
+            }
+
+            // Only a station carried from the steamer's: not one the Titanic has of her own.
+            CaptureStations mover = new CaptureStations(steamer, titanic!, slept);
+            int held = 0;
+            foreach ((string name, Vec3 eye, double _, bool _, List<(Vec3, FigureMove)> _) in CaptureRun.Looks(titanic!))
+            {
+                if (!cabins.TryGetValue(name, out (Vec3 Station, double Yaw) was))
+                {
+                    continue;
+                }
+
+                CaptureStations.Moved moved = mover.Aboard(was.Station);
+                if (!moved.Found || (eye - mover.Eye(moved, was.Station, was.Yaw)).Length() > 1e-6)
+                {
+                    continue;
+                }
+
+                int room = titanic!.RoomAt(eye, 0.4);
+                Assert.That(room >= 0 && slept.Contains(titanic.Rooms[room]), Is.True, name + " at " + eye + ": in " + (room >= 0 ? titanic.Rooms[room].Name : "no room") + ", no berth in it");
+                held++;
+            }
+
+            Assert.That(held, Is.GreaterThan(4));
+        }
+
         /// <summary>An eye whose look on the steamer was clear for CaptureStations.LookClear has it clear on the Titanic: not against a wall or a machine (#274).</summary>
         [Test]
         public void AnEyeWithAClearLookOnTheSteamerHasItOnTheTitanic()

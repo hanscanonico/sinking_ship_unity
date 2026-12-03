@@ -39,11 +39,18 @@ namespace SinkingShip.Game
         private readonly RoomKind[] _fromKinds;
         private readonly RoomKind[] _toKinds;
         private readonly bool _same;
+        private readonly ICollection<ShipRoom> _slept;
 
-        public CaptureStations(ShipLayout from, ShipLayout to)
+        /// <summary>
+        /// Stations carried from one ship to another; slept, the rooms of the ship shot that have a
+        /// berth in them (CabinFittings), where a room people sleep in goes when she has any: by size
+        /// alone the Titanic's cabin shots stood in a bare locker of hers 2 m square (#274).
+        /// </summary>
+        public CaptureStations(ShipLayout from, ShipLayout to, ICollection<ShipRoom>? slept = null)
         {
             _from = from;
             _to = to;
+            _slept = slept ?? Array.Empty<ShipRoom>();
             _same = ReferenceEquals(from, to) || (from.ResourceName.Length != 0 && from.ResourceName == to.ResourceName);
             _fromKinds = _same ? Array.Empty<RoomKind>() : RoomKinds.Of(from);
             _toKinds = _same ? Array.Empty<RoomKind>() : RoomKinds.Of(to);
@@ -299,7 +306,8 @@ namespace SinkingShip.Game
             double size = Math.Max(source.Area.GetArea(), 1.0);
             // A hold or an engine room lies low in any ship: only a room people live in keeps its side of her waterline.
             bool? dry = kind == RoomKind.Hold || kind == RoomKind.Engine ? null : Dry(_from, source.FloorHeight);
-            for (int strict = 2; strict >= 0; strict--)
+            bool sleeps = _slept.Count > 0 && (kind == RoomKind.Cabin || kind == RoomKind.Steerage);
+            for (int strict = sleeps ? 3 : 2; strict >= 0; strict--)
             {
                 for (int pass = 0; pass < wanted.Count; pass++)
                 {
@@ -313,7 +321,8 @@ namespace SinkingShip.Game
                         bool fits = any ? _toKinds[index] != RoomKind.Passage && _toKinds[index] != RoomKind.FirstCorridor : _toKinds[index] == each;
                         if (!fits || room.CrawlSpace || room.Area.Size.X < 2.0 * Margin + 0.5 || room.Area.Size.Y < 2.0 * Margin + 0.5
                             || (strict >= 1 && Shaft(room.Name))
-                            || (strict >= 2 && dry != null && Dry(_to, room.FloorHeight) is bool over && over != dry))
+                            || (strict >= 2 && dry != null && Dry(_to, room.FloorHeight) is bool over && over != dry)
+                            || (strict >= 3 && !_slept.Contains(room)))
                         {
                             continue;
                         }

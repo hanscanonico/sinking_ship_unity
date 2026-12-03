@@ -1032,7 +1032,7 @@ namespace SinkingShip.Game
                         continue;
                     }
 
-                    mover = new CaptureStations(source, layout);
+                    mover = new CaptureStations(source, layout, Berths(layout).Keys);
                     movers[from] = mover;
                 }
 
@@ -1404,6 +1404,21 @@ namespace SinkingShip.Game
             }
         }
 
+        /// <summary>How many berths each room of hers has slung, folded or stood (CabinFittings); a room with none is not in it.</summary>
+        private static Dictionary<ShipRoom, int> Berths(ShipLayout layout)
+        {
+            Dictionary<ShipRoom, int> berths = new Dictionary<ShipRoom, int>();
+            foreach (CabinFittings.Placed part in CabinFittings.Placements(layout, ShipDrawing.Indoors(layout)))
+            {
+                if (part.Part == FurnitureFittings.Berth || part.Part == CabinFittings.Folded)
+                {
+                    berths[part.Room] = (berths.TryGetValue(part.Room, out int count) ? count : 0) + 1;
+                }
+            }
+
+            return berths;
+        }
+
         /// <summary>
         /// Shots of the rooms people sleep in (CabinFittings), where she has any: the first cabin
         /// below her main deck, the first too narrow for furniture, a first-class stateroom, a
@@ -1415,15 +1430,8 @@ namespace SinkingShip.Game
             RoomWalls walls = new RoomWalls(layout);
             RoomKind[] kinds = walls.Kinds;
 
-            // How many berths each room has slung, folded or stood: a room that took none is no cabin to shoot.
-            Dictionary<ShipRoom, int> berths = new Dictionary<ShipRoom, int>();
-            foreach (CabinFittings.Placed part in CabinFittings.Placements(layout, ShipDrawing.Indoors(layout)))
-            {
-                if (part.Part == FurnitureFittings.Berth || part.Part == CabinFittings.Folded)
-                {
-                    berths[part.Room] = (berths.TryGetValue(part.Room, out int count) ? count : 0) + 1;
-                }
-            }
+            // A room that took no berth is no cabin to shoot.
+            Dictionary<ShipRoom, int> berths = Berths(layout);
 
             int most = -1;
             for (int index = 0; index < kinds.Length; index++)
