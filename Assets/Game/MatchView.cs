@@ -1053,6 +1053,7 @@ namespace SinkingShip.Game
             _poured = (float)Math.Max(0.0, Math.Min(drawnAt - _pouredAt, MostPoured));
             _pouredAt = drawnAt;
             List<Vec2>? spans = _standing.Length > 1 ? sim.Pieces.Walked(_standing) : null;
+            _redrawNear.Clear();
             foreach (Piece piece in _pieces)
             {
                 bool standing = Array.IndexOf(_standing, piece.Index) >= 0;
@@ -1110,12 +1111,12 @@ namespace SinkingShip.Game
                         chunk.MovedAt = Time.unscaledTime;
                         bool first = !chunk.Made;
                         chunk.Made = true;
-                        piece.Recache |= first && _keepingStill;
                         if (chunk.Still && !first)
                         {
+                            // The lamps it stood in reach of keep it no more: it is drawn into them every frame till it rests.
                             chunk.Still = false;
+                            RedrawNear(chunk);
                             chunk.Kept.ForEach(drawn => drawn.staticShadowCaster = false);
-                            piece.Recache |= _keepingStill;
                         }
 
                         chunk.Open.Clear();
@@ -1133,6 +1134,11 @@ namespace SinkingShip.Game
                         {
                             chunk.Unsea.Into(chunk.PropsUnsea);
                         }
+
+                        if (first)
+                        {
+                            RedrawNear(chunk);
+                        }
                     }
                 }
 
@@ -1142,7 +1148,7 @@ namespace SinkingShip.Game
                     {
                         chunk.Still = true;
                         chunk.Kept.ForEach(drawn => drawn.staticShadowCaster = _keepingStill);
-                        piece.Recache |= _keepingStill;
+                        RedrawNear(chunk);
                     }
                 }
 
@@ -1157,11 +1163,8 @@ namespace SinkingShip.Game
                     piece.Lamps?.Recache();
                 }
 
-                // A lamp's kept shadow drawn while a group was undrawn lacks it: drawn again as it comes back.
-                if (piece.Far != null && piece.Far.Show(eyes.transform.position))
-                {
-                    piece.Lamps?.Recache();
-                }
+                // A lamp's kept shadow drawn while a group was undrawn lacks it: drawn again, where it reaches one, as it comes back.
+                piece.Far?.Show(eyes.transform.position, _redrawNear);
 
                 if (piece.DeckLights != null && lampsDue)
                 {
@@ -1190,6 +1193,18 @@ namespace SinkingShip.Game
                     piece.Lamps?.Swing(piece.Holder, Time.deltaTime, eyeOnPiece);
                 }
                 piece.Pours?.LightPocket(eyeOnPiece);
+            }
+
+            // Her lamps near what changed, those of every piece standing: a run of props at the end of one piece lies in reach of the next's lamps.
+            if (_redrawNear.Count > 0)
+            {
+                foreach (Piece piece in _pieces)
+                {
+                    if (piece.Holder.gameObject.activeSelf)
+                    {
+                        piece.Lamps?.Recache(_redrawNear);
+                    }
+                }
             }
 
             _kick.Strength = Station == null ? GameSettings.Current.viewKick : 0f;
@@ -1237,16 +1252,19 @@ namespace SinkingShip.Game
         {
             set
             {
+                List<Bounds> shown = new List<Bounds>();
                 foreach (Piece piece in _pieces)
                 {
                     if (piece.Far != null)
                     {
                         piece.Far.On = value;
-                        if (piece.Far.Show(eyes.transform.position))
-                        {
-                            piece.Lamps?.Recache();
-                        }
+                        piece.Far.Show(eyes.transform.position, shown);
                     }
+                }
+
+                foreach (Piece piece in _pieces)
+                {
+                    piece.Lamps?.Recache(shown);
                 }
             }
         }
@@ -1310,6 +1328,50 @@ namespace SinkingShip.Game
         }
 
         private bool _keepingStill = true;
+
+        /// <summary>
+        /// This frame, the boxes of the world round what her lamps keep in their shadows that has
+        /// changed: a run of her props starting to move, come to rest or first made, a group the
+        /// far culling draws again. The lamps casting their shadows whose light reaches into one
+        /// draw theirs again (ShipLamps.Recache); the rest keep theirs.
+        /// </summary>
+        private readonly List<Bounds> _redrawNear = new List<Bounds>();
+
+        /// <summary>A run of her props has started moving, come to rest or been made: the box round it where it is drawn now, while her lamps keep it in their shadows.</summary>
+        private void RedrawNear(PropChunk chunk)
+        {
+            if (!_keepingStill)
+            {
+                return;
+            }
+
+            bool any = false;
+            Bounds round = default;
+            foreach (MeshRenderer drawn in chunk.Kept)
+            {
+                Bounds box = drawn.bounds;
+                if (box.size.sqrMagnitude <= 0f)
+                {
+                    // An empty mesh's box is a point at its node, nowhere near the props.
+                    continue;
+                }
+
+                if (any)
+                {
+                    round.Encapsulate(box);
+                }
+                else
+                {
+                    round = box;
+                    any = true;
+                }
+            }
+
+            if (any)
+            {
+                _redrawNear.Add(round);
+            }
+        }
 
         /// <summary>How many seconds a run of her props inside her stays drawn into her lamps' shadows every frame after one of them last moved.</summary>
         public const float Unstill = 2f;

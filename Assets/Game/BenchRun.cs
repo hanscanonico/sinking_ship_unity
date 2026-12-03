@@ -100,6 +100,8 @@ namespace SinkingShip.Game
             List<double> memory = new List<double> { LoadClock.PrivateGb() };
             List<(string Named, ProfilerRecorder Recorder)> markers = Markers();
             MatchLoop.StepParts = new Dictionary<string, List<float>>();
+            int redrawn = ShipLamps.Redraws;
+            ProfilerRecorder triangles = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count", 100000);
             float timed = 0f;
             FrameTiming[] timing = new FrameTiming[1];
             while (timed < _seconds && _loop.Runner != null && !_loop.Runner.IsOver())
@@ -147,6 +149,20 @@ namespace SinkingShip.Game
             }
 
             MatchLoop.StepParts = null;
+            told.Append("bench: her lamps' kept shadows asked drawn again ").Append((ShipLamps.Redraws - redrawn).ToString(plain)).Append(" times, ")
+                .Append(((ShipLamps.Redraws - redrawn) / Math.Max(timed, 0.001f)).ToString("F1", plain)).Append(" a second").Append((char)10);
+            List<float> trianglesEach = new List<float>();
+            for (int sample = 0; triangles.Valid && sample < triangles.Count; sample++)
+            {
+                trianglesEach.Add(triangles.GetSample(sample).Value / 1e6f);
+            }
+
+            triangles.Dispose();
+            trianglesEach.Sort();
+            float Share(double share) => trianglesEach.Count == 0 ? 0f : trianglesEach[Math.Min(trianglesEach.Count - 1, (int)(share * trianglesEach.Count))];
+            told.Append("bench: millions of triangles a frame: p5 ").Append(Share(0.05).ToString("F1", plain)).Append(" · p25 ").Append(Share(0.25).ToString("F1", plain))
+                .Append(" · median ").Append(Share(0.5).ToString("F1", plain)).Append(" · p75 ").Append(Share(0.75).ToString("F1", plain))
+                .Append(" · p95 ").Append(Share(0.95).ToString("F1", plain)).Append((char)10);
             told.Append("bench: drawing the match ").Append(Spread(drawn)).Append((char)10);
             told.Append("bench: garbage collections ").Append((GC.CollectionCount(0) - collections).ToString(plain));
             for (int at = 0; at < Counters.Length; at++)
@@ -397,7 +413,10 @@ namespace SinkingShip.Game
         public const int CostSettleFrames = 30;
         public const int CostFrames = 90;
 
-        /// <summary>The median frame, main thread, render thread and graphics card, in milliseconds, of CostFrames once CostSettleFrames are let go by.</summary>
+        /// <summary>What a cost's median holds: the frame, main thread, render thread and graphics card in milliseconds, then the millions of triangles, the draw calls and the shadow casters of a frame.</summary>
+        public const int Measures = 7;
+
+        /// <summary>The median of each of the Measures over CostFrames, once CostSettleFrames are let go by.</summary>
         private static IEnumerator Median(float[] into)
         {
             for (int frame = 0; frame < CostSettleFrames; frame++)
@@ -405,7 +424,18 @@ namespace SinkingShip.Game
                 yield return null;
             }
 
-            List<float>[] lists = { new List<float>(), new List<float>(), new List<float>(), new List<float>() };
+            List<float>[] lists = new List<float>[Measures];
+            for (int at = 0; at < Measures; at++)
+            {
+                lists[at] = new List<float>();
+            }
+
+            ProfilerRecorder[] counters =
+            {
+                ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count", CostFrames + 8),
+                ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count", CostFrames + 8),
+                ProfilerRecorder.StartNew(ProfilerCategory.Render, "Shadow Casters Count", CostFrames + 8),
+            };
             FrameTiming[] timing = new FrameTiming[1];
             for (int frame = 0; frame < CostFrames; frame++)
             {
@@ -420,19 +450,49 @@ namespace SinkingShip.Game
                 }
             }
 
-            for (int at = 0; at < 4; at++)
+            for (int at = 0; at < counters.Length; at++)
+            {
+                for (int sample = 0; counters[at].Valid && sample < counters[at].Count; sample++)
+                {
+                    lists[4 + at].Add(counters[at].GetSample(sample).Value / (at == 0 ? 1e6f : 1f));
+                }
+
+                counters[at].Dispose();
+            }
+
+            for (int at = 0; at < Measures; at++)
             {
                 lists[at].Sort();
                 into[at] = lists[at].Count == 0 ? 0f : lists[at][lists[at].Count / 2];
             }
         }
 
-        /// <summary>A median's four times in a line.</summary>
+        /// <summary>The median with every lamp's kept shadow asked drawn again every frame.</summary>
+        private IEnumerator Redrawing(MatchView view, float[] into)
+        {
+            bool going = true;
+            IEnumerator Again()
+            {
+                while (going)
+                {
+                    view.RecacheLamps();
+                    yield return null;
+                }
+            }
+
+            Coroutine again = StartCoroutine(Again());
+            yield return Median(into);
+            going = false;
+            StopCoroutine(again);
+        }
+
+        /// <summary>A median's measures in a line.</summary>
         private static string Said(float[] median)
         {
             CultureInfo plain = CultureInfo.InvariantCulture;
             return "frame " + median[0].ToString("F1", plain) + " · main " + median[1].ToString("F1", plain) + " · render "
-                + median[2].ToString("F1", plain) + " · card " + median[3].ToString("F1", plain);
+                + median[2].ToString("F1", plain) + " · card " + median[3].ToString("F1", plain) + " · " + median[4].ToString("F1", plain)
+                + "M triangles · " + median[5].ToString("N0", plain) + " draws · " + median[6].ToString("N0", plain) + " shadow casters";
         }
 
         /// <summary>A `bench: cost of` line: what the frame saved with a part off against everything on.</summary>
@@ -441,16 +501,20 @@ namespace SinkingShip.Game
             CultureInfo plain = CultureInfo.InvariantCulture;
             told.Append((char)10).Append("bench: cost of ").Append(what).Append(": card ").Append((whole[3] - without[3]).ToString("F1", plain))
                 .Append(" · main ").Append((whole[1] - without[1]).ToString("F1", plain)).Append(" · render ")
-                .Append((whole[2] - without[2]).ToString("F1", plain)).Append(" (").Append(Said(without)).Append(')');
+                .Append((whole[2] - without[2]).ToString("F1", plain)).Append(" · ").Append((whole[4] - without[4]).ToString("F1", plain))
+                .Append("M triangles (").Append(Said(without)).Append(')');
         }
 
         /// <summary>
-        /// The match held where the timing ended, what each costly part of the look takes of a
-        /// frame: everything on; each of the camera's costly frame settings off in turn; her
-        /// lamps' shadows past so many lamps, and what moves drawn into their kept shadows every
-        /// frame; each kind of light by its nodes' name; the sun's shadows; the shadows of what is
-        /// inside her; every light but the sun; and everything on again, to see the run held
-        /// steady. Each against everything on, so what one part saves is said apart from the rest.
+        /// What each costly part of the look takes of a frame. While she plays: everything on;
+        /// her props never kept in her lamps' shadows (MatchView.KeepingStill off); her lamps'
+        /// kept shadows never drawn again as she turns. Then the match held where the timing
+        /// ended: everything on; every lamp's kept shadow drawn again every frame; each of the
+        /// camera's costly frame settings off in turn; her lamps' shadows past so many lamps,
+        /// and what moves drawn into their kept shadows every frame; each kind of light by its
+        /// nodes' name; the sun's shadows; the shadows of what is inside her; every light but the
+        /// sun; and everything on again, to see the run held steady. Each against everything on
+        /// in the same state, so what one part saves is said apart from the rest.
         /// </summary>
         private IEnumerator Costs(StringBuilder told)
         {
@@ -461,11 +525,45 @@ namespace SinkingShip.Game
                 yield break;
             }
 
+            float[] whole = new float[Measures];
+            float[] without = new float[Measures];
+
+            // While she plays: what drawing her lamps' kept shadows again costs, as her props move and come to rest, and as she turns.
+            int asked = ShipLamps.Redraws;
+            yield return Median(whole);
+            told.Append((char)10).Append("bench: costs, the match playing · everything on: ").Append(Said(whole)).Append(" · ")
+                .Append(ShipLamps.Redraws - asked).Append(" lamps' kept shadows asked drawn again");
+            _view.KeepingStill = false;
+            asked = ShipLamps.Redraws;
+            yield return Median(without);
+            int askedOff = ShipLamps.Redraws - asked;
+            _view.KeepingStill = true;
+            Cost(told, "keeping her props in her lamps' shadows while still (" + askedOff + " asked drawn again without)", whole, without);
+            List<HDAdditionalLightData> turned = new List<HDAdditionalLightData>();
+            foreach (HDAdditionalLightData light in FindObjectsByType<HDAdditionalLightData>(FindObjectsSortMode.None))
+            {
+                if (light.updateUponLightMovement)
+                {
+                    turned.Add(light);
+                }
+            }
+
+            List<float> thresholds = turned.ConvertAll(light => light.cachedShadowAngleUpdateThreshold);
+            turned.ForEach(light => light.cachedShadowAngleUpdateThreshold = float.MaxValue);
+            yield return Median(without);
+            for (int at = 0; at < turned.Count; at++)
+            {
+                turned[at].cachedShadowAngleUpdateThreshold = thresholds[at];
+            }
+
+            Cost(told, "drawing a lamp's kept shadow again as she turns (" + turned.Count + " lamps)", whole, without);
+
             _loop.Hold = true;
-            float[] whole = new float[4];
-            float[] without = new float[4];
             yield return Median(whole);
             told.Append((char)10).Append("bench: costs, the match held · everything on: ").Append(Said(whole));
+            yield return Redrawing(_view, without);
+            Cost(told, "her lamps' kept shadows all drawn again every frame (a negative cost)", whole, without);
+
             foreach (FrameSettingsField field in Costly)
             {
                 bool was = data.renderingPathCustomFrameSettings.IsEnabled(field);
