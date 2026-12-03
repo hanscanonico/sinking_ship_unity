@@ -11,6 +11,7 @@ namespace SinkingShip.Game
     ///   --observer  --observer-side=starboard|port  --observer-cells  --replay=PATH  --language=en|fr|es
     ///   --settings=sound|controls|keys|graphics  --time=afternoon|dusk
     ///   --connect=ws://HOST:PORT  --create | --room=CODE  --name=NAME  --autoplay  --start-at=N
+    ///   --bench=SECONDS
     /// The match choices are `make match`'s (sim/Match/MatchArgs), each one not given left to
     /// who asks; --watch seats a bot where the player would sit; --data is the Data folder the
     /// match plays from; --capture runs the capture sweep into a folder and quits (CaptureRun),
@@ -23,7 +24,8 @@ namespace SinkingShip.Game
     /// --time sees the run's matches in that light (SkyClock), over the settings', saving nothing;
     /// --connect plays online on that server (OnlineLink), creating a room or joining one by
     /// its code, under --name or the one remembered; with --autoplay a bot plays there with no
-    /// scene (OnlineAutoplay), the room's creator starting the match once --start-at players are in.
+    /// scene (OnlineAutoplay), the room's creator starting the match once --start-at players are in;
+    /// --bench times the match's load and so many seconds of its frames once it is live, and quits (BenchRun).
     /// Anything else is Unity's, and passed over.
     /// </summary>
     public sealed class MatchArguments
@@ -35,6 +37,9 @@ namespace SinkingShip.Game
 
         public string Data = "";
         public string Capture = "";
+
+        /// <summary>Seconds of the match a bench times once it is live (--bench=SECONDS, BenchRun); 0 or less for none.</summary>
+        public double Bench = -1.0;
 
         /// <summary>A replay file to watch instead of playing a match (--replay=PATH); empty for none.</summary>
         public string Replay = "";
@@ -180,6 +185,9 @@ namespace SinkingShip.Game
                         break;
                     case "--late":
                         double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed.Late);
+                        break;
+                    case "--bench":
+                        double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed.Bench);
                         break;
                     default:
                         continue;

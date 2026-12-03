@@ -58,7 +58,12 @@ namespace SinkingShip.Game
         /// <summary>Whether a ship point in one of her cells is outside its walls, under the eaves of its roof.</summary>
         public bool Under(Vec3 point)
         {
-            int cell = _cells.CellAt(point);
+            return Under(point, _cells.CellAt(point));
+        }
+
+        /// <summary>Whether a ship point in one of her cells is outside its walls, under the eaves of its roof: the cell it is in (CellMap.CellAt) given.</summary>
+        public bool Under(Vec3 point, int cell)
+        {
             if (cell == CellMap.None)
             {
                 return false;
