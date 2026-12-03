@@ -270,6 +270,7 @@ namespace SinkingShip.Game
 
         private void Awake()
         {
+            LoadClock.Mark("the scene loaded");
             Arguments = MatchArguments.Parse(Environment.GetCommandLineArgs());
             PlayDriver.Begin(Arguments.Play);
             GameSettings.Current.Apply(false);
@@ -391,9 +392,11 @@ namespace SinkingShip.Game
                 return;
             }
 
+            bool bakedAhead = !InMenu && baked != null && baked.Config == config;
             MatchSim sim = InMenu
                 ? MatchSim.FromSnapshot(MatchJump.Snapshot(config, Ticks.FromSeconds(MenuSeconds)), config)
-                : baked != null && baked.Config == config ? baked.Sim : Warmed(MatchSim.Create(config));
+                : bakedAhead ? baked!.Sim : Warmed(MatchSim.Create(config));
+            LoadClock.Mark(InMenu ? "the menu's match made" : bakedAhead ? "the match taken as baked ahead" : "her shapes warmed");
             bool played = config.Humans > 0;
             List<InputSource> sources = new List<InputSource>();
             if (played)
@@ -426,6 +429,10 @@ namespace SinkingShip.Game
                 "match: " + Fleet.NameOf(config.Ship) + " · seed " + config.MatchSeed + " · " + config.Seats
                 + " seats · hit on her " + (sim.Schedule.Hit() is { } hit ? (hit.Side > 0 ? "starboard" : "port") : "no")
                 + " side");
+            if (Arguments.Bench > 0.0 && FindAnyObjectByType<MatchView>() is MatchView view)
+            {
+                BenchRun.Begin(this, view, Arguments.Bench);
+            }
         }
 
         private void Update()
@@ -472,6 +479,7 @@ namespace SinkingShip.Game
                     _baked = _baking.Result;
                 }
 
+                LoadClock.Mark("her sinking baked on a worker");
                 _baking = null;
                 _holding = null;
                 Reload();
@@ -607,6 +615,7 @@ namespace SinkingShip.Game
                 return;
             }
 
+            LoadClock.Begin("the " + choices.Ship + " match");
             string dataRoot = BakeRoot();
             NextMatch.Sinking? taken = Next.Take(choices, Rules, dataRoot, FreshSeed);
             NextMatch.Sinking sinking = taken ?? new NextMatch.Sinking(choices, dataRoot).Start();
@@ -630,6 +639,7 @@ namespace SinkingShip.Game
         {
             if (!InMenu)
             {
+                LoadClock.Mark("her sinking baked");
                 ShapeWarmer.Warm(sim);
             }
 

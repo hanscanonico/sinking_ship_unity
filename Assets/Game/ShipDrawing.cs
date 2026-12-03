@@ -74,7 +74,8 @@ namespace SinkingShip.Game
             bool stairs = true,
             bool boats = false,
             bool vents = false,
-            ISet<ShipBlocker>? furnished = null)
+            ISet<ShipBlocker>? furnished = null,
+            Action<string>? took = null)
         {
             MeshBuilder mesh = open;
             HullShape? shape = null;
@@ -83,8 +84,9 @@ namespace SinkingShip.Game
             {
                 HullShape shell = HullShape.Of(layout);
                 shape = shell;
-                mesh.Indoors = Indoors(layout);
-                lined = Line(layout, mesh);
+                LastDrawn last = new LastDrawn();
+                mesh.Indoors = Indoors(layout, last);
+                lined = Line(layout, mesh, last);
                 mesh.Indoor = indoor;
                 mesh.Excluder = excluder;
                 mesh.Fit = point => Fitted(shell, point);
@@ -92,6 +94,7 @@ namespace SinkingShip.Game
 
             // Her decks, deckheads and walls cut where a house's wall parts a room from the open air (Seams).
             mesh.Seams = Seams(layout, mesh.Indoors);
+            took?.Invoke("shell, cells and seams");
             foreach (ShipPlatform platform in layout.Platforms)
             {
                 if (apart == null || !apart.Platforms.Contains(platform))
@@ -100,10 +103,13 @@ namespace SinkingShip.Game
                 }
             }
 
+            took?.Invoke("decks");
             if (lined != null)
             {
                 DeckheadBeams.Draw(mesh, DeckheadBeams.Of(layout, lined.Value.Linings, lined.Value.Cells, apart));
+                took?.Invoke("beams");
                 Cornices.Draw(mesh, Cornices.Of(layout, lined.Value.Linings, lined.Value.Cells, mesh.Indoors, apart));
+                took?.Invoke("cornices");
             }
 
             foreach (ShipRamp ramp in layout.Ramps)
@@ -113,6 +119,8 @@ namespace SinkingShip.Game
                     Stair(mesh, ramp);
                 }
             }
+
+            took?.Invoke("stairs");
 
             foreach (ShipBlocker blocker in layout.Blockers)
             {
@@ -124,6 +132,8 @@ namespace SinkingShip.Game
                 }
             }
 
+            took?.Invoke("walls and blocks");
+
             // Her ladders hang outside her shell, and her shell is where it is.
             mesh.Seams = null;
             mesh.Fit = null;
@@ -133,6 +143,7 @@ namespace SinkingShip.Game
                 Ladder(mesh, layout, ladder);
             }
 
+            took?.Invoke("ladders");
             mesh.Outdoors = false;
             if (shape != null)
             {
@@ -142,6 +153,7 @@ namespace SinkingShip.Game
                 HullGear.Of(layout, shape)?.Draw(mesh);
                 HeadKnee.Draw(mesh, shape, layout.Structure!.WaterlineY);
                 mesh.Outdoors = false;
+                took?.Invoke("hull");
             }
         }
 
@@ -169,8 +181,9 @@ namespace SinkingShip.Game
             }
 
             HullShape shell = HullShape.Of(layout);
-            open.Indoors = Indoors(layout);
-            Line(layout, open);
+            LastDrawn last = new LastDrawn();
+            open.Indoors = Indoors(layout, last);
+            Line(layout, open, last);
             open.Indoor = indoor;
             open.Excluder = excluder;
             open.Fit = point => Fitted(shell, point);
@@ -389,6 +402,34 @@ namespace SinkingShip.Game
         /// </summary>
         public static Func<Vector3, bool>? Indoors(ShipLayout layout)
         {
+            return Indoors(layout, null);
+        }
+
+        /// <summary>
+        /// The drawn cell (DrawnCellAt) of the last point a body's sorting found indoors, for
+        /// its coat (Line), which asks of the same point next (MeshBuilder.Sorted): one
+        /// builder's, on one thread.
+        /// </summary>
+        private sealed class LastDrawn
+        {
+            public bool Known;
+            public Vector3 Point;
+            public int Cell;
+
+            /// <summary>The drawn cell of a point: the one kept, where it is the point kept, else worked out.</summary>
+            public int Of(ShipLayout layout, CellMap cells, HullShape shell, Vector3 point, Vec3 at)
+            {
+                if (Known && point.x == Point.x && point.y == Point.y && point.z == Point.z)
+                {
+                    return Cell;
+                }
+
+                return DrawnCellAt(layout, cells, shell, at);
+            }
+        }
+
+        private static Func<Vector3, bool>? Indoors(ShipLayout layout, LastDrawn? last)
+        {
             if (layout.Structure == null || layout.Structure.Sections.Count < 2)
             {
                 return null;
@@ -400,13 +441,27 @@ namespace SinkingShip.Game
             Eaves eaves = new Eaves(layout, cells, shell);
             return point =>
             {
-                Vec3 at = Axes.ToSim(point);
-                if (!Within(shell, point, 0f) || eaves.Under(at))
+                if (!Within(shell, point, 0f))
                 {
                     return false;
                 }
 
-                int cell = DrawnCellAt(layout, cells, shell, at);
+                // The cell it is in asked once, for the eaves and for the cell it is drawn in.
+                Vec3 at = Axes.ToSim(point);
+                int found = cells.CellAt(at);
+                if (eaves.Under(at, found))
+                {
+                    return false;
+                }
+
+                int cell = DrawnCellAt(layout, cells, shell, at, found);
+                if (last != null)
+                {
+                    last.Known = true;
+                    last.Point = point;
+                    last.Cell = cell;
+                }
+
                 return cell != CellMap.None && structure.Cells[cell].Kind != FloodCell.CellKind.OpenWell;
             };
         }
@@ -422,8 +477,13 @@ namespace SinkingShip.Game
         /// </summary>
         public static int DrawnCellAt(ShipLayout layout, CellMap cells, HullShape shell, Vec3 at)
         {
+            return DrawnCellAt(layout, cells, shell, at, cells.CellAt(at));
+        }
+
+        /// <summary>The cell a point of her drawn inside lies in (DrawnCellAt), the sim's (CellMap.CellAt) given.</summary>
+        private static int DrawnCellAt(ShipLayout layout, CellMap cells, HullShape shell, Vec3 at, int found)
+        {
             ShipStructure structure = layout.Structure!;
-            int found = cells.CellAt(at);
             if (found != CellMap.None)
             {
                 return found;
@@ -474,6 +534,11 @@ namespace SinkingShip.Game
         /// </summary>
         public static (RoomLining Linings, CellMap Cells)? Line(ShipLayout layout, MeshBuilder mesh)
         {
+            return Line(layout, mesh, null);
+        }
+
+        private static (RoomLining Linings, CellMap Cells)? Line(ShipLayout layout, MeshBuilder mesh, LastDrawn? last)
+        {
             if (layout.Structure == null || layout.Structure.Sections.Count < 2)
             {
                 return null;
@@ -491,23 +556,25 @@ namespace SinkingShip.Game
                 }
 
                 Vec3 at = Axes.ToSim(point);
-                int cell = DrawnCellAt(layout, cells, shell, at);
+                int cell = last != null ? last.Of(layout, cells, shell, point, at) : DrawnCellAt(layout, cells, shell, at);
                 if (cell == CellMap.None || structure.Cells[cell].Kind == FloodCell.CellKind.OpenWell)
                 {
                     return paint;
                 }
 
+                // The room it looks into found once, for its lining and its dado.
                 FloodCell.CellKind kind = structure.Cells[cell].Kind;
+                int room = linings.RoomAt(at);
                 bool floor = normal.y > Level;
                 bool overhead = normal.y < -Level;
                 bool under = false;
                 if (!floor && !overhead)
                 {
-                    double rail = linings.DadoAt(at, kind);
+                    double rail = linings.DadoIn(room, kind);
                     under = !double.IsNaN(rail) && top <= rail + 0.005;
                 }
 
-                return (int)linings.At(at, kind).Of(floor, overhead, under);
+                return (int)linings.In(room, kind).Of(floor, overhead, under);
             };
             mesh.Dado = point =>
             {

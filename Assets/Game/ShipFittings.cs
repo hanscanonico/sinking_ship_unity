@@ -12,66 +12,67 @@ namespace SinkingShip.Game
     {
         public static void Dress(Fittings fittings)
         {
-            foreach (bool _ in Dressing(fittings))
+            foreach (string _ in Dressing(fittings))
             {
             }
         }
 
         /// <summary>
-        /// Dress, one family of fittings at a time, a step after each: so her view, making a
-        /// ship of a Titanic's size a frame's share at a time, never stands still long enough
-        /// for the window to stop answering (#298).
+        /// Dress, one family of fittings at a time, a step after each, named for the family
+        /// just set down: so her view, making a ship of a Titanic's size a frame's share at a
+        /// time, never stands still long enough for the window to stop answering (#298), and
+        /// the load's log can say what each family took (LoadClock).
         /// </summary>
-        public static IEnumerable<bool> Dressing(Fittings fittings)
+        public static IEnumerable<string> Dressing(Fittings fittings)
         {
             DoorFittings.Dress(fittings);
-            yield return true;
+            yield return "DoorFittings";
             StairFittings.Dress(fittings);
-            yield return true;
+            yield return "StairFittings";
             PortFittings.Dress(fittings);
-            yield return true;
+            yield return "PortFittings";
             ShipStructure? structure = fittings.Layout.Structure;
             if (structure != null && structure.Sections.Count > 1)
             {
                 HullShape shell = HullShape.Of(fittings.Layout);
                 SternGear.Of(fittings.Layout, shell)?.Dress(fittings);
                 HullGear.Of(fittings.Layout, shell)?.Dress(fittings);
-                yield return true;
+                yield return "HullGear";
             }
             MastFittings.Dress(fittings);
-            yield return true;
+            yield return "MastFittings";
             BoatFittings.Dress(fittings);
-            yield return true;
+            yield return "BoatFittings";
             VentFittings.Dress(fittings);
-            yield return true;
+            yield return "VentFittings";
             FurnitureFittings.Dress(fittings);
-            yield return true;
+            yield return "FurnitureFittings";
             CabinFittings.Dress(fittings);
-            yield return true;
+            yield return "CabinFittings";
             CorridorFittings.Dress(fittings);
-            yield return true;
+            yield return "CorridorFittings";
             PublicFittings.Dress(fittings);
-            yield return true;
+            yield return "PublicFittings";
             ServiceFittings.Dress(fittings);
-            yield return true;
+            yield return "ServiceFittings";
             GearFittings.Dress(fittings);
-            yield return true;
+            yield return "GearFittings";
             DeckFittings.Dress(fittings);
-            yield return true;
+            yield return "DeckFittings";
             MooringFittings.Dress(fittings);
-            yield return true;
+            yield return "MooringFittings";
             MachineryFittings.Dress(fittings);
-            yield return true;
+            yield return "MachineryFittings";
             SteamLines.Dress(fittings);
-            yield return true;
+            yield return "SteamLines";
             EngineGratings.Dress(fittings);
-            yield return true;
+            yield return "EngineGratings";
             HoldFittings.Dress(fittings);
-            yield return true;
+            yield return "HoldFittings";
             LowerFittings.Dress(fittings);
-            yield return true;
+            yield return "LowerFittings";
             VehicleFittings.Dress(fittings);
-            yield return true;
+            yield return "VehicleFittings";
         }
     }
 }

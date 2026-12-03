@@ -417,6 +417,8 @@ namespace SinkingShip.Game
             bool vents = VentFittings.Has(kit);
             List<ShipLayout> layouts = new List<ShipLayout>();
             List<Task<Bodywork>?> bodies = new List<Task<Bodywork>?>();
+            double[] worked = new double[count];
+            LoadClock.Mark("her drawing begun, " + count + (count == 1 ? " piece" : " pieces"));
             for (int index = 0; index < count; index++)
             {
                 ShipLayout part = index == 0 ? layout : loop.Sim.Pieces.Drawn(index);
@@ -426,7 +428,14 @@ namespace SinkingShip.Game
                 bool decks = DeckFittings.Has(kit);
                 bool machinery = MachineryFittings.Has(kit) && LowerFittings.Has(kit);
                 layouts.Add(part);
-                bodies.Add(Task.Run(() => Bodywork.Of(part, apart, stairs, boats, vents, Furnished(part, furniture, gear, decks, machinery))));
+                int at = index;
+                bodies.Add(Task.Run(() =>
+                {
+                    System.Diagnostics.Stopwatch working = System.Diagnostics.Stopwatch.StartNew();
+                    Bodywork made = Bodywork.Of(part, apart, stairs, boats, vents, Furnished(part, furniture, gear, decks, machinery));
+                    worked[at] = working.Elapsed.TotalMilliseconds;
+                    return made;
+                }));
             }
 
             // Each piece made as its body comes, a frame's share at a time, the frames going on
@@ -440,15 +449,23 @@ namespace SinkingShip.Game
                     _slice.Restart();
                 }
 
+                LoadClock.Mark("piece " + index + "'s body worked out (" + worked[index].ToString("F0", System.Globalization.CultureInfo.InvariantCulture)
+                    + " ms on a worker: " + bodies[index]!.Result.Took + ")");
                 Piece piece = new Piece { Index = index, Layout = layouts[index] };
-                IEnumerator making = Make(piece, bodies[index]!.Result);
+                LoadClock.Parts took = new LoadClock.Parts();
+                IEnumerator making = Make(piece, bodies[index]!.Result, took);
                 bodies[index] = null;
+                int frames = 0;
                 while (making.MoveNext())
                 {
                     yield return null;
+                    frames++;
                     _slice.Restart();
+                    took.Resume();
                 }
 
+                LoadClock.Mark("piece " + index + " made over " + frames + " frames, "
+                    + took.Total().ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + " ms of main thread: " + took);
                 _pieces.Add(piece);
             }
 
@@ -560,7 +577,21 @@ namespace SinkingShip.Game
             Built = 1f;
             Ready = true;
             loop.Loading = false;
+            LoadClock.Mark("ready, her people and effects made");
+
+            // Her first frames shown, each said: the engine's first draw of her and its uploads.
+            System.Text.StringBuilder first = new System.Text.StringBuilder("her first frames shown:");
+            for (int frame = 0; frame < FirstFramesTold; frame++)
+            {
+                yield return null;
+                first.Append(' ').Append((Time.unscaledDeltaTime * 1000f).ToString("F0", System.Globalization.CultureInfo.InvariantCulture)).Append(" ms");
+            }
+
+            LoadClock.Mark(first.ToString());
         }
+
+        /// <summary>How many of her first frames shown the load's log says the time of.</summary>
+        public const int FirstFramesTold = 8;
 
         private void OnDestroy()
         {
@@ -699,7 +730,7 @@ namespace SinkingShip.Game
         /// and crates' meshes, the water inside it, its lamps and fittings, and its band of rust.
         /// </summary>
         /// <summary>A piece of her made from its body, a frame's share at a time (Due): a step each time the frame is to go on.</summary>
-        private IEnumerator Make(Piece piece, Bodywork body)
+        private IEnumerator Make(Piece piece, Bodywork body, LoadClock.Parts took)
         {
             int index = piece.Index;
             ShipLayout layout = piece.Layout;
@@ -732,6 +763,7 @@ namespace SinkingShip.Game
                 drawn.shadowCastingMode = ShadowCastingMode.Off;
             }
 
+            took.Took("body meshes");
             if (Due())
             {
                 yield return null;
@@ -776,6 +808,7 @@ namespace SinkingShip.Game
 
                 chunk.Kept.ForEach(drawn => drawn.staticShadowCaster = true);
                 piece.PropChunks.Add(chunk);
+                took.Took("railings and props");
                 if (Due())
                 {
                     yield return null;
@@ -814,6 +847,7 @@ namespace SinkingShip.Game
                 }
 
                 piece.Middle = Weather(layout.Structure, holder);
+                took.Took("water, pours and lids");
                 if (Due())
                 {
                     yield return null;
@@ -826,13 +860,15 @@ namespace SinkingShip.Game
             if (fittings != null)
             {
                 piece.DeckLights = new DeckLights(layout, loop.Sim != null ? loop.Sim.Config.Rules.RailingHeight : 1.0, holder, fittings);
+                took.Took("lamps");
                 if (Due())
                 {
                     yield return null;
                 }
 
-                foreach (bool _ in ShipFittings.Dressing(fittings))
+                foreach (string family in ShipFittings.Dressing(fittings))
                 {
+                    took.Took(family);
                     if (Due())
                     {
                         yield return null;
@@ -844,12 +880,14 @@ namespace SinkingShip.Game
                     RigFittings.Dress(fittings, loop.Sim.Config.Rules);
                 }
 
+                took.Took("RigFittings");
                 if (Due())
                 {
                     yield return null;
                 }
 
                 fittings.Into(holder);
+                took.Took("fittings' meshes");
                 HungBoats.Hang(fittings.Kit, layout, holder);
                 piece.Glass = new BrokenGlass(LitPanes.Others(fittings.Aparts));
                 piece.LitPanes = new LitPanes(fittings.Aparts, holder);
@@ -863,6 +901,7 @@ namespace SinkingShip.Game
             }
 
             piece.Far = new FarCull(holder, piece.Lamps != null ? piece.Lamps.Glowing() : new HashSet<Renderer>());
+            took.Took("boats, glass and far cull");
         }
         /// <summary>Milliseconds the last frame's drawing of the match took: its meshes, not the renderer.</summary>
         public float DrawnMs { get; private set; }

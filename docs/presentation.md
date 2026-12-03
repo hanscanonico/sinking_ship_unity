@@ -150,6 +150,32 @@ inside the one run, every median split into the main thread's, the render thread
 graphics card's time, and what a frame has to draw (renderers, lights, shadowed lamps,
 batches, draw calls, triangles). Read the PNGs; hold each to its line.
 
+## Speed
+
+`make bench` is how a change made for speed is judged, as `make capture` judges a look: it
+needs a `make build` of the head it times, takes the Titanic on seed 1701 unless told
+(`SHIP=`, `SEED=`, `SECONDS=`, `W=` `H=`, `FAST=1`, `TIME=dusk`), and takes every slot of the
+machine's queue, since a frame's time means nothing while another player shares the card.
+The player says its load in `load:` lines as it goes (`LoadClock`): the scene loaded, her
+sinking baked and her shapes warmed, then each piece of her drawing — its body worked out
+on a worker, step by step of `ShipDrawing.Body`, and made on the main thread, part by part
+of `MatchView.Make` and over how many frames —, ready, and her first frames, each line with
+the seconds since the player started and its memory. Then, her countdown over and three
+seconds played, it times `SECONDS` (30) of the match from the watched seat's eyes with VSync
+and the cap off (`BenchRun`) and says it in `bench:` lines — frames a second; the frame's,
+the main thread's, the render thread's and the graphics card's median, 95th and 99th
+percentiles and worst; the sim's steps and the drawing of the match; garbage collections;
+the set-pass calls, draw calls, shadow casters, triangles and vertices of a frame — and
+quits. Run it on the same seed before and after a change, and put both in its PR.
+
+A change made for speed to her drawing draws the same: her body is worked out the same
+to the bit, which a digest of every ship's builders before and after the change shows.
+Most of a Titanic's body is asking, of the points of her faces, whether they look into
+her or out of her (`Eaves`), and `RoomSpace` answers whether a point is in a room without
+working out a deckhead it need not: between the two heights a room's deckhead stands at
+over all its area (`RoomSpace.Bounds`), from the few decks and slabs that can be it
+(`RoomWalls.Roofing`), held to the long way at a million points by `RoomSpaceTests` (#312).
+
 ## The Unity CLI
 
 `Packages/manifest.json` is kept to what the game uses, and one tool: `com.unity.pipeline`,

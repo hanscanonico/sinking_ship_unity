@@ -46,11 +46,15 @@ namespace SinkingShip.Game
         private readonly RoomKind[] _kinds;
         private readonly double[] _heads;
 
+        /// <summary>Per room and kind of cell, its lining (For), worked out when first asked for: her drawing asks it of every face it paints inside her.</summary>
+        private readonly Lining?[] _linings;
+
         public RoomLining(ShipLayout layout, Func<ShipRoom, int>? doorways = null)
         {
             _layout = layout;
             _index = new RoomIndex(layout);
             _kinds = RoomKinds.Of(layout, doorways);
+            _linings = new Lining?[layout.Rooms.Count * FloodCell.KindCount];
             _heads = new double[layout.Rooms.Count];
             for (int room = 0; room < _heads.Length; room++)
             {
@@ -79,8 +83,26 @@ namespace SinkingShip.Game
         /// <summary>The lining of the room a point stands in, in a cell of a kind; the cell's own where it is in none.</summary>
         public Lining At(Vec3 shipPoint, FloodCell.CellKind cell)
         {
-            int room = RoomAt(shipPoint);
-            return room == -1 ? OfCell(cell) : For(_kinds[room], _layout.Rooms[room].Name, cell);
+            return In(RoomAt(shipPoint), cell);
+        }
+
+        /// <summary>The lining of one of her rooms (RoomAt) in a cell of a kind; the cell's own for -1, no room.</summary>
+        public Lining In(int room, FloodCell.CellKind cell)
+        {
+            if (room == -1)
+            {
+                return OfCell(cell);
+            }
+
+            int slot = (room * FloodCell.KindCount) + (int)cell;
+            Lining? kept = _linings[slot];
+            if (kept == null)
+            {
+                kept = For(_kinds[room], _layout.Rooms[room].Name, cell);
+                _linings[slot] = kept;
+            }
+
+            return kept.Value;
         }
 
         /// <summary>The lining of one of her rooms, in the cell over the middle of its floor.</summary>
@@ -96,8 +118,13 @@ namespace SinkingShip.Game
         /// <summary>The height of the dado rail of the room a point stands in, in her space; NaN where it has no dado.</summary>
         public double DadoAt(Vec3 shipPoint, FloodCell.CellKind cell)
         {
-            int room = RoomAt(shipPoint);
-            if (room == -1 || For(_kinds[room], _layout.Rooms[room].Name, cell).Dado == null)
+            return DadoIn(RoomAt(shipPoint), cell);
+        }
+
+        /// <summary>The height of the dado rail of one of her rooms (RoomAt) in a cell of a kind, in her space; NaN where it has none, or for -1, no room.</summary>
+        public double DadoIn(int room, FloodCell.CellKind cell)
+        {
+            if (room == -1 || In(room, cell).Dado == null)
             {
                 return double.NaN;
             }

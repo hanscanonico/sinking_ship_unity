@@ -375,6 +375,71 @@ namespace SinkingShip.Game
             return height;
         }
 
+        /// <summary>How far past an area Roofing looks for slabs: past Ceiling's own reach round a point.</summary>
+        private const double SlabReach = 0.1;
+
+        /// <summary>
+        /// What can roof a room anywhere over an area of its plan, for CeilingAmong: every deck
+        /// over its floor (as Ceiling takes one) that reaches into the area, edges and all, and
+        /// every slab under one that comes within SlabReach of it — all Ceiling would find for
+        /// a point of the area, and more.
+        /// </summary>
+        public void Roofing(ShipRoom room, Rect2 area, List<ShipPlatform> decks, List<ShipBlocker> slabs)
+        {
+            double over = room.FloorHeight + 0.5;
+            foreach (ShipPlatform platform in _layout.Platforms)
+            {
+                if (platform.Height > over && platform.Area.Intersects(area, true))
+                {
+                    decks.Add(platform);
+                }
+            }
+
+            foreach (ShipBlocker slab in Near(area.Grow(SlabReach)))
+            {
+                if (slab.Shape == ShipBlocker.BlockerShape.Box && slab.Top - slab.Bottom <= WallMax && !IsWall(slab) && slab.Bottom > room.FloorHeight + Sliver)
+                {
+                    slabs.Add(slab);
+                }
+            }
+        }
+
+        /// <summary>
+        /// A room's deckhead over a point of an area, as Ceiling works it out, from what Roofing
+        /// found for that area: the same lowest of the same decks and slabs, without looking
+        /// them up (RoomSpace asks it millions of times for a Titanic, #298).
+        /// </summary>
+        public static double CeilingAmong(ShipRoom room, double x, double z, List<ShipPlatform> decks, List<ShipBlocker> slabs)
+        {
+            double height = room.FloorHeight + OpenRoom;
+            bool roofed = false;
+            foreach (ShipPlatform platform in decks)
+            {
+                if (platform.Contains(x, z) && (!roofed || platform.Height < height))
+                {
+                    height = platform.Height;
+                    roofed = true;
+                }
+            }
+
+            if (slabs.Count == 0)
+            {
+                return height;
+            }
+
+            Vec2 point = new Vec2(x, z);
+            Rect2 near = new Rect2(point, Vec2.Zero).Grow(0.05);
+            foreach (ShipBlocker slab in slabs)
+            {
+                if (Of(slab).Intersects(near, true) && slab.Bottom < height && slab.Area.Grow(InsideBy).HasPoint(point))
+                {
+                    height = slab.Bottom;
+                }
+            }
+
+            return height;
+        }
+
         /// <summary>Whether an area reaches over a stair standing between two heights (RoomDressing.over_a_ramp).</summary>
         public bool OverARamp(Rect2 area, double low, double high)
         {

@@ -15,10 +15,13 @@ namespace SinkingShip.Game
         public readonly MeshBuilder Indoor = new MeshBuilder(ShipDrawing.Paints);
         public readonly MeshBuilder Unsea = new MeshBuilder(1);
 
+        /// <summary>What each step of working it out took on its worker (LoadClock): the load's log says it.</summary>
+        public readonly LoadClock.Parts Took = new LoadClock.Parts();
+
         public static Bodywork Of(ShipLayout layout, DrawnApart? apart, bool stairs, bool boats, bool vents, HashSet<ShipBlocker>? furnished = null)
         {
             Bodywork made = new Bodywork();
-            ShipDrawing.Body(layout, made.Open, made.Indoor, made.Unsea, apart, stairs, boats, vents, furnished);
+            ShipDrawing.Body(layout, made.Open, made.Indoor, made.Unsea, apart, stairs, boats, vents, furnished, made.Took.Took);
             return made;
         }
     }
