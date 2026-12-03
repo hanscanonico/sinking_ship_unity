@@ -132,6 +132,17 @@ namespace SinkingShip.Core
             return new CutPiece(Cut(_layout, _schedule.StructureOf(piece), span, _ends, _tear, rails), rails);
         }
 
+        /// <summary>
+        /// A piece's layout as it is drawn: Layout's, but for each area wholly within its
+        /// stretch kept as hers to the bit (Cut, exact), so its fittings away from its cuts
+        /// are hers exactly and drawn with her meshes. Made anew each time; the match never
+        /// reads it.
+        /// </summary>
+        public ShipLayout Drawn(int piece)
+        {
+            return Cut(_layout, _schedule.StructureOf(piece), _schedule.SpanOf(piece), _ends, _tear, new List<int>(), true);
+        }
+
         /// <summary>A piece's faces (Faces), its decks' frame its layout's own Surfaces.</summary>
         public Faces Faces(int piece)
         {
@@ -383,7 +394,7 @@ namespace SinkingShip.Core
         public Rect2 OnPiece(Rect2 area, int piece)
         {
             Vec2 span = WalkedOf(piece);
-            return CutArea(area, span.X, span.Y);
+            return CutArea(area, span.X, span.Y, false);
         }
 
         /// <summary>
@@ -467,10 +478,12 @@ namespace SinkingShip.Core
         /// metres from an end that is a cut — not one of hers, ends — a stair cut keeping its
         /// slope; railings and ladders cut with their decks, each numbered among the piece's,
         /// rails filled with the railing of hers each is; a round blocker kept where its middle
-        /// stands. Her crates and spawns all kept, numbered as hers.
+        /// stands. Her crates and spawns all kept, numbered as hers. Exact keeps an area that
+        /// lies wholly within the span as it was, where the Godot game, and so the match, works
+        /// its numbers again (Drawn).
         /// </summary>
         public static ShipLayout Cut(
-            ShipLayout layout, ShipStructure? structure, Vec2 span, Vec2 ends, double tear, List<int> rails)
+            ShipLayout layout, ShipStructure? structure, Vec2 span, Vec2 ends, double tear, List<int> rails, bool exact = false)
         {
             double low = span.X > ends.X + Sliver ? span.X + tear : double.NegativeInfinity;
             double high = span.Y < ends.Y - Sliver ? span.Y - tear : double.PositiveInfinity;
@@ -487,7 +500,7 @@ namespace SinkingShip.Core
             List<int> kept = new List<int>();
             foreach (ShipPlatform platform in layout.Platforms)
             {
-                Rect2 area = CutArea(platform.Area, low, high);
+                Rect2 area = CutArea(platform.Area, low, high, exact);
                 kept.Add(area.Size.X > Sliver ? made.Platforms.Count : -1);
                 if (area.Size.X > Sliver)
                 {
@@ -499,7 +512,7 @@ namespace SinkingShip.Core
 
             foreach (ShipRamp ramp in layout.Ramps)
             {
-                Rect2 area = CutArea(ramp.Area, low, high);
+                Rect2 area = CutArea(ramp.Area, low, high, exact);
                 if (area.Size.X <= Sliver)
                 {
                     continue;
@@ -507,7 +520,7 @@ namespace SinkingShip.Core
 
                 ShipRamp piece = ramp.Copy();
                 piece.Area = area;
-                if (ramp.Axis == ShipRamp.RampAxis.X)
+                if (ramp.Axis == ShipRamp.RampAxis.X && !(exact && area.Equals(ramp.Area)))
                 {
                     piece.StartHeight = ramp.HeightAt(area.Position.X, area.Position.Y);
                     piece.EndHeight = ramp.HeightAt(area.End.X, area.Position.Y);
@@ -528,7 +541,7 @@ namespace SinkingShip.Core
                     continue;
                 }
 
-                Rect2 area = CutArea(blocker.Area, low, high);
+                Rect2 area = CutArea(blocker.Area, low, high, exact);
                 if (area.Size.X > Sliver)
                 {
                     ShipBlocker piece = blocker.Copy();
@@ -565,7 +578,7 @@ namespace SinkingShip.Core
 
             foreach (ShipRoom room in layout.Rooms)
             {
-                Rect2 area = CutArea(room.Area, low, high);
+                Rect2 area = CutArea(room.Area, low, high, exact);
                 if (area.Size.X > Sliver)
                 {
                     ShipRoom piece = room.Copy();
@@ -579,10 +592,15 @@ namespace SinkingShip.Core
 
         /// <summary>
         /// An area (x/z) cut to run from a low to a high along her: its width none where
-        /// nothing of it lies there.
+        /// nothing of it lies there; with exact, the very area where it lies all within them.
         /// </summary>
-        private static Rect2 CutArea(Rect2 area, double low, double high)
+        private static Rect2 CutArea(Rect2 area, double low, double high, bool exact)
         {
+            if (exact && area.Position.X >= low && area.End.X <= high)
+            {
+                return area;
+            }
+
             double from = SimMath.Max(area.Position.X, low);
             double to = SimMath.Min(area.End.X, high);
             return new Rect2(from, area.Position.Y, SimMath.Max(to - from, 0.0), area.Size.Y);

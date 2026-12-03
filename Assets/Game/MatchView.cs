@@ -351,6 +351,12 @@ namespace SinkingShip.Game
         /// Whether all of her is made, and the match free to go on (MatchLoop.Loading): until
         /// then nothing of her is drawn, and a capture or a play driver waits on it.
         /// </summary>
+        /// <summary>
+        /// Her fittings' meshes, kept by what they hold for every piece of her to draw again
+        /// (MeshShare): a piece's stretch away from its cuts holds what the whole ship's did.
+        /// </summary>
+        private readonly MeshShare _share = new MeshShare();
+
         public bool Ready { get; private set; }
 
         /// <summary>How much of her is made, 0 to 1, for the hold the HUD shows meanwhile.</summary>
@@ -413,7 +419,7 @@ namespace SinkingShip.Game
             List<Task<Bodywork>?> bodies = new List<Task<Bodywork>?>();
             for (int index = 0; index < count; index++)
             {
-                ShipLayout part = index == 0 ? layout : loop.Sim.Pieces.Layout(index);
+                ShipLayout part = index == 0 ? layout : loop.Sim.Pieces.Drawn(index);
                 DrawnApart? apart = DrawnApart.Of(part, loop.Sim.Schedule);
                 bool furniture = FurnitureFittings.Has(kit);
                 bool gear = GearFittings.Has(kit);
@@ -814,7 +820,7 @@ namespace SinkingShip.Game
                 }
             }
 
-            Fittings? fittings = kit != null ? new Fittings(kit, layout) : null;
+            Fittings? fittings = kit != null ? new Fittings(kit, layout, _share) : null;
             piece.Lamps = new ShipLamps(layout, holder, globe, excluder, fittings);
             piece.Fires = MachineryFittings.Has(kit) ? new FurnaceFires(layout, holder, kit) : null;
             if (fittings != null)

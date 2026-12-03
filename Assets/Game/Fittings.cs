@@ -41,6 +41,47 @@ namespace SinkingShip.Game
                 }
             }
 
+            /// <summary>What is gathered, told apart from all else gathered (MeshShare.Key): every number of it, in order.</summary>
+            public MeshShare.Key Key()
+            {
+                MeshShare.Hasher hash = MeshShare.Hasher.Start();
+                for (int at = 0; at < Points.Count; at++)
+                {
+                    Vector3 point = Points[at];
+                    Vector3 normal = Normals[at];
+                    Vector4 tangent = Tangents[at];
+                    Vector2 place = Places[at];
+                    hash.Add(point.x);
+                    hash.Add(point.y);
+                    hash.Add(point.z);
+                    hash.Add(normal.x);
+                    hash.Add(normal.y);
+                    hash.Add(normal.z);
+                    hash.Add(tangent.x);
+                    hash.Add(tangent.y);
+                    hash.Add(tangent.z);
+                    hash.Add(tangent.w);
+                    hash.Add(place.x);
+                    hash.Add(place.y);
+                }
+
+                int indices = 0;
+                for (int finish = 0; finish < Corners.Length; finish++)
+                {
+                    List<int> corners = Corners[finish];
+                    hash.Add(finish);
+                    hash.Add(corners.Count);
+                    for (int at = 0; at < corners.Count; at++)
+                    {
+                        hash.Add(corners[at]);
+                    }
+
+                    indices += corners.Count;
+                }
+
+                return hash.Done(Points.Count, indices);
+            }
+
             /// <summary>
             /// The mesh of what is gathered, a submesh to each finish it has and no more — a
             /// renderer's every material is a draw the engine prepares, empty or not —, and the
@@ -84,6 +125,7 @@ namespace SinkingShip.Game
 
         private readonly ModelKit _kit;
         private readonly Func<Vector3, bool>? _indoors;
+        private readonly MeshShare? _share;
 
         /// <summary>
         /// What is gathered, a mesh to each stretch of her (Along of her length by Deck of
@@ -118,16 +160,21 @@ namespace SinkingShip.Game
             PublicFittings.Bookcase, PublicFittings.Sideboard, ServiceFittings.Wheel, ServiceFittings.Dresser,
         };
 
-        public Fittings(ModelKit kit, ShipLayout layout)
-            : this(kit, layout, ShipDrawing.Indoors(layout))
+        /// <summary>
+        /// The fittings of a layout of hers; what they gather drawn with a mesh some other
+        /// layout of hers gathered alike, when a share is given (MeshShare).
+        /// </summary>
+        public Fittings(ModelKit kit, ShipLayout layout, MeshShare? share = null)
+            : this(kit, layout, ShipDrawing.Indoors(layout), share)
         {
         }
 
-        private Fittings(ModelKit kit, ShipLayout layout, Func<Vector3, bool>? indoors)
+        private Fittings(ModelKit kit, ShipLayout layout, Func<Vector3, bool>? indoors, MeshShare? share)
         {
             _kit = kit;
             Layout = layout;
             _indoors = indoors;
+            _share = share;
         }
 
         /// <summary>What is set down apart, by name: each gathered on its own and hung hidden (Apart).</summary>
@@ -142,7 +189,7 @@ namespace SinkingShip.Game
         {
             if (!_apart.TryGetValue(name, out Fittings? apart))
             {
-                apart = new Fittings(_kit, Layout, _indoors);
+                apart = new Fittings(_kit, Layout, _indoors, _share);
                 _apart[name] = apart;
             }
 
@@ -546,10 +593,19 @@ namespace SinkingShip.Game
 
         private void Draw(Transform parent, string named, Gathered gathered, uint layers, bool shadows, bool inside)
         {
-            Mesh? mesh = gathered.ToMesh(named, _kit.Materials, out Material[] materials);
-            if (mesh == null)
+            if (gathered.Points.Count == 0)
             {
                 return;
+            }
+
+            // What another layout of hers gathered alike is drawn with its mesh, not a copy.
+            MeshShare.Key key = _share != null ? gathered.Key() : default;
+            bool fresh = false;
+            if (_share == null || !_share.TryGet(key, out Mesh mesh, out Material[] materials))
+            {
+                mesh = gathered.ToMesh(named, _kit.Materials, out materials)!;
+                _share?.Add(key, mesh, materials);
+                fresh = true;
             }
 
             GameObject made = new GameObject(named, typeof(MeshFilter), typeof(MeshRenderer));
@@ -569,7 +625,7 @@ namespace SinkingShip.Game
 
             // Nothing in a match reads it again: its copy in memory is let go once it is on the
             // card. The edit-mode tests read what was drawn, so out of play it is kept.
-            if (Application.isPlaying)
+            if (fresh && Application.isPlaying)
             {
                 mesh.UploadMeshData(true);
             }
