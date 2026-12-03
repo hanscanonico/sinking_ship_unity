@@ -38,14 +38,14 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// How far the eye opens at most under the water, as the least exposure (EV100): in her
-        /// cells, one stop short of what her lamp-lit rooms let it (4.4), so a cell lit only by
-        /// the eye's fill stays dark while a flooded room's lamps still show its deckhead (at 6.5
-        /// a lit room under the water was black); under the sea, a little short of the dusk's
-        /// (9), so the deep sea at dusk is dark, not one featureless emerald, and her stern gear
-        /// still shows in it (at 11.5 it was black).
+        /// cells, a fifth of a stop short of what her lamp-lit rooms let it (4.4), so a cell lit only by
+        /// the eye's fill stays dark while a flooded room's lamps still show its deckhead (at 6.5,
+        /// and at 5.4, a lit room under the water was black); under the sea, a little short of
+        /// the dusk's (9), so the deep sea at dusk is dark, not one featureless emerald, and her
+        /// stern gear still shows in it (at 11.5 it was black, at 9.8 all but lost).
         /// </summary>
-        public const float CellExposure = 5.4f;
-        public const float SeaExposure = 9.8f;
+        public const float CellExposure = 4.6f;
+        public const float SeaExposure = 9.4f;
 
         private readonly Volume? _volume;
         private Fog? _fog;
