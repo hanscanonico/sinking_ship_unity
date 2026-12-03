@@ -69,6 +69,21 @@ namespace SinkingShip.Game
         /// </summary>
         public Func<Vector3, Vector3>? Fit;
 
+        /// <summary>
+        /// Where a face is cut besides its FitStep grid: given its corner and its two edges from
+        /// it, it adds the shares of the way along each edge where it is cut (ShipDrawing.Seams:
+        /// the outside faces of the walls of her houses). A piece that ran on past one, from a
+        /// room out to the open air, was sorted all one way by its middle, and where that lay
+        /// outside, the strip of it in the room was drawn in the sky's light (#236): white dashes
+        /// along the foot of a deckhouse's wall, where a piece of her deck ran on under it, and a
+        /// white slit floor to deckhead in a corner of her verandah café, where a piece of the
+        /// wall across it ran on behind the next. Null to cut it on the grid alone.
+        /// </summary>
+        public Action<Vector3, Vector3, Vector3, List<float>, List<float>>? Seams;
+
+        /// <summary>The nearest two cuts of a face stand, in metres: a seam nearer a cut than this is not cut again.</summary>
+        public const float SeamNear = 0.01f;
+
         private readonly List<Vector3> _points = new List<Vector3>();
         private readonly List<Vector3> _normals = new List<Vector3>();
         private readonly List<Vector2> _places = new List<Vector2>();
@@ -109,6 +124,13 @@ namespace SinkingShip.Game
                 _rows.Add((float)row / along);
             }
 
+            if (Seams != null)
+            {
+                Seams(a, b - a, d - a, _columns, _rows);
+                Tidy(_columns, (b - a).magnitude);
+                Tidy(_rows, (d - a).magnitude);
+            }
+
             float rail = float.NaN;
             bool upward = false;
             if (Dado != null && Mathf.Abs(facing.normalized.y) < DadoSlope)
@@ -129,6 +151,20 @@ namespace SinkingShip.Game
             if (!float.IsNaN(rail) && DadoRail != null)
             {
                 RailAcross(paint, a, b, c, d, facing, rail, upward);
+            }
+        }
+
+        /// <summary>A face's cuts along an edge so long, in order, none within SeamNear of the one before it or of the edge's far end.</summary>
+        private static void Tidy(List<float> cuts, float length)
+        {
+            cuts.Sort();
+            float near = SeamNear / Mathf.Max(length, SeamNear);
+            for (int index = cuts.Count - 2; index >= 1; index--)
+            {
+                if (cuts[index] - cuts[index - 1] < near || cuts[cuts.Count - 1] - cuts[index] < near)
+                {
+                    cuts.RemoveAt(index);
+                }
             }
         }
 

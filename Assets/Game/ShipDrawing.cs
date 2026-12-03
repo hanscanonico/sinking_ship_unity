@@ -90,6 +90,8 @@ namespace SinkingShip.Game
                 mesh.Fit = point => Fitted(shell, point);
             }
 
+            // Her decks, deckheads and walls cut where a house's wall parts a room from the open air (Seams).
+            mesh.Seams = Seams(layout, mesh.Indoors);
             foreach (ShipPlatform platform in layout.Platforms)
             {
                 if (apart == null || !apart.Platforms.Contains(platform))
@@ -123,6 +125,7 @@ namespace SinkingShip.Game
             }
 
             // Her ladders hang outside her shell, and her shell is where it is.
+            mesh.Seams = null;
             mesh.Fit = null;
             mesh.Outdoors = true;
             foreach (ShipLadder ladder in layout.Ladders)
@@ -171,6 +174,169 @@ namespace SinkingShip.Game
             open.Indoor = indoor;
             open.Excluder = excluder;
             open.Fit = point => Fitted(shell, point);
+            open.Seams = Seams(layout, open.Indoors);
+        }
+
+        /// <summary>A wall is a box at least this high — a house's plating, or a block of hers as the casing aft of her verandah café —; a face of it parts indoors from out where points this far either side of it are sorted apart, asked at most every SeamEvery along it.</summary>
+        public const double SeamHigh = 1.0;
+        public const double SeamProbe = 0.05;
+        public const double SeamEvery = 2.0;
+
+        /// <summary>How far over or under a wall's top or foot a face is cut at the wall's seam: a deck on it, the deckhead over it.</summary>
+        public const float SeamReach = DeckThickness + 0.05f;
+
+        /// <summary>A face of a wall of hers that parts what is indoors from the open air: its plane, where it runs, and how high.</summary>
+        private readonly struct Seam
+        {
+            /// <summary>The Unity axis the plane stands across (0 x, 2 z), and where on it.</summary>
+            public readonly int Axis;
+            public readonly float At;
+
+            /// <summary>Its span along the other level axis, and its foot and top.</summary>
+            public readonly float From;
+            public readonly float To;
+            public readonly float Low;
+            public readonly float High;
+
+            public Seam(int axis, float at, float from, float to, float low, float high)
+            {
+                Axis = axis;
+                At = at;
+                From = from;
+                To = to;
+                Low = low;
+                High = high;
+            }
+        }
+
+        /// <summary>
+        /// Where her faces are cut (MeshBuilder.Seams): along each face of a wall of hers that
+        /// parts a cell's inside from the open air — what lies a hair inside the wall is sorted
+        /// with the room it walls, so it is the wall's outside face —, on the decks it stands on,
+        /// under the deckheads over it and across the walls it meets. Null where nothing is sorted.
+        /// </summary>
+        public static Action<Vector3, Vector3, Vector3, List<float>, List<float>>? Seams(ShipLayout layout, Func<Vector3, bool>? indoors)
+        {
+            if (indoors == null)
+            {
+                return null;
+            }
+
+            List<Seam> seams = new List<Seam>();
+            foreach (ShipBlocker wall in layout.Blockers)
+            {
+                Rect2 area = wall.Area;
+                double high = wall.Top - wall.Bottom;
+                if (wall.Shape != ShipBlocker.BlockerShape.Box || high < SeamHigh)
+                {
+                    continue;
+                }
+
+                // Each of its four faces: two across her (constant x), two along her (constant z).
+                double y = wall.Bottom + (high * 0.5);
+                foreach (bool acrossHer in new[] { true, false })
+                {
+                    double thick = acrossHer ? area.Size.X : area.Size.Y;
+                    double length = acrossHer ? area.Size.Y : area.Size.X;
+                    double start = acrossHer ? area.Position.Y : area.Position.X;
+                    double inner = Math.Min(SeamProbe, thick * 0.5);
+                    int samples = Math.Max(1, (int)Math.Ceiling(length / SeamEvery));
+                    foreach (double outward in new[] { -1.0, 1.0 })
+                    {
+                        double face = outward < 0.0 ? (acrossHer ? area.Position.X : area.Position.Y) : (acrossHer ? area.End.X : area.End.Y);
+                        bool parts = false;
+                        for (int sample = 0; sample < samples && !parts; sample++)
+                        {
+                            double along = start + (length * (sample + 0.5) / samples);
+                            Vec3 within = acrossHer ? new Vec3(face - (outward * inner), y, along) : new Vec3(along, y, face - (outward * inner));
+                            Vec3 past = acrossHer ? new Vec3(face + (outward * SeamProbe), y, along) : new Vec3(along, y, face + (outward * SeamProbe));
+                            parts = indoors(Axes.Point(within)) != indoors(Axes.Point(past));
+                        }
+
+                        if (!parts)
+                        {
+                            continue;
+                        }
+
+                        Vector3 one = Axes.Point(acrossHer ? new Vec3(face, wall.Bottom, area.Position.Y) : new Vec3(area.Position.X, wall.Bottom, face));
+                        Vector3 two = Axes.Point(acrossHer ? new Vec3(face, wall.Top, area.End.Y) : new Vec3(area.End.X, wall.Top, face));
+                        int axis = Mathf.Abs(one.x - two.x) < 1e-4f ? 0 : 2;
+                        int other = 2 - axis;
+                        seams.Add(new Seam(axis, one[axis], Mathf.Min(one[other], two[other]), Mathf.Max(one[other], two[other]), Mathf.Min(one.y, two.y), Mathf.Max(one.y, two.y)));
+                    }
+                }
+            }
+
+            if (seams.Count == 0)
+            {
+                return null;
+            }
+
+            // Each Unity axis's seams in order along it, for the few an edge crosses to be found at once.
+            Seam[][] byAxis = new Seam[3][];
+            foreach (int axis in new[] { 0, 2 })
+            {
+                List<Seam> mine = seams.FindAll(seam => seam.Axis == axis);
+                mine.Sort((one, two) => one.At.CompareTo(two.At));
+                byAxis[axis] = mine.ToArray();
+            }
+
+            return (corner, across, up, columns, rows) =>
+            {
+                Cuts(byAxis, corner, across, up, columns);
+                Cuts(byAxis, corner, up, across, rows);
+            };
+        }
+
+        /// <summary>How far past the end of a face a seam's run may stop and still cut it: a wall meeting another at its corner.</summary>
+        public const float SeamTouch = 0.01f;
+
+        /// <summary>The shares of the way along a level edge from a corner the seams cross it at, added to cuts, where the face the edge and its other edge span lies across a seam's run.</summary>
+        private static void Cuts(Seam[][] byAxis, Vector3 corner, Vector3 edge, Vector3 side, List<float> cuts)
+        {
+            int axis = Mathf.Abs(edge.x) >= Mathf.Abs(edge.z) ? 0 : 2;
+            float run = edge[axis];
+            if (Mathf.Abs(run) < 1e-4f || Mathf.Abs(edge.y) > Mathf.Abs(run) * 0.01f)
+            {
+                return;
+            }
+
+            Seam[] seams = byAxis[axis];
+            float low = Mathf.Min(corner[axis], corner[axis] + run);
+            float high = Mathf.Max(corner[axis], corner[axis] + run);
+            int other = 2 - axis;
+            float from = Mathf.Min(corner[other], corner[other] + side[other]);
+            float to = Mathf.Max(corner[other], corner[other] + side[other]);
+            float bottom = Mathf.Min(corner.y, corner.y + side.y);
+            float top = Mathf.Max(corner.y, corner.y + side.y);
+
+            // The first seam at or past the edge's low end, then on along it.
+            int first = 0;
+            int last = seams.Length;
+            while (first < last)
+            {
+                int middle = (first + last) / 2;
+                if (seams[middle].At <= low)
+                {
+                    first = middle + 1;
+                }
+                else
+                {
+                    last = middle;
+                }
+            }
+
+            for (int index = first; index < seams.Length && seams[index].At < high; index++)
+            {
+                Seam seam = seams[index];
+                if (top < seam.Low - SeamReach || bottom > seam.High + SeamReach
+                    || seam.From > to + SeamTouch || seam.To < from - SeamTouch)
+                {
+                    continue;
+                }
+
+                cuts.Add((seam.At - corner[axis]) / run);
+            }
         }
 
         /// <summary>
