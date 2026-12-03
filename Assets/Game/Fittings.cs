@@ -41,6 +41,24 @@ namespace SinkingShip.Game
                 }
             }
 
+            /// <summary>What another gathered added after all this has, its corners' numbers moved past this one's, as if gathered here in turn.</summary>
+            public void Append(Gathered other)
+            {
+                int first = Points.Count;
+                Points.AddRange(other.Points);
+                Normals.AddRange(other.Normals);
+                Tangents.AddRange(other.Tangents);
+                Places.AddRange(other.Places);
+                for (int finish = 0; finish < Corners.Length; finish++)
+                {
+                    List<int> into = Corners[finish];
+                    foreach (int corner in other.Corners[finish])
+                    {
+                        into.Add(first + corner);
+                    }
+                }
+            }
+
             /// <summary>What is gathered, told apart from all else gathered (MeshShare.Key): every number of it, in order.</summary>
             public MeshShare.Key Key()
             {
@@ -194,6 +212,119 @@ namespace SinkingShip.Game
             }
 
             return apart;
+        }
+
+        /// <summary>
+        /// What other fittings of the same layout set down, appended after all these set down,
+        /// as if set down here in turn — gathered, apart, the leaves and panes kept, the counts:
+        /// a piece's fittings dressed on a worker while its lamps were hung here (MatchView, #312).
+        /// </summary>
+        public void Append(Fittings other)
+        {
+            foreach (KeyValuePair<(bool Inside, bool Glass, bool Casts, int Along, int Up), Gathered> pair in other._gathered)
+            {
+                Gathered into = _gathered.TryGetValue(pair.Key, out Gathered? found) ? found : (_gathered[pair.Key] = new Gathered());
+                into.Append(pair.Value);
+            }
+
+            foreach (KeyValuePair<string, Fittings> apart in other._apart)
+            {
+                Apart(apart.Key).Append(apart.Value);
+            }
+
+            Leaves.AddRange(other.Leaves);
+            LeavesAt.AddRange(other.LeavesAt);
+            Daylit.AddRange(other.Daylit);
+            Triangles += other.Triangles;
+            foreach (KeyValuePair<string, int> count in other._counts)
+            {
+                _counts[count.Key] = (_counts.TryGetValue(count.Key, out int was) ? was : 0) + count.Value;
+            }
+
+            foreach (KeyValuePair<string, int> cost in other._costs)
+            {
+                _costs[cost.Key] = (_costs.TryGetValue(cost.Key, out int was) ? was : 0) + cost.Value;
+            }
+        }
+
+        /// <summary>
+        /// A digest of everything set down so far — each gathering's place among them and every
+        /// number of it (Gathered.Key), what is set down apart under each name, the leaves and
+        /// the panes kept — and how many triangles: what dressing them on a worker leaves as it
+        /// was (FittingsTests).
+        /// </summary>
+        public string Digest()
+        {
+            MeshShare.Hasher hash = MeshShare.Hasher.Start();
+            Mix(ref hash);
+            MeshShare.Key key = hash.Done(Triangles, _gathered.Count);
+            return Triangles + " triangles, " + key.First.ToString("x16", System.Globalization.CultureInfo.InvariantCulture)
+                + key.Second.ToString("x16", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        private void Mix(ref MeshShare.Hasher hash)
+        {
+            void Long(ref MeshShare.Hasher into, ulong value)
+            {
+                into.Add((int)value);
+                into.Add((int)(value >> 32));
+            }
+
+            void Double(ref MeshShare.Hasher into, double value)
+            {
+                Long(ref into, (ulong)BitConverter.DoubleToInt64Bits(value));
+            }
+
+            foreach (KeyValuePair<(bool Inside, bool Glass, bool Casts, int Along, int Up), Gathered> pair in _gathered)
+            {
+                hash.Add(pair.Key.Inside ? 1 : 0);
+                hash.Add(pair.Key.Glass ? 1 : 0);
+                hash.Add(pair.Key.Casts ? 1 : 0);
+                hash.Add(pair.Key.Along);
+                hash.Add(pair.Key.Up);
+                MeshShare.Key made = pair.Value.Key();
+                Long(ref hash, made.First);
+                Long(ref hash, made.Second);
+                hash.Add(made.Corners);
+                hash.Add(made.Indices);
+            }
+
+            foreach (KeyValuePair<string, Fittings> apart in _apart)
+            {
+                foreach (char letter in apart.Key)
+                {
+                    hash.Add(letter);
+                }
+
+                apart.Value.Mix(ref hash);
+            }
+
+            foreach (Rect2 leaf in Leaves)
+            {
+                Double(ref hash, leaf.Position.X);
+                Double(ref hash, leaf.Position.Y);
+                Double(ref hash, leaf.Size.X);
+                Double(ref hash, leaf.Size.Y);
+            }
+
+            foreach (double at in LeavesAt)
+            {
+                Double(ref hash, at);
+            }
+
+            foreach (WindowDaylight.Pane pane in Daylit)
+            {
+                hash.Add(pane.At.x);
+                hash.Add(pane.At.y);
+                hash.Add(pane.At.z);
+                hash.Add(pane.Inward.x);
+                hash.Add(pane.Inward.y);
+                hash.Add(pane.Inward.z);
+                hash.Add(pane.Wide);
+                hash.Add(pane.High);
+            }
+
+            hash.Add(Triangles);
         }
 
         /// <summary>The nodes Into hung what was set down apart under, by its name: empty before it.</summary>
