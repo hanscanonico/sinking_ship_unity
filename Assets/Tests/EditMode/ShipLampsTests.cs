@@ -146,6 +146,102 @@ namespace SinkingShip.Tests
             }
         }
 
+        /// <summary>
+        /// A lamp casting its shadow draws its kept shadow again for what changed within its
+        /// reach — a run of props moving or come to rest, a group drawn anew — and keeps it for
+        /// what changed out of it (ShipLamps.Recache, #312).
+        /// </summary>
+        [Test]
+        public void ALampDrawsItsKeptShadowAgainOnlyForWhatItReaches()
+        {
+            SinkingShip.Core.ShipLayout titanic = Titanic();
+            UnityEngine.GameObject holder = new UnityEngine.GameObject("lamps");
+            try
+            {
+                ShipLamps lamps = new ShipLamps(titanic, holder.transform, null!, null!, null);
+                lamps.Show(Afloat(), 1.0);
+                // In her first-class dining saloon, its electroliers and the cabins round it.
+                SinkingShip.Core.ShipRoom saloon = titanic.Rooms.Find(room => room.Name == "first-class dining saloon") ?? titanic.Rooms[titanic.Rooms.Count / 2];
+                SinkingShip.Core.Vec2 inSaloon = saloon.Area.Position + (saloon.Area.Size * 0.5);
+                lamps.Shade(new SinkingShip.Core.Vec3(inSaloon.X, saloon.FloorHeight + 1.6, inSaloon.Y));
+                System.Collections.Generic.List<UnityEngine.Light> shadowed = new System.Collections.Generic.List<UnityEngine.Light>();
+                foreach (UnityEngine.Light light in holder.GetComponentsInChildren<UnityEngine.Light>(true))
+                {
+                    if (light.shadows != UnityEngine.LightShadows.None)
+                    {
+                        shadowed.Add(light);
+                    }
+                }
+
+                Assert.That(shadowed.Count, Is.GreaterThan(1), "lamps casting their shadows near the eye");
+                System.Collections.Generic.List<UnityEngine.Bounds> near = new System.Collections.Generic.List<UnityEngine.Bounds>();
+                Assert.That(lamps.Recache(near), Is.EqualTo(0), "nothing changed");
+                near.Add(new UnityEngine.Bounds(new UnityEngine.Vector3(0f, 0f, 1e4f), UnityEngine.Vector3.one));
+                Assert.That(lamps.Recache(near), Is.EqualTo(0), "a change far off her");
+                near.Add(new UnityEngine.Bounds(UnityEngine.Vector3.zero, UnityEngine.Vector3.one * 1e5f));
+                Assert.That(lamps.Recache(near), Is.EqualTo(shadowed.Count), "a change round all of her: every lamp casting its shadow");
+
+                // A change by one lamp: it and those whose light reaches as far, no others.
+                near.Clear();
+                near.Add(new UnityEngine.Bounds(shadowed[0].transform.position, UnityEngine.Vector3.one * 0.1f));
+                int reaching = shadowed.FindAll(light => near[0].SqrDistance(light.transform.position) <= light.range * light.range).Count;
+                Assert.That(lamps.Recache(near), Is.EqualTo(reaching));
+                Assert.That(reaching, Is.GreaterThanOrEqualTo(1).And.LessThan(shadowed.Count), "the lamp, not all of them");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(holder);
+            }
+        }
+
+        /// <summary>
+        /// Every lamp casting its shadow reaches no further from the eye than well short of
+        /// FarCull.Metres, wherever the eye is in her: a group the far culling draws anew, as an
+        /// eye that moves brings it within FarCull.Metres, is out of reach of all of them, and no
+        /// lamp draws its kept shadow again for it (ShipLamps.Recache). All of them did, nearly
+        /// every frame (#312).
+        /// </summary>
+        [Test]
+        public void NoGroupTheFarCullingDrawsAnewIsInReachOfALampCastingItsShadow()
+        {
+            SinkingShip.Core.ShipLayout titanic = Titanic();
+            UnityEngine.GameObject holder = new UnityEngine.GameObject("lamps");
+            try
+            {
+                ShipLamps lamps = new ShipLamps(titanic, holder.transform, null!, null!, null);
+                lamps.Show(Afloat(), 1.0);
+                UnityEngine.Light[] lights = holder.GetComponentsInChildren<UnityEngine.Light>(true);
+                double furthest = 0.0;
+                int eyes = 0;
+                System.Collections.Generic.List<SinkingShip.Core.ShipRoom> rooms = titanic.Rooms;
+                for (int index = 0; index < rooms.Count; index += 7)
+                {
+                    SinkingShip.Core.ShipRoom room = rooms[index];
+                    SinkingShip.Core.Vec2 middle = room.Area.Position + (room.Area.Size * 0.5);
+                    SinkingShip.Core.Vec3 eye = new SinkingShip.Core.Vec3(middle.X, room.FloorHeight + 1.6, middle.Y);
+                    lamps.Shade(eye);
+                    eyes++;
+                    UnityEngine.Vector3 at = Axes.Point(eye);
+                    foreach (UnityEngine.Light light in lights)
+                    {
+                        if (light.shadows != UnityEngine.LightShadows.None)
+                        {
+                            furthest = System.Math.Max(furthest, (light.transform.position - at).magnitude + light.range);
+                        }
+                    }
+                }
+
+                UnityEngine.Debug.Log("lamps casting their shadows reach at most " + furthest.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " m from the eye, over " + eyes + " eyes");
+                Assert.That(eyes, Is.GreaterThan(100), "eyes all over her");
+                Assert.That(furthest, Is.GreaterThan(0.0), "lamps casting their shadows");
+                Assert.That(furthest, Is.LessThan(FarCull.Metres * 0.75), "short of where the far culling draws a group anew, by more than an eye moves in a frame");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(holder);
+            }
+        }
+
         [Test]
         public void ALampsRoomGivesBackItsLightAndGoesDarkWithIt()
         {
@@ -478,6 +574,21 @@ namespace SinkingShip.Tests
                 Assert.That(up, Is.LessThanOrEqualTo((bulbs + 1) / 2), bulbs + " bulbs: most shaded down");
                 Assert.That(up, Is.GreaterThanOrEqualTo(bulbs / 4), bulbs + " bulbs: its deckhead not left dark");
             }
+        }
+
+        /// <summary>The Titanic as her data lays her out.</summary>
+        private static SinkingShip.Core.ShipLayout Titanic()
+        {
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(UnityEngine.Application.dataPath, ".."));
+            SinkingShip.Core.ShipLayout? titanic = new SinkingShip.Core.Fleet(System.IO.Path.Combine(root, "Data")).Layout("titanic");
+            Assert.That(titanic, Is.Not.Null, "no Titanic");
+            return titanic!;
+        }
+
+        /// <summary>A pose of no water and no power lost: every lamp of hers on her main power, with no sinking baked.</summary>
+        private static SinkingShip.Core.ShipPose Afloat()
+        {
+            return new SinkingShip.Core.ShipPose(0.0, 0.0, 0.0, SinkingShip.Core.Transform3D.Identity);
         }
     }
 }

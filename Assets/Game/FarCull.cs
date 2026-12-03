@@ -92,8 +92,16 @@ namespace SinkingShip.Game
         }
 
         /// <summary>Each group drawn or not by how far the eye is from it, in the world.</summary>
-        /// <returns>Whether any group was drawn or left undrawn anew: her lamps keep their shadows, which then need drawing again.</returns>
-        public bool Show(Vector3 eye)
+        /// <param name="eye">The eye, in the world.</param>
+        /// <param name="shown">
+        /// Given, the box in the world round each group drawn anew is added to it: a lamp whose
+        /// light reaches into one kept its shadow while the group was undrawn, and lacks it there
+        /// (ShipLamps.Recache). A group left undrawn anew is not: it is further than Metres from
+        /// the eye, out of reach of every lamp casting its shadow, which stands within
+        /// ShipLamps.ShadowReach of it.
+        /// </param>
+        /// <returns>Whether any group was drawn or left undrawn anew.</returns>
+        public bool Show(Vector3 eye, List<Bounds>? shown = null)
         {
             Vector3 here = _holder.InverseTransformPoint(eye);
             int culled = 0;
@@ -110,6 +118,11 @@ namespace SinkingShip.Game
 
                 _off[index] = off;
                 changed = true;
+                if (!off && shown != null)
+                {
+                    shown.Add(new Bounds(_holder.TransformPoint(middle), Vector3.one * (radius * 2f)));
+                }
+
                 foreach (Renderer renderer in drawn)
                 {
                     renderer.forceRenderingOff = off;

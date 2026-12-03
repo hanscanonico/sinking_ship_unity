@@ -872,7 +872,7 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// Each lamp casting a shadow now has its kept shadow drawn again: what was kept in it
-        /// has moved or gone (MatchView's props and railings inside her).
+        /// has moved or gone (MatchView's railings inside her, a capture's shot).
         /// </summary>
         public void Recache()
         {
@@ -883,12 +883,67 @@ namespace SinkingShip.Game
             }
         }
 
-        private static void Recache(Light? lamp)
+        /// <summary>
+        /// Each lamp casting a shadow now whose light reaches into one of so many boxes of the
+        /// world has its kept shadow drawn again: what it kept there has started moving, come to
+        /// rest or been drawn anew (MatchView: a run of her props, a group FarCull draws again).
+        /// Every other keeps its shadow as it is. Drawing every lamp's again for each group drawn
+        /// anew — one or another of her thousands crossing FarCull.Metres of an eye that moves,
+        /// nearly every frame — drew every face of every lamp casting its shadow every frame,
+        /// most of a frame's triangles, for groups out of reach of all of them (#312).
+        /// </summary>
+        /// <returns>How many lamps' kept shadows were asked drawn again.</returns>
+        public int Recache(IReadOnlyList<Bounds> near)
+        {
+            int asked = 0;
+            if (near.Count == 0)
+            {
+                return asked;
+            }
+
+            foreach (int index in _shadowed)
+            {
+                asked += Reaches(_lamps[index], near) ? Recache(_lamps[index]) : 0;
+                Light? down = _downs[index];
+                asked += down != null && Reaches(down, near) ? Recache(down) : 0;
+            }
+
+            return asked;
+        }
+
+        /// <summary>Whether a light reaches into any of so many boxes of the world: one is within its range of it.</summary>
+        public static bool Reaches(Light light, IReadOnlyList<Bounds> near)
+        {
+            Vector3 at = light.transform.position;
+            float range = light.range * light.range;
+            for (int index = 0; index < near.Count; index++)
+            {
+                if (near[index].SqrDistance(at) <= range)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// How many lamps' kept shadows have been asked drawn again since the game began: `make
+        /// bench` says how many while it timed, a frame whose shadowed lamps all draw theirs
+        /// again drawing most of her triangles.
+        /// </summary>
+        public static int Redraws { get; private set; }
+
+        private static int Recache(Light? lamp)
         {
             if (lamp != null && lamp.shadows != LightShadows.None && lamp.TryGetComponent(out HDAdditionalLightData data))
             {
+                Redraws++;
                 data.RequestShadowMapRendering();
+                return 1;
             }
+
+            return 0;
         }
 
         /// <summary>
