@@ -1217,6 +1217,7 @@ MonoBehaviour:
   sea: {fileID: 1739781692}
   spray: {fileID: 2100000, guid: 759446784bba38c44a860d8279c4347b, type: 2}
   drops: {fileID: 2100000, guid: c692d76070f47774bac1ebf91f26a9d8, type: 2}
+  puffs: {fileID: 2100000, guid: d4ade1842fd07b54dac75f5c24cf681e, type: 2}
   paints:
   - {fileID: 2100000, guid: 8b1fe4dfcd236f24c88dee0b9e9cce33, type: 2}
   - {fileID: 2100000, guid: 34def45ac0073fe4cb54f55648c58db8, type: 2}

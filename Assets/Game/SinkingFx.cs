@@ -27,7 +27,7 @@ namespace SinkingShip.Game
         private readonly List<FxCue> _cues = new List<FxCue>();
         private readonly Transform? _eye;
 
-        public SinkingFx(SinkSchedule schedule, ShipLayout layout, Transform parent, Material spray, Material drops, WaterDecal? wash, Transform? eye, long seed, System.Func<Vector3, float>? seaAt = null, double atmosphere = 10.0)
+        public SinkingFx(SinkSchedule schedule, ShipLayout layout, Transform parent, Material spray, Material drops, WaterDecal? wash, Transform? eye, long seed, System.Func<Vector3, float>? seaAt = null, double atmosphere = 10.0, Material? puffs = null)
         {
             _gash = new GashPlanner(schedule, layout.Structure, layout, atmosphere);
             _sea = new SeaPlanner(layout, schedule);
@@ -35,7 +35,7 @@ namespace SinkingShip.Game
             _failures = new FailurePlanner(layout, schedule, _machinery.FunnelFitting);
             _collapses = new CollapsePlanner(layout, schedule, _sea, _machinery);
             _schedule = schedule;
-            _fx = GashFx.Make(parent, spray, drops, wash, unchecked((int)seed), seaAt);
+            _fx = GashFx.Make(parent, spray, drops, wash, unchecked((int)seed), seaAt, puffs);
             _eye = eye;
         }
 
