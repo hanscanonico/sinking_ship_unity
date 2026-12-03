@@ -1015,9 +1015,10 @@ namespace SinkingShip.Game
         /// Steam inside her, off a boiler front as its fire goes out, in puffs SteamInside the
         /// size of the open air's and rising as much slower: a puff metres across in a stokehold
         /// cut through its walls and its boiler fronts, a hard-edged white shard where each
-        /// crossed one (#227).
+        /// crossed one (#227). Scaled down as SteamGrown went up (#276), so a puff inside her
+        /// swells no larger than it did: under 1.6 m, under a stokehold's height.
         /// </summary>
-        public const float SteamInside = 0.35f;
+        public const float SteamInside = 0.27f;
 
         /// <summary>A puff of steam off a plume.</summary>
         private void Steamed(Plume plume)
