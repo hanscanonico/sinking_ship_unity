@@ -55,6 +55,59 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>
+        /// The pieces of a cut face that the fit leaves where they are, each sorted alike, are
+        /// drawn as one quad: a deck far inside her shell is two triangles, not one piece every
+        /// half metre (#298). Pieces painted differently, or bent by the fit, stay apart, and
+        /// every piece of the face is still covered once.
+        /// </summary>
+        [Test]
+        public void PiecesOfACutFaceSortedAlikeAreDrawnAsOne()
+        {
+            MeshBuilder plain = new MeshBuilder(2) { Fit = point => point };
+            plain.Quad(0, new Vector3(0f, 0f, 0f), new Vector3(10f, 0f, 0f), new Vector3(10f, 0f, 20f), new Vector3(0f, 0f, 20f), Vector3.up);
+            Mesh one = plain.ToMesh("plain");
+            Assert.That(one.GetTriangles(0).Length, Is.EqualTo(6), "a face the fit leaves alone is one quad");
+            Assert.That(Area(one, 0), Is.EqualTo(200f).Within(1e-3f));
+            Object.DestroyImmediate(one);
+
+            // Painted by which half of the face a piece looks at: two quads, each its own paint.
+            MeshBuilder halves = new MeshBuilder(2)
+            {
+                Fit = point => point,
+                Indoors = point => true,
+                Coat = (point, normal, paint, top) => point.x < 5f ? 0 : 1,
+            };
+            halves.Quad(0, new Vector3(0f, 0f, 0f), new Vector3(10f, 0f, 0f), new Vector3(10f, 0f, 20f), new Vector3(0f, 0f, 20f), Vector3.up);
+            Mesh two = halves.ToMesh("halves");
+            Assert.That(two.GetTriangles(0).Length + two.GetTriangles(1).Length, Is.EqualTo(12), "a quad for each paint");
+            Assert.That(Area(two, 0), Is.EqualTo(100f).Within(1e-3f));
+            Assert.That(Area(two, 1), Is.EqualTo(100f).Within(1e-3f));
+            Object.DestroyImmediate(two);
+
+            // Bent along one edge only: the pieces there drawn one by one, the rest as one.
+            MeshBuilder edged = new MeshBuilder(1) { Fit = point => point.x > 9.9f ? new Vector3(point.x, point.y + 0.1f, point.z) : point };
+            edged.Quad(0, new Vector3(0f, 0f, 0f), new Vector3(10f, 0f, 0f), new Vector3(10f, 0f, 20f), new Vector3(0f, 0f, 20f), Vector3.up);
+            Mesh bent = edged.ToMesh("edged");
+            int along = Mathf.CeilToInt(20f / MeshBuilder.FitStep);
+            Assert.That(bent.GetTriangles(0).Length, Is.EqualTo((along + 1) * 6), "the bent column piece by piece, the rest one quad");
+            Object.DestroyImmediate(bent);
+        }
+
+        /// <summary>The area of a submesh's triangles.</summary>
+        private static float Area(Mesh mesh, int sub)
+        {
+            Vector3[] points = mesh.vertices;
+            int[] corners = mesh.GetTriangles(sub);
+            float area = 0f;
+            for (int at = 0; at < corners.Length; at += 3)
+            {
+                area += Vector3.Cross(points[corners[at + 1]] - points[corners[at]], points[corners[at + 2]] - points[corners[at]]).magnitude * 0.5f;
+            }
+
+            return area;
+        }
+
+        /// <summary>
         /// Cut into stretches, every triangle gathered is in the stretch its middle lies in, once,
         /// with its paint's material, and no stretch has a submesh for a paint it lacks.
         /// </summary>

@@ -143,6 +143,11 @@ namespace SinkingShip.Game
                 _grid = new Vector3[wide * high];
             }
 
+            if (_moved.Length < wide * high)
+            {
+                _moved = new bool[_grid.Length];
+            }
+
             for (int row = 0; row < high; row++)
             {
                 float share = _rows[row];
@@ -150,18 +155,167 @@ namespace SinkingShip.Game
                 {
                     float left = _columns[column];
                     Vector3 corner = Vector3.Lerp(Vector3.Lerp(a, b, left), Vector3.Lerp(d, c, left), share);
-                    _grid[(row * wide) + column] = Fit != null ? Fit(corner) : corner;
+                    Vector3 fitted = Fit != null ? Fit(corner) : corner;
+                    _grid[(row * wide) + column] = fitted;
+                    _moved[(row * wide) + column] = fitted != corner;
                 }
             }
 
+            // A piece none of whose corners the fit moved lies in the face's own plane, and the
+            // cut's lines run straight across the face: a block of such pieces side by side,
+            // each sorted alike (the same builder, copy and paint), is one quad through the
+            // block's outer corners, drawn once. Only the pieces along her shell, which the fit
+            // bends, are drawn piece by piece: else a Titanic's every deck and wall was drawn in
+            // half-metre squares, gigabytes of corners while she loaded (#298).
+            _runs.Clear();
             for (int row = 0; row < high - 1; row++)
             {
+                _cells.Clear();
                 for (int column = 0; column < wide - 1; column++)
                 {
                     int at = (row * wide) + column;
-                    Flat(paint, _grid[at], _grid[at + 1], _grid[at + wide + 1], _grid[at + wide], facing);
+                    _cells.Add(Plain(at, wide, paint, facing, out Piece piece) ? piece : null);
+                    if (_cells[column] == null)
+                    {
+                        Flat(paint, _grid[at], _grid[at + 1], _grid[at + wide + 1], _grid[at + wide], facing);
+                    }
                 }
+
+                _row.Clear();
+                for (int column = 0; column < wide - 1;)
+                {
+                    Piece? piece = _cells[column];
+                    int end = column + 1;
+                    while (piece != null && end < wide - 1 && piece.Value.Alike(_cells[end]))
+                    {
+                        end++;
+                    }
+
+                    if (piece != null)
+                    {
+                        _row.Add(new Run { From = column, To = end, Top = row, Piece = piece.Value });
+                    }
+
+                    column = end;
+                }
+
+                // A run of the row above carries on down where this row has the same run.
+                for (int open = _runs.Count - 1; open >= 0; open--)
+                {
+                    Run run = _runs[open];
+                    int same = _row.FindIndex(next => next.From == run.From && next.To == run.To && next.Piece.Alike(run.Piece));
+                    if (same >= 0)
+                    {
+                        _row.RemoveAt(same);
+                    }
+                    else
+                    {
+                        Merged(run, row, wide);
+                        _runs.RemoveAt(open);
+                    }
+                }
+
+                _runs.AddRange(_row);
             }
+
+            foreach (Run run in _runs)
+            {
+                Merged(run, high - 1, wide);
+            }
+
+            _runs.Clear();
+        }
+
+        /// <summary>Which grid corners of the face Quad is cutting the fit moved: kept between faces.</summary>
+        private bool[] _moved = new bool[64];
+
+        /// <summary>The pieces of a row of the cut, each sorted (Piece) or null where it is drawn by itself.</summary>
+        private readonly List<Piece?> _cells = new List<Piece?>();
+
+        private readonly List<Run> _row = new List<Run>();
+        private readonly List<Run> _runs = new List<Run>();
+
+        /// <summary>How a piece of a cut face is drawn: into which builder, its copy, its paint, its normal and whether its corners are wound the other way.</summary>
+        private struct Piece
+        {
+            public MeshBuilder Into;
+            public MeshBuilder? Copy;
+            public int Paint;
+            public Vector3 Normal;
+            public bool Swapped;
+
+            public bool Alike(Piece? other)
+            {
+                return other != null && other.Value.Into == Into && other.Value.Copy == Copy && other.Value.Paint == Paint && other.Value.Swapped == Swapped;
+            }
+        }
+
+        /// <summary>A block of a cut face's pieces drawn as one: its columns From to To, its rows from Top to the row it is closed on.</summary>
+        private struct Run
+        {
+            public int From;
+            public int To;
+            public int Top;
+            public Piece Piece;
+        }
+
+        /// <summary>
+        /// Whether the piece of the cut at a grid corner lies in the face's plane, no corner of
+        /// it fitted elsewhere, and how Flat would draw it.
+        /// </summary>
+        private bool Plain(int at, int wide, int paint, Vector3 facing, out Piece piece)
+        {
+            piece = default;
+            if (_moved[at] || _moved[at + 1] || _moved[at + wide] || _moved[at + wide + 1])
+            {
+                return false;
+            }
+
+            Vector3 a = _grid[at];
+            Vector3 b = _grid[at + 1];
+            Vector3 c = _grid[at + wide + 1];
+            Vector3 d = _grid[at + wide];
+            Vector3 normal = Vector3.Cross(b - a, c - a);
+            if (normal.sqrMagnitude < 1e-12f)
+            {
+                normal = Vector3.Cross(c - a, d - a);
+            }
+
+            if (normal.sqrMagnitude < 1e-12f)
+            {
+                return false;
+            }
+
+            normal.Normalize();
+            piece.Swapped = Vector3.Dot(normal, facing) < 0f;
+            if (piece.Swapped)
+            {
+                normal = -normal;
+            }
+
+            float top = Mathf.Max(Mathf.Max(a.y, b.y), Mathf.Max(c.y, d.y));
+            Sorted((a + b + c + d) * 0.25f, normal, top, ref paint, out piece.Into, out piece.Copy);
+            piece.Paint = paint;
+            piece.Normal = normal;
+            return true;
+        }
+
+        /// <summary>A block of pieces drawn as one quad, from its top row down to the row before last.</summary>
+        private void Merged(Run run, int last, int wide)
+        {
+            Vector3 a = _grid[(run.Top * wide) + run.From];
+            Vector3 b = _grid[(run.Top * wide) + run.To];
+            Vector3 c = _grid[(last * wide) + run.To];
+            Vector3 d = _grid[(last * wide) + run.From];
+            if (run.Piece.Swapped)
+            {
+                (b, d) = (d, b);
+            }
+
+            Piece piece = run.Piece;
+            piece.Into.Square(piece.Paint, piece.Normal, a, b, c, d);
+            Vector3 lift = piece.Normal * Proud;
+            piece.Copy?.Square(0, piece.Normal, a + lift, b + lift, c + lift, d + lift);
         }
 
         /// <summary>A wall no steeper off the upright than this is cut at its room's dado rail.</summary>
@@ -342,11 +496,9 @@ namespace SinkingShip.Game
 
             float top = Mathf.Max(Mathf.Max(a.y, b.y), Mathf.Max(c.y, d.y));
             Sorted((a + b + c + d) * 0.25f, normal, top, ref paint, out MeshBuilder into, out MeshBuilder? copy);
-            into.Add(paint, normal, a, b, c);
-            into.Add(paint, normal, a, c, d);
+            into.Square(paint, normal, a, b, c, d);
             Vector3 lift = normal * Proud;
-            copy?.Add(0, normal, a + lift, b + lift, c + lift);
-            copy?.Add(0, normal, a + lift, c + lift, d + lift);
+            copy?.Square(0, normal, a + lift, b + lift, c + lift, d + lift);
         }
 
         /// <summary>A triangle, seen from the side facing points to.</summary>
@@ -870,6 +1022,39 @@ namespace SinkingShip.Game
                 new Vector2(Vector3.Dot(a, along), Vector3.Dot(a, up)),
                 new Vector2(Vector3.Dot(b, along), Vector3.Dot(b, up)),
                 new Vector2(Vector3.Dot(c, along), Vector3.Dot(c, up)));
+        }
+
+        /// <summary>
+        /// A flat quad, already wound, as Add lays out a triangle: its two triangles share the
+        /// corners on their diagonal, four corners where two triangles apart took six — a
+        /// third of a flat face's corners, kept while she loads and on the card (#298).
+        /// </summary>
+        private void Square(int paint, Vector3 normal, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+        {
+            int first = _points.Count;
+            Add(paint, normal, a, b, c);
+            Vector3 along = Vector3.forward;
+            Vector3 up = Vector3.up;
+            float x = Mathf.Abs(normal.x);
+            float y = Mathf.Abs(normal.y);
+            float z = Mathf.Abs(normal.z);
+            if (y >= x && y >= z)
+            {
+                up = Vector3.right;
+            }
+            else if (z > x)
+            {
+                along = Vector3.right;
+            }
+
+            _points.Add(d);
+            _normals.Add(normal);
+            _places.Add(new Vector2(Vector3.Dot(d, along), Vector3.Dot(d, up)));
+            _tangents.Add(_tangents[first]);
+            List<int> into = _triangles[paint];
+            into.Add(first);
+            into.Add(first + 2);
+            into.Add(first + 3);
         }
 
         /// <summary>Three corners as they are: each its normal and its place, the tangent worked out from the places.</summary>
