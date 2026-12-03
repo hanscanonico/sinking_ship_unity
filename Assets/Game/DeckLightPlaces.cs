@@ -158,7 +158,7 @@ namespace SinkingShip.Game
             return name.Contains("wheelhouse") || name.Contains("pilothouse");
         }
 
-        /// <summary>A lamp over a doorway with one of her cells on its one side and the open sky over the deck on its other, on the wall over its head on the outer face.</summary>
+        /// <summary>A lamp over a doorway with one of her cells on its one side and on its other a deck under the open sky, or a covered deck that opens out to the sky or the sea (Covered), on the wall over its head on the outer face.</summary>
         private static void DoorLamp(ShipLayout layout, CellMap cells, DoorFittings.Doorway doorway, List<Light> found)
         {
             double middle = (doorway.From + doorway.To) * 0.5;
@@ -174,8 +174,9 @@ namespace SinkingShip.Game
                     continue;
                 }
 
-                if (!OpenToTheSky(layout, doorway.Point(middle, face + (side * SkyOut), doorway.Sill), doorway.Sill)
-                    || !DeckBefore(layout, doorway.Point(middle, face + (side * Behind), doorway.Sill)))
+                if (!DeckBefore(layout, doorway.Point(middle, face + (side * Behind), doorway.Sill))
+                    || (!OpenToTheSky(layout, doorway.Point(middle, face + (side * SkyOut), doorway.Sill), doorway.Sill)
+                        && !Covered(layout, cells, doorway.Point(middle, face + (side * Behind), body), doorway.AlongX ? new Vec3(0.0, 0.0, side) : new Vec3(side, 0.0, 0.0), doorway.Sill)))
                 {
                     return;
                 }
@@ -303,6 +304,58 @@ namespace SinkingShip.Game
                 found.Add(new Light(Kind.Stern, mount, outward, glass, behind));
                 return;
             }
+        }
+
+        /// <summary>How far out from a door across a covered deck its open side is looked for, a step at a time.</summary>
+        public const double CoveredOut = 6.0;
+        public const double CoveredStep = 0.25;
+
+        /// <summary>
+        /// Whether a covered deck before a door opens out, straight on from it within
+        /// CoveredOut, to the open sky or past its edge to the sea, through none of her cells and
+        /// no wall at a body's height: a promenade under the deck over it, as the Titanic's A deck
+        /// under her boat deck, whose doors had stood dark at dusk (#282) — not a door under her
+        /// decks with more of her before it.
+        /// </summary>
+        public static bool Covered(ShipLayout layout, CellMap cells, Vec3 from, Vec3 outward, double deck)
+        {
+            for (double onward = CoveredStep; onward <= CoveredOut + 1e-9; onward += CoveredStep)
+            {
+                Vec3 at = from + (outward * onward);
+                if (cells.CellAt(at) != CellMap.None)
+                {
+                    return false;
+                }
+
+                foreach (ShipBlocker blocker in layout.Blockers)
+                {
+                    if (blocker.Bottom <= at.Y && blocker.Top > at.Y && blocker.Area.HasPoint(new Vec2(at.X, at.Z)))
+                    {
+                        return false;
+                    }
+                }
+
+                if (OpenToTheSky(layout, at, deck) || !Over(layout, at, deck))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Whether any deck of hers stands under a ship point no higher than a deck's height: not yet past her side.</summary>
+        private static bool Over(ShipLayout layout, Vec3 point, double deck)
+        {
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                if (platform.Height <= deck + Sliver && platform.Contains(point.X, point.Z))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>Whether no deck stands over a ship point higher than a deck's height.</summary>

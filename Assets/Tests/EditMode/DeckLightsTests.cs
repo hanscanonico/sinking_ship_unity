@@ -32,6 +32,23 @@ namespace SinkingShip.Tests
             return lights.FindAll(light => light.Kind == kind);
         }
 
+        /// <summary>The doors off the Titanic's covered promenade under her boat deck have their lamps: at dusk it had stood dark its length (#282).</summary>
+        [Test]
+        public void TheDoorsOffHerCoveredPromenadeHaveLamps()
+        {
+            MatchConfig config = Config("titanic");
+            ShipLayout layout = config.Ship;
+            List<DeckLightPlaces.Light> doors = Of(DeckLightPlaces.All(layout, config.Rules.RailingHeight), DeckLightPlaces.Kind.Door);
+            int covered = 0;
+            foreach (DeckLightPlaces.Light lamp in doors)
+            {
+                double sill = lamp.Behind.Y - DeckLightPlaces.BehindUp;
+                covered += DeckLightPlaces.OpenToTheSky(layout, lamp.Mount + (lamp.Out * DeckLightPlaces.SkyOut), sill) ? 0 : 1;
+            }
+
+            Assert.That(covered, Is.GreaterThan(0), "a lamp over a door off a covered deck, of " + doors.Count);
+        }
+
         /// <summary>Every ship's door lamps stand over a door out onto an open deck — her cells behind it, the sky over the deck before it — on the wall over its head, out of a body's way.</summary>
         [Test]
         public void ADoorLampHangsOverEveryDoorOutOntoAnOpenDeck([Values("steamer", "trawler", "freighter", "titanic")] string ship)
@@ -55,7 +72,11 @@ namespace SinkingShip.Tests
                 Assert.That((lamp.Glass - lamp.Mount).Length(), Is.EqualTo(LampPlaces.LampOut).Within(1e-9), "its bulb its fitting's reach out of the wall");
                 double sill = lamp.Behind.Y - DeckLightPlaces.BehindUp;
                 Assert.That(lamp.Mount.Y - DeckLightPlaces.LampRadius - sill, Is.GreaterThan(DoorFittings.Lowest), "over the door's head, out of a body's way");
-                Assert.That(DeckLightPlaces.OpenToTheSky(layout, lamp.Mount + (lamp.Out * DeckLightPlaces.SkyOut), sill), Is.True, "no deck over the deck before it");
+                Assert.That(
+                    DeckLightPlaces.OpenToTheSky(layout, lamp.Mount + (lamp.Out * DeckLightPlaces.SkyOut), sill)
+                    || DeckLightPlaces.Covered(layout, cells, before.WithY(lamp.Behind.Y), lamp.Out, sill),
+                    Is.True,
+                    "no deck over the deck before it, or one open to the sky or the sea");
             }
         }
 
