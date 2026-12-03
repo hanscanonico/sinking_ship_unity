@@ -77,6 +77,75 @@ namespace SinkingShip.Tests
         /// its floor, casting no shadow, lighting only what is inside her, as bright as its share
         /// of what the lamp sends out, and dark once its room's power is gone.
         /// </summary>
+        /// <summary>
+        /// Every HDRP asset lets a frame draw or keep the shadow maps of all the lamps shadowed near
+        /// the eye — six faces and a downlight each — and the sun's cascades besides (ShipLamps.ShadowRequests).
+        /// At HDRP's 128 the faces past it were dropped, in whatever order HDRP listed its lights.
+        /// </summary>
+        [Test]
+        public void EveryHdrpAssetHoldsTheShadowsOfTheLampsNearTheEye()
+        {
+            int assets = 0;
+            foreach (string guid in UnityEditor.AssetDatabase.FindAssets("t:HDRenderPipelineAsset", new[] { "Assets/Settings" }))
+            {
+                UnityEngine.Rendering.HighDefinition.HDRenderPipelineAsset asset = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.HighDefinition.HDRenderPipelineAsset>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
+                int requests = asset.currentPlatformRenderPipelineSettings.hdShadowInitParams.maxShadowRequests;
+                Assert.That(requests, Is.EqualTo(ShipLamps.ShadowRequests), asset.name);
+                assets++;
+            }
+
+            Assert.That(assets, Is.GreaterThanOrEqualTo(3));
+            Assert.That(ShipLamps.ShadowRequests, Is.GreaterThanOrEqualTo((ShipLamps.Shadowed * 7) + 4));
+        }
+
+        /// <summary>
+        /// The lamps shadowed near the eye are just those HDRP keeps a cached shadow for (ShipLamps.Shadow):
+        /// one turned on is registered for a place in its atlas at once, and one turned off gives its
+        /// place up. HDRP did neither as a light's shadows were turned on or off, so a lamp cast its
+        /// shadow or lit through her walls by whatever had last asked for a shadow to be drawn again,
+        /// and the first-class dining saloon came out lit one of a few ways from run to run.
+        /// </summary>
+        [Test]
+        public void TheLampsShadowedNearTheEyeAreTheLampsKeptInTheShadowAtlas()
+        {
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(UnityEngine.Application.dataPath, ".."));
+            SinkingShip.Core.MatchRules rules = SinkingShip.Core.MatchRules.Load(System.IO.Path.Combine(root, "Data"));
+            SinkingShip.Core.MatchSim sim = SinkingShip.Core.MatchSim.Create(new SinkingShip.Core.MatchChoices().WithSeed("1701").Config(rules)!);
+            System.Reflection.PropertyInfo kept = typeof(UnityEngine.Rendering.HighDefinition.HDAdditionalLightData).GetProperty(
+                "lightIdxForCachedShadows", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)!;
+            Assert.That(kept, Is.Not.Null, "HDRP's index of a light in its cached shadows");
+            UnityEngine.GameObject holder = new UnityEngine.GameObject("lamps");
+            try
+            {
+                ShipLamps lamps = new ShipLamps(sim.Config.Ship, holder.transform, null!, null!, null);
+                lamps.Show(sim.Schedule.PoseAt(1), 1.0);
+                SinkingShip.Core.Vec3[] eyes = { new SinkingShip.Core.Vec3(-12.6, -1.0, 1.1), new SinkingShip.Core.Vec3(8.0, 1.6, 0.0), new SinkingShip.Core.Vec3(-12.6, -1.0, 1.1) };
+                foreach (SinkingShip.Core.Vec3 eye in eyes)
+                {
+                    lamps.Shade(eye);
+                    int shadowed = 0;
+                    foreach (UnityEngine.Light light in holder.GetComponentsInChildren<UnityEngine.Light>(true))
+                    {
+                        if (light.type != UnityEngine.LightType.Point && light.type != UnityEngine.LightType.Spot)
+                        {
+                            continue;
+                        }
+
+                        bool casts = light.shadows != UnityEngine.LightShadows.None;
+                        shadowed += casts && light.type == UnityEngine.LightType.Point ? 1 : 0;
+                        int index = (int)kept.GetValue(light.GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>());
+                        Assert.That(index >= 0, Is.EqualTo(casts), light.name + (casts ? " casts its shadow, which HDRP keeps no place for" : " casts no shadow, but keeps its place in HDRP's atlas") + " with the eye at " + eye);
+                    }
+
+                    Assert.That(shadowed, Is.GreaterThan(0).And.LessThanOrEqualTo(ShipLamps.Shadowed), "with the eye at " + eye);
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(holder);
+            }
+        }
+
         [Test]
         public void ALampsRoomGivesBackItsLightAndGoesDarkWithIt()
         {
