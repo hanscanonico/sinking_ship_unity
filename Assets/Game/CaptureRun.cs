@@ -1568,11 +1568,22 @@ namespace SinkingShip.Game
         /// <summary>
         /// Shots of her baths, her squash court, her rooms of service and her wheelhouse
         /// (ServiceFittings): across her swimming bath, her
-        /// squash court, her galley and her gymnasium, and before her wheel and a niche of her Turkish bath.
+        /// squash court, her galley and her gymnasium, across her wheelhouse on any ship, and before her wheel and a niche of her Turkish bath.
         /// </summary>
         private static void Served(ShipLayout layout, List<Shot> placed)
         {
             RoomWalls walls = new RoomWalls(layout);
+
+            // Across her wheelhouse, on every ship that has one: glazed all round, lit by the day (#176).
+            RoomKind[] kinds = walls.Kinds;
+            for (int index = 0; index < kinds.Length; index++)
+            {
+                if (kinds[index] == RoomKind.Helm && AcrossRoom(walls, layout.Rooms[index], "716_her_wheelhouse", placed))
+                {
+                    break;
+                }
+            }
+
             List<ServiceFittings.Placed> parts = ServiceFittings.Placements(layout, ShipDrawing.Indoors(layout));
             if (parts.Count == 0)
             {
