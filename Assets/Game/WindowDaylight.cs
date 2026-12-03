@@ -70,7 +70,7 @@ namespace SinkingShip.Game
                 light.color = Color.white;
                 data.affectsVolumetric = false;
                 data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
-                light.enabled = false;
+                LightSwitch.Turn(light, false);
                 _pool.Add(light);
             }
         }
@@ -153,7 +153,7 @@ namespace SinkingShip.Game
                 light.intensity = nits;
                 if (!light.enabled)
                 {
-                    light.enabled = true;
+                    LightSwitch.Turn(light, true);
                 }
             }
 
@@ -161,7 +161,7 @@ namespace SinkingShip.Game
             {
                 if (_pool[index].enabled)
                 {
-                    _pool[index].enabled = false;
+                    LightSwitch.Turn(_pool[index], false);
                 }
             }
         }

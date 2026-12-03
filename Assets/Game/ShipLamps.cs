@@ -551,7 +551,7 @@ namespace SinkingShip.Game
             data.fadeDistance = Reach;
             data.affectsVolumetric = false;
             data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
-            light.enabled = false;
+            LightSwitch.Turn(light, false);
             return light;
         }
 
@@ -804,11 +804,20 @@ namespace SinkingShip.Game
             if (cast)
             {
                 // Placed and drawn, or drawn again where it still has its place.
+                LightSwitch.Hold(lamp);
                 data.RequestShadowMapRendering();
             }
             else
             {
-                HDCachedShadowManager.instance.ForceEvictLight(data);
+                // Evicted while HDRP holds it, then let go if it is off (LightSwitch). Never
+                // evicted once let go: going off took it out of the atlas, and HDRP evicts an
+                // evicted point light's six faces from slot -1, others' places among them.
+                if (data.isActiveAndEnabled)
+                {
+                    HDCachedShadowManager.instance.ForceEvictLight(data);
+                }
+
+                LightSwitch.Hold(lamp);
             }
         }
 
@@ -998,14 +1007,14 @@ namespace SinkingShip.Game
             bool on = shown > (int)ShipPower.Power.Dark && reached;
             if (_lamps[index].enabled != on)
             {
-                _lamps[index].enabled = on;
+                LightSwitch.Turn(_lamps[index], on);
             }
 
             Light? down = _downs[index];
             bool downOn = on && shown == (int)ShipPower.Power.Main;
             if (down != null && down.enabled != downOn)
             {
-                down.enabled = downOn;
+                LightSwitch.Turn(down, downOn);
             }
 
             bool lit = shown > (int)ShipPower.Power.Dark || (index < _dayLux.Count && _dayLux[index] > 0f);
@@ -1013,7 +1022,7 @@ namespace SinkingShip.Game
             Light? back = _bounces[index];
             if (back != null && back.enabled != given)
             {
-                back.enabled = given;
+                LightSwitch.Turn(back, given);
             }
 
             Light[]? walls = _walls[index];
@@ -1022,7 +1031,7 @@ namespace SinkingShip.Game
             {
                 foreach (Light wall in walls)
                 {
-                    wall.enabled = wallsOn;
+                    LightSwitch.Turn(wall, wallsOn);
                 }
             }
         }

@@ -309,7 +309,7 @@ namespace SinkingShip.Game
             {
                 if (_pocketLight != null && _pocketLight.enabled)
                 {
-                    _pocketLight.enabled = false;
+                    LightSwitch.Turn(_pocketLight, false);
                 }
 
                 return;
@@ -335,7 +335,7 @@ namespace SinkingShip.Game
             _pocketLight.range = (float)reach;
             if (!_pocketLight.enabled)
             {
-                _pocketLight.enabled = true;
+                LightSwitch.Turn(_pocketLight, true);
             }
         }
 
