@@ -83,11 +83,12 @@ def lifebelt(at):
         a0 = 2 * math.pi * k / steps
         a1 = 2 * math.pi * (k + 1) / steps
         pts = [(centre * math.cos(a), -depth / 2, centre * math.sin(a)) for a in (a0, a1)]
-        piece = tube(pts, tube_r, 12, caps=True)
+        # Each piece's ends meet the next's: capped, they were faces drawn inside the belt.
+        piece = tube(pts, tube_r, 12, caps=False)
         bmesh.ops.scale(piece, vec=(1.0, depth / 2 / tube_r, 1.0), verts=piece.verts, space=Matrix.Translation((0.0, depth / 2, 0.0)))
         band = (k % 8) in (0, 1)
         (whites if band else reds).append(piece)
-    line = tube([(outer * 1.02 * math.cos(2 * math.pi * k / 48), -depth / 2, outer * 1.02 * math.sin(2 * math.pi * k / 48)) for k in range(48)],
+    line = tube([(outer * 1.02 * math.cos(2 * math.pi * k / 32), -depth / 2, outer * 1.02 * math.sin(2 * math.pi * k / 32)) for k in range(32)],
                 0.006, 6, closed=True)
     mesh(owner, "Signal", join(*reds), 50.0)
     mesh(owner, "White", join(*whites), 50.0)
