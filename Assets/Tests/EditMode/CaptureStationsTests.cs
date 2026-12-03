@@ -232,6 +232,40 @@ namespace SinkingShip.Tests
             Assert.That(held, Is.GreaterThan(4));
         }
 
+        /// <summary>The Titanic's people shots look along her deck, not into the underside of a stair rising across their look (#274).</summary>
+        [Test]
+        public void HerPeopleShotsLookUnderNoStair()
+        {
+            ShipLayout? titanic = null;
+            foreach (ShipLayout layout in Ships())
+            {
+                titanic = layout.ResourceName == "titanic" ? layout : titanic;
+            }
+
+            int held = 0;
+            foreach ((string name, Vec3 eye, double yaw, bool _, List<(Vec3, FigureMove)> _) in CaptureRun.Looks(titanic!))
+            {
+                if (!System.Array.Exists(new[] { "50_", "51_", "52_", "53_", "60_", "901_", "902_" }, begins => name.StartsWith(begins, System.StringComparison.Ordinal)))
+                {
+                    continue;
+                }
+
+                held++;
+                Vec2 way = new Vec2(SimMath.Cos(yaw * System.Math.PI / 180.0), SimMath.Sin(yaw * System.Math.PI / 180.0));
+                for (double ahead = 0.25; ahead <= CaptureStations.LookClear + 1e-9; ahead += 0.25)
+                {
+                    Vec2 point = new Vec2(eye.X, eye.Z) + (way * ahead);
+                    foreach (ShipRamp ramp in titanic!.Ramps)
+                    {
+                        double over = ramp.Area.HasPoint(point) ? ramp.HeightAt(point.X, point.Y) - eye.Y : double.NaN;
+                        Assert.That(over > CaptureStations.StairLow && over < CaptureStations.StairHigh, Is.False, name + " at " + eye + " looks under a stair " + ahead + " m on");
+                    }
+                }
+            }
+
+            Assert.That(held, Is.EqualTo(7));
+        }
+
         /// <summary>An eye whose look on the steamer was clear for CaptureStations.LookClear has it clear on the Titanic: not against a wall or a machine (#274).</summary>
         [Test]
         public void AnEyeWithAClearLookOnTheSteamerHasItOnTheTitanic()

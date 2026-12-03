@@ -246,7 +246,12 @@ namespace SinkingShip.Game
             return deck != null && LooksClear(_from, station, deck.Area.Grow(LookClear), yawDeg);
         }
 
-        /// <summary>Whether the look from an eye's feet along a yaw is clear for LookClear: inside a plan, and through no blocker of a ship's at a head's height.</summary>
+        /// <summary>
+        /// Whether the look from an eye's feet along a yaw is clear for LookClear: inside a plan,
+        /// through no blocker of a ship's at a head's height, and under no stair of hers rising
+        /// across it between a hand over the feet and a head's height and more: the Titanic's people
+        /// shots looked into the underside of a flight up to her boat deck (#274).
+        /// </summary>
         public static bool LooksClear(ShipLayout layout, Vec3 at, Rect2 plan, double yawDeg)
         {
             double yaw = yawDeg * Math.PI / 180.0;
@@ -266,10 +271,28 @@ namespace SinkingShip.Game
                         return false;
                     }
                 }
+
+                foreach (ShipRamp ramp in layout.Ramps)
+                {
+                    if (!ramp.Area.HasPoint(point))
+                    {
+                        continue;
+                    }
+
+                    double over = ramp.HeightAt(point.X, point.Y) - at.Y;
+                    if (over > StairLow && over < StairHigh)
+                    {
+                        return false;
+                    }
+                }
             }
 
             return true;
         }
+
+        /// <summary>How high over an eye's feet a stair before it stands in its look: over a hand's height, under a head's and a reach more.</summary>
+        public const double StairLow = 0.3;
+        public const double StairHigh = 2.4;
 
         private Moved Into(Vec3 station, Rect2 fromPlan, double fromFloor, Rect2 toPlan, double toFloor)
         {
