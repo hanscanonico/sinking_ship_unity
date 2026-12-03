@@ -727,6 +727,10 @@ namespace SinkingShip.Game
             // which no room holds, is the open air too (RoomSpace; make capture SHIP=titanic SHOTS=1101).
             new Shot("1101_her_promenade_where_her_house_steps_in", false, new Vec3(1.0, 5.5, 12.4), -35.0, 0.0, 3.0),
 
+            // Aft along her port promenade to the doors off it, their lamps over them (DeckLightPlaces.Covered;
+            // make capture SHIP=titanic TIME=dusk SHOTS=1102).
+            new Shot("1102_her_port_promenade_and_its_doors", false, new Vec3(-30.0, 5.5, -11.4), 180.0, 0.0, 3.0),
+
             // Her rooms' deckheads, beams and cornices, and their dado rails, early and lit
             // (DeckheadBeams, Cornices, MeshBuilder.DadoRail): the steamer's cabin, hold, saloon
             // and a cabin's side against her shell; the Titanic's stateroom, smoking room, hold,
@@ -964,7 +968,7 @@ namespace SinkingShip.Game
         /// <summary>The shots set on the Titanic, by her own rooms; every other station of the table is the steamer's.</summary>
         private static readonly string[] TitanicShots =
         {
-            "140_", "141_", "142_", "143_", "144_", "145_", "146_", "147_", "148_", "970_", "971_", "510_", "511_", "1100_", "1101_", "1065_", "1066_",
+            "140_", "141_", "142_", "143_", "144_", "145_", "146_", "147_", "148_", "970_", "971_", "510_", "511_", "1100_", "1101_", "1102_", "1065_", "1066_",
             "604_", "605_", "606_", "607_", "608_", "609_", "1210_", "1211_", "1212_",
         };
 
