@@ -123,7 +123,7 @@ runs `Build/Windows/SinkingShip.exe` (`--seed=N --ship=NAME --seats=N --fast
 LANGUAGE=fr`, and `--time=afternoon|dusk` for its light, `make play TIME=dusk`; the scene's `Match` object has the same choices as fields),
 building it first when there is none and saying when it was built from other sources. With
 none of those choices given it opens on the menu (`MatchLoop.Naming`); with any, or with
-`--capture`, straight on that match. Every match played (not a capture's) is kept as a replay,
+`--capture`, straight on that match. Every match played (not a capture's or a bench's) is kept as a replay,
 the newest 20, under the player's data folder (`ReplayStore`): watched from the menu's
 Replays, the results' Watch replay or `--replay=PATH`, with a plate of controls
 (`ReplayPlate`; Space, the arrows, − +, Home End, Q E, Escape). A click takes the pointer and Escape or Start pauses

@@ -1355,13 +1355,15 @@ namespace SinkingShip.Game
         /// <summary>
         /// Records the match played here as its replay and saves it, once: as it ends, or as it
         /// is left early, its log ending where play ended (R3). Not a replay's, the menu's
-        /// backdrop, a capture's, or a match left before a tick was stepped; one the replay could
+        /// backdrop, a capture's, a bench's (each bench would push one of the matches played out
+        /// of the newest kept), or a match left before a tick was stepped; one the replay could
         /// not rebuild is recorded and not saved.
         /// </summary>
         private void RecordReplay()
         {
             if (LastReplay != null || _runner == null || Replay != null || InMenu || Rules == null
-                || Arguments.Capture.Length != 0 || _runner.InputLog.LastTick() < _runner.InputLog.FirstTick)
+                || Arguments.Capture.Length != 0 || Arguments.Bench > 0.0
+                || _runner.InputLog.LastTick() < _runner.InputLog.FirstTick)
             {
                 return;
             }
