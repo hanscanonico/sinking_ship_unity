@@ -32,7 +32,9 @@ the wedges of a shove winding up out of view, the grab and climb prompts, the pl
 Display): the game opens on the menu over the data's ship held `MatchLoop.MenuSeconds` into
 her sinking — while it or the results show, the next blank-seed match's seed is drawn on
 the choices that shape her sinking and baked on a worker thread (`NextMatch`), which Play
-takes, the countdown held with a bar while a bake still runs (`BakeHold`) —, and Escape
+takes, the countdown held with a bar while a bake still runs (`BakeHold`), and her fittings
+dressed on another as soon as its config is made (`MatchLoop.DressNextAhead`,
+`FittingsAhead`) —, and Escape
 pauses an offline match; `SettingsMenu`, from either, keeps the
 player's `GameSettings` (volumes, mouse sensitivity, invert Y, field of view, window mode,
 VSync, a frame-rate cap, the frame rate shown on the HUD, and the graphics: a preset of
@@ -169,13 +171,19 @@ the main thread's, the render thread's and the graphics card's median, 95th and 
 percentiles and worst; the sim's steps and the drawing of the match; garbage collections;
 the set-pass calls, draw calls, shadow casters, triangles and vertices of a frame — and
 quits. Run it on the same seed before and after a change, and put both in its PR.
+`MENU=SECONDS` loads her as a Play from the menu does instead (`--menu`,
+`MatchLoop.PlayFromMenu`): the menu stands that long on her choices, her sinking baked and her
+fittings dressed ahead meanwhile on a seed of the menu's own, then plays them, and her load is
+timed from the Play — on the Titanic, the load most who play her see.
 
 What a slow frame was spent on is said beside it. Each of the slowest frames, over twice a
 missed frame's time, has a line of its own: when it came, by the timing's seconds and the
 match's tick (the line after them says the tick of her hit), the steps and drawing in it, and
 whether it had a garbage collection, her lamps' kept shadows drawn again or the eye's room
-mirrored anew (`EyeReflection`, whose render once held such a frame for half a second); in a
-development player, with the engine's costliest markers in it. Her first frames are said as
+mirrored anew (`EyeReflection`, whose render once held such a frame for half a second). A
+development player says the engine's costliest markers of every hitch, any frame over a
+missed frame's time, and of her drawing's parts each frame (`MatchView.Props`, `.Seats`,
+`.Shade` and the rest), and adds every marker up over her load's frames. Her first frames are said as
 the engine timed them, each one's main thread, render thread and graphics card, and in a
 development player with each one's costliest markers, waits and all: her first frame once
 held two seconds of her funnels made on it, a frame of her body worked out again for each of

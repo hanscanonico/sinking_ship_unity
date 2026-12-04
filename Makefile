@@ -217,14 +217,16 @@ capture:
 # load's steps and the frames' times are printed (its `load:` and `bench:` lines). SEED= (1701),
 # SHIP= (titanic), W= H= the window (1920 by 1080), FAST=1, TIME=dusk, LATE= seconds of her match
 # played ahead, held, before the timed ones (her sinking, not the calm before it); COSTS=1 then holds the
-# match and weighs what each costly part of the look takes of a frame. It takes every slot of
+# match and weighs what each costly part of the look takes of a frame. MENU=SECONDS loads her as a
+# Play from the menu does: the menu stands SECONDS on her choices, her sinking baked ahead on a seed
+# of its own meanwhile, then plays them, her load timed from the Play. It takes every slot of
 # the machine's queue (CAPTURE_EXCLUSIVE): a frame's time means nothing while another player
 # shares the card. Run it on the same seed before and after a change made for speed.
 bench:
 	@test -f $(PLAYER) || { echo "bench: no $(PLAYER): make build UNITY=… first"; exit 1; }
 	@mkdir -p Logs
 	@CAPTURE_EXCLUSIVE=1 MAXGB=$(or $(MAXGB),24) $(if $(COSTS),BENCH_COSTS=1) $(LOCK) sh tools/capture_watch.sh Logs/bench.log $(or $(MINUTES),20) $(PLAYER) -screen-fullscreen 0 -screen-width $(or $(W),1920) -screen-height $(or $(H),1080) -logFile "$(HERE)/Logs/bench.log" \
-		--bench=$(or $(SECONDS),30) --watch --goal=survival --seed=$(or $(SEED),1701) --ship=$(or $(SHIP),titanic) $(if $(LATE),--late=$(LATE)) $(if $(FAST),--fast) $(if $(TIME),--time=$(TIME)) --language=en; \
+		--bench=$(or $(SECONDS),30) --watch --goal=survival --seed=$(or $(SEED),1701) --ship=$(or $(SHIP),titanic) $(if $(MENU),--menu=$(MENU)) $(if $(LATE),--late=$(LATE)) $(if $(FAST),--fast) $(if $(TIME),--time=$(TIME)) --language=en; \
 	status=$$?; grep -E "^(load|bench|match|models|costliest models): |Exception" Logs/bench.log; \
 	[ $$status -eq 0 ] && grep -q "^bench: " Logs/bench.log && echo "bench: PASS" || { echo "bench: FAIL (Logs/bench.log)"; exit 1; }
 

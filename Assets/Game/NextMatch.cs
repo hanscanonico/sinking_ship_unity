@@ -45,6 +45,7 @@ namespace SinkingShip.Game
 
             private long _steps;
             private volatile bool _stopping;
+            private readonly TaskCompletionSource<MatchConfig?> _configured = new TaskCompletionSource<MatchConfig?>(TaskCreationOptions.RunContinuationsAsynchronously);
 
             public Sinking(MatchChoices choices, string dataRoot)
             {
@@ -54,6 +55,14 @@ namespace SinkingShip.Game
 
             /// <summary>The steps its bakes have taken so far.</summary>
             public long Steps => Interlocked.Read(ref _steps);
+
+            /// <summary>
+            /// Its config, as soon as it is made on the worker and before her sinking is baked on
+            /// it: her ship's layout the match a Play takes of it is played on (Made), that very
+            /// object, for her fittings to be dressed ahead on meanwhile (FittingsAhead). Null
+            /// where the choices make no match.
+            /// </summary>
+            public Task<MatchConfig?> Configured => _configured.Task;
 
             /// <summary>How far on it looks, 0…1: its steps against a match's usual, never back; 1 once made.</summary>
             public double Progress()
@@ -89,18 +98,21 @@ namespace SinkingShip.Game
                 MatchRules rules = MatchRules.Load(DataRoot);
                 if (own.Problems(rules).Count != 0)
                 {
+                    _configured.TrySetResult(null);
                     return false;
                 }
 
                 MatchConfig? config = own.Config(rules);
                 if (config == null || config.Problems().Count != 0)
                 {
+                    _configured.TrySetResult(null);
                     return false;
                 }
 
                 Own = own;
                 Rules = rules;
                 Config = config;
+                _configured.TrySetResult(config);
                 while (!_stopping)
                 {
                     bool made = config.BakeSome(1);
