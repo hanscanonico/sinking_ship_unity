@@ -297,14 +297,22 @@ namespace SinkingShip.Core
 
                 // A frame is kept in the stock only with every door's leaf at rest, open or shut:
                 // one sliding would keep a frame for every tick it slides.
-                Frame made = _stock != null && AtRest(shut)
-                    ? _stock.Take(ShapeStock.Key("frame", _piece, up, shut), () => FrameBuilt(up, shut))
-                    : FrameBuilt(up, shut);
+                Frame made = _stock != null && AtRest(shut) ? Stocked(up, shut) : FrameBuilt(up, shut);
                 _layouts[up] = made.Layout;
                 _surfaces[up] = _stock != null ? new Surfaces(made.Layout, null, made.Surfaces) : made.Surfaces;
             }
 
             return _surfaces[up];
+        }
+
+        /// <summary>
+        /// A frame with each door so far shut as the stock keeps it: taken from it, built there
+        /// first if none is. A method of its own, so that only a frame taken makes the closure
+        /// its building reads: Surfaces() is asked many times a tick of frames built already.
+        /// </summary>
+        private Frame Stocked(int up, double[] shut)
+        {
+            return _stock!.Take(ShapeStock.Key("frame", _piece, up, shut), () => FrameBuilt(up, shut));
         }
 
         /// <summary>

@@ -285,8 +285,8 @@ namespace SinkingShip.Core
                 return s.Doors.Holds(point, reachUp, head, radius) || s.Fallen.Holds(point, reachUp, head, radius);
             }
 
-            contactsFound.AddRange(s.Doors.Contacts(point, reachUp, head, radius));
-            contactsFound.AddRange(s.Fallen.Contacts(point, reachUp, head, radius));
+            s.Doors.AddContacts(point, reachUp, head, radius, contactsFound);
+            s.Fallen.AddContacts(point, reachUp, head, radius, contactsFound);
             return contactsFound.Count != 0;
         }
 
