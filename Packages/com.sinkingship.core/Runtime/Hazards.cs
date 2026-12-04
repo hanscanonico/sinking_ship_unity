@@ -157,6 +157,21 @@ namespace SinkingShip.Core
         private readonly double[] _doorsShut;
 
         /// <summary>
+        /// The lists a step fills at every tick, kept from tick to tick: the crates loose over
+        /// this piece and those hung on a span gone (Stirring), the crates it steps and a copy
+        /// of them to stir near, the crates at rest one may reach (StirNear), and the contacts a
+        /// crate meets (Blockers, Railings, Touches). Nothing keeps one past the step, and none
+        /// is filled again while it is read.
+        /// </summary>
+        private readonly List<PropState> _loose = new List<PropState>();
+        private readonly List<PropState> _unhung = new List<PropState>();
+        private readonly List<PropState> _stepped = new List<PropState>();
+        private readonly List<PropState> _stirring = new List<PropState>();
+        private readonly List<int> _reached = new List<int>();
+        private readonly List<Surfaces.Contact> _blocking = new List<Surfaces.Contact>();
+        private readonly List<Surfaces.Contact> _railing = new List<Surfaces.Contact>();
+
+        /// <summary>
         /// Per crate at rest, the cell of her it rests in (CellMap, CellMap.None outside them,
         /// UnknownCell not yet looked for) and that cell's ceiling, in the cells they were
         /// looked for in; and the least grip of any crate: while the deck is no steeper, every
@@ -254,8 +269,10 @@ namespace SinkingShip.Core
                 _atRest.Take(index);
             }
 
-            List<PropState> loose = new List<PropState>();
-            List<PropState> unhung = new List<PropState>();
+            List<PropState> loose = _loose;
+            List<PropState> unhung = _unhung;
+            loose.Clear();
+            unhung.Clear();
             List<PropState> crates = Stirring(state, pose, rolled, loose, unhung);
             Lose(unhung, tick, events);
             if (loose.Count == 0)
@@ -275,7 +292,8 @@ namespace SinkingShip.Core
                 // Her shape changed as the crates were told where they stand: none rests.
                 _shapes = _surfaces.Shapes;
                 Unrest();
-                crates = new List<PropState>(loose);
+                crates.Clear();
+                crates.AddRange(loose);
                 foreach (PropState crate in crates)
                 {
                     _turn[crate.Prop] = (byte)Turn.Steps;
@@ -289,7 +307,10 @@ namespace SinkingShip.Core
 
             if (crates.Count < loose.Count)
             {
-                foreach (PropState crate in new List<PropState>(crates))
+                List<PropState> stirring = _stirring;
+                stirring.Clear();
+                stirring.AddRange(crates);
+                foreach (PropState crate in stirring)
                 {
                     StirNear(state, crates, crate);
                 }
@@ -355,7 +376,8 @@ namespace SinkingShip.Core
             double origin = here.Transform.Origin.Y;
             double[] levels = here.Levels;
             bool celled = levels.Length != 0;
-            List<PropState> crates = new List<PropState>();
+            List<PropState> crates = _stepped;
+            crates.Clear();
             foreach (PropState crate in state.Props)
             {
                 int prop = crate.Prop;
@@ -509,14 +531,22 @@ namespace SinkingShip.Core
         {
             ShipProp prop = _props[crate.Prop];
             List<Surfaces.Contact> railed = _surfaces.RailContacts(
-                crate.Pos, prop.Radius, crate.Surface, _rules.StepHeight, _rules.RailingHeight);
+                crate.Pos, prop.Radius, crate.Surface, _rules.StepHeight, _rules.RailingHeight, null, _railing);
             if (railed.Count != 0)
             {
                 return true;
             }
 
             List<Surfaces.Contact> held = _surfaces.ObstacleContacts(
-                crate.Pos, prop.Radius, prop.Height, _rules.StepHeight, crate.Prop, double.PositiveInfinity, -1.0, true);
+                crate.Pos,
+                prop.Radius,
+                prop.Height,
+                _rules.StepHeight,
+                crate.Prop,
+                double.PositiveInfinity,
+                -1.0,
+                true,
+                _blocking);
             return held.Count != 0;
         }
 
@@ -558,7 +588,8 @@ namespace SinkingShip.Core
             }
 
             double radius = _props[crate.Prop].Radius;
-            foreach (int index in _atRest.Near(crate.Pos.X, crate.Pos.Z, radius, crate.Prop))
+            _atRest.NearInto(_reached, crate.Pos.X, crate.Pos.Z, radius, crate.Prop);
+            foreach (int index in _reached)
             {
                 if (_turn[index] == (byte)Turn.Rests)
                 {
@@ -858,7 +889,15 @@ namespace SinkingShip.Core
             ShipProp prop = _props[crate.Prop];
             Vec3 feet = new Vec3(crate.Pos.X, _feetBefore[crate.Prop], crate.Pos.Z);
             List<Surfaces.Contact> contacts = _surfaces.ObstacleContacts(
-                feet, prop.Radius, prop.Height, _rules.StepHeight, crate.Prop, double.PositiveInfinity, -1.0, true);
+                feet,
+                prop.Radius,
+                prop.Height,
+                _rules.StepHeight,
+                crate.Prop,
+                double.PositiveInfinity,
+                -1.0,
+                true,
+                _blocking);
             foreach (Surfaces.Contact contact in contacts)
             {
                 if (contact.Prop == -1)
@@ -1010,12 +1049,12 @@ namespace SinkingShip.Core
             if (crate.Body == PropState.PropBody.Airborne)
             {
                 contacts = _surfaces.AirborneRailContacts(
-                    crate.Pos, _cameFrom[crate.Prop], prop.Radius, prop.Height, _rules.RailingHeight);
+                    crate.Pos, _cameFrom[crate.Prop], prop.Radius, prop.Height, _rules.RailingHeight, _railing);
             }
             else
             {
                 contacts = _surfaces.RailContacts(
-                    crate.Pos, prop.Radius, crate.Surface, _rules.StepHeight, _rules.RailingHeight);
+                    crate.Pos, prop.Radius, crate.Surface, _rules.StepHeight, _rules.RailingHeight, null, _railing);
             }
 
             bool held = false;

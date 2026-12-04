@@ -235,7 +235,8 @@ namespace SinkingShip.Core
         /// <summary>
         /// Touching shapes facing the same way — two railing spans end to end, a deck over
         /// the house it stands on — hold a body back once, not twice; the deepest names what
-        /// holds it.
+        /// holds it. Merged in the list itself, which its asker made for the answer: those kept
+        /// are its first ones, each direction's where its first contact stood, in their order.
         /// </summary>
         public static List<Surfaces.Contact> DeepestPerDirection(List<Surfaces.Contact> contacts)
         {
@@ -244,12 +245,15 @@ namespace SinkingShip.Core
                 return contacts;
             }
 
-            List<Surfaces.Contact> kept = new List<Surfaces.Contact>();
-            foreach (Surfaces.Contact contact in contacts)
+            // The kept are the list's first kept: one is never written over before it is read.
+            int kept = 0;
+            for (int at = 0; at < contacts.Count; at++)
             {
+                Surfaces.Contact contact = contacts[at];
                 bool merged = false;
-                foreach (Surfaces.Contact other in kept)
+                for (int was = 0; was < kept; was++)
                 {
+                    Surfaces.Contact other = contacts[was];
                     if (other.Normal.IsEqualApprox(contact.Normal))
                     {
                         if (contact.Depth > other.Depth)
@@ -266,11 +270,13 @@ namespace SinkingShip.Core
 
                 if (!merged)
                 {
-                    kept.Add(contact);
+                    contacts[kept] = contact;
+                    kept += 1;
                 }
             }
 
-            return kept;
+            contacts.RemoveRange(kept, contacts.Count - kept);
+            return contacts;
         }
     }
 }

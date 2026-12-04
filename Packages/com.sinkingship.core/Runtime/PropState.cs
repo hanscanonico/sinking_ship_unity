@@ -221,7 +221,7 @@ namespace SinkingShip.Core
             }
 
             Keep(
-                new Dictionary<string, object>
+                new Dictionary<string, object>(Fields.Count)
                 {
                     { "prop", Prop },
                     { "state", (int)Body },

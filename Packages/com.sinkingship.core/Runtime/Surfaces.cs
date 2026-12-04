@@ -150,14 +150,18 @@ namespace SinkingShip.Core
 
         /// <summary>
         /// Lists the questions a bot asks at every step it probes work in, made once and emptied
-        /// as each is asked, so asking makes nothing: the crates over a point (Under), and what
-        /// ObstacleContacts.Any gathers. No question asked while one of these is read uses it.
+        /// as each is asked, so asking makes nothing: the crates over a point (Under), what
+        /// ObstacleContacts.Any gathers, and what a long line passes over (SpatialIndex.AlongInto)
+        /// for Railed, Blocked and LineOfSight. No question asked while one of these is read uses it.
         /// </summary>
         private readonly List<int> _underProps = new List<int>();
         internal readonly List<int> AnyProps = new List<int>();
         internal readonly List<Rect2> AnyFlats = new List<Rect2>();
         internal readonly List<Vec2> AnyCorners = new List<Vec2>();
         internal readonly List<int> AnyCornersOf = new List<int>();
+        private readonly List<int> _railedAlong = new List<int>();
+        private readonly List<int> _blockedAlong = new List<int>();
+        private readonly List<int> _sightAlong = new List<int>();
 
         /// <summary>
         /// Per surface, its area, and how low its sides reach and how high it stands — what
@@ -691,6 +695,8 @@ namespace SinkingShip.Core
         /// edge of it — wholly in under its area the body is through the deck, under it or sunk
         /// into it, and at no edge of it however far off the nearest one is. One contact per
         /// direction, the deepest; a crate's names it (Contact.Prop). ObstacleContacts works it.
+        /// Made in into when it is given — a list of the asker's, emptied first, what an asker
+        /// at every step of every crate hands in — else in a list of its own.
         /// </summary>
         public List<Contact> ObstacleContacts(
             Vec3 shipPoint,
@@ -700,10 +706,11 @@ namespace SinkingShip.Core
             int exceptProp = None,
             double crawlHeight = double.PositiveInfinity,
             double crawlReach = -1.0,
-            bool there = false)
+            bool there = false,
+            List<Contact>? into = null)
         {
             return Core.ObstacleContacts.Contacts(
-                this, shipPoint, radius, bodyHeight, step, exceptProp, crawlHeight, crawlReach, there);
+                this, shipPoint, radius, bodyHeight, step, exceptProp, crawlHeight, crawlReach, there, into);
         }
 
         /// <summary>
@@ -742,17 +749,25 @@ namespace SinkingShip.Core
         /// stair's side of its line. A railing holds only along its span: a centre level with a
         /// gap is touching nothing. A body that has walked there this tick from cameFrom (x/z)
         /// meets those of the surface it stands over too, and any railing it crossed, on the
-        /// side it came from (RailContacts.Walked, #592). No cameFrom is a Vec2.Inf.
+        /// side it came from (RailContacts.Walked, #592). No cameFrom is a Vec2.Inf. Made in into
+        /// when it is given, as ObstacleContacts is.
         /// </summary>
         public List<Contact> RailContacts(
-            Vec3 shipPoint, double radius, int surface, double step, double railingHeight, Vec2? cameFrom = null)
+            Vec3 shipPoint,
+            double radius,
+            int surface,
+            double step,
+            double railingHeight,
+            Vec2? cameFrom = null,
+            List<Contact>? into = null)
         {
             if (cameFrom.HasValue && cameFrom.Value != Vec2.Inf)
             {
-                return Core.RailContacts.Walked(this, shipPoint, cameFrom.Value, radius, surface, step, railingHeight);
+                return Core.RailContacts.Walked(this, shipPoint, cameFrom.Value, radius, surface, step, railingHeight, into);
             }
 
-            List<Contact> contacts = new List<Contact>();
+            List<Contact> contacts = into ?? new List<Contact>();
+            contacts.Clear();
             Core.RailContacts.Standing(this, surface, shipPoint, radius, step, railingHeight, contacts);
             return PlaneShapes.DeepestPerDirection(contacts);
         }
@@ -762,12 +777,19 @@ namespace SinkingShip.Core
         /// circle of a radius whose centre stood at cameFrom (x/z) before it moved: one standing
         /// railingHeight on a deck the body overlaps in height — feet below the rail's top,
         /// head above its deck — whose span the circle overlaps, met from its platform's side,
-        /// where the body came from. One per direction.
+        /// where the body came from. One per direction. Made in into when it is given, as
+        /// ObstacleContacts is.
         /// </summary>
         public List<Contact> AirborneRailContacts(
-            Vec3 shipPoint, Vec2 cameFrom, double radius, double bodyHeight, double railingHeight)
+            Vec3 shipPoint,
+            Vec2 cameFrom,
+            double radius,
+            double bodyHeight,
+            double railingHeight,
+            List<Contact>? into = null)
         {
-            List<Contact> contacts = new List<Contact>();
+            List<Contact> contacts = into ?? new List<Contact>();
+            contacts.Clear();
             Vec2 point = new Vec2(shipPoint.X, shipPoint.Z);
             Rect2 box = new Rect2(point - new Vec2(radius, radius), new Vec2(radius, radius) * 2.0);
             double low = shipPoint.Y - railingHeight;
@@ -835,7 +857,7 @@ namespace SinkingShip.Core
             bool stair = IsRamp(surface);
             Vec2 middle = stair ? Areas[surface].GetCenter() : Vec2.Zero;
             double bottom = low - (stair ? rules.RailingHeight : rules.StepHeight);
-            foreach (int index in RailGrid.Along(start, end, bottom, high))
+            foreach (int index in RailGrid.AlongInto(start, end, bottom, high, _railedAlong))
             {
                 ShipRailing railing = Railings[index];
                 if (RailGone[index] == 1 || railing.Platform == surface)
@@ -902,7 +924,7 @@ namespace SinkingShip.Core
                 return true;
             }
 
-            foreach (int surface in Grid.Along(start, end, feet, head))
+            foreach (int surface in Grid.AlongInto(start, end, feet, head, _blockedAlong))
             {
                 if (Across(surface, start, end, fromPoint, toPoint, bodyHeight, step))
                 {
@@ -1021,7 +1043,7 @@ namespace SinkingShip.Core
             }
 
             Rect2 reach = new Rect2(start, Vec2.Zero).Expand(end);
-            foreach (int surface in Grid.Along(start, end, low, high))
+            foreach (int surface in Grid.AlongInto(start, end, low, high, _sightAlong))
             {
                 if (Tops[surface] <= low || Bottoms[surface] >= high)
                 {
@@ -1066,9 +1088,11 @@ namespace SinkingShip.Core
                 Vec3 last = fromPoint.Lerp(toPoint, span.Y);
                 if (IsRamp(surface))
                 {
-                    // A stair is a solid wedge: hidden where the line runs under its slope.
-                    foreach (Vec3 at in new[] { first, last })
+                    // A stair is a solid wedge: hidden where the line runs under its slope — at the
+                    // first point, then the last.
+                    for (int point = 0; point < 2; point++)
                     {
+                        Vec3 at = point == 0 ? first : last;
                         if (at.Y < HeightAt(surface, at) && at.Y > Bottoms[surface])
                         {
                             return false;

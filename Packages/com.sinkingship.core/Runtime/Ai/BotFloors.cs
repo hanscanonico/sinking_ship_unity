@@ -24,19 +24,21 @@ namespace SinkingShip.Core.Ai
         public sealed class Facts
         {
             public List<int> Broken;
-            public List<PropState> Props = new List<PropState>();
+            public List<PropState> Props;
             private readonly double[] _railingHp;
             private readonly List<Dictionary<string, object>> _propsOf;
 
             /// <summary>
             /// A snapshot's, its crates each made from its entry — or, the very entry an
             /// earlier snapshot had, the crate the earlier made of it: a laid saloon at rest is
-            /// made once.
+            /// made once. Its list of them is made as long as they are at once: a liner has
+            /// hundreds, and a snapshot's are worked out every tick.
             /// </summary>
             public Facts(Dictionary<string, object> seen, Facts? earlier = null)
             {
                 _railingHp = (double[])seen["railing_hp"];
                 _propsOf = (List<Dictionary<string, object>>)seen["props"];
+                Props = new List<PropState>(_propsOf.Count);
                 Broken = MatchState.BrokenIn(_railingHp);
                 List<Dictionary<string, object>> before =
                     earlier == null ? new List<Dictionary<string, object>>() : earlier._propsOf;
@@ -98,6 +100,16 @@ namespace SinkingShip.Core.Ai
         /// </summary>
         private readonly Dictionary<int, Honoured> _honoured = new Dictionary<int, Honoured>();
         private int _workedOut = 0;
+
+        /// <summary>
+        /// The snapshot and the pose seats were last carried into a piece's space under
+        /// (SeenFrom), and per piece what that made: worked out once for every bot reading that
+        /// snapshot on that piece, as its facts are.
+        /// </summary>
+        private Dictionary<string, object>? _seenOf;
+        private ShipPose? _seenUnder;
+        private readonly Dictionary<int, Dictionary<string, object>> _seenFrom =
+            new Dictionary<int, Dictionary<string, object>>();
 
         /// <summary>The floors of a config's ship, her decks' walk graph deck.</summary>
         public BotFloors(WalkGraph deck, MatchConfig config)
@@ -242,6 +254,35 @@ namespace SinkingShip.Core.Ai
             _facts[tick] = kept;
             _newest = kept;
             return kept;
+        }
+
+        /// <summary>
+        /// A snapshot with every seat's points in a piece's space under a pose (Pieces.SeenFrom),
+        /// worked out once for every bot that reads that snapshot under that pose on that piece:
+        /// the same snapshot, the same pose and the same piece carry every seat the same way.
+        /// Read only, as the snapshot is.
+        /// </summary>
+        public Dictionary<string, object> SeenFrom(Dictionary<string, object> snapshot, int piece, ShipPose pose)
+        {
+            if (pose.Pieces.Count == 0)
+            {
+                return snapshot;
+            }
+
+            if (!ReferenceEquals(snapshot, _seenOf) || !ReferenceEquals(pose, _seenUnder))
+            {
+                _seenOf = snapshot;
+                _seenUnder = pose;
+                _seenFrom.Clear();
+            }
+
+            if (!_seenFrom.TryGetValue(piece, out Dictionary<string, object>? seen))
+            {
+                seen = Pieces.SeenFrom(snapshot, piece, pose);
+                _seenFrom[piece] = seen;
+            }
+
+            return seen;
         }
 
         /// <summary>

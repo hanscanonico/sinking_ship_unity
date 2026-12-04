@@ -13,7 +13,10 @@ namespace SinkingShip.Core
     /// </summary>
     public static class ObstacleContacts
     {
-        /// <summary>Surfaces.ObstacleContacts of a Surfaces.</summary>
+        /// <summary>
+        /// Surfaces.ObstacleContacts of a Surfaces: made in into when it is given, emptied
+        /// first, else in a list of its own.
+        /// </summary>
         public static List<Surfaces.Contact> Contacts(
             Surfaces surfaces,
             Vec3 shipPoint,
@@ -23,9 +26,11 @@ namespace SinkingShip.Core
             int exceptProp,
             double crawlHeight,
             double crawlReach,
-            bool there)
+            bool there,
+            List<Surfaces.Contact>? into = null)
         {
-            List<Surfaces.Contact> contactsFound = new List<Surfaces.Contact>();
+            List<Surfaces.Contact> contactsFound = into ?? new List<Surfaces.Contact>();
+            contactsFound.Clear();
             Gather(surfaces, shipPoint, radius, bodyHeight, step, exceptProp, crawlHeight, crawlReach, there, contactsFound);
             return PlaneShapes.DeepestPerDirection(contactsFound);
         }

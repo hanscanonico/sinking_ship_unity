@@ -470,6 +470,12 @@ namespace SinkingShip.Core
         }
 
         /// <summary>
+        /// A seat's entry's points and speeds, by key: what FramedSnapshot turns into a frame, in
+        /// this order. Never changed.
+        /// </summary>
+        private static readonly string[] SeatVectors = { "pos", "vel", "held_vel", "climb_to" };
+
+        /// <summary>
         /// A snapshot with its seats' points in a frame — the one a seat of it stands in
         /// (MatchState.UpOf): what a reader that asks that frame's Surfaces about them reads —
         /// a bot's view, the HUD's crosshair. Itself on her decks.
@@ -482,11 +488,12 @@ namespace SinkingShip.Core
             }
 
             Basis turn = ToFrame(up);
-            List<Dictionary<string, object>> seats = new List<Dictionary<string, object>>();
-            foreach (Dictionary<string, object> entry in (List<Dictionary<string, object>>)snapshot["seats"])
+            List<Dictionary<string, object>> all = (List<Dictionary<string, object>>)snapshot["seats"];
+            List<Dictionary<string, object>> seats = new List<Dictionary<string, object>>(all.Count);
+            foreach (Dictionary<string, object> entry in all)
             {
                 Dictionary<string, object> made = new Dictionary<string, object>(entry);
-                foreach (string key in new[] { "pos", "vel", "held_vel", "climb_to" })
+                foreach (string key in SeatVectors)
                 {
                     made[key] = turn * (Vec3)entry[key];
                 }

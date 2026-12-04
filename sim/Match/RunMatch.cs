@@ -18,7 +18,8 @@ namespace SinkingShip.Match
     /// and where the sinking stood at the end and how its bake ends. STOP= (--stop) stops a
     /// match still on then, unfinished; the bake's time and the timeline's size go to stderr,
     /// and how fast the match was stepped (ticks a second, its worst tick, how many took over
-    /// a thirtieth of a second), as the time is the machine's, not the match's. TRACE= (--trace) writes the running
+    /// a thirtieth of a second) and what a step allocated (its median, p90 and worst, in KB),
+    /// as the time is the machine's, not the match's. TRACE= (--trace) writes the running
     /// digest of every tick to a file, for finding the tick two builds part on.
     ///
     ///   dotnet run --project sim/Match -- --data=Data --seed=1701 --seats=8
@@ -83,15 +84,18 @@ namespace SinkingShip.Match
         /// Steps a runner to the end of its match, or to so many ticks; with a trace, one line
         /// per tick written there (Traced), as
         /// tools/godot_goldens/match_transcript.gd writes the Godot game's; with a list to
-        /// time into, the seconds each tick took to step, which are the machine's; and with
-        /// something to do between steps, done before each, untimed.
+        /// time into, the seconds each tick took to step, which are the machine's; with
+        /// something to do between steps, done before each, untimed; and with a list to weigh
+        /// into, the bytes each step allocated on this thread — the garbage a tick leaves the
+        /// collector, Mono's in the game — not the transcript's own.
         /// </summary>
         public static string Transcript(
             MatchRunner runner,
             int maxTicks,
             TextWriter? trace = null,
             List<double>? stepSeconds = null,
-            Action<MatchRunner>? beforeStep = null)
+            Action<MatchRunner>? beforeStep = null,
+            List<long>? stepBytes = null)
         {
             MatchTranscript told = new MatchTranscript();
             told.Hit(runner.Sim.Schedule);
@@ -101,7 +105,10 @@ namespace SinkingShip.Match
             {
                 beforeStep?.Invoke(runner);
                 long began = Stopwatch.GetTimestamp();
-                told.Add(runner.Step());
+                long allocated = GC.GetAllocatedBytesForCurrentThread();
+                List<SimEvent> events = runner.Step();
+                stepBytes?.Add(GC.GetAllocatedBytesForCurrentThread() - allocated);
+                told.Add(events);
                 if (stepSeconds != null)
                 {
                     stepSeconds.Add((Stopwatch.GetTimestamp() - began) / (double)Stopwatch.Frequency);
@@ -236,14 +243,15 @@ namespace SinkingShip.Match
             Action<MatchRunner>? beforeStep = warm ? TakeRest : null;
             string transcript;
             List<double> stepSeconds = new List<double>();
+            List<long> stepBytes = new List<long>();
             if (tracePath.Length != 0)
             {
                 using StreamWriter trace = new StreamWriter(tracePath, false, new UTF8Encoding(false));
-                transcript = Transcript(runner, Ticks.FromSeconds(args.Seconds), trace, stepSeconds, beforeStep);
+                transcript = Transcript(runner, Ticks.FromSeconds(args.Seconds), trace, stepSeconds, beforeStep, stepBytes);
             }
             else
             {
-                transcript = Transcript(runner, Ticks.FromSeconds(args.Seconds), null, stepSeconds, beforeStep);
+                transcript = Transcript(runner, Ticks.FromSeconds(args.Seconds), null, stepSeconds, beforeStep, stepBytes);
             }
 
             // How fast she plays here: a tick has a thirtieth of a second at 30 Hz.
@@ -269,8 +277,24 @@ namespace SinkingShip.Match
                 + " ticks/s · worst tick " + (worst * 1e3).ToString("F1", CultureInfo.InvariantCulture) + " ms at "
                 + worstTick.ToString(CultureInfo.InvariantCulture) + " · "
                 + late.ToString(CultureInfo.InvariantCulture) + " over a thirtieth of a second");
+
+            // What a tick leaves the collector: in the game every collection marks her whole heap.
+            if (stepBytes.Count != 0)
+            {
+                stepBytes.Sort();
+                Console.Error.WriteLine(
+                    "garbage " + Kilobytes(stepBytes[stepBytes.Count / 2]) + " KB a tick median · "
+                    + Kilobytes(stepBytes[stepBytes.Count * 9 / 10]) + " p90 · "
+                    + Kilobytes(stepBytes[stepBytes.Count - 1]) + " worst");
+            }
+
             Console.Out.Write(transcript);
             return 0;
+        }
+
+        private static string Kilobytes(long bytes)
+        {
+            return (bytes / 1024.0).ToString("F0", CultureInfo.InvariantCulture);
         }
     }
 }

@@ -429,7 +429,7 @@ namespace SinkingShip.Core
 
         public Dictionary<string, object> ToDict()
         {
-            return new Dictionary<string, object>
+            return new Dictionary<string, object>(Fields.Count)
             {
                 { "kind", (int)Kind },
                 { "tick", Tick },
