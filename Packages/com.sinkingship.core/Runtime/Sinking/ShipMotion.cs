@@ -110,6 +110,18 @@ namespace SinkingShip.Core.Sinking
         /// </summary>
         private readonly double[] _outlineBoxes;
 
+        /// <summary>How many of a section's convex corners make a run of them (_cornerRuns).</summary>
+        private const int CornerRun = 4;
+
+        /// <summary>
+        /// Per section, its convex corners in runs of CornerRun from its first, the last shorter:
+        /// the box about each run's corners, its least and most z then y, four to a run from the
+        /// first's place in the run of all of them. Lifted tells a section the sea's line cuts by
+        /// them (Across).
+        /// </summary>
+        private readonly int[] _cornerRunFirst;
+        private readonly double[] _cornerRuns;
+
         /// <summary>
         /// Her centre of mass, x, y, z; her own weight as a volume of sea; her inertia for
         /// pitch and roll as that volume times the radius of gyration squared, and the share of
@@ -269,6 +281,37 @@ namespace SinkingShip.Core.Sinking
             }
 
             _stretches = stretches.ToArray();
+            _cornerRunFirst = new int[_first.Length];
+            List<double> cornerRuns = new List<double>();
+            for (int section = 0; section < _first.Length; section++)
+            {
+                _cornerRunFirst[section] = cornerRuns.Count;
+                int from = _cornerFirst[section];
+                for (int start = 0; start < _cornerCount[section]; start += CornerRun)
+                {
+                    double zLow = double.PositiveInfinity;
+                    double zHigh = double.NegativeInfinity;
+                    double yLow = double.PositiveInfinity;
+                    double yHigh = double.NegativeInfinity;
+                    int end = SimMath.Min(start + CornerRun, _cornerCount[section]);
+                    for (int index = start; index < end; index++)
+                    {
+                        double z = _corners[from + (index * 2)];
+                        double y = _corners[from + (index * 2) + 1];
+                        zLow = SimMath.Min(zLow, z);
+                        zHigh = SimMath.Max(zHigh, z);
+                        yLow = SimMath.Min(yLow, y);
+                        yHigh = SimMath.Max(yHigh, y);
+                    }
+
+                    cornerRuns.Add(zLow);
+                    cornerRuns.Add(zHigh);
+                    cornerRuns.Add(yLow);
+                    cornerRuns.Add(yHigh);
+                }
+            }
+
+            _cornerRuns = cornerRuns.ToArray();
             int most = 0;
             foreach (int outline in _count)
             {
@@ -754,6 +797,13 @@ namespace SinkingShip.Core.Sinking
 
                     wholly = true;
                 }
+                else if (boxOver - level < highest && Across(section, uz, uy, level))
+                {
+                    // Corners of it wholly over the line and corners wholly under: the line cuts
+                    // it, as all its corners would say.
+                    bySection[section] = 0.0;
+                    wholly = false;
+                }
                 else
                 {
                     // Wholly over the sea's line, or wholly under it: nothing to cut.
@@ -972,6 +1022,37 @@ namespace SinkingShip.Core.Sinking
                 made[LiftY] = my / volume;
                 made[LiftZ] = mz / volume;
             }
+        }
+
+        /// <summary>
+        /// Whether a run of a section's corners (_cornerRuns) stands wholly over the sea's line,
+        /// level up her where the section stands, and another wholly under it, the world's up's
+        /// z and y uz and uy: each corner standing between its run's box's corners to the last
+        /// bit, as rounding keeps order, her highest corner then stands over the line and her
+        /// lowest under it — the line cuts her, as Lifted would find asking every corner.
+        /// </summary>
+        private bool Across(int section, double uz, double uy, double level)
+        {
+            double[] runs = _cornerRuns;
+            int run = _cornerRunFirst[section];
+            int end = run + ((_cornerCount[section] + CornerRun - 1) / CornerRun * 4);
+            bool over = false;
+            bool under = false;
+            for (; run < end; run += 4)
+            {
+                double lowest = (uz * (uz >= 0.0 ? runs[run] : runs[run + 1]))
+                    + (uy * (uy >= 0.0 ? runs[run + 2] : runs[run + 3]));
+                double topmost = (uz * (uz >= 0.0 ? runs[run + 1] : runs[run]))
+                    + (uy * (uy >= 0.0 ? runs[run + 3] : runs[run + 2]));
+                over = over || lowest > level;
+                under = under || topmost <= level;
+                if (over && under)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
