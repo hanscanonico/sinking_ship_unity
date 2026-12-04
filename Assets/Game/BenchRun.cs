@@ -48,7 +48,7 @@ namespace SinkingShip.Game
         /// <summary>How many of the slowest frames a bench tells, the slowest first.</summary>
         public const int SlowTold = 12;
 
-        /// <summary>How many of the engine's markers a development player tells of a slow frame, the costliest first.</summary>
+        /// <summary>How many of the engine's markers a development player tells of a hitch, the costliest first.</summary>
         public const int SlowMarkersTold = 14;
 
         /// <summary>How many of the engine's markers a development player tells of each of her first frames, waits and all, the costliest first.</summary>
@@ -87,6 +87,13 @@ namespace SinkingShip.Game
             while (!_view.Ready)
             {
                 yield return null;
+            }
+
+            // In a development player, the engine's costliest markers added up over every frame
+            // of her load from here, waits and all: what her making's frames ran besides her making.
+            if (first.Count > 0)
+            {
+                Debug.Log("bench: markers over her load's " + first[0].Recorder.Count + " frames:" + Summed(first));
             }
 
             if (Time.frameCount == _view.ReadyFrame)
@@ -158,8 +165,6 @@ namespace SinkingShip.Game
             List<float> gpu = new List<float>();
             List<float> steps = new List<float>();
             List<float> drawn = new List<float>();
-            int collections = GC.CollectionCount(0);
-            int startTick = _loop.Runner?.Tick() ?? 0;
             ProfilerRecorder[] counters = new ProfilerRecorder[Counters.Length];
             for (int at = 0; at < Counters.Length; at++)
             {
@@ -167,11 +172,33 @@ namespace SinkingShip.Game
             }
 
             string before = Objects();
-            List<double> memory = new List<double> { LoadClock.PrivateGb() };
             List<(string Named, ProfilerRecorder Recorder)> markers = Markers();
+            ProfilerRecorder triangles = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count", 100000);
+
+            // The frame that began them is not timed: a development player's thousands of
+            // recorders and the count of the engine's objects took a quarter of a second of it,
+            // told as the timing's slowest frame. What they hold of it is let go, and they record
+            // again: a recorder Reset stops.
+            yield return null;
+            for (int at = 0; at < counters.Length; at++)
+            {
+                counters[at].Reset();
+                counters[at].Start();
+            }
+
+            foreach ((string _, ProfilerRecorder recorder) in markers)
+            {
+                recorder.Reset();
+                recorder.Start();
+            }
+
+            triangles.Reset();
+            triangles.Start();
+            int collections = GC.CollectionCount(0);
+            int startTick = _loop.Runner?.Tick() ?? 0;
+            List<double> memory = new List<double> { LoadClock.PrivateGb() };
             MatchLoop.StepParts = new Dictionary<string, List<float>>();
             int redrawn = ShipLamps.Redraws;
-            ProfilerRecorder triangles = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count", 100000);
             float timed = 0f;
             FrameTiming[] timing = new FrameTiming[1];
             List<Slow> slowest = new List<Slow>();
@@ -199,10 +226,11 @@ namespace SinkingShip.Game
                 if (ms > SlowMs)
                 {
                     slowest.Add(new Slow(ms, timed, tick, GC.CollectionCount(0) - collectedBefore, stepped, _view.DrawnMs, ShipLamps.Redraws - redrawsBefore, mirrored));
-                    if (markers.Count > 0)
-                    {
-                        Debug.Log("bench: markers of a slow frame, " + ms.ToString("F0", CultureInfo.InvariantCulture) + " ms at tick " + tick + ":" + Costliest(markers));
-                    }
+                }
+
+                if (ms > HitchMs && markers.Count > 0)
+                {
+                    Debug.Log("bench: markers of a hitch, " + ms.ToString("F0", CultureInfo.InvariantCulture) + " ms at tick " + tick + ":" + Costliest(markers));
                 }
 
                 collectedBefore = GC.CollectionCount(0);
@@ -387,6 +415,41 @@ namespace SinkingShip.Game
             costs.Sort((a, b) => b.Ms.CompareTo(a.Ms));
             StringBuilder told = new StringBuilder();
             for (int at = 0; at < costs.Count && at < (waits ? FirstMarkersTold : SlowMarkersTold); at++)
+            {
+                told.Append(at == 0 ? " " : ", ").Append(costs[at].Named).Append(' ').Append(costs[at].Ms.ToString("F0", plain));
+            }
+
+            return told.ToString();
+        }
+
+        /// <summary>The markers' milliseconds added up over every frame they hold, the costliest FirstMarkersTold, waits and all.</summary>
+        private static string Summed(List<(string Named, ProfilerRecorder Recorder)> markers)
+        {
+            CultureInfo plain = CultureInfo.InvariantCulture;
+            List<(string Named, double Ms)> costs = new List<(string Named, double Ms)>();
+            foreach ((string named, ProfilerRecorder recorder) in markers)
+            {
+                if (!recorder.Valid)
+                {
+                    continue;
+                }
+
+                double sum = 0.0;
+                for (int sample = 0; sample < recorder.Count; sample++)
+                {
+                    double ms = recorder.GetSample(sample).Value / 1e6;
+                    sum += ms < 60000.0 ? ms : 0.0;
+                }
+
+                if (sum >= 1.0)
+                {
+                    costs.Add((named, sum));
+                }
+            }
+
+            costs.Sort((a, b) => b.Ms.CompareTo(a.Ms));
+            StringBuilder told = new StringBuilder();
+            for (int at = 0; at < costs.Count && at < FirstMarkersTold; at++)
             {
                 told.Append(at == 0 ? " " : ", ").Append(costs[at].Named).Append(' ').Append(costs[at].Ms.ToString("F0", plain));
             }

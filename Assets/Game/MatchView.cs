@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using SinkingShip.Core;
 using SinkingShip.Core.Sinking;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
@@ -494,6 +495,7 @@ namespace SinkingShip.Game
             // The match waits for her: its countdown begins once she stands to be seen.
             loop.Loading = true;
             _slice.Restart();
+            LoadClock.Mark("the scene's other parts begun");
             MatchConfig config = loop.Sim.Config;
             ShipLayout layout = config.Ship;
             _eyeWater = new EyeWater(underCellWater);
@@ -511,6 +513,7 @@ namespace SinkingShip.Game
                 }
 
                 Wash(layout.Structure);
+                LoadClock.Mark("her cells, rooms indoors and wash found");
             }
 
             // Her pieces' bodies and fittings, begun on workers as soon as her sinking was made
@@ -535,6 +538,12 @@ namespace SinkingShip.Game
             List<(Piece Piece, IEnumerator Steps, LoadClock.Parts Took)> making = new List<(Piece Piece, IEnumerator Steps, LoadClock.Parts Took)>();
             int[] frames = new int[count];
             int finished = 0;
+
+            // The frames her making took, how long the engine's frames ran between its slices,
+            // and how many of them had nothing of her to make, waiting on her bodies (#312).
+            int framesMaking = 0;
+            int framesWaiting = 0;
+            System.Diagnostics.Stopwatch between = new System.Diagnostics.Stopwatch();
             while (finished < count)
             {
                 for (int index = 0; index < count; index++)
@@ -571,10 +580,17 @@ namespace SinkingShip.Game
 
                 if (finished < count)
                 {
+                    framesMaking++;
+                    framesWaiting += making.Count == 0 ? 1 : 0;
+                    between.Start();
                     yield return null;
+                    between.Stop();
                     _slice.Restart();
                 }
             }
+
+            LoadClock.Mark("her pieces made over " + framesMaking + " frames, " + framesWaiting + " of them waiting on her bodies; the engine's frames between "
+                + between.Elapsed.TotalMilliseconds.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + " ms");
 
             _pieces.Sort((one, other) => one.Index.CompareTo(other.Index));
             Built = (float)count / (count + 1);
@@ -1070,6 +1086,21 @@ namespace SinkingShip.Game
 
         private readonly System.Diagnostics.Stopwatch _drawn = new System.Diagnostics.Stopwatch();
 
+        /// <summary>Each part of her drawing a frame, for a development player's profiler and bench (BenchRun: its markers).</summary>
+        private static readonly ProfilerMarker PlacedMarker = new ProfilerMarker("MatchView.Placed");
+        private static readonly ProfilerMarker WaterMarker = new ProfilerMarker("MatchView.Water");
+        private static readonly ProfilerMarker PropsMarker = new ProfilerMarker("MatchView.Props");
+        private static readonly ProfilerMarker LampsMarker = new ProfilerMarker("MatchView.Lamps");
+        private static readonly ProfilerMarker FarMarker = new ProfilerMarker("MatchView.Far");
+        private static readonly ProfilerMarker LitMarker = new ProfilerMarker("MatchView.Lit");
+        private static readonly ProfilerMarker DaylightMarker = new ProfilerMarker("MatchView.Daylight");
+        private static readonly ProfilerMarker ShadeMarker = new ProfilerMarker("MatchView.Shade");
+        private static readonly ProfilerMarker SwingMarker = new ProfilerMarker("MatchView.Swing");
+        private static readonly ProfilerMarker RecacheMarker = new ProfilerMarker("MatchView.Recache");
+        private static readonly ProfilerMarker FxMarker = new ProfilerMarker("MatchView.Fx");
+        private static readonly ProfilerMarker SeatsMarker = new ProfilerMarker("MatchView.Seats");
+        private static readonly ProfilerMarker EyeMarker = new ProfilerMarker("MatchView.Eye");
+
         /// <summary>The scene's sun, found once: how high it stands sets how bright the day through her panes is (WindowDaylight).</summary>
         private Light? _sun;
         private bool _sunSought;
@@ -1144,12 +1175,15 @@ namespace SinkingShip.Game
                     continue;
                 }
 
+                PlacedMarker.Begin();
                 ShipPose pieceThen = then.OfPiece(piece.Index);
                 ShipPose pieceNow = now.OfPiece(piece.Index);
                 Place(pieceThen, pieceNow, alpha, out Vector3 pieceAt, out Quaternion pieceTurn);
                 piece.Holder.SetPositionAndRotation(pieceAt, pieceTurn);
                 piece.Waist?.Show(piece.Holder);
                 piece.Decks?.Show(piece.Holder);
+                PlacedMarker.End();
+                WaterMarker.Begin();
                 if (piece.Water != null && pieceNow.Levels.Length != 0)
                 {
                     double[] levels = new double[pieceNow.Levels.Length];
@@ -1165,6 +1199,9 @@ namespace SinkingShip.Game
                     piece.Water.Show(levels, pieceAt, pieceTurn, pieceNow, pieceThen, alpha, moment, eyeHere);
                     piece.Pours?.Show(levels, pieceThen, pieceNow, pieceAt, pieceTurn, _poured);
                 }
+
+                WaterMarker.End();
+                PropsMarker.Begin();
 
                 // Its crates: those over its stretch, while she is in pieces. Made again only
                 // when one of them is drawn elsewhere, or the pieces standing change.
@@ -1224,6 +1261,8 @@ namespace SinkingShip.Game
                     }
                 }
 
+                PropsMarker.End();
+                LampsMarker.Begin();
                 if (piece.Lamps != null && lampsDue)
                 {
                     piece.Lamps.Show(pieceNow, (int)current["tick"] / (double)Ticks.Rate);
@@ -1235,9 +1274,13 @@ namespace SinkingShip.Game
                     piece.Lamps?.Recache();
                 }
 
-                // A lamp's kept shadow drawn while a group was undrawn lacks it: drawn again, where it reaches one, as it comes back.
-                piece.Far?.Show(eyes.transform.position, _redrawNear);
+                LampsMarker.End();
 
+                // A lamp's kept shadow drawn while a group was undrawn lacks it: drawn again, where it reaches one, as it comes back.
+                FarMarker.Begin();
+                piece.Far?.Show(eyes.transform.position, _redrawNear);
+                FarMarker.End();
+                LitMarker.Begin();
                 if (piece.DeckLights != null && lampsDue)
                 {
                     piece.DeckLights.Show(pieceNow, (int)current["tick"] / (double)Ticks.Rate);
@@ -1251,10 +1294,16 @@ namespace SinkingShip.Game
                     piece.Fires?.Show(pieceNow);
                 }
 
+                LitMarker.End();
+                DaylightMarker.Begin();
                 Vec3 eyeOnPiece = Axes.ToSim(piece.Holder.InverseTransformPoint(eyes.transform.position));
                 piece.Daylight?.Show(pieceNow, eyeOnPiece, DaylightNits());
                 piece.Reflection?.Show(eyeOnPiece, Time.unscaledTime);
+                DaylightMarker.End();
+                ShadeMarker.Begin();
                 piece.Lamps?.Shade(eyeOnPiece, Axes.ToSim(piece.Holder.InverseTransformDirection(eyes.transform.forward)));
+                ShadeMarker.End();
+                SwingMarker.Begin();
                 piece.Fires?.Waver(drawnAt, eyeOnPiece);
                 if (StagedSwing is float swung)
                 {
@@ -1265,9 +1314,11 @@ namespace SinkingShip.Game
                     piece.Lamps?.Swing(piece.Holder, Time.deltaTime, eyeOnPiece);
                 }
                 piece.Pours?.LightPocket(eyeOnPiece);
+                SwingMarker.End();
             }
 
             // Her lamps near what changed, those of every piece standing: a run of props at the end of one piece lies in reach of the next's lamps.
+            RecacheMarker.Begin();
             if (_redrawNear.Count > 0)
             {
                 foreach (Piece piece in _pieces)
@@ -1279,10 +1330,16 @@ namespace SinkingShip.Game
                 }
             }
 
+            RecacheMarker.End();
             _kick.Strength = Station == null ? GameSettings.Current.viewKick : 0f;
             _kick.Advance(Time.deltaTime);
+            FxMarker.Begin();
             _fx?.Advance(((int)previous["tick"] + (((int)current["tick"] - (int)previous["tick"]) * (double)alpha)) / Ticks.Rate);
+            FxMarker.End();
+            SeatsMarker.Begin();
             ShowSeats(sim.Config.Rules, previous, current, then, now, alpha);
+            SeatsMarker.End();
+            EyeMarker.Begin();
             _iceberg?.Show((int)previous["tick"] + (((int)current["tick"] - (int)previous["tick"]) * (double)alpha));
 
             // Indoors' look comes in as the eye goes into a cell of hers, and goes as it leaves.
@@ -1311,6 +1368,8 @@ namespace SinkingShip.Game
                 water.SetTextureOffset(BaseColorMap, RippleDrift * Time.time);
                 water.SetTextureOffset(DetailMap, RippleDriftOver * Time.time);
             }
+
+            EyeMarker.End();
         }
 
         /// <summary>How many of her props share a mesh: few enough that one crate knocked about makes few again.</summary>
