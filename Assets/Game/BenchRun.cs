@@ -318,7 +318,6 @@ namespace SinkingShip.Game
             return markers;
         }
 
-        /// <summary>The markers' mean milliseconds a frame, the costliest MarkersTold, a `bench: marker` line each.</summary>
         /// <summary>
         /// The markers of the frame just gone, the costliest first and at least a millisecond
         /// each: a slow frame's own. Those that only wait, or hold the whole of a frame, are left
@@ -350,6 +349,7 @@ namespace SinkingShip.Game
         /// <summary>Words in the names of the markers that only wait, or hold the whole of a frame.</summary>
         private static readonly string[] Waits = { "PlayerLoop", "Main Thread", "Frame Time", "Idle", "WaitFor", "Semaphore" };
 
+        /// <summary>The markers' mean milliseconds a frame, the costliest MarkersTold, a `bench: marker` line each.</summary>
         private static string Ranked(List<(string Named, ProfilerRecorder Recorder)> markers)
         {
             CultureInfo plain = CultureInfo.InvariantCulture;
