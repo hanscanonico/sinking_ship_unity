@@ -156,46 +156,94 @@ namespace SinkingShip.Game
         /// <summary>Where along a face her data sets port lights and windows in it: each one's middle.</summary>
         public static List<double> PortsIn(Face face, ShipStructure? structure)
         {
+            return PortsIn(face, new PortLights(structure));
+        }
+
+        /// <summary>Where along a face her port lights and windows (PortLights) stand in it: each one's middle, in her structure's order.</summary>
+        public static List<double> PortsIn(Face face, PortLights lights)
+        {
             List<double> along = new List<double>();
-            if (structure == null)
+            foreach (Vec3 centre in lights.Across(face.AlongX ? 2 : 0))
             {
-                return along;
-            }
-
-            int across = face.AlongX ? 2 : 0;
-            foreach (ShipOpening opening in structure.Openings)
-            {
-                bool porthole = opening.Kind == ShipOpening.OpeningKind.Porthole;
-                if ((!porthole && opening.Kind != ShipOpening.OpeningKind.Window) || opening.Facing() != across)
+                double plane = face.AlongX ? centre.Z : centre.X;
+                double at = face.AlongX ? centre.X : centre.Z;
+                if (Math.Abs(plane - face.Plane) <= PortFittings.Reach && at >= face.From - StrapClear && at <= face.To + StrapClear
+                    && centre.Y > face.Wall.Bottom && centre.Y < face.Wall.Top)
                 {
-                    continue;
-                }
-
-                foreach (ShipOpening port in porthole ? PortFittings.Ports(opening) : new List<ShipOpening> { opening })
-                {
-                    double plane = face.AlongX ? port.Centre.Z : port.Centre.X;
-                    double at = face.AlongX ? port.Centre.X : port.Centre.Z;
-                    if (Math.Abs(plane - face.Plane) <= PortFittings.Reach && at >= face.From - StrapClear && at <= face.To + StrapClear
-                        && port.Centre.Y > face.Wall.Bottom && port.Centre.Y < face.Wall.Top)
-                    {
-                        along.Add(at);
-                    }
+                    along.Add(at);
                 }
             }
 
             return along;
         }
 
+        /// <summary>
+        /// The middles of her port lights and windows (PortsIn), in her structure's order: each of
+        /// her portholes' ports apart (PortFittings.Ports), each window whole, filed by the axis
+        /// across the faces they are set in (ShipOpening.Facing). Worked out once for a piece of
+        /// her (ShipDrawing.BodyFrame), never changed after, so read by her body's workers at once:
+        /// every face of her houses' walls split each of her portholes afresh, thousands of objects
+        /// made for each face, and Mono's collector takes one lock for every object made (#312).
+        /// </summary>
+        public sealed class PortLights
+        {
+            private readonly Vec3[] _acrossX;
+            private readonly Vec3[] _acrossZ;
+
+            public PortLights(ShipStructure? structure)
+            {
+                List<Vec3> acrossX = new List<Vec3>();
+                List<Vec3> acrossZ = new List<Vec3>();
+                foreach (ShipOpening opening in structure?.Openings ?? new List<ShipOpening>())
+                {
+                    bool porthole = opening.Kind == ShipOpening.OpeningKind.Porthole;
+                    if (!porthole && opening.Kind != ShipOpening.OpeningKind.Window)
+                    {
+                        continue;
+                    }
+
+                    // A face asks only of those across its own axis: one looking to a side (2) or fore or aft (0).
+                    int across = opening.Facing();
+                    if (across != 0 && across != 2)
+                    {
+                        continue;
+                    }
+
+                    List<Vec3> into = across == 0 ? acrossX : acrossZ;
+                    foreach (ShipOpening port in porthole ? PortFittings.Ports(opening) : new List<ShipOpening> { opening })
+                    {
+                        into.Add(port.Centre);
+                    }
+                }
+
+                _acrossX = acrossX.ToArray();
+                _acrossZ = acrossZ.ToArray();
+            }
+
+            /// <summary>The middles of those set in faces across an axis (0 her length's, 2 her breadth's), in order.</summary>
+            public Vec3[] Across(int axis)
+            {
+                return axis == 0 ? _acrossX : _acrossZ;
+            }
+        }
+
         /// <summary>Draws a wall's trim on each of its faces a house shows the open air.</summary>
         public static void Trim(MeshBuilder mesh, ShipLayout layout, ShipBlocker wall, int coaming, int capping, int plating)
         {
+            Trim(mesh, layout, wall, coaming, capping, plating, null);
+        }
+
+        /// <summary>Draws a wall's trim (Trim), her port lights and windows given (PortLights), or worked out for it where none are.</summary>
+        public static void Trim(MeshBuilder mesh, ShipLayout layout, ShipBlocker wall, int coaming, int capping, int plating, PortLights? lights)
+        {
             foreach (Face face in Faces(wall, mesh.Indoors))
             {
+                lights ??= new PortLights(layout.Structure);
                 float bottom = (float)wall.Bottom;
                 float top = (float)wall.Top;
                 Strip(mesh, coaming, face, face.From, face.To, bottom, bottom + CoamingHigh, CoamingProud);
                 Strip(mesh, capping, face, face.From, face.To, top - CappingDeep, top, CappingProud);
-                foreach (double at in Straps(face, PortsIn(face, layout.Structure)))
+                foreach (double at in Straps(face, PortsIn(face, lights)))
                 {
                     Strip(mesh, plating, face, at - (StrapWide * 0.5), at + (StrapWide * 0.5), bottom + CoamingHigh, top - CappingDeep, StrapProud);
                 }

@@ -239,7 +239,7 @@ namespace SinkingShip.Game
                 for (int open = _runs.Count - 1; open >= 0; open--)
                 {
                     Run run = _runs[open];
-                    int same = _row.FindIndex(next => next.From == run.From && next.To == run.To && next.Piece.Alike(run.Piece));
+                    int same = Same(_row, run);
                     if (same >= 0)
                     {
                         _row.RemoveAt(same);
@@ -260,6 +260,26 @@ namespace SinkingShip.Game
             }
 
             _runs.Clear();
+        }
+
+        /// <summary>
+        /// The first run of a row the same as a run of the row above it — the same columns, its
+        /// pieces sorted alike —, or -1: walked by hand, where a lambda made a delegate and its
+        /// closure for every run open on every row of every face, and Mono's collector takes one
+        /// lock for every object made, which a Titanic's body's workers queued on (#312).
+        /// </summary>
+        private static int Same(List<Run> row, Run run)
+        {
+            for (int index = 0; index < row.Count; index++)
+            {
+                Run next = row[index];
+                if (next.From == run.From && next.To == run.To && next.Piece.Alike(run.Piece))
+                {
+                    return index;
+                }
+            }
+
+            return -1;
         }
 
         /// <summary>Which grid corners of the face Quad is cutting the fit moved: kept between faces.</summary>
@@ -384,15 +404,27 @@ namespace SinkingShip.Game
                 return float.NaN;
             }
 
-            float share = (line - a.y) / rise.y;
+            // Held to a float's precision as the field of the closure it was once kept in held it:
+            // a runtime may keep a local's arithmetic finer (#312).
+            float share = (float)((line - a.y) / rise.y);
             float margin = DadoSliver / Mathf.Abs(rise.y);
             if (share <= margin || share >= 1f - margin)
             {
                 return float.NaN;
             }
 
+            // The first cut past the rail, walked by hand: no delegate made for it (Same).
             List<float> cuts = upward ? _rows : _columns;
-            int at = cuts.FindIndex(cut => cut > share);
+            int at = -1;
+            for (int index = 0; index < cuts.Count; index++)
+            {
+                if (cuts[index] > share)
+                {
+                    at = index;
+                    break;
+                }
+            }
+
             if (Mathf.Abs(cuts[at] - share) < margin || Mathf.Abs(cuts[at - 1] - share) < margin)
             {
                 // A cut already all but on the rail: moved onto it.

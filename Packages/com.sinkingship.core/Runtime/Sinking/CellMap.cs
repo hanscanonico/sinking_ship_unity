@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace SinkingShip.Core.Sinking
@@ -53,6 +54,13 @@ namespace SinkingShip.Core.Sinking
         private readonly Basis _toShip;
         private readonly bool _framed;
 
+        /// <summary>
+        /// Her sections as they stood when these were made (ShipStructure.SectionsAsTheyStand),
+        /// for cells read while nothing changes her structure; null to find them as
+        /// ShipStructure.SectionAt() does, held to her sections at every call.
+        /// </summary>
+        private readonly Func<double, HullSection?>? _sections;
+
         /// <summary>The structure whose cells these are.</summary>
         public ShipStructure Structure => _structure;
 
@@ -60,6 +68,22 @@ namespace SinkingShip.Core.Sinking
         public CellMap(ShipStructure structure)
             : this(structure, Basis.Identity)
         {
+        }
+
+        /// <summary>
+        /// A structure's cells, read in her own frame, her sections found as they stand now when
+        /// standing (ShipStructure.SectionsAsTheyStand): the same answers for as long as nothing
+        /// changes her sections, without walking every one of them each time a point is in a
+        /// cell that pokes out of her hull — most of what finding a point's cell cost her
+        /// drawing, which asks it of millions of points (#312).
+        /// </summary>
+        public CellMap(ShipStructure structure, bool standing)
+            : this(structure, Basis.Identity)
+        {
+            if (standing)
+            {
+                _sections = structure.SectionsAsTheyStand();
+            }
         }
 
         /// <summary>A structure's cells, read in the frame a basis takes to ship space.</summary>
@@ -252,7 +276,7 @@ namespace SinkingShip.Core.Sinking
                             {
                                 if (!sought)
                                 {
-                                    section = _structure.SectionAt(ship.X);
+                                    section = _sections != null ? _sections(ship.X) : _structure.SectionAt(ship.X);
                                     sought = true;
                                 }
 
@@ -373,7 +397,7 @@ namespace SinkingShip.Core.Sinking
         /// <summary>Whether a ship point stands inside her shell's outline at its x and height.</summary>
         private bool InHull(Vec3 shipPoint)
         {
-            return InSection(_structure.SectionAt(shipPoint.X), shipPoint);
+            return InSection(_sections != null ? _sections(shipPoint.X) : _structure.SectionAt(shipPoint.X), shipPoint);
         }
 
         /// <summary>

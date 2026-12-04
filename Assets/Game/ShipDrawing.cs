@@ -105,13 +105,13 @@ namespace SinkingShip.Game
             took?.Invoke("decks");
             if (sorting != null && run.BeamsFrom < Math.Min(run.BeamsTo, layout.Rooms.Count))
             {
-                DeckheadBeams.Draw(mesh, DeckheadBeams.Of(layout, sorting.Linings, sorting.Cells, apart, run.BeamsFrom, run.BeamsTo));
+                DeckheadBeams.Draw(mesh, DeckheadBeams.Of(layout, sorting.Linings, sorting.Cells, apart, run.BeamsFrom, run.BeamsTo, sorting.Neighbourhood));
                 took?.Invoke("beams");
             }
 
             if (sorting != null && run.CornicesFrom < Math.Min(run.CornicesTo, layout.Rooms.Count))
             {
-                Cornices.Draw(mesh, Cornices.Of(layout, sorting.Linings, sorting.Cells, mesh.Indoors, apart, run.CornicesFrom, run.CornicesTo));
+                Cornices.Draw(mesh, Cornices.Of(layout, sorting.Linings, sorting.Cells, mesh.Indoors, apart, run.CornicesFrom, run.CornicesTo, sorting.Neighbourhood));
                 took?.Invoke("cornices");
             }
 
@@ -132,7 +132,7 @@ namespace SinkingShip.Game
                     && (furnished == null || !furnished.Contains(blocker)) && (stairs || !StairFittings.IsSideRail(layout, blocker)))
                 {
                     Blocker(mesh, layout, blocker);
-                    HouseTrim.Trim(mesh, layout, blocker, (int)ShipPaint.Steel, (int)ShipPaint.Tread, (int)ShipPaint.House);
+                    HouseTrim.Trim(mesh, layout, blocker, (int)ShipPaint.Steel, (int)ShipPaint.Tread, (int)ShipPaint.House, frame?.Lights);
                 }
             }
 
@@ -212,6 +212,9 @@ namespace SinkingShip.Game
             public RoomSpace Rooms = null!;
             public Action<Vector3, Vector3, Vector3, List<float>, List<float>>? Seams;
 
+            /// <summary>Her port lights and windows, as the trim of her houses' walls keeps clear of them (HouseTrim.PortLights): worked out once, where every face of those walls split her portholes afresh (#312).</summary>
+            public HouseTrim.PortLights? Lights;
+
             /// <summary>How many runs of her blockers her seams are found in, on workers at once.</summary>
             public const int SeamRuns = 64;
 
@@ -227,7 +230,7 @@ namespace SinkingShip.Game
                     return null;
                 }
 
-                return new BodyFrame { Shell = HullShape.Of(layout), Cells = new CellMap(layout.Structure), Rooms = new RoomSpace(layout) };
+                return new BodyFrame { Shell = HullShape.Of(layout), Cells = new CellMap(layout.Structure, true), Rooms = new RoomSpace(layout) };
             }
 
             public static BodyFrame? Of(ShipLayout layout)
@@ -237,7 +240,7 @@ namespace SinkingShip.Game
                     return null;
                 }
 
-                BodyFrame frame = new BodyFrame { Shell = HullShape.Of(layout), Cells = new CellMap(layout.Structure), Rooms = new RoomSpace(layout) };
+                BodyFrame frame = new BodyFrame { Shell = HullShape.Of(layout), Cells = new CellMap(layout.Structure, true), Rooms = new RoomSpace(layout) };
 
                 // Her walls asked of in runs on workers at once, each worker sorting with eaves of
                 // its own, and the seams gathered in her layout's order, as one sorting finds them
@@ -259,6 +262,7 @@ namespace SinkingShip.Game
                 }
 
                 frame.Seams = Cutting(all);
+                frame.Lights = new HouseTrim.PortLights(layout.Structure);
                 return frame;
             }
         }
@@ -280,8 +284,15 @@ namespace SinkingShip.Game
             /// <summary>A builder that draws nothing, set as Body sets the builders it draws into.</summary>
             private readonly MeshBuilder _set = new MeshBuilder(0);
 
+            private readonly ShipLayout _layout;
+            private Neighbourhood? _neighbourhood;
+
+            /// <summary>What stands near each of her rooms, as her beams and cornices find it: this worker's, made when first asked for and kept for every run it draws (Neighbourhood, #312).</summary>
+            public Neighbourhood Neighbourhood => _neighbourhood ??= new Neighbourhood(_layout);
+
             private Sorting(ShipLayout layout, BodyFrame frame)
             {
+                _layout = layout;
                 HullShape shell = frame.Shell;
                 LastDrawn last = new LastDrawn();
                 _set.Indoors = Indoors(layout, last, frame);
@@ -685,7 +696,7 @@ namespace SinkingShip.Game
             }
 
             ShipStructure structure = layout.Structure;
-            CellMap cells = frame?.Cells ?? new CellMap(structure);
+            CellMap cells = frame?.Cells ?? new CellMap(structure, true);
             HullShape shell = frame?.Shell ?? HullShape.Of(layout);
             Eaves eaves = new Eaves(layout, cells, shell, frame?.Rooms);
             return point =>
@@ -794,7 +805,7 @@ namespace SinkingShip.Game
             }
 
             ShipStructure structure = layout.Structure;
-            CellMap cells = frame?.Cells ?? new CellMap(structure);
+            CellMap cells = frame?.Cells ?? new CellMap(structure, true);
             HullShape shell = frame?.Shell ?? HullShape.Of(layout);
             RoomLining linings = new RoomLining(layout);
             mesh.Coat = (point, normal, paint, top) =>

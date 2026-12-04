@@ -95,11 +95,30 @@ namespace SinkingShip.Core.Sinking
         public HullSection? SectionAt(double x)
         {
             Ends? ends = SectionEnds();
+            return ends == null ? SectionAtByScan(x) : Held(ends, x);
+        }
+
+        /// <summary>
+        /// SectionAt()'s answers for as long as nothing changes her sections: its index taken
+        /// once, and not held to her sections again at each call as SectionAt() holds it — a walk
+        /// over every one of them, most of what finding the cell a point of a Titanic is in cost
+        /// her drawing, which asks it of millions of points of a structure nothing changes while
+        /// it reads (CellMap, #312).
+        /// </summary>
+        public Func<double, HullSection?> SectionsAsTheyStand()
+        {
+            Ends? ends = SectionEnds();
             if (ends == null)
             {
-                return SectionAtByScan(x);
+                return SectionAtByScan;
             }
 
+            return x => Held(ends, x);
+        }
+
+        /// <summary>The section an index of her sections' ends holds at an x (SectionAt()), or null.</summary>
+        private static HullSection? Held(Ends ends, double x)
+        {
             // Both ends run aft to fore, so the sections whose fore end is past x are a tail of
             // them, and its first is the only one that can hold x before any other does.
             double[] fore = ends.Fore;

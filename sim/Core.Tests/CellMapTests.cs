@@ -55,7 +55,9 @@ namespace SinkingShip.Core.Tests
         /// Every ship, deck on deck: the slots along her, each banded up her by Slot (CellAt
         /// tries only the cells of a point's band), find the cell the long way does — at seeded
         /// points through the box round all her cells, and at points on every box's faces and
-        /// a hair either side of them, where a band's edge could part the two.
+        /// a hair either side of them, where a band's edge could part the two. A map made while
+        /// her sections stand (CellMap(structure, true): her sections' index checked once, not at
+        /// every point, #312) finds the same cell at every one of them.
         /// </summary>
         [TestCaseSource(typeof(TestData), nameof(TestData.Structured))]
         public void TheBandsUpHerFindTheCellTheLongWayDoes(string name)
@@ -87,17 +89,21 @@ namespace SinkingShip.Core.Tests
                 }
             }
 
+            CellMap standing = new CellMap(structure, true);
             int differing = 0;
+            int standingDiffers = 0;
             int inside = 0;
             foreach (Vec3 point in points)
             {
                 int found = cells.CellAt(point);
                 inside += found != CellMap.None ? 1 : 0;
                 differing += found != TheLongWay(structure, point) ? 1 : 0;
+                standingDiffers += standing.CellAt(point) != found ? 1 : 0;
             }
 
             Assert.That(inside, Is.GreaterThan(points.Count / 10), "a fair share of the points are in her cells");
             Assert.That(differing, Is.EqualTo(0), "the same cell as the long way, at all " + points.Count + " points");
+            Assert.That(standingDiffers, Is.EqualTo(0), "the same cell with her sections standing, at all " + points.Count + " points");
         }
 
         /// <summary>

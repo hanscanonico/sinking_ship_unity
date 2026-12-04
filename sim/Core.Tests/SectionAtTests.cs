@@ -39,6 +39,7 @@ namespace SinkingShip.Core.Tests
                         foreach (double at in new[] { end, NextDown(end), NextUp(end) })
                         {
                             Assert.That(structure.SectionAt(at), Is.SameAs(structure.SectionAtByScan(at)));
+                            Assert.That(structure.SectionsAsTheyStand()(at), Is.SameAs(structure.SectionAtByScan(at)), "as her sections stand");
                         }
                     }
                 }
@@ -106,11 +107,13 @@ namespace SinkingShip.Core.Tests
         }
 
         /// <summary>
-        /// The first x from one to another where bisection and the scan differ,
-        /// as text; empty where they never do.
+        /// The first x from one to another where bisection and the scan differ, or bisection over
+        /// her sections as they stand (SectionsAsTheyStand: its index checked once, #312), as
+        /// text; empty where they never do.
         /// </summary>
         private static string FirstWrong(ShipStructure structure, double from, double to, double step)
         {
+            Func<double, HullSection?> standing = structure.SectionsAsTheyStand();
             int count = (int)Math.Ceiling((to - from) / step);
             for (int index = 0; index < count + 1; index++)
             {
@@ -120,6 +123,12 @@ namespace SinkingShip.Core.Tests
                 if (!ReferenceEquals(found, scanned))
                 {
                     return "x " + x + ": " + Named(found) + ", the scan " + Named(scanned);
+                }
+
+                HullSection? stood = standing(x);
+                if (!ReferenceEquals(stood, scanned))
+                {
+                    return "x " + x + ": " + Named(stood) + " as her sections stand, the scan " + Named(scanned);
                 }
             }
 

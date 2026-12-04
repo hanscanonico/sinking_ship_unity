@@ -70,8 +70,14 @@ namespace SinkingShip.Game
         /// </summary>
         public static List<Run> Of(ShipLayout layout, RoomLining linings, CellMap cells, Func<Vector3, bool>? indoors, DrawnApart? apart = null, int fromRoom = 0, int toRoom = int.MaxValue)
         {
+            return Of(layout, linings, cells, indoors, apart, fromRoom, toRoom, null);
+        }
+
+        /// <summary>Her rooms' cornices (Of), what stands near each room found in a neighbourhood given — one thread's, as a worker drawing her body keeps one (ShipDrawing.Sorting, #312) — or made for it.</summary>
+        public static List<Run> Of(ShipLayout layout, RoomLining linings, CellMap cells, Func<Vector3, bool>? indoors, DrawnApart? apart, int fromRoom, int toRoom, Neighbourhood? neighbourhood)
+        {
             List<Run> runs = new List<Run>();
-            Neighbourhood neighbourhood = new Neighbourhood(layout);
+            neighbourhood ??= new Neighbourhood(layout);
             for (int index = Math.Max(0, fromRoom); index < Math.Min(toRoom, layout.Rooms.Count); index++)
             {
                 if (!Has(linings.Kinds[index]))

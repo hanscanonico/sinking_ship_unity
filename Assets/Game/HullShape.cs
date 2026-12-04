@@ -903,6 +903,71 @@ namespace SinkingShip.Game
             return aftReach + ((foreReach - aftReach) * share);
         }
 
+        /// <summary>
+        /// Whether Breadth is a number at (x, y) on the side a way points to — whether her drawn
+        /// shell stands there —, without walking her lines up to y: a line of two points or more
+        /// reaches every height from its lowest point's to its highest's and no other (At), so
+        /// whether each station about x reaches y is those two compared. Her eaves ask it four
+        /// times of every point a face of hers is sorted by, only to learn whether the open air
+        /// is past it, and walking her lines for it was most of what they cost (#312).
+        /// </summary>
+        public bool Reaches(double x, double y, int way)
+        {
+            double[] stations = _stations;
+            if (x < stations[0] || x > stations[stations.Length - 1])
+            {
+                return false;
+            }
+
+            int fore = Fore(x);
+            double span = stations[fore] - stations[fore - 1];
+            return Reaches(fore, span > 0.0 ? (x - stations[fore - 1]) / span : 0.0, y, way);
+        }
+
+        /// <summary>
+        /// Whether a point is in the open air as her shell alone has it (Eaves.OpenAir), its x held
+        /// between her ends: over her keel there (Keel), and no side of hers standing at its height
+        /// (Reaches) — her stations searched once for both. Her eaves ask it of every point past a
+        /// side of a cell a face of hers looks into, millions of a Titanic's (#312).
+        /// </summary>
+        public bool OverKeelClear(double x, double y, int way)
+        {
+            double[] stations = _stations;
+            x = Math.Max(stations[0], Math.Min(stations[stations.Length - 1], x));
+            if (x < stations[0] || x > stations[stations.Length - 1])
+            {
+                return false;
+            }
+
+            int fore = Fore(x);
+            double span = stations[fore] - stations[fore - 1];
+            double share = span > 0.0 ? (x - stations[fore - 1]) / span : 0.0;
+            double aftKeel = Lines[0][fore - 1][0].Y;
+            double foreKeel = Lines[0][fore][0].Y;
+            double keel = aftKeel + ((foreKeel - aftKeel) * share);
+            return !double.IsNaN(keel) && y > keel && !Reaches(fore, share, y, way);
+        }
+
+        /// <summary>Whether a side of hers stands at a height between the station forward of x and the one aft of it, so far from that one (Reaches).</summary>
+        private bool Reaches(int fore, double share, double y, int way)
+        {
+            int side = way > 0 ? 0 : 1;
+            bool aftReaches = Reached(side, fore - 1, y);
+            bool foreReaches = Reached(side, fore, y);
+            if (aftReaches && foreReaches)
+            {
+                return true;
+            }
+
+            return share <= 0.5 ? aftReaches : foreReaches;
+        }
+
+        /// <summary>Whether a side's line at a station reaches a height: LineAt a number there.</summary>
+        private bool Reached(int side, int station, double y)
+        {
+            return Lines[side][station].Length > 1 && y >= _lowest[side][station] && y <= _highest[side][station];
+        }
+
         /// <summary>The higher of the sheers of the two stations about x — over it she has no side —; NaN past her ends.</summary>
         public double Sheer(double x)
         {
@@ -913,13 +978,15 @@ namespace SinkingShip.Game
 
             int fore = Fore(x);
 
+            // Each side's two lines in turn, as they always were: nothing made for it, as every
+            // point of hers in none of her cells asks it (DrawnCellAt).
             double top = double.NegativeInfinity;
             foreach (List<Vec2[]> side in Lines)
             {
-                foreach (Vec2[] line in new[] { side[fore - 1], side[fore] })
-                {
-                    top = Math.Max(top, line[line.Length - 1].Y);
-                }
+                Vec2[] aft = side[fore - 1];
+                Vec2[] forward = side[fore];
+                top = Math.Max(top, aft[aft.Length - 1].Y);
+                top = Math.Max(top, forward[forward.Length - 1].Y);
             }
 
             return top;
