@@ -128,12 +128,20 @@ namespace SinkingShip.Game
             return Piece.Skylight;
         }
 
-        /// <summary>Whether a deck rests on a box's top, over more of it than a sliver.</summary>
+        /// <summary>
+        /// Whether a deck rests on a box's top, over more of it than a sliver: its top level with
+        /// the box's (the Godot game's ShipSpace.deck_on), or its underside — her deck's
+        /// thickness under its height —, as the Titanic's raised roofs over her lounge and her
+        /// smoking room stand on their casings. Those the Godot game's rule missed, and their
+        /// casings, 26 m and 20 m long, were dressed as skylights of varnished wood and glass
+        /// along her boat deck.
+        /// </summary>
         public static bool DeckOn(ShipLayout layout, ShipBlocker blocker)
         {
             foreach (ShipPlatform platform in layout.Platforms)
             {
-                if (Math.Abs(platform.Height - blocker.Top) < 1e-4 && platform.Area.Grow(-Sliver).Intersects(blocker.Area))
+                bool rests = Math.Abs(platform.Height - blocker.Top) < 1e-4 || Math.Abs(platform.Height - layout.DeckThickness - blocker.Top) < 1e-4;
+                if (rests && platform.Area.Grow(-Sliver).Intersects(blocker.Area))
                 {
                     return true;
                 }
