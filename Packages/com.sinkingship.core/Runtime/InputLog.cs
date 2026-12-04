@@ -39,8 +39,9 @@ namespace SinkingShip.Core
         private int _count = 0;
 
         /// <summary>
-        /// A log of config's match from a tick; config may be null for a log about to be
-        /// filled from bytes (FromBytes).
+        /// A log of config's match from a tick, under its data's hash as a warmer kept it ahead
+        /// (MatchConfig.KeptDataHash); config may be null for a log about to be filled from
+        /// bytes (FromBytes).
         /// </summary>
         public InputLog(MatchConfig? config, int fromTick = 0)
         {
@@ -48,7 +49,7 @@ namespace SinkingShip.Core
             {
                 MatchSeed = config.MatchSeed;
                 Seats = config.Seats;
-                DataHash = config.DataHash();
+                DataHash = config.KeptDataHash();
                 _hashedFields = config.DataFields();
                 _hashed = DataHash;
             }

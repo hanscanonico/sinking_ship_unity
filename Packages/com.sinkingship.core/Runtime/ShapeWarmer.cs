@@ -18,7 +18,8 @@ namespace SinkingShip.Core
     /// <para>
     /// What making the match asks for next it builds first (#312): the bots' walk graph of
     /// her decks, which their floors are made with (BotInputSource.FloorsOf) — a liner's rooms
-    /// read square by square, a second and more. Made with the match, it would be made while
+    /// read square by square, a second and more — and her data's hash, which her runner's log
+    /// is made with (MatchConfig.KeepDataHash). Made with the match, they would be made while
     /// her drawing's workers hold the cores.
     /// </para>
     /// <para>
@@ -61,6 +62,12 @@ namespace SinkingShip.Core
                 stock.Offer(BotInputSource.DecksWalk, BotInputSource.DecksGraph(config));
             }
 
+            if (stop != null && stop())
+            {
+                return built;
+            }
+
+            config.KeepDataHash();
             for (int piece = 1; piece < schedule.PieceCount(); piece++)
             {
                 if (stop != null && stop())

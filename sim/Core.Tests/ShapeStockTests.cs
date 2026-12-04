@@ -192,6 +192,21 @@ namespace SinkingShip.Core.Tests
             Assert.That(ShapeWarmer.Warm(sim, () => true), Is.EqualTo(0));
         }
 
+        /// <summary>
+        /// The sim's own (#312): a warmer keeps her data's hash for the runner her match is made
+        /// with (MatchConfig.KeepDataHash), which takes it rather than walk her again.
+        /// </summary>
+        [Test]
+        public void AWarmerKeepsHerDataHash()
+        {
+            MatchConfig config = Sims.Breaking(4, TestData.BonusRulesOf());
+            string hash = config.DataHash();
+            ShapeWarmer.Warm(MatchSim.Create(config));
+            config.BonusRules!.Interval += 1.0;
+            Assert.That(config.KeptDataHash(), Is.EqualTo(hash), "kept as warmed");
+            Assert.That(config.DataHash(), Is.Not.EqualTo(hash), "walked again");
+        }
+
         [Test]
         [Category("Bots")]
         public void BotsTakeTheFloorsAWarmerBuiltAhead()

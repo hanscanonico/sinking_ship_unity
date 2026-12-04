@@ -325,6 +325,34 @@ namespace SinkingShip.Core.Tests
             Assert.That(config.DataHash(), Is.EqualTo(before), "and its own again");
         }
 
+        /// <summary>
+        /// The sim's own (#312): her data's hash kept ahead (KeepDataHash), as a warmer keeps it,
+        /// is the one a runner's log is made with while the config holds the same data, and her
+        /// ship is not walked again for it; held to other data, the log takes that data's.
+        /// </summary>
+        [Test]
+        public void ARunnersLogTakesTheDataHashKeptAhead()
+        {
+            MatchConfig config = TestData.Config(1, null, 1701, TestData.BelowDecks());
+            BonusRules rules = TestData.BonusRulesOf();
+            config.BonusRules = rules;
+            string kept = config.DataHash();
+            config.KeepDataHash();
+            Assert.That(new InputLog(config).DataHash, Is.EqualTo(kept), "as worked out");
+
+            // A number changed in place, which nothing does to a match's loaded data, is told
+            // only by walking her data again: the log is made without.
+            rules.Interval += 1.0;
+            Assert.That(config.DataHash(), Is.Not.EqualTo(kept), "walked again");
+            Assert.That(config.KeptDataHash(), Is.EqualTo(kept), "kept");
+            Assert.That(new InputLog(config).DataHash, Is.EqualTo(kept), "the log's");
+
+            config.BonusRules = TestData.BonusRulesOf(interval: 30.0);
+            string other = config.DataHash();
+            Assert.That(other, Is.Not.EqualTo(kept));
+            Assert.That(new InputLog(config).DataHash, Is.EqualTo(other), "other data, its own hash");
+        }
+
         [Test]
         [Category("Bots")]
         public void AFastMatchIsDeterministic()

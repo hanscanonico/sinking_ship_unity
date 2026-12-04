@@ -25,6 +25,19 @@ namespace SinkingShip.Core
     /// </summary>
     public sealed class MatchConfig
     {
+        /// <summary>A DataHash and the fields it was worked out from (DataFields).</summary>
+        private sealed class Hashed
+        {
+            public readonly object?[] Fields;
+            public readonly string Hash;
+
+            public Hashed(object?[] fields, string hash)
+            {
+                Fields = fields;
+                Hash = hash;
+            }
+        }
+
         public long MatchSeed;
         public int Seats;
         public BrawlRules Rules;
@@ -65,6 +78,9 @@ namespace SinkingShip.Core
         private SeaPhysics? _sea;
         private IndexRules? _grid;
         private PropKinds? _kinds;
+
+        /// <summary>Its DataHash worked out ahead (KeepDataHash), or null.</summary>
+        private Hashed? _hashed;
 
         public MatchConfig(
             string dataRoot,
@@ -397,6 +413,36 @@ namespace SinkingShip.Core
 
                 return text.ToString();
             }
+        }
+
+        /// <summary>
+        /// Works out DataHash ahead and keeps it, with the fields it is a function of
+        /// (DataFields), for the runner the match is made with later (KeptDataHash): the walk
+        /// over her whole ship, a fifth of a second on a liner under the player's Mono, done
+        /// where her shapes are warmed (ShapeWarmer) rather than while her drawing's workers
+        /// hold the cores. Kept already for the data it holds, it is kept as it is.
+        /// </summary>
+        public void KeepDataHash()
+        {
+            Hashed? kept = _hashed;
+            if (kept != null && Holds(kept.Fields))
+            {
+                return;
+            }
+
+            object?[] fields = DataFields();
+            _hashed = new Hashed(fields, DataHash());
+        }
+
+        /// <summary>
+        /// DataHash: the one kept ahead (KeepDataHash) while this config holds the very data it
+        /// was worked out from (Holds), else worked out now. The same text either way, as
+        /// nothing changes a match's loaded data in place (InputLog.Matches, #645).
+        /// </summary>
+        public string KeptDataHash()
+        {
+            Hashed? kept = _hashed;
+            return kept != null && Holds(kept.Fields) ? kept.Hash : DataHash();
         }
 
         /// <summary>
