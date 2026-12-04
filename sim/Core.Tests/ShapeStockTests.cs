@@ -184,6 +184,42 @@ namespace SinkingShip.Core.Tests
             Assert.That(cold.Tick(), Is.GreaterThanOrEqualTo(until), "played past her parting");
         }
 
+        /// <summary>
+        /// The sim's own (#312): a stock takes in what a stock set aside from it (Aside) built
+        /// since — but no shape a reader built in it first, and no shape it held when set aside,
+        /// which a reader may have claimed meanwhile; and the stock set aside, taken in, asks it
+        /// whatever it is asked from then on, as what was built over it does (BotFloors).
+        /// </summary>
+        [Test]
+        public void AStockTakesInWhatAStockSetAsideBuiltAndNothingElse()
+        {
+            ShapeStock stock = new ShapeStock();
+            object held = new object();
+            object claimed = new object();
+            object built = new object();
+            object readers = new object();
+            stock.Offer("held", held);
+            stock.Offer("claimed", claimed);
+            ShapeStock aside = stock.Aside();
+            Assert.That(aside.Keys(), Is.EqualTo(new[] { "claimed", "held" }), "set aside holding what it held");
+            Assert.That(stock.Claim("claimed"), Is.SameAs(claimed));
+            aside.Offer("built", built);
+            stock.Offer("both", readers);
+            aside.Offer("both", new object());
+            Assert.That(stock.Keys(), Is.EqualTo(new[] { "both", "held" }), "nothing built aside is kept until taken in");
+            Assert.That(stock.TakeIn(aside), Is.EqualTo(1));
+            Assert.That(stock.Keys(), Is.EqualTo(new[] { "both", "built", "held" }));
+            Assert.That(stock.Take<object>("built", () => new object()), Is.SameAs(built));
+            Assert.That(stock.Take<object>("both", () => new object()), Is.SameAs(readers), "a reader's first stays");
+            Assert.That(stock.Has("claimed"), Is.False, "claimed, never kept again");
+            Assert.That(aside.Take<object>("both", () => new object()), Is.SameAs(readers), "taken in, it asks the stock that took it in");
+            object later = new object();
+            aside.Offer("later", later);
+            Assert.That(stock.Claim("later"), Is.SameAs(later));
+            Assert.That(aside.Has("later"), Is.False);
+            Assert.That(stock.TakeIn(aside), Is.EqualTo(0), "taken in once");
+        }
+
         /// <summary>Asked to stop, a warmer stops before its next shape.</summary>
         [Test]
         public void AWarmerStopsWhenAsked()

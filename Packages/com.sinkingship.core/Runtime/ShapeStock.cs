@@ -17,13 +17,37 @@ namespace SinkingShip.Core
     ///
     /// The Godot game's stock is safe across threads, behind a Mutex: a ShapeWarmer fills it
     /// ahead of the match on a worker thread. The sim takes no locks and starts no threads,
-    /// so this one is asked from one thread; what warms it ahead comes with what first reads
-    /// it from another. A key there is an array — a name, a piece, a frame, how far each door
-    /// is shut — and here the text Key() makes of the same parts.
+    /// so this one is asked from one thread at a time; what warms it ahead comes with what
+    /// first reads it from another. What warms it while the match is played warms a stock
+    /// set aside (Aside), which the match's takes in between its steps (TakeIn). A key there
+    /// is an array — a name, a piece, a frame, how far each door is shut — and here the text
+    /// Key() makes of the same parts.
     /// </summary>
     public sealed class ShapeStock
     {
         private readonly Dictionary<string, object> _made = new Dictionary<string, object>();
+
+        /// <summary>
+        /// Set aside (Aside), the keys it held then: a shape a reader may have claimed since,
+        /// never kept again (TakeIn). Null for a match's own stock.
+        /// </summary>
+        private readonly HashSet<string>? _held;
+
+        /// <summary>
+        /// Taken in (TakeIn), the stock that took it in, which every later ask of this one is
+        /// asked of: what was built over it — the faces the bots take as theirs (BotFloors) —
+        /// asks for the frames it stands on there, as if built over that one.
+        /// </summary>
+        private ShapeStock? _into;
+
+        public ShapeStock()
+        {
+        }
+
+        private ShapeStock(HashSet<string> held)
+        {
+            _held = held;
+        }
 
         /// <summary>The key of a name's shape of a piece.</summary>
         public static string Key(string name, int piece)
@@ -49,6 +73,11 @@ namespace SinkingShip.Core
         public T Take<T>(string key, Func<T> make)
             where T : class
         {
+            if (_into != null)
+            {
+                return _into.Take(key, make);
+            }
+
             if (_made.TryGetValue(key, out object? kept))
             {
                 return (T)kept;
@@ -112,6 +141,12 @@ namespace SinkingShip.Core
         /// </summary>
         public void Offer(string key, object shapes)
         {
+            if (_into != null)
+            {
+                _into.Offer(key, shapes);
+                return;
+            }
+
             if (!_made.ContainsKey(key))
             {
                 _made[key] = shapes;
@@ -121,6 +156,11 @@ namespace SinkingShip.Core
         /// <summary>What was offered under a key, no longer kept; null when nothing was.</summary>
         public object? Claim(string key)
         {
+            if (_into != null)
+            {
+                return _into.Claim(key);
+            }
+
             _made.TryGetValue(key, out object? kept);
             _made.Remove(key);
             return kept;
@@ -129,7 +169,80 @@ namespace SinkingShip.Core
         /// <summary>Whether a shape is kept under a key.</summary>
         public bool Has(string key)
         {
+            if (_into != null)
+            {
+                return _into.Has(key);
+            }
+
             return _made.ContainsKey(key);
+        }
+
+        /// <summary>
+        /// A stock of its own holding every shape this one holds, for a warmer to build into on
+        /// another thread while this one is asked on its own (ShapeWarmer.Rest): this one takes
+        /// in what it builds there afterwards (TakeIn). Set aside on the thread asking this one.
+        /// </summary>
+        public ShapeStock Aside()
+        {
+            if (_into != null)
+            {
+                return _into.Aside();
+            }
+
+            ShapeStock aside = new ShapeStock(new HashSet<string>(_made.Keys));
+            foreach (KeyValuePair<string, object> kept in _made)
+            {
+                aside._made[kept.Key] = kept.Value;
+            }
+
+            return aside;
+        }
+
+        /// <summary>
+        /// Keeps each shape a stock set aside (Aside) built that this one lacks: the very one a
+        /// reader would have built (D4) — a shape a reader built here first stays, and a shape
+        /// it held when set aside is never kept again, as a reader may have claimed it since.
+        /// From then on that stock asks this one whatever it is asked. Asked on the thread
+        /// asking this one, with nothing building in the other. Returns how many it kept.
+        /// </summary>
+        public int TakeIn(ShapeStock aside)
+        {
+            if (_into != null)
+            {
+                return _into.TakeIn(aside);
+            }
+
+            if (aside._into != null)
+            {
+                return 0;
+            }
+
+            int kept = 0;
+            foreach (KeyValuePair<string, object> made in aside._made)
+            {
+                if ((aside._held == null || !aside._held.Contains(made.Key)) && !_made.ContainsKey(made.Key))
+                {
+                    _made[made.Key] = made.Value;
+                    kept++;
+                }
+            }
+
+            aside._made.Clear();
+            aside._into = this;
+            return kept;
+        }
+
+        /// <summary>Every key a shape is kept under, in ordinal order: what a test holds two stocks to.</summary>
+        public List<string> Keys()
+        {
+            if (_into != null)
+            {
+                return _into.Keys();
+            }
+
+            List<string> keys = new List<string>(_made.Keys);
+            keys.Sort(string.CompareOrdinal);
+            return keys;
         }
     }
 }
