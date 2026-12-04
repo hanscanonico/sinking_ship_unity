@@ -188,10 +188,11 @@ namespace SinkingShip.Core.Tests
 
         /// <summary>
         /// The sim's own (#312): a match warmed in two parts (ShapeWarmer.Ahead, then its Rest)
-        /// plays as a cold one and as one warmed whole, digest for digest past her parting — its
-        /// rest warmed on another thread while she is played, as the game warms it, and taken in
-        /// between her steps before Rest.By; or taken in only once she has parted, her readers
-        /// having built what they asked for meanwhile.
+        /// plays as a cold one and as one warmed whole, digest for digest past her parting — made
+        /// ahead with its first part on another thread, as a Play from the menu makes it
+        /// (NextMatch), its rest warmed on another thread while she is played, as the game warms
+        /// it, and taken in between her steps before Rest.By; or taken in only once she has
+        /// parted, her readers having built what they asked for meanwhile.
         /// </summary>
         [Test]
         [Category("Matches")]
@@ -210,8 +211,11 @@ namespace SinkingShip.Core.Tests
             MatchRunner whole = Runner(wholeSim);
             int parted = TestData.AfterParting(cold.Sim.Schedule, 0.0);
 
-            MatchSim earlySim = MatchSim.Create(Sims.Breaking(4, null));
-            ShapeWarmer.Rest? early = ShapeWarmer.Ahead(earlySim, false, parted / 2);
+            (MatchSim earlySim, ShapeWarmer.Rest? early) = Task.Run(() =>
+            {
+                MatchSim made = MatchSim.Create(Sims.Breaking(4, null));
+                return (made, ShapeWarmer.Ahead(made, false, parted / 2));
+            }).Result;
             MatchRunner earlyRunner = Runner(earlySim);
             Task<int> warming = Task.Run(() => early!.Warm());
 

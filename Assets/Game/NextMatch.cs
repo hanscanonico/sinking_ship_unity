@@ -128,10 +128,13 @@ namespace SinkingShip.Game
 
             /// <summary>
             /// The match played on choices that sink as these do, on this seed: their seats, tier,
-            /// goal, bonuses and watching, this very sinking, her shapes built ahead before
-            /// anything reads her (ShapeWarmer). To be asked once Done is true, and of one thread.
+            /// goal, bonuses and watching, this very sinking, the shapes her making and her first
+            /// minutes ask for built ahead before anything reads her (ShapeWarmer.Ahead), and the
+            /// rest of them, her break's, for the loop to warm once her load is done, as it warms
+            /// a match it makes itself (ShapeWarmer.Rest; null for none). To be asked once Done
+            /// is true, and of one thread.
             /// </summary>
-            public (MatchConfig Config, MatchSim Sim) Made(MatchChoices played)
+            public (MatchConfig Config, MatchSim Sim, ShapeWarmer.Rest? ToWarm) Made(MatchChoices played)
             {
                 MatchChoices choices = Own!.WithSeed(Own.SeedText);
                 foreach (KeyValuePair<string, object> field in played.Fields())
@@ -145,8 +148,7 @@ namespace SinkingShip.Game
                 MatchConfig config = choices.Config(Rules!, Config!.Scenario)!;
                 config.ShareSinking(Config);
                 MatchSim made = MatchSim.Create(config);
-                ShapeWarmer.Warm(made);
-                return (config, made);
+                return (config, made, ShapeWarmer.Ahead(made));
             }
         }
 

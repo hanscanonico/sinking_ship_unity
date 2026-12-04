@@ -1,4 +1,5 @@
 using System.IO;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using SinkingShip.Core;
 using SinkingShip.Game;
@@ -85,7 +86,7 @@ namespace SinkingShip.Tests
             Assert.That(taken.Done.Result, Is.True);
             Assert.That(taken.Progress(), Is.EqualTo(1.0));
             MatchChoices seeded = played.WithSeed(taken.Choices.SeedText);
-            (MatchConfig config, MatchSim sim) = taken.Made(seeded);
+            (MatchConfig config, MatchSim sim, _) = taken.Made(seeded);
             Assert.That(config.SameSinking(taken.Config), Is.True, "her very sinking, not baked again");
             MatchSim here = MatchSim.Create(seeded.Config(MatchRules.Load(Data))!);
             Assert.That(config.Seats, Is.EqualTo(6));
@@ -108,12 +109,35 @@ namespace SinkingShip.Tests
             NextMatch.Sinking taken = next.Take(played, _rules, Data, Seed)!;
             Assert.That(taken, Is.SameAs(ahead));
             Assert.That(taken.Done.Wait(120000), Is.True, "baked within two minutes");
-            (MatchConfig config, MatchSim _) = taken.Made(played.WithSeed(taken.Choices.SeedText));
+            (MatchConfig config, _, _) = taken.Made(played.WithSeed(taken.Choices.SeedText));
             Assert.That(config.Ship, Is.SameAs(configured.Ship), "the very layout her fittings were dressed on");
 
             NextMatch.Sinking nothing = new NextMatch.Sinking(new MatchChoices { Ship = "no_such_ship" }, Data).Start();
             Assert.That(nothing.Configured.Wait(120000), Is.True);
             Assert.That(nothing.Configured.Result, Is.Null, "choices that make no match configure none");
+        }
+
+        [Test]
+        public void TheMatchMadeAheadIsWarmedForItsFirstMinutesAndLeavesTheRestToItsLoop()
+        {
+            // Made on the worker a Play waits on, a match is warmed for her making and her first
+            // minutes (ShapeWarmer.Ahead); the rest, her turns' later on, is the loop's to warm on
+            // a worker after her load (MatchLoop.BeginRest), and taken in it leaves her stock as a
+            // whole warm leaves it.
+            NextMatch next = new NextMatch();
+            MatchChoices played = new MatchChoices { Ship = "trawler", Seats = 4 };
+            next.Aim(played, _rules, Data, Seed);
+            NextMatch.Sinking taken = next.Take(played, _rules, Data, Seed)!;
+            Assert.That(taken.Done.Wait(120000), Is.True, "baked within two minutes");
+            MatchChoices seeded = played.WithSeed(taken.Choices.SeedText);
+            (MatchConfig config, MatchSim _, ShapeWarmer.Rest? rest) = taken.Made(seeded);
+            Assert.That(rest, Is.Not.Null, "the rest of her shapes, left to warm");
+            MatchConfig whole = seeded.Config(MatchRules.Load(Data))!;
+            ShapeWarmer.Warm(MatchSim.Create(whole));
+            Assert.That(config.Shapes().Keys(), Is.Not.EqualTo(whole.Shapes().Keys()), "her turns' shapes not yet warmed");
+            Assert.That(Task.Run(() => rest!.Warm()).Wait(120000), Is.True, "the rest warmed on a worker");
+            Assert.That(rest!.TakeIn(), Is.GreaterThan(0));
+            Assert.That(config.Shapes().Keys(), Is.EqualTo(whole.Shapes().Keys()), "her stock as a whole warm leaves it");
         }
 
         [Test]

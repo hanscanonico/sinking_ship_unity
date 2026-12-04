@@ -182,12 +182,16 @@ namespace SinkingShip.Game
             public readonly MatchConfig Config;
             public readonly MatchSim Sim;
 
-            public Baked(MatchChoices choices, MatchRules rules, MatchConfig config, MatchSim sim)
+            /// <summary>The rest of her shapes, past those warmed where she was made (NextMatch.Sinking.Made); null for none.</summary>
+            public readonly ShapeWarmer.Rest? Rest;
+
+            public Baked(MatchChoices choices, MatchRules rules, MatchConfig config, MatchSim sim, ShapeWarmer.Rest? rest)
             {
                 Choices = choices;
                 Rules = rules;
                 Config = config;
                 Sim = sim;
+                Rest = rest;
             }
         }
 
@@ -423,6 +427,12 @@ namespace SinkingShip.Game
             if (!InMenu && !bakedAhead)
             {
                 Warm(sim);
+            }
+            else if (bakedAhead)
+            {
+                // Her first minutes' shapes were warmed where she was made ahead: the rest is warmed
+                // after her load, as a match's made here.
+                _rest = baked!.Rest;
             }
 
             // Her drawing's workers begun on her at once, while the rest of her match is made here
@@ -741,9 +751,10 @@ namespace SinkingShip.Game
         /// ask for built ahead before anything reads them (ShapeWarmer.Ahead): her bots' and her
         /// runner's, and any she breaks or turns onto by then — all at once, a match jumped
         /// ahead. The rest is warmed on a worker once her drawing is made (BeginRest), and
-        /// taken in before it is asked for (TakeRest). A replay's (replayed) has no bots' shapes
-        /// to warm. One the menu shows is not played into her parting, and is left cold. Her
-        /// drawing's workers read none of them meanwhile (MatchView.BeginWorkers).
+        /// taken in before it is asked for (TakeRest), as is a match's made ahead on the
+        /// worker a Play waits on (NextMatch.Sinking.Made). A replay's (replayed) has no bots'
+        /// shapes to warm. One the menu shows is not played into her parting, and is left cold.
+        /// Her drawing's workers read none of them meanwhile (MatchView.BeginWorkers).
         /// </summary>
         private void Warm(MatchSim sim, bool replayed = false)
         {
@@ -845,8 +856,8 @@ namespace SinkingShip.Game
         /// <summary>The match choices play on a sinking made for choices that sink as they do, on its rules.</summary>
         private static Baked From(MatchChoices choices, NextMatch.Sinking sinking)
         {
-            (MatchConfig config, MatchSim made) = sinking.Made(choices);
-            return new Baked(choices, sinking.Rules!, config, made);
+            (MatchConfig config, MatchSim made, ShapeWarmer.Rest? rest) = sinking.Made(choices);
+            return new Baked(choices, sinking.Rules!, config, made, rest);
         }
 
         /// <summary>Leaves the match for the menu; online, leaves the room too, for the Online screen.</summary>
