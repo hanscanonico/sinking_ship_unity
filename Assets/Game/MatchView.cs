@@ -580,6 +580,10 @@ namespace SinkingShip.Game
             _wholeFrame = null;
             LoadClock.Mark("her doors, funnels and falling decks made");
 
+            // HDRP's first render of a probe of her rooms' sort, made while she is still hidden:
+            // what it makes for every later one, the frame the eye first came into a room paid
+            // for (EyeReflection.Warm). Let go once rendered, before she is shown.
+            HDAdditionalReflectionData? warming = EyeReflection.Warm(eyes.transform);
             if (Due())
             {
                 yield return null;
@@ -684,6 +688,18 @@ namespace SinkingShip.Game
                 _slice.Restart();
             }
 
+            if (warming != null)
+            {
+                for (int frame = 0; !EyeReflection.Warmed(warming) && frame < WarmFrames; frame++)
+                {
+                    yield return null;
+                    _slice.Restart();
+                }
+
+                LoadClock.Mark(EyeReflection.Warmed(warming) ? "a probe of her rooms' sort rendered" : "a probe of her rooms' sort not rendered");
+                Destroy(warming.gameObject);
+            }
+
             Mesh capsule = Resources.GetBuiltinResource<Mesh>("Capsule.fbx");
             _bodies = new Renderer[config.Seats];
             _bodiesUnsea = new Renderer[config.Seats];
@@ -779,6 +795,9 @@ namespace SinkingShip.Game
 
         /// <summary>How many of her first frames shown the load's log says the time of.</summary>
         public const int FirstFramesTold = 8;
+
+        /// <summary>How many frames her load waits at most for a warmed probe to be rendered (EyeReflection.Warm), once all else hidden is made.</summary>
+        public const int WarmFrames = 4;
 
         private void OnDestroy()
         {
