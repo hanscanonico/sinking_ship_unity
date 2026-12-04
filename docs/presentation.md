@@ -204,7 +204,9 @@ What a slow frame was spent on is said beside it. Each of the slowest frames, ov
 missed frame's time, has a line of its own: when it came, by the timing's seconds and the
 match's tick (the line after them says the tick of her hit), the steps and drawing in it, and
 whether it had a garbage collection, her lamps' kept shadows drawn again or the eye's room
-mirrored anew (`EyeReflection`, whose render once held such a frame for half a second). A
+mirrored anew (`EyeReflection`, whose render once held such a frame for half a second); each
+render of that probe also has a line of its own, the times of its frames one by one: its six
+faces, its filtering and the frame after (`BenchRun.MirroredFrames`). A
 development player says the engine's costliest markers of every hitch, any frame over a
 missed frame's time, and of her drawing's parts each frame (`MatchView.Props`, `.Seats`,
 `.Shade` and the rest), and adds every marker up over her load's frames. Her first frames are said as
@@ -215,7 +217,12 @@ their parts — what is drawn apart of her is now made as her load's last step
 (`StructureView.Make`). It then held near a second of her railings and crates drawn for the
 first time and her effects made: these are now done while she is still hidden, the same, her
 crates asking her lamps to draw their kept shadows again only once she is shown, and her decks'
-wetness (`DeckWetness`) is worked out on a worker meanwhile (#312). Each part of a step is timed apart
+wetness (`DeckWetness`) is worked out on a worker meanwhile (#312). A probe of her rooms' sort
+is rendered then too, a `load:` line saying so (`EyeReflection.Warm`): a throwaway one set as
+hers are, ahead of the eyes and lighting only what is inside her, none of it shown yet, its
+whole cube drawn in one frame and let go. What HDRP makes for a probe's first render (the
+cameras its faces are drawn from, the program of its final pass) held the frame the eye first
+came into one of her rooms, and her probes are woken once as they are made (#312). Each part of a step is timed apart
 (`MatchLoop.StepParts`): the sim's step, its stats and snapshot, and each of what is told of
 it by its type and method — a frame's "sim steps" were mostly the sinking's effects, not the
 sim. The process's private memory is read every ten seconds of the timing, and the engine's
