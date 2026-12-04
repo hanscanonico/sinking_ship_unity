@@ -118,7 +118,7 @@ namespace SinkingShip.Core.Ai
             Dictionary<string, object> delayed = _snapshots[0];
             if ((int)delayed["tick"] != _perceivedTick)
             {
-                Dictionary<string, object> seen = Pieces.SeenFrom(delayed, Piece(), _pose);
+                Dictionary<string, object> seen = _floors.SeenFrom(delayed, Piece(), _pose);
                 _perceived = Faces.FramedSnapshot(Perceive(seen), Frame());
                 _perceivedTick = (int)delayed["tick"];
                 _perceivedBySeat.Clear();

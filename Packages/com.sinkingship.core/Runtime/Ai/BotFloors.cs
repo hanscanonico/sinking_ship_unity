@@ -101,6 +101,16 @@ namespace SinkingShip.Core.Ai
         private readonly Dictionary<int, Honoured> _honoured = new Dictionary<int, Honoured>();
         private int _workedOut = 0;
 
+        /// <summary>
+        /// The snapshot and the pose seats were last carried into a piece's space under
+        /// (SeenFrom), and per piece what that made: worked out once for every bot reading that
+        /// snapshot on that piece, as its facts are.
+        /// </summary>
+        private Dictionary<string, object>? _seenOf;
+        private ShipPose? _seenUnder;
+        private readonly Dictionary<int, Dictionary<string, object>> _seenFrom =
+            new Dictionary<int, Dictionary<string, object>>();
+
         /// <summary>The floors of a config's ship, her decks' walk graph deck.</summary>
         public BotFloors(WalkGraph deck, MatchConfig config)
         {
@@ -244,6 +254,35 @@ namespace SinkingShip.Core.Ai
             _facts[tick] = kept;
             _newest = kept;
             return kept;
+        }
+
+        /// <summary>
+        /// A snapshot with every seat's points in a piece's space under a pose (Pieces.SeenFrom),
+        /// worked out once for every bot that reads that snapshot under that pose on that piece:
+        /// the same snapshot, the same pose and the same piece carry every seat the same way.
+        /// Read only, as the snapshot is.
+        /// </summary>
+        public Dictionary<string, object> SeenFrom(Dictionary<string, object> snapshot, int piece, ShipPose pose)
+        {
+            if (pose.Pieces.Count == 0)
+            {
+                return snapshot;
+            }
+
+            if (!ReferenceEquals(snapshot, _seenOf) || !ReferenceEquals(pose, _seenUnder))
+            {
+                _seenOf = snapshot;
+                _seenUnder = pose;
+                _seenFrom.Clear();
+            }
+
+            if (!_seenFrom.TryGetValue(piece, out Dictionary<string, object>? seen))
+            {
+                seen = Pieces.SeenFrom(snapshot, piece, pose);
+                _seenFrom[piece] = seen;
+            }
+
+            return seen;
         }
 
         /// <summary>
