@@ -162,6 +162,9 @@ namespace SinkingShip.Game
         private CellMap? _cells;
         private bool _made;
 
+        /// <summary>Her shell, cells, rooms and seams, while what is drawn apart of her is made over them (Part); let go once it is.</summary>
+        private ShipDrawing.BodyFrame? _frame;
+
         private void LateUpdate()
         {
             MatchSim? sim = loop.Sim;
@@ -174,7 +177,7 @@ namespace SinkingShip.Game
             SinkSchedule schedule = sim.Schedule;
             if (!_made)
             {
-                Make(layout, schedule);
+                Make(layout, schedule, view.Ship, view.Kit, null);
             }
 
             int tickThen = (int)loop.Previous["tick"];
@@ -195,13 +198,35 @@ namespace SinkingShip.Game
             }
         }
 
-        private void Make(ShipLayout layout, SinkSchedule schedule)
+        /// <summary>
+        /// Makes what is drawn apart of her — the doors that slide shut at her hit, the kit's
+        /// where it has them, her funnels and the decks that fall — under her ship's node, over
+        /// her shell, cells, rooms and seams if given, else worked out here once; once only.
+        /// MatchView makes it as her load's last step, under her ship still hidden, over the
+        /// frame her body was worked out on: made on her first frame shown, a frame worked out
+        /// again for every part of each funnel, it held that frame for two seconds (#312).
+        /// Made on her first frame where nothing made it before.
+        /// </summary>
+        public void Make(ShipLayout layout, SinkSchedule? schedule, Transform ship, ModelKit? kit, ShipDrawing.BodyFrame? frame)
         {
+            if (_made)
+            {
+                return;
+            }
+
             _made = true;
             if (layout.Structure == null)
             {
                 return;
             }
+
+            _frame = frame;
+            MakeParts(layout, schedule, ship, kit);
+            _frame = null;
+        }
+
+        private void MakeParts(ShipLayout layout, SinkSchedule? schedule, Transform ship, ModelKit? kit)
+        {
 
             _cells = new CellMap(layout.Structure);
             DrawnApart apart = DrawnApart.Of(layout, schedule);
@@ -214,13 +239,13 @@ namespace SinkingShip.Game
                 if (door.ShutsAtHit)
                 {
                     // Its model where the kit has one, else a plain slab.
-                    bool modelled = view.Kit != null && view.Kit.Has(DoorFittings.Sliding);
+                    bool modelled = kit != null && kit.Has(DoorFittings.Sliding);
                     GameObject? model = modelled
-                        ? Fittings.Loose(view.Kit!, DoorFittings.Sliding, view.Ship!, "Door " + door.Name)
+                        ? Fittings.Loose(kit!, DoorFittings.Sliding, ship, "Door " + door.Name)
                         : null;
                     MeshRenderer drawn = model != null
                         ? model.GetComponentInChildren<MeshRenderer>()
-                        : Made("Door " + door.Name, view.Ship!, leafMesh, paints, MatchView.Indoors);
+                        : Made("Door " + door.Name, ship, leafMesh, paints, MatchView.Indoors);
                     _hung.Add((model != null ? model.transform : drawn.transform, door.Centre.X));
                     drawn.enabled = false;
                     MeshRenderer twin = modelled ? drawn.transform.GetChild(0).GetComponent<MeshRenderer>() : Twin(drawn, excluder);
@@ -234,7 +259,7 @@ namespace SinkingShip.Game
                 ShipBlocker blocker = standing.Key;
                 double foot = SimMath.Clamp(FunnelRest.BreaksAt(layout, standing.Value), blocker.Bottom, blocker.Top);
                 float top = (float)blocker.Top - ShipDrawing.BlockerShort;
-                Transform node = Node("Funnel " + standing.Value.Name, view.Ship!);
+                Transform node = Node("Funnel " + standing.Value.Name, ship);
                 _hung.Add((node, blocker.Centre.X));
                 if (foot > blocker.Bottom)
                 {
@@ -296,7 +321,7 @@ namespace SinkingShip.Game
 
             foreach (KeyValuePair<ShipPlatform, SinkSchedule.Scheduled> collapse in apart.Collapses)
             {
-                Transform node = Node("Deck " + collapse.Key.Name, view.Ship!);
+                Transform node = Node("Deck " + collapse.Key.Name, ship);
                 double x = collapse.Key.Area.GetCenter().X;
                 _hung.Add((node, x));
                 DeckWreck wreck = new DeckWreck(collapse.Key);
@@ -331,7 +356,7 @@ namespace SinkingShip.Game
                     Transform loose = Node("loose planks", node);
                     Part(layout, loose, "loose", wreck.DrawLoose, MatchView.Trodden);
                     deck.Loose = loose.gameObject;
-                    Transform torn = Node("Torn " + collapse.Key.Name, view.Ship!);
+                    Transform torn = Node("Torn " + collapse.Key.Name, ship);
                     _hung.Add((torn, x));
                     Part(layout, torn, "torn", wreck.DrawTorn);
                     deck.Torn = torn.gameObject;
@@ -645,7 +670,8 @@ namespace SinkingShip.Game
             MeshBuilder open = new MeshBuilder(ShipDrawing.Paints);
             MeshBuilder indoor = new MeshBuilder(ShipDrawing.Paints);
             MeshBuilder unsea = new MeshBuilder(1);
-            ShipDrawing.Inside(layout, open, indoor, unsea);
+            _frame ??= ShipDrawing.BodyFrame.Of(layout);
+            ShipDrawing.Inside(layout, open, indoor, unsea, _frame);
             draw(open);
             List<MeshRenderer> drawn = new List<MeshRenderer>
             {
