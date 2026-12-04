@@ -134,7 +134,7 @@ namespace SinkingShip.Game
                 GameSettings defaults = new GameSettings { language = GameSettings.Current.language };
                 Fill(defaults);
                 JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(defaults), GameSettings.Current);
-                GameSettings.Current.Apply(false);
+                GameSettings.Current.Apply(true);
             };
             _root.Q<Button>("back").clicked += Close;
             MakeKeyRows();
@@ -403,7 +403,7 @@ namespace SinkingShip.Game
             _root!.Q<Toggle>("invertY").SetValueWithoutNotify(settings.invertY);
             _root.Q<Toggle>("vsync").SetValueWithoutNotify(settings.vsync);
             DropdownField window = _root.Q<DropdownField>("window");
-            window.SetValueWithoutNotify(window.choices[(int)settings.window]);
+            window.SetValueWithoutNotify(window.choices[(int)(settings == GameSettings.Current ? GameSettings.Showing() : settings.window)]);
             DropdownField maxFps = _root.Q<DropdownField>("maxFps");
             maxFps.SetValueWithoutNotify(maxFps.choices[Math.Max(0, Array.IndexOf(GameSettings.MaxFpsChoices, settings.maxFps))]);
             _root.Q<Toggle>("showFps").SetValueWithoutNotify(settings.showFps);
