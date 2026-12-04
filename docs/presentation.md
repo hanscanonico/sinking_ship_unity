@@ -161,10 +161,13 @@ match played ahead, held, before the timing, for her sinking rather than the cal
 her hit), and takes every slot of the
 machine's queue, since a frame's time means nothing while another player shares the card.
 The player says its load in `load:` lines as it goes (`LoadClock`): the scene loaded, her
-sinking baked and her shapes warmed, then each piece of her drawing — its body worked out
+sinking baked and the shapes of her first minutes warmed (`ShapeWarmer.Ahead`), then each
+piece of her drawing — its body worked out
 on a worker, step by step of `ShipDrawing.Body`, and made on the main thread, part by part
 of `MatchView.Make` and over how many frames —, ready, and her first frames, each line with
-the seconds since the player started and its memory. Then, her countdown over and three
+the seconds since the player started and its memory; the rest of her shapes, her break's,
+is begun on a worker once she is ready and taken in between her steps when it is done
+(`MatchLoop.TakeRest`), a line each. Then, her countdown over and three
 seconds played, it times `SECONDS` (30) of the match from the watched seat's eyes with VSync
 and the cap off (`BenchRun`) and says it in `bench:` lines — frames a second; the frame's,
 the main thread's, the render thread's and the graphics card's median, 95th and 99th

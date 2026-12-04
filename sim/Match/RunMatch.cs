@@ -83,10 +83,15 @@ namespace SinkingShip.Match
         /// Steps a runner to the end of its match, or to so many ticks; with a trace, one line
         /// per tick written there (Traced), as
         /// tools/godot_goldens/match_transcript.gd writes the Godot game's; with a list to
-        /// time into, the seconds each tick took to step, which are the machine's.
+        /// time into, the seconds each tick took to step, which are the machine's; and with
+        /// something to do between steps, done before each, untimed.
         /// </summary>
         public static string Transcript(
-            MatchRunner runner, int maxTicks, TextWriter? trace = null, List<double>? stepSeconds = null)
+            MatchRunner runner,
+            int maxTicks,
+            TextWriter? trace = null,
+            List<double>? stepSeconds = null,
+            Action<MatchRunner>? beforeStep = null)
         {
             MatchTranscript told = new MatchTranscript();
             told.Hit(runner.Sim.Schedule);
@@ -94,6 +99,7 @@ namespace SinkingShip.Match
             told.Bonuses(runner.Sim.Config);
             while (!runner.IsOver() && runner.Tick() < maxTicks)
             {
+                beforeStep?.Invoke(runner);
                 long began = Stopwatch.GetTimestamp();
                 told.Add(runner.Step());
                 if (stepSeconds != null)
@@ -183,28 +189,61 @@ namespace SinkingShip.Match
 
             watch.Restart();
             MatchSim sim = MatchSim.Create(config);
+            ShapeWarmer.Rest? rest = null;
+            System.Threading.Tasks.Task<int>? resting = null;
+            double restSeconds = 0.0;
             if (warm)
             {
-                // Her shapes built ahead as the game builds them (ShapeWarmer), before her bots are
-                // made, who take their floors from them: the same match, without the ticks that build them.
+                // Her shapes warmed as the game warms them (ShapeWarmer): what her making and her
+                // first minutes ask for ahead, before her bots are made, who take their floors from
+                // them; the rest on another thread while she is played, taken in between her steps
+                // before it is asked for (MatchLoop.TakeRest). The same match, without the ticks that
+                // build them.
                 Stopwatch warming = Stopwatch.StartNew();
-                int shapes = ShapeWarmer.Warm(sim);
+                rest = ShapeWarmer.Ahead(sim);
+                Console.Error.WriteLine("warm ahead " + warming.Elapsed.TotalSeconds.ToString("F2", CultureInfo.InvariantCulture) + " s");
+                if (rest != null)
+                {
+                    ShapeWarmer.Rest begun = rest;
+                    resting = System.Threading.Tasks.Task.Run(() =>
+                    {
+                        Stopwatch restWatch = Stopwatch.StartNew();
+                        int built = begun.Warm();
+                        restSeconds = restWatch.Elapsed.TotalSeconds;
+                        return built;
+                    });
+                }
+            }
+
+            void TakeRest(MatchRunner stepping)
+            {
+                if (rest == null || (stepping.Tick() < rest.By && !resting!.IsCompleted))
+                {
+                    return;
+                }
+
+                int shapes = resting!.GetAwaiter().GetResult();
+                int kept = rest.TakeIn();
+                rest = null;
                 Console.Error.WriteLine(
-                    "warm " + warming.Elapsed.TotalSeconds.ToString("F2", CultureInfo.InvariantCulture) + " s · "
-                    + shapes.ToString(CultureInfo.InvariantCulture) + " shapes");
+                    "warm rest " + restSeconds.ToString("F2", CultureInfo.InvariantCulture) + " s · "
+                    + shapes.ToString(CultureInfo.InvariantCulture) + " shapes, "
+                    + kept.ToString(CultureInfo.InvariantCulture) + " taken in before tick "
+                    + stepping.Tick().ToString(CultureInfo.InvariantCulture));
             }
 
             MatchRunner runner = BotsOnly(sim);
+            Action<MatchRunner>? beforeStep = warm ? TakeRest : null;
             string transcript;
             List<double> stepSeconds = new List<double>();
             if (tracePath.Length != 0)
             {
                 using StreamWriter trace = new StreamWriter(tracePath, false, new UTF8Encoding(false));
-                transcript = Transcript(runner, Ticks.FromSeconds(args.Seconds), trace, stepSeconds);
+                transcript = Transcript(runner, Ticks.FromSeconds(args.Seconds), trace, stepSeconds, beforeStep);
             }
             else
             {
-                transcript = Transcript(runner, Ticks.FromSeconds(args.Seconds), null, stepSeconds);
+                transcript = Transcript(runner, Ticks.FromSeconds(args.Seconds), null, stepSeconds, beforeStep);
             }
 
             // How fast she plays here: a tick has a thirtieth of a second at 30 Hz.
