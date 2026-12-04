@@ -925,33 +925,43 @@ namespace SinkingShip.Game
             piece.Holder.gameObject.SetActive(false);
             piece.Holder.SetParent(transform, false);
             Transform holder = piece.Holder;
-            MeshBuilder open = body.Open;
-            MeshBuilder indoor = body.Indoor;
-            MeshBuilder unsea = body.Unsea;
             // Her body never moves within her: a lamp's shadow keeps it (ShipLamps.ShadowTurn).
             // Drawn in stretches, as her fittings are, so what is out of sight or out of a
-            // shadow's reach is not drawn (MeshBuilder.ToChunks).
-            foreach (MeshRenderer drawn in Chunked(holder, "Body", open, paints, OpenAir | Weathered | Trodden))
+            // shadow's reach is not drawn (MeshBuilder.ToChunks): the stretches worked out with
+            // her body, on its workers, and their meshes' numbers written on workers while her
+            // other pieces are made (MeshBatch).
+            MeshBatch bodyMeshes = new MeshBatch();
+            List<(Mesh Mesh, Material[] Materials)> open = body.Open.ToChunks("body", Fittings.Along, Fittings.Deck, paints, bodyMeshes);
+            List<(Mesh Mesh, Material[] Materials)> indoor = body.Indoor.ToChunks("body indoors", Fittings.Along, Fittings.Deck, paints, bodyMeshes);
+            List<(Mesh Mesh, Material[] Materials)> unsea = body.Unsea.ToChunks("sea excluder", Fittings.Along, Fittings.Deck, new[] { excluder }, bodyMeshes);
+            bodyMeshes.Begin();
+
+            // Her body let go once its meshes are made, the batch keeping what it reads till then:
+            // a Titanic's is most of a gigabyte, and the managed heap never gives back what it
+            // grew to (#312).
+            body = null!;
+            took.Took("body meshes");
+            while (!bodyMeshes.Written)
+            {
+                yield return null;
+            }
+
+            bodyMeshes.End();
+            foreach (MeshRenderer drawn in Chunked(holder, "Body", open, OpenAir | Weathered | Trodden))
             {
                 drawn.staticShadowCaster = true;
             }
 
-            foreach (MeshRenderer drawn in Chunked(holder, "Body indoors", indoor, paints, Indoors | Trodden))
+            foreach (MeshRenderer drawn in Chunked(holder, "Body indoors", indoor, Indoors | Trodden))
             {
                 drawn.staticShadowCaster = true;
             }
 
-            foreach (MeshRenderer drawn in Chunked(holder, "Sea excluder", unsea, new[] { excluder }, OpenAir))
+            foreach (MeshRenderer drawn in Chunked(holder, "Sea excluder", unsea, OpenAir))
             {
                 drawn.shadowCastingMode = ShadowCastingMode.Off;
             }
 
-            // Her body let go once its meshes are made: a Titanic's is most of a gigabyte, and
-            // the managed heap never gives back what it grew to (#312).
-            body = null!;
-            open = null!;
-            indoor = null!;
-            unsea = null!;
             took.Took("body meshes");
             if (Due())
             {
@@ -1119,7 +1129,19 @@ namespace SinkingShip.Game
                     took.Took("fittings appended");
                 }
 
-                fittings.Into(holder);
+                // Her fittings' meshes, those no other piece of hers made written on workers while
+                // her other pieces are made, then hung (Fittings.Begin, MeshBatch).
+                MeshBatch fittingsMeshes = new MeshBatch();
+                fittings.Begin(fittingsMeshes);
+                fittingsMeshes.Begin();
+                took.Took("fittings' meshes");
+                while (!fittingsMeshes.Written)
+                {
+                    yield return null;
+                }
+
+                fittingsMeshes.End();
+                fittings.Hang(holder);
                 took.Took("fittings' meshes");
                 HungBoats.Hang(fittings.Kit, layout, holder);
                 piece.Glass = new BrokenGlass(LitPanes.Others(fittings.Aparts));
@@ -2158,13 +2180,13 @@ namespace SinkingShip.Game
             return found;
         }
 
-        /// <summary>What a builder gathered, as a renderer to each stretch of her it lies in (Fittings.Along by Fittings.Deck) under a node of its own.</summary>
-        private static List<MeshRenderer> Chunked(Transform holder, string named, MeshBuilder built, Material[] materials, uint layers)
+        /// <summary>A builder's stretches (MeshBuilder.ToChunks), made, as a renderer to each stretch of her under a node of its own.</summary>
+        private static List<MeshRenderer> Chunked(Transform holder, string named, List<(Mesh Mesh, Material[] Materials)> chunks, uint layers)
         {
             GameObject node = new GameObject(named);
             node.transform.SetParent(holder, false);
             List<MeshRenderer> drawn = new List<MeshRenderer>();
-            foreach ((Mesh mesh, Material[] used) in built.ToChunks(named.ToLowerInvariant(), Fittings.Along, Fittings.Deck, materials))
+            foreach ((Mesh mesh, Material[] used) in chunks)
             {
                 drawn.Add(Draw(node.transform, mesh.name, mesh, used, layers));
 

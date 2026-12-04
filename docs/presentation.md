@@ -245,7 +245,14 @@ beside its body too, and every lid is the one square set over its tile and stret
 begun as its body comes and stepped a frame's share at a time, so one is made while another
 waits on its fittings; once a piece is made its body's builders and its fittings' lists,
 gigabytes for a Titanic, are collected at once, since the managed heap never gives back
-what it grew to.
+what it grew to. Of her meshes the main thread makes only the engine's calls: the stretches
+her body is cut into are worked out on her body's workers (`MeshBuilder.ChunkAhead`), and
+each piece's body and fittings are made in batches (`MeshBatch`), every mesh's corners,
+triangles, ranges and bounds written on workers straight into the engine's mesh data while
+the main thread makes her other pieces, then handed to the meshes in one call — a piece
+drawn with meshes another piece's batch is still writing waits on that batch —, each the
+mesh the simple calls made of the same numbers a mesh at a time, to the bit
+(`MeshBatchTests`).
 
 ## The Unity CLI
 

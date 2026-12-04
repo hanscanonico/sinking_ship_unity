@@ -968,98 +968,226 @@ namespace SinkingShip.Game
         /// (Unity's z) by Deck of her height —, every triangle in the stretch its middle lies in,
         /// each mesh with a submesh only for each paint it has and those paints' materials: so a
         /// camera or a light draws only the stretches it sees, where one mesh of the whole of
-        /// her is drawn whole whatever of her is seen.
+        /// her is drawn whole whatever of her is seen. The stretches are those worked out ahead
+        /// (ChunkAhead) where they were for these and nothing was gathered since, else worked out
+        /// here; the meshes are made at once (MeshBatch).
         /// </summary>
         public List<(Mesh Mesh, Material[] Materials)> ToChunks(string name, float along, float deck, Material[] paints)
         {
-            SortedDictionary<(int Along, int Up), List<int>[]> buckets = new SortedDictionary<(int Along, int Up), List<int>[]>();
-            for (int paint = 0; paint < _triangles.Length; paint++)
+            MeshBatch meshes = new MeshBatch();
+            List<(Mesh Mesh, Material[] Materials)> made = ToChunks(name, along, deck, paints, meshes);
+            meshes.Make();
+            return made;
+        }
+
+        /// <summary>The same meshes, added to a batch: whole once it is ended.</summary>
+        public List<(Mesh Mesh, Material[] Materials)> ToChunks(string name, float along, float deck, Material[] paints, MeshBatch meshes)
+        {
+            Chunking chunking = _chunking != null && _chunking.Holds(this, along, deck) ? _chunking : Cut(along, deck);
+            _chunking = null;
+            List<(Mesh Mesh, Material[] Materials)> made = new List<(Mesh Mesh, Material[] Materials)>(chunking.Chunks.Count);
+            foreach (Chunk chunk in chunking.Chunks)
+            {
+                Mesh mesh = new Mesh { name = name + " " + chunk.Along + " " + chunk.Up };
+                Material[] materials = new Material[chunk.Paints.Count];
+                for (int sub = 0; sub < materials.Length; sub++)
+                {
+                    materials[sub] = paints[Mathf.Min(chunk.Paints[sub], paints.Length - 1)];
+                }
+
+                meshes.Add(mesh, _points, _normals, _tangents, _places, chunk.From, chunk.Subs);
+                made.Add((mesh, materials));
+            }
+
+            return made;
+        }
+
+        /// <summary>
+        /// Works out ahead how ToChunks cuts what was gathered into stretches of this size — the
+        /// stretch every triangle lies in, each stretch's corners and its triangles over them —,
+        /// for ToChunks to take: arithmetic over what was gathered alone, touching no Unity
+        /// object, so a worker does it as soon as all is gathered (Bodywork.Of) and the main
+        /// thread only makes the meshes. Gathering more after it, ToChunks works them out anew.
+        /// </summary>
+        public void ChunkAhead(float along, float deck)
+        {
+            _chunking = Cut(along, deck);
+        }
+
+        /// <summary>How ToChunks cuts what was gathered, worked out ahead, or null.</summary>
+        private Chunking? _chunking;
+
+        /// <summary>What was gathered cut into stretches of a size: each stretch's mesh, in their order.</summary>
+        private sealed class Chunking
+        {
+            public readonly float Along;
+            public readonly float Deck;
+            public readonly List<Chunk> Chunks = new List<Chunk>();
+
+            /// <summary>How many corners and indices were gathered when it was worked out.</summary>
+            private readonly int _points;
+            private readonly int _indices;
+
+            public Chunking(MeshBuilder of, float along, float deck)
+            {
+                Along = along;
+                Deck = deck;
+                _points = of._points.Count;
+                _indices = of.Indices();
+            }
+
+            /// <summary>Whether it cuts the builder as it now is into stretches of this size.</summary>
+            public bool Holds(MeshBuilder of, float along, float deck)
+            {
+                return Along.Equals(along) && Deck.Equals(deck) && _points == of._points.Count && _indices == of.Indices();
+            }
+        }
+
+        /// <summary>A stretch's mesh: where it lies, each of its corners' number in the builder, and each paint's triangles over them, the paints in order.</summary>
+        private sealed class Chunk
+        {
+            public int Along;
+            public int Up;
+            public int[] From = Array.Empty<int>();
+            public readonly List<int> Paints = new List<int>();
+            public readonly List<List<int>> Subs = new List<List<int>>();
+        }
+
+        private int Indices()
+        {
+            int indices = 0;
+            foreach (List<int> triangles in _triangles)
+            {
+                indices += triangles.Count;
+            }
+
+            return indices;
+        }
+
+        /// <summary>
+        /// What was gathered cut into stretches of a size: every triangle into the stretch its
+        /// middle lies in, the stretches in order of their place along her then up her; a
+        /// stretch's corners in the order its triangles first use them, its paints' in turn and
+        /// each paint's triangles in the order they were gathered, each corner once.
+        /// </summary>
+        private Chunking Cut(float along, float deck)
+        {
+            Chunking chunking = new Chunking(this, along, deck);
+            int paints = _triangles.Length;
+
+            // The stretch every triangle lies in, numbered as first met; then put in order.
+            Dictionary<long, int> numbered = new Dictionary<long, int>();
+            List<(int Along, int Up)> places = new List<(int Along, int Up)>();
+            int[][] stretchOf = new int[paints][];
+            for (int paint = 0; paint < paints; paint++)
             {
                 List<int> triangles = _triangles[paint];
+                int[] stretches = new int[triangles.Count / 3];
                 for (int at = 0; at + 2 < triangles.Count; at += 3)
                 {
                     Vector3 middle = (_points[triangles[at]] + _points[triangles[at + 1]] + _points[triangles[at + 2]]) / 3f;
-                    (int, int) key = (Mathf.FloorToInt(middle.z / along), Mathf.FloorToInt(middle.y / deck));
-                    if (!buckets.TryGetValue(key, out List<int>[]? bucket))
+                    int stretchAlong = Mathf.FloorToInt(middle.z / along);
+                    int stretchUp = Mathf.FloorToInt(middle.y / deck);
+                    long key = ((long)stretchAlong << 32) | (uint)stretchUp;
+                    if (!numbered.TryGetValue(key, out int stretch))
                     {
-                        bucket = new List<int>[_triangles.Length];
-                        buckets[key] = bucket;
+                        stretch = places.Count;
+                        numbered[key] = stretch;
+                        places.Add((stretchAlong, stretchUp));
                     }
 
-                    (bucket[paint] ??= new List<int>()).Add(at);
+                    stretches[at / 3] = stretch;
+                }
+
+                stretchOf[paint] = stretches;
+            }
+
+            int[] order = new int[places.Count];
+            for (int stretch = 0; stretch < order.Length; stretch++)
+            {
+                order[stretch] = stretch;
+            }
+
+            Array.Sort(order, (one, other) => places[one].CompareTo(places[other]));
+            int[] rank = new int[order.Length];
+            for (int at = 0; at < order.Length; at++)
+            {
+                rank[order[at]] = at;
+            }
+
+            // Each stretch's triangles, paint by paint, in the order gathered: their starts laid
+            // out stretch after stretch, each stretch's paints in turn.
+            int[] counts = new int[(order.Length * paints) + 1];
+            for (int paint = 0; paint < paints; paint++)
+            {
+                foreach (int stretch in stretchOf[paint])
+                {
+                    counts[(rank[stretch] * paints) + paint + 1]++;
                 }
             }
 
-            List<(Mesh Mesh, Material[] Materials)> made = new List<(Mesh Mesh, Material[] Materials)>();
+            for (int at = 1; at < counts.Length; at++)
+            {
+                counts[at] += counts[at - 1];
+            }
+
+            int[] starts = new int[counts[counts.Length - 1]];
+            int[] next = new int[counts.Length - 1];
+            Array.Copy(counts, next, next.Length);
+            for (int paint = 0; paint < paints; paint++)
+            {
+                int[] stretches = stretchOf[paint];
+                for (int triangle = 0; triangle < stretches.Length; triangle++)
+                {
+                    starts[next[(rank[stretches[triangle]] * paints) + paint]++] = triangle * 3;
+                }
+            }
+
+            // Each stretch's corners, each once, in the order its triangles first use them.
             int[] remap = new int[_points.Count];
             int[] stamp = new int[_points.Count];
-            int stamped = 0;
-            List<Vector3> points = new List<Vector3>();
-            List<Vector3> normals = new List<Vector3>();
-            List<Vector2> places = new List<Vector2>();
-            List<Vector4> tangents = new List<Vector4>();
-            List<int> corners = new List<int>();
-            foreach (KeyValuePair<(int Along, int Up), List<int>[]> bucket in buckets)
+            List<int> from = new List<int>();
+            for (int at = 0; at < order.Length; at++)
             {
-                stamped++;
-                points.Clear();
-                normals.Clear();
-                places.Clear();
-                tangents.Clear();
-                List<int> used = new List<int>();
-                List<int[]> subs = new List<int[]>();
-                for (int paint = 0; paint < bucket.Value.Length; paint++)
+                int stamped = at + 1;
+                from.Clear();
+                Chunk chunk = new Chunk { Along = places[order[at]].Along, Up = places[order[at]].Up };
+                for (int paint = 0; paint < paints; paint++)
                 {
-                    List<int>? starts = bucket.Value[paint];
-                    if (starts == null)
+                    int first = counts[(at * paints) + paint];
+                    int end = counts[(at * paints) + paint + 1];
+                    if (first == end)
                     {
                         continue;
                     }
 
-                    corners.Clear();
                     List<int> triangles = _triangles[paint];
-                    foreach (int start in starts)
+                    List<int> corners = new List<int>((end - first) * 3);
+                    for (int start = first; start < end; start++)
                     {
                         for (int corner = 0; corner < 3; corner++)
                         {
-                            int index = triangles[start + corner];
+                            int index = triangles[starts[start] + corner];
                             if (stamp[index] != stamped)
                             {
                                 stamp[index] = stamped;
-                                remap[index] = points.Count;
-                                points.Add(_points[index]);
-                                normals.Add(_normals[index]);
-                                places.Add(_places[index]);
-                                tangents.Add(_tangents[index]);
+                                remap[index] = from.Count;
+                                from.Add(index);
                             }
 
                             corners.Add(remap[index]);
                         }
                     }
 
-                    used.Add(paint);
-                    subs.Add(corners.ToArray());
+                    chunk.Paints.Add(paint);
+                    chunk.Subs.Add(corners);
                 }
 
-                Mesh mesh = new Mesh { name = name + " " + bucket.Key.Along + " " + bucket.Key.Up };
-                mesh.indexFormat = points.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
-                mesh.SetVertices(points);
-                mesh.SetNormals(normals);
-                mesh.SetUVs(0, places);
-                mesh.SetTangents(tangents);
-                mesh.subMeshCount = used.Count;
-                Material[] materials = new Material[used.Count];
-                for (int sub = 0; sub < used.Count; sub++)
-                {
-                    mesh.SetTriangles(subs[sub], sub, false);
-                    materials[sub] = paints[Mathf.Min(used[sub], paints.Length - 1)];
-                }
-
-                mesh.RecalculateBounds();
-                made.Add((mesh, materials));
+                chunk.From = from.ToArray();
+                chunking.Chunks.Add(chunk);
             }
 
-            return made;
+            return chunking;
         }
 
         /// <summary>Fills a mesh kept from frame to frame with what was gathered.</summary>
@@ -1081,6 +1209,7 @@ namespace SinkingShip.Game
 
         public void Clear()
         {
+            _chunking = null;
             _points.Clear();
             _normals.Clear();
             _places.Clear();
