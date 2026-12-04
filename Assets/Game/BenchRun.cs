@@ -48,7 +48,7 @@ namespace SinkingShip.Game
         /// <summary>How many of the slowest frames a bench tells, the slowest first.</summary>
         public const int SlowTold = 12;
 
-        /// <summary>How many of the engine's markers a development player tells of a slow frame, the costliest first.</summary>
+        /// <summary>How many of the engine's markers a development player tells of a hitch, the costliest first.</summary>
         public const int SlowMarkersTold = 14;
 
         /// <summary>How many of the engine's markers a development player tells of each of her first frames, waits and all, the costliest first.</summary>
@@ -165,8 +165,6 @@ namespace SinkingShip.Game
             List<float> gpu = new List<float>();
             List<float> steps = new List<float>();
             List<float> drawn = new List<float>();
-            int collections = GC.CollectionCount(0);
-            int startTick = _loop.Runner?.Tick() ?? 0;
             ProfilerRecorder[] counters = new ProfilerRecorder[Counters.Length];
             for (int at = 0; at < Counters.Length; at++)
             {
@@ -174,11 +172,33 @@ namespace SinkingShip.Game
             }
 
             string before = Objects();
-            List<double> memory = new List<double> { LoadClock.PrivateGb() };
             List<(string Named, ProfilerRecorder Recorder)> markers = Markers();
+            ProfilerRecorder triangles = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count", 100000);
+
+            // The frame that began them is not timed: a development player's thousands of
+            // recorders and the count of the engine's objects took a quarter of a second of it,
+            // told as the timing's slowest frame. What they hold of it is let go, and they record
+            // again: a recorder Reset stops.
+            yield return null;
+            for (int at = 0; at < counters.Length; at++)
+            {
+                counters[at].Reset();
+                counters[at].Start();
+            }
+
+            foreach ((string _, ProfilerRecorder recorder) in markers)
+            {
+                recorder.Reset();
+                recorder.Start();
+            }
+
+            triangles.Reset();
+            triangles.Start();
+            int collections = GC.CollectionCount(0);
+            int startTick = _loop.Runner?.Tick() ?? 0;
+            List<double> memory = new List<double> { LoadClock.PrivateGb() };
             MatchLoop.StepParts = new Dictionary<string, List<float>>();
             int redrawn = ShipLamps.Redraws;
-            ProfilerRecorder triangles = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count", 100000);
             float timed = 0f;
             FrameTiming[] timing = new FrameTiming[1];
             List<Slow> slowest = new List<Slow>();
@@ -206,10 +226,11 @@ namespace SinkingShip.Game
                 if (ms > SlowMs)
                 {
                     slowest.Add(new Slow(ms, timed, tick, GC.CollectionCount(0) - collectedBefore, stepped, _view.DrawnMs, ShipLamps.Redraws - redrawsBefore, mirrored));
-                    if (markers.Count > 0)
-                    {
-                        Debug.Log("bench: markers of a slow frame, " + ms.ToString("F0", CultureInfo.InvariantCulture) + " ms at tick " + tick + ":" + Costliest(markers));
-                    }
+                }
+
+                if (ms > HitchMs && markers.Count > 0)
+                {
+                    Debug.Log("bench: markers of a hitch, " + ms.ToString("F0", CultureInfo.InvariantCulture) + " ms at tick " + tick + ":" + Costliest(markers));
                 }
 
                 collectedBefore = GC.CollectionCount(0);

@@ -495,6 +495,7 @@ namespace SinkingShip.Game
             // The match waits for her: its countdown begins once she stands to be seen.
             loop.Loading = true;
             _slice.Restart();
+            LoadClock.Mark("the scene's other parts begun");
             MatchConfig config = loop.Sim.Config;
             ShipLayout layout = config.Ship;
             _eyeWater = new EyeWater(underCellWater);
@@ -512,6 +513,7 @@ namespace SinkingShip.Game
                 }
 
                 Wash(layout.Structure);
+                LoadClock.Mark("her cells, rooms indoors and wash found");
             }
 
             // Her pieces' bodies and fittings, begun on workers as soon as her sinking was made

@@ -67,6 +67,19 @@ namespace SinkingShip.Tests
             }
         }
 
+        [TestCase("music/sailors_chant", UnityEngine.AudioClipLoadType.Streaming)]
+        [TestCase("music/iridescent_deep", UnityEngine.AudioClipLoadType.Streaming)]
+        [TestCase("beds/sea", UnityEngine.AudioClipLoadType.CompressedInMemory)]
+        [TestCase("beds/wind", UnityEngine.AudioClipLoadType.CompressedInMemory)]
+        [TestCase("beds/rush", UnityEngine.AudioClipLoadType.CompressedInMemory)]
+        public void HerLongSoundsAreDecodedAsTheyPlay(string named, UnityEngine.AudioClipLoadType loaded)
+        {
+            string path = "Assets/Audio/" + named + ".ogg";
+            UnityEditor.AudioImporter? importer = UnityEditor.AssetImporter.GetAtPath(path) as UnityEditor.AudioImporter;
+            Assert.That(importer, Is.Not.Null, path);
+            Assert.That(importer!.defaultSampleSettings.loadType, Is.EqualTo(loaded), path);
+        }
+
         [Test]
         public void APlayedMatchIsHeard()
         {

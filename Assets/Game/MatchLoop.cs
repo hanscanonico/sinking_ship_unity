@@ -434,6 +434,7 @@ namespace SinkingShip.Game
             Current = _runner.Snapshot;
             Previous = Current;
             _localUp = LocalUp();
+            LoadClock.Mark("her bots and her runner made");
             if (InMenu)
             {
                 Hold = true;
