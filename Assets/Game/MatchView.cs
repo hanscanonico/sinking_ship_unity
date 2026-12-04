@@ -1322,6 +1322,13 @@ namespace SinkingShip.Game
                 LampsMarker.Begin();
                 if (piece.Lamps != null && lampsDue)
                 {
+                    // Shaded for the eye before she is first shown lit: else Show switches on every
+                    // lamp her power lights, and Shade all but the nearest off again (ShipLamps.Shaded).
+                    if (!piece.Lamps.Shaded)
+                    {
+                        piece.Lamps.Shade(Axes.ToSim(piece.Holder.InverseTransformPoint(eyes.transform.position)), Axes.ToSim(piece.Holder.InverseTransformDirection(eyes.transform.forward)));
+                    }
+
                     piece.Lamps.Show(pieceNow, (int)current["tick"] / (double)Ticks.Rate);
                 }
 

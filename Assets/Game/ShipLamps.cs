@@ -184,11 +184,35 @@ namespace SinkingShip.Game
         /// <summary>Per lamp, its electrolier's shaded downlight, or null for a lamp of one bulb.</summary>
         private readonly List<Light?> _downs = new List<Light?>();
 
-        /// <summary>Per lamp, the light its room gives back (Bounce): on the first lamp of each room, for all of them; null on the rest.</summary>
+        /// <summary>
+        /// Per lamp, the light its room gives back (Bounce): on the first lamp of each room, for
+        /// all of them, once made (Make); null on the rest, and until then.
+        /// </summary>
         private readonly List<Light?> _bounces = new List<Light?>();
 
-        /// <summary>Per lamp, the light its room's floor throws across onto its four walls (Walls), with its Bounce; null on the rest.</summary>
+        /// <summary>Per lamp, the light its room's floor throws across onto its four walls (Walls), made with its Bounce; null on the rest.</summary>
         private readonly List<Light[]?> _walls = new List<Light[]?>();
+
+        /// <summary>
+        /// Per lamp, the room whose floor gives back its lamps' light on it, where it hangs and
+        /// how high her deckhead stands over it: on the first lamp of each room, null on the rest.
+        /// A room's boxes of light (GivesBack) are made as it first comes among the MostRooms
+        /// nearest the eye (Make, as Shade has found them), and kept: a Titanic's are five to a
+        /// room, some twenty-three thousand lights, of which those few rooms' are ever on. Made
+        /// all as she was drawn, they were most of the main thread's time on her lamps, and then
+        /// lay off (#312).
+        /// </summary>
+        private readonly List<(ShipRoom Room, Vec3 Place, double Deckhead)?> _givesBack = new List<(ShipRoom Room, Vec3 Place, double Deckhead)?>();
+
+        /// <summary>How many rooms' boxes of light have been made since the game began (Make).</summary>
+        public static int RoomsBoxed { get; private set; }
+
+        /// <summary>
+        /// Whether she has been shaded for an eye (Shade): until then every lamp counts as in
+        /// reach, and Show switches on every lamp her power lights. MatchView shades her before
+        /// she is first shown lit, so only the lamps near the eye come on.
+        /// </summary>
+        public bool Shaded => _wallsNear.Count >= _lamps.Count;
 
         /// <summary>Per lamp, how many bulbs and lamps its room has in all, which its Bounce gives back.</summary>
         private readonly List<int> _roomBulbs = new List<int>();
@@ -228,6 +252,9 @@ namespace SinkingShip.Game
 
         /// <summary>Where the eye was when her lamps were last shaded, in her ship space: how far it has gone since (PlacedAFrame).</summary>
         private Vec3 _shadedFrom = Vec3.Inf;
+
+        /// <summary>Whether she had been shown lit (Show) when last shaded: the first shading after is placed whole, as a jump.</summary>
+        private bool _shadedLit;
 
         /// <summary>Per lamp, how it stood when its kept shadow was last drawn: the turn its shadow is true for (TurnShadows).</summary>
         private readonly List<Quaternion> _drawnAt = new List<Quaternion>();
@@ -334,17 +361,15 @@ namespace SinkingShip.Game
                     (Vec3 place, double deckhead) = plan.Lamps[planned++];
                     Hang(room, hung[at], place, ship, globe, excluder, fittings, sphere);
 
-                    // The room's first lamp carries what its floor gives back of all of them.
+                    // The room's first lamp carries what its floor gives back of all of them,
+                    // its boxes of light made as the room first comes near the eye (Make).
                     int lamp = _lamps.Count - 1;
+                    _bounces.Add(null);
+                    _walls.Add(null);
+                    _givesBack.Add(at == 0 ? ((ShipRoom Room, Vec3 Place, double Deckhead)?)(room, place, deckhead) : null);
                     if (at == 0)
                     {
-                        GivesBack(lamp, room, place, deckhead);
                         _giverOf[index] = lamp;
-                    }
-                    else
-                    {
-                        _bounces.Add(null);
-                        _walls.Add(null);
                     }
 
                     _rooms.Add((room.Area, room.FloorHeight, deckhead));
@@ -412,7 +437,7 @@ namespace SinkingShip.Game
 
             for (int index = 0; index < _lamps.Count; index++)
             {
-                if (_bounces[index] == null)
+                if (_givesBack[index] == null)
                 {
                     continue;
                 }
@@ -431,6 +456,18 @@ namespace SinkingShip.Game
         /// day's, in lux, each in its colour; on while either is and the room is near the eye.
         /// </summary>
         private void Give(int index)
+        {
+            if (_givesBack[index] == null)
+            {
+                return;
+            }
+
+            SetGiven(index);
+            Switch(index);
+        }
+
+        /// <summary>Sets a room's boxes of light, where they are made, to what its floor gives back: its lamps' and the day's, in lux, each in its colour.</summary>
+        private void SetGiven(int index)
         {
             Light? back = _bounces[index];
             if (back == null)
@@ -451,8 +488,15 @@ namespace SinkingShip.Game
                 wall.intensity = given * Walls;
                 wall.color = colour;
             }
+        }
 
-            Switch(index);
+        /// <summary>Makes a room's boxes of light under its first lamp (GivesBack), off, and sets them to what its floor gives back now.</summary>
+        private void Make(int index)
+        {
+            (ShipRoom room, Vec3 place, double deckhead) = _givesBack[index]!.Value;
+            GivesBack(index, room, place, deckhead);
+            SetGiven(index);
+            RoomsBoxed++;
         }
 
         /// <summary>How far a lamp hung so high over its room's floor lights: Range, and as much again as it hangs over Height — a lamp under the deckhead of a boiler room reaches her floor.</summary>
@@ -562,6 +606,10 @@ namespace SinkingShip.Game
             data.fadeDistance = Reach;
             data.affectsVolumetric = false;
             data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
+
+            // Off till Show and Shade switch it on near the eye: made on, every lamp of hers was
+            // held by HDRP as she was shown, and switched off again the same frame (#312).
+            LightSwitch.Turn(lamp, false);
             return lamp;
         }
 
@@ -599,7 +647,7 @@ namespace SinkingShip.Game
             back.transform.SetParent(made, false);
             back.transform.localPosition = Axes.Point(new Vec3(middle.X - place.X, room.FloorHeight + BounceFloor - place.Y, middle.Y - place.Z));
             back.transform.localRotation = Quaternion.LookRotation(Vector3.up, Axes.Point(new Vec3(1.0, 0.0, 0.0)));
-            _bounces.Add(Boxed(back, new Vector2((float)size.Y, (float)size.X), (float)(high - BounceFloor + BouncePast)));
+            _bounces[lamp] = Boxed(back, new Vector2((float)size.Y, (float)size.X), (float)(high - BounceFloor + BouncePast));
 
             // Across: from past one end of the room to past the other, along her and across her,
             // each way, lighting the wall it is thrown at; its box as wide as the room the other
@@ -623,7 +671,7 @@ namespace SinkingShip.Game
                 walls[way] = Boxed(across, new Vector2((float)wide, (float)high), (float)(length + (2.0 * BouncePast)));
             }
 
-            _walls.Add(walls);
+            _walls[lamp] = walls;
         }
 
         /// <summary>
@@ -786,6 +834,10 @@ namespace SinkingShip.Game
         public void Shade(Vec3 eye, Vec3 facing)
         {
             Vec3 ahead = facing.Length() > 0.0 ? facing / facing.Length() : default;
+
+            // Shaded the first time, every lamp is switched as it now stands: until now every room
+            // counted as near the eye, and none had its boxes of light made (Switch).
+            bool first = _wallsNear.Count < _lamps.Count;
             _near.Clear();
             _lampsBy.Clear();
             _roomsBy.Clear();
@@ -814,7 +866,7 @@ namespace SinkingShip.Game
                 }
 
                 // What a room gives back is lit by how near its room is, not its first lamp.
-                if (_bounces[index] != null)
+                if (_givesBack[index] != null)
                 {
                     double room = Seen(_rooms[index], eye);
                     if (room < Reach)
@@ -844,7 +896,7 @@ namespace SinkingShip.Game
                 bool reached = (_rank[index] & 1) != 0;
                 bool roomNear = (_rank[index] & 2) != 0;
                 bool near = (_rank[index] & 4) != 0;
-                if (_inReach[index] != reached || _roomNear[index] != roomNear || _wallsNear[index] != near)
+                if (first || _inReach[index] != reached || _roomNear[index] != roomNear || _wallsNear[index] != near)
                 {
                     _inReach[index] = reached;
                     _roomNear[index] = roomNear;
@@ -855,8 +907,10 @@ namespace SinkingShip.Game
 
             _near.Sort((a, b) => a.Far != b.Far ? a.Far.CompareTo(b.Far) : a.Lamp.CompareTo(b.Lamp));
             _shadowed.Clear();
-            bool jumped = _shadedFrom == Vec3.Inf || _shadedFrom.DistanceTo(eye) > JumpMetres;
+            // A jump, or the first shading since she was shown lit (MatchView shades her once before).
+            bool jumped = _shadedFrom == Vec3.Inf || _shadedFrom.DistanceTo(eye) > JumpMetres || !_shadedLit;
             _shadedFrom = eye;
+            _shadedLit = _set.Count > 0;
             int placing = 0;
             for (int at = 0; at < _near.Count && at < ShadowedNow; at++)
             {
@@ -1174,6 +1228,14 @@ namespace SinkingShip.Game
 
             bool lit = shown > (int)ShipPower.Power.Dark || (index < _dayLux.Count && _dayLux[index] > 0f);
             bool given = lit && (index >= _roomNear.Count || _roomNear[index]);
+
+            // Its room's boxes of light made as it first comes near the eye, once Shade has found
+            // which rooms are; until then every room counts as near, and none is made.
+            if (given && _bounces[index] == null && _givesBack[index] != null && index < _roomNear.Count)
+            {
+                Make(index);
+            }
+
             Light? back = _bounces[index];
             if (back != null && back.enabled != given)
             {
@@ -1274,7 +1336,7 @@ namespace SinkingShip.Game
 
                 // What its room gives back of all its lamps send out, in their colour: up from its
                 // floor, and across onto its walls.
-                if (_bounces[index] != null)
+                if (_givesBack[index] != null)
                 {
                     _lampLux[index] = lit == ShipPower.Power.Dark ? 0f
                         : BounceLux(lit == ShipPower.Power.Emergency ? lumens * _roomLamps[index] : Lumens * _roomBulbs[index], _floors[index]);

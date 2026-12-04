@@ -256,12 +256,12 @@ namespace SinkingShip.Tests
             {
                 ShipLamps lamps = new ShipLamps(titanic, holder.transform, null!, null!, null);
                 lamps.Show(Afloat(), 1.0);
-                UnityEngine.Light[] lights = holder.GetComponentsInChildren<UnityEngine.Light>(true);
                 for (int index = 0; index < titanic.Rooms.Count; index += titanic.Rooms.Count / 6)
                 {
                     SinkingShip.Core.ShipRoom room = titanic.Rooms[index];
                     SinkingShip.Core.Vec2 middle = room.Area.Position + (room.Area.Size * 0.5);
                     lamps.Shade(new SinkingShip.Core.Vec3(middle.X, room.FloorHeight + 1.6, middle.Y));
+                    UnityEngine.Light[] lights = holder.GetComponentsInChildren<UnityEngine.Light>(true);
                     int held = 0;
                     foreach (UnityEngine.Light light in lights)
                     {
@@ -292,6 +292,12 @@ namespace SinkingShip.Tests
                 ShipLamps lamps = new ShipLamps(sim.Config.Ship, holder.transform, null!, null!, null);
                 SinkingShip.Core.ShipPose pose = sim.Schedule.PoseAt(1);
                 lamps.Show(pose, 1.0);
+                Assert.That(System.Array.FindAll(holder.GetComponentsInChildren<UnityEngine.Light>(true), light => light.name == "Bounce"), Is.Empty,
+                    "no room's boxes of light made before the eye is known");
+
+                // The eye under her first lamp: the rooms nearest it have their boxes of light made (#312).
+                UnityEngine.Light first = System.Array.Find(holder.GetComponentsInChildren<UnityEngine.Light>(true), light => light.type == UnityEngine.LightType.Point);
+                lamps.Shade(Axes.ToSim(first.transform.localPosition));
                 int bounces = 0;
                 int lit = 0;
                 int walls = 0;
@@ -302,7 +308,7 @@ namespace SinkingShip.Tests
                         // Its floor's light thrown across onto a wall (#225): level, as its Bounce is lit, a share of it.
                         walls++;
                         UnityEngine.Light up = light.transform.parent.Find("Bounce").GetComponent<UnityEngine.Light>();
-                        Assert.That(light.enabled, Is.EqualTo(up.enabled), "a room's walls are given its light as its floor gives it back");
+                        Assert.That(!light.enabled || up.enabled, Is.True, "a room's walls are given its light only as its floor gives it back");
                         Assert.That(light.type, Is.EqualTo(UnityEngine.LightType.Box));
                         Assert.That(light.shadows, Is.EqualTo(UnityEngine.LightShadows.None));
                         Assert.That((uint)light.GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>().lightlayersMask, Is.EqualTo(MatchView.Inside));
@@ -318,8 +324,7 @@ namespace SinkingShip.Tests
 
                     bounces++;
                     UnityEngine.Rendering.HighDefinition.HDAdditionalLightData data = light.GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>();
-                    UnityEngine.Light lamp = light.transform.parent.GetComponent<UnityEngine.Light>();
-                    Assert.That(light.enabled, Is.EqualTo(lamp.enabled), "a room gives back its lamp's light while the lamp burns");
+                    Assert.That(light.enabled, Is.True, "a room's boxes are made as it is near the eye and lit, and are on");
                     lit += light.enabled ? 1 : 0;
                     Assert.That(light.shadows, Is.EqualTo(UnityEngine.LightShadows.None));
                     Assert.That(data.affectSpecular, Is.False, "bounced light leaves no highlight");
@@ -332,7 +337,7 @@ namespace SinkingShip.Tests
                     Assert.That(light.transform.localPosition.y, Is.LessThan(-1.0f), "on its room's floor, under its lamp");
                 }
 
-                Assert.That(bounces, Is.GreaterThan(10), "a bounced light under the first lamp of each of her rooms");
+                Assert.That(bounces, Is.InRange(11, ShipLamps.MostRooms), "a bounced light under the first lamp of each of the rooms nearest the eye, and no more");
                 Assert.That(lit, Is.GreaterThan(10), "her lit rooms give back their light");
                 Assert.That(walls, Is.EqualTo(bounces * 4), "four walls to each room that gives back its light");
 
@@ -382,7 +387,6 @@ namespace SinkingShip.Tests
                 Fittings fittings = new Fittings(kit!, layout);
                 PortFittings.Dress(fittings);
                 ShipLamps lamps = new ShipLamps(layout, holder.transform, null!, null!, null);
-                int lights = holder.GetComponentsInChildren<UnityEngine.Light>(true).Length;
                 lamps.Glaze(fittings.Daylit);
                 Assert.That(lamps.Glazed, Is.GreaterThan(0), "the steamer's panes let the day into rooms with lamps");
 
@@ -400,23 +404,26 @@ namespace SinkingShip.Tests
                 }
 
                 lamps.Show(pose);
-                System.Collections.Generic.Dictionary<UnityEngine.Light, float> dark = new System.Collections.Generic.Dictionary<UnityEngine.Light, float>();
+
+                // The eye a metre in from her first pane that lets the day in.
+                WindowDaylight.Pane pane = fittings.Daylit[0];
+                lamps.Shade(Axes.ToSim(pane.At + pane.Inward));
+                int lights = holder.GetComponentsInChildren<UnityEngine.Light>(true).Length;
+                int boxed = ShipLamps.RoomsBoxed;
                 foreach (UnityEngine.Light light in holder.GetComponentsInChildren<UnityEngine.Light>(true))
                 {
-                    if (light.name == "Bounce")
-                    {
-                        Assert.That(light.enabled, Is.False, "no power and no day: nothing given back");
-                        dark[light] = light.intensity;
-                    }
+                    Assert.That(light.name, Is.Not.EqualTo("Bounce"), "no power and no day: nothing given back, no room's boxes made");
                 }
 
                 float nits = WindowDaylight.Nits(WindowDaylight.HighSun);
                 lamps.Day(pose, nits);
                 int daylit = 0;
-                foreach (UnityEngine.Light light in dark.Keys)
+                System.Collections.Generic.List<UnityEngine.Light> given = new System.Collections.Generic.List<UnityEngine.Light>();
+                foreach (UnityEngine.Light light in holder.GetComponentsInChildren<UnityEngine.Light>(true))
                 {
-                    if (light.enabled)
+                    if (light.name == "Bounce" && light.enabled)
                     {
+                        given.Add(light);
                         daylit++;
                         Assert.That(light.intensity, Is.GreaterThan(0f));
                         Assert.That(light.color.b, Is.GreaterThan(light.color.r * 0.8f), "in the day's colour, not a filament's");
@@ -424,10 +431,11 @@ namespace SinkingShip.Tests
                 }
 
                 Assert.That(daylit, Is.GreaterThan(0), "a room with no power gives back the day");
-                Assert.That(holder.GetComponentsInChildren<UnityEngine.Light>(true).Length, Is.EqualTo(lights), "no light more");
+                Assert.That(holder.GetComponentsInChildren<UnityEngine.Light>(true).Length - lights, Is.EqualTo(5 * (ShipLamps.RoomsBoxed - boxed)),
+                    "no light more than its rooms' own boxes of light");
 
                 lamps.Day(pose, 0f);
-                foreach (UnityEngine.Light light in dark.Keys)
+                foreach (UnityEngine.Light light in given)
                 {
                     Assert.That(light.enabled, Is.False, "the day down, a dark room gives back nothing");
                 }
@@ -500,6 +508,64 @@ namespace SinkingShip.Tests
                 Assert.That(bounces, Is.InRange(1, ShipLamps.MostRooms));
                 Assert.That(walls, Is.InRange(4, 4 * ShipLamps.MostWalled));
                 Assert.That(own, Is.True, "the room the eye stands in is lit");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(holder);
+            }
+        }
+
+        /// <summary>
+        /// Her lamps are made off, and HDRP holds none of them (#312); shaded for an eye before
+        /// she is first shown lit, only the lamps nearest it come on, and no room's boxes of light
+        /// are made but those near it.
+        /// </summary>
+        [Test]
+        public void HerLampsAreMadeOffAndOnlyThoseNearTheEyeComeOn()
+        {
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(UnityEngine.Application.dataPath, ".."));
+            SinkingShip.Core.ShipLayout layout = new SinkingShip.Core.Fleet(System.IO.Path.Combine(root, "Data")).Layout("titanic")!;
+            UnityEngine.GameObject holder = new UnityEngine.GameObject("lamps");
+            try
+            {
+                ShipLamps lamps = new ShipLamps(layout, holder.transform, null!, null!, null);
+                UnityEngine.Light[] made = holder.GetComponentsInChildren<UnityEngine.Light>(true);
+                Assert.That(made.Length, Is.GreaterThan(1000), "a Titanic's lamps");
+                foreach (UnityEngine.Light light in made)
+                {
+                    Assert.That(light.enabled, Is.False, light.name + " made on");
+                    Assert.That(light.GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>().enabled, Is.False, light.name + " held by HDRP as made");
+                }
+
+                SinkingShip.Core.Sinking.ShipStructure structure = layout.Structure!;
+                SinkingShip.Core.ShipPose pose = new SinkingShip.Core.ShipPose(0.0, 0.0, 0.0, SinkingShip.Core.Transform3D.Identity)
+                {
+                    Levels = new double[structure.Cells.Count],
+                    Lit = new byte[structure.Cells.Count],
+                    Cells = new CellMap(structure),
+                };
+                for (int cell = 0; cell < structure.Cells.Count; cell++)
+                {
+                    pose.Levels[cell] = -100.0;
+                    pose.Lit[cell] = (byte)SinkingShip.Core.Sinking.ShipPower.Power.Main;
+                }
+
+                // The eye of capture 702, in her first-class smoking room, shaded before she is first shown lit, as MatchView does.
+                SinkingShip.Core.Vec3 eye = new SinkingShip.Core.Vec3(-65.3, 7.1, -3.5);
+                Assert.That(lamps.Shaded, Is.False);
+                lamps.Shade(eye);
+                Assert.That(lamps.Shaded, Is.True);
+                lamps.Show(pose, 1.0);
+                int on = 0;
+                int boxes = 0;
+                foreach (UnityEngine.Light light in holder.GetComponentsInChildren<UnityEngine.Light>(true))
+                {
+                    on += light.name.StartsWith("Lamp") && light.enabled ? 1 : 0;
+                    boxes += light.name == "Bounce" ? 1 : 0;
+                }
+
+                Assert.That(on, Is.InRange(1, ShipLamps.MostLamps), "only the lamps nearest the eye on");
+                Assert.That(boxes, Is.InRange(1, ShipLamps.MostRooms), "only the rooms nearest the eye boxed");
             }
             finally
             {
