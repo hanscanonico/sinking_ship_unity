@@ -55,6 +55,14 @@ namespace SinkingShip.Core
         private List<int> _broken = new List<int>();
         private double[] _brokenFrom = Array.Empty<double>();
 
+        /// <summary>
+        /// The railings' hits as the last snapshot handed them out (ToDict): the next hands out
+        /// the very same array while RailingHp is the same to the bit — a liner has more than a
+        /// thousand railings, a snapshot is made every tick and a hit is rare. Never edited: a
+        /// changed hit makes a new one, and nothing writes into a snapshot's.
+        /// </summary>
+        private double[]? _hpShown;
+
         public int Remaining()
         {
             int count = 0;
@@ -169,6 +177,39 @@ namespace SinkingShip.Core
             return true;
         }
 
+        /// <summary>
+        /// The railings' hits for a snapshot: the last one's while none has changed to the bit
+        /// (_hpShown).
+        /// </summary>
+        private double[] HpShown()
+        {
+            if (_hpShown == null || !SameBits(RailingHp, _hpShown))
+            {
+                _hpShown = (double[])RailingHp.Clone();
+            }
+
+            return _hpShown;
+        }
+
+        /// <summary>Whether two lists of hits are the same bit for bit: what a snapshot shares.</summary>
+        private static bool SameBits(double[] a, double[] b)
+        {
+            if (a.Length != b.Length)
+            {
+                return false;
+            }
+
+            for (int index = 0; index < a.Length; index++)
+            {
+                if (BitConverter.DoubleToInt64Bits(a[index]) != BitConverter.DoubleToInt64Bits(b[index]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         /// <summary>The railings, by index, broken in hp — a snapshot's "railing_hp".</summary>
         public static List<int> BrokenIn(double[] hp)
         {
@@ -248,7 +289,7 @@ namespace SinkingShip.Core
                 { "seats", seatEntries },
                 { "props", propEntries },
                 { "bonuses", bonusEntries },
-                { "railing_hp", (double[])RailingHp.Clone() },
+                { "railing_hp", HpShown() },
                 { "up", new List<int>(Up) },
                 { "events", eventEntries },
             };
