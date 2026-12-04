@@ -35,21 +35,30 @@ namespace SinkingShip.Core
 
         /// <summary>
         /// Per point, from _chainFrom[point] to _chainFrom[point + 1], the cells under it and
-        /// the points of their floors under it.
+        /// the points of their floors under it; those points again as one array, for a pose to
+        /// set in the world at once.
         /// </summary>
         private readonly List<int> _chainFrom = new List<int>();
         private readonly List<int> _chainCells = new List<int>();
         private readonly List<Vec3> _chainPoints = new List<Vec3>();
+        private Vec3[] _chainArray = Array.Empty<Vec3>();
 
         /// <summary>
-        /// The pose read, and the points and their floors as it sets them in the world: empty
-        /// until a height of them is first asked.
+        /// The pose read, and the points and their floors as it sets them in the world, each
+        /// set the first time a height of them is asked under it. Each is worked out into the
+        /// same array pose after pose: a liner's tens of thousands of points every tick would
+        /// otherwise be most of the garbage her bots leave.
         /// </summary>
         private ShipPose? _pose;
         private Vec3[] _world = Array.Empty<Vec3>();
+        private bool _worldSet = false;
         private Vec3[] _worldFloors = Array.Empty<Vec3>();
         private bool _floorsSet = false;
         private Vec3[] _worldOwnFloors = Array.Empty<Vec3>();
+        private bool _ownFloorsSet = false;
+
+        /// <summary>What WetAll found last: the same array, filled again at every call.</summary>
+        private byte[] _wet = Array.Empty<byte>();
 
         public StillPoints(Vec3[] points)
         {
@@ -79,10 +88,9 @@ namespace SinkingShip.Core
             }
 
             _pose = pose;
-            _world = Array.Empty<Vec3>();
-            _worldFloors = Array.Empty<Vec3>();
+            _worldSet = false;
             _floorsSet = false;
-            _worldOwnFloors = Array.Empty<Vec3>();
+            _ownFloorsSet = false;
             if (!ReferenceEquals(pose.Cells, _map))
             {
                 _map = pose.Cells;
@@ -96,12 +104,7 @@ namespace SinkingShip.Core
         /// </summary>
         public double WorldHeight(int index)
         {
-            if (_world.Length == 0)
-            {
-                _world = Set(_points);
-            }
-
-            return _world[index].Y;
+            return World()[index].Y;
         }
 
         /// <summary>The cell a point lies in by the cell map of the pose read (CellMap.CellAt).</summary>
@@ -131,16 +134,12 @@ namespace SinkingShip.Core
 
         /// <summary>
         /// Every point as the pose read sets it in the world, whose y WorldHeight reads: for a
-        /// caller that asks of them all.
+        /// caller that asks of them all, and reads them before another pose is read — the same
+        /// array then holds that one's.
         /// </summary>
         public Vec3[] WorldPoints()
         {
-            if (_world.Length == 0)
-            {
-                _world = Set(_points);
-            }
-
-            return _world;
+            return World();
         }
 
         /// <summary>Whether a point is under the water of the pose read (Surfaces.Wet).</summary>
@@ -158,7 +157,8 @@ namespace SinkingShip.Core
         /// Per point, 1 where it is under the water of the pose read (Wet): every point at
         /// once, for a caller that asks of them all — those over every water there is passed
         /// over without asking their cells, the rest judged as ShipPose.WetAt judges them, their
-        /// floors' heights worked out together.
+        /// floors' heights worked out together. The same array at every call, filled again: a
+        /// caller that keeps what it says copies it.
         /// </summary>
         public byte[] WetAll()
         {
@@ -167,25 +167,31 @@ namespace SinkingShip.Core
                 Locate();
             }
 
-            if (_world.Length == 0)
-            {
-                _world = Set(_points);
-            }
-
+            Vec3[] world = World();
             double highest = _pose!.HighestWater();
             double[] levels = _pose.Levels;
 
             // A pose that keeps no cells has her inside the sea's water, as CellAt says.
             bool keeps = levels.Length != 0;
-            if (keeps && _worldOwnFloors.Length == 0)
+            if (keeps && !_ownFloorsSet)
             {
-                _worldOwnFloors = Set(_ownFloors);
+                _worldOwnFloors = Set(_ownFloors, _worldOwnFloors);
+                _ownFloorsSet = true;
             }
 
-            byte[] found = new byte[_points.Length];
+            if (_wet.Length != _points.Length)
+            {
+                _wet = new byte[_points.Length];
+            }
+            else
+            {
+                Array.Clear(_wet, 0, _wet.Length);
+            }
+
+            byte[] found = _wet;
             for (int index = 0; index < _points.Length; index++)
             {
-                double height = _world[index].Y;
+                double height = world[index].Y;
                 if (height >= highest)
                 {
                     continue;
@@ -239,19 +245,9 @@ namespace SinkingShip.Core
         /// </summary>
         public double AboveWater(int index)
         {
-            if (!_chained)
-            {
-                Chain();
-            }
-
-            if (!_floorsSet)
-            {
-                _worldFloors = Set(_chainPoints.ToArray());
-                _floorsSet = true;
-            }
-
+            Vec3[] floors = WorldFloors();
             return _pose!.AboveWaterSeen(
-                WorldHeight(index), _chainCells, _worldFloors, _chainFrom[index], _chainFrom[index + 1]);
+                WorldHeight(index), _chainCells, floors, _chainFrom[index], _chainFrom[index + 1]);
         }
 
         /// <summary>
@@ -260,22 +256,8 @@ namespace SinkingShip.Core
         /// </summary>
         public double[] LowestOf(int[] groups)
         {
-            if (!_chained)
-            {
-                Chain();
-            }
-
-            if (!_floorsSet)
-            {
-                _worldFloors = Set(_chainPoints.ToArray());
-                _floorsSet = true;
-            }
-
-            if (_world.Length == 0)
-            {
-                _world = Set(_points);
-            }
-
+            WorldFloors();
+            World();
             double[] lowest = new double[SimMath.Max(groups.Length - 1, 0)];
             for (int group = 0; group < lowest.Length; group++)
             {
@@ -289,21 +271,51 @@ namespace SinkingShip.Core
             return lowest;
         }
 
-        /// <summary>Every point set in the world under the pose read.</summary>
+        /// <summary>Every point set in the world under the pose read: as WorldPoints, the same array pose after pose.</summary>
         public Vec3[] WorldAll()
         {
-            if (_world.Length == 0)
+            return World();
+        }
+
+        /// <summary>Every point set in the world under the pose read, set the first time it is asked.</summary>
+        private Vec3[] World()
+        {
+            if (!_worldSet)
             {
-                _world = Set(_points);
+                _world = Set(_points, _world);
+                _worldSet = true;
             }
 
             return _world;
         }
 
-        /// <summary>Some points as the pose read sets them in the world, each as one alone is set.</summary>
-        private Vec3[] Set(Vec3[] points)
+        /// <summary>
+        /// The points of the floors under every point (Chain) set in the world under the pose
+        /// read, set the first time they are asked.
+        /// </summary>
+        private Vec3[] WorldFloors()
         {
-            Vec3[] world = new Vec3[points.Length];
+            if (!_chained)
+            {
+                Chain();
+            }
+
+            if (!_floorsSet)
+            {
+                _worldFloors = Set(_chainArray, _worldFloors);
+                _floorsSet = true;
+            }
+
+            return _worldFloors;
+        }
+
+        /// <summary>
+        /// Some points as the pose read sets them in the world, each as one alone is set: into
+        /// the array given, when it is theirs in size, else into a new one.
+        /// </summary>
+        private Vec3[] Set(Vec3[] points, Vec3[] into)
+        {
+            Vec3[] world = into.Length == points.Length ? into : new Vec3[points.Length];
             Transform3D transform = _pose!.Transform;
             for (int index = 0; index < points.Length; index++)
             {
@@ -329,7 +341,7 @@ namespace SinkingShip.Core
             }
 
             _located = true;
-            _worldOwnFloors = Array.Empty<Vec3>();
+            _ownFloorsSet = false;
         }
 
         private void Chain()
@@ -362,6 +374,7 @@ namespace SinkingShip.Core
             }
 
             _chainFrom.Add(_chainCells.Count);
+            _chainArray = _chainPoints.ToArray();
             _chained = true;
             _floorsSet = false;
         }
