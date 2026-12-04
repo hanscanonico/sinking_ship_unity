@@ -73,11 +73,20 @@ namespace SinkingShip.Core.Sinking
 
         /// <summary>
         /// The up it was last turned to; and the water last asked its height of at it, and that
-        /// height: asked again, the same (Height).
+        /// height: asked again, the same (Height). And the water asked before it, and its height:
+        /// a step taken over from the state it left asks that state's water again (SinkStepper's
+        /// halvings, the bake's landings). The same for the volume under the last two heights
+        /// asked at it (Volume): a solve asks it again of every head that stands.
         /// </summary>
         private readonly double[] _up = { double.NaN, double.NaN, double.NaN };
         private double _asked = double.NaN;
         private double _answer = double.NaN;
+        private double _askedBefore = double.NaN;
+        private double _answerBefore = double.NaN;
+        private double _under = double.NaN;
+        private double _volume = double.NaN;
+        private double _underBefore = double.NaN;
+        private double _volumeBefore = double.NaN;
 
         /// <summary>
         /// The box from low to high holding capacity m³ of water, with fullArea of
@@ -132,6 +141,9 @@ namespace SinkingShip.Core.Sinking
             _up[1] = upY;
             _up[2] = upZ;
             _asked = double.NaN;
+            _askedBefore = double.NaN;
+            _under = double.NaN;
+            _underBefore = double.NaN;
             double reachX = upX * _size[0];
             double reachY = upY * _size[1];
             double reachZ = upZ * _size[2];
@@ -244,19 +256,51 @@ namespace SinkingShip.Core.Sinking
                 return _capacity + (_fullArea * (height - _top));
             }
 
-            return _capacity * Share(height - _bottom - _shift);
+            if (height != _under)
+            {
+                if (height == _underBefore)
+                {
+                    _underBefore = _under;
+                    _under = height;
+                    double was = _volumeBefore;
+                    _volumeBefore = _volume;
+                    _volume = was;
+                }
+                else
+                {
+                    _underBefore = _under;
+                    _volumeBefore = _volume;
+                    _under = height;
+                    _volume = _capacity * Share(height - _bottom - _shift);
+                }
+            }
+
+            return _volume;
         }
 
         /// <summary>
         /// The height its surface stands at holding water m³: worked out again only for
-        /// other water, or once it has turned.
+        /// other water than the last two asked, or once it has turned.
         /// </summary>
         public double Height(double water)
         {
             if (water != _asked)
             {
-                _asked = water;
-                _answer = HeightWorked(water);
+                if (water == _askedBefore)
+                {
+                    _askedBefore = _asked;
+                    _asked = water;
+                    double was = _answerBefore;
+                    _answerBefore = _answer;
+                    _answer = was;
+                }
+                else
+                {
+                    _askedBefore = _asked;
+                    _answerBefore = _answer;
+                    _asked = water;
+                    _answer = HeightWorked(water);
+                }
             }
 
             return _answer;

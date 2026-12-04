@@ -15,13 +15,26 @@ namespace SinkingShip.Core.Sinking
         /// </summary>
         public const double LevelHead = 1e-2;
 
+        /// <summary>√LevelHead, which Root divides by.</summary>
+        private static readonly double RootLevelHead = SimMath.Sqrt(LevelHead);
+
         private readonly double _g;
         private readonly double _discharge;
+
+        /// <summary>
+        /// √(2g), and ⅔ × discharge — the weir law's first product — worked out once: each law
+        /// takes them as it would have worked them, and the solve asks the laws millions of
+        /// times a bake.
+        /// </summary>
+        private readonly double _rootTwoG;
+        private readonly double _weirDischarge;
 
         public OpeningFlow(SeaPhysics sea)
         {
             _g = sea.Gravity;
             _discharge = sea.Discharge;
+            _rootTwoG = SimMath.Sqrt(2.0 * _g);
+            _weirDischarge = 2.0 / 3.0 * _discharge;
         }
 
         /// <summary>
@@ -32,7 +45,7 @@ namespace SinkingShip.Core.Sinking
         /// </summary>
         public double Orifice(double area, double difference, double give, double seconds)
         {
-            double rate = _discharge * area * SimMath.Sqrt(2.0 * _g);
+            double rate = _discharge * area * _rootTwoG;
             if (give <= 0.0)
             {
                 return rate * Root(difference) * seconds;
@@ -55,7 +68,7 @@ namespace SinkingShip.Core.Sinking
                 return SimMath.Sqrt(difference);
             }
 
-            return difference / SimMath.Sqrt(LevelHead);
+            return difference / RootLevelHead;
         }
 
         /// <summary>
@@ -65,7 +78,7 @@ namespace SinkingShip.Core.Sinking
         /// </summary>
         public double Weir(double width, double depth, double give, double seconds)
         {
-            double rate = 2.0 / 3.0 * _discharge * width * SimMath.Sqrt(2.0 * _g);
+            double rate = _weirDischarge * width * _rootTwoG;
             if (give <= 0.0)
             {
                 return rate * depth * SimMath.Sqrt(depth) * seconds;
@@ -82,7 +95,7 @@ namespace SinkingShip.Core.Sinking
         /// </summary>
         public double WallFlow(double width, double bottom, double top, double high, double low)
         {
-            double rate = _discharge * width * SimMath.Sqrt(2.0 * _g);
+            double rate = _discharge * width * _rootTwoG;
             double flow = 0.0;
             double under = SimMath.Min(low, top) - bottom;
             if (under > 0.0)

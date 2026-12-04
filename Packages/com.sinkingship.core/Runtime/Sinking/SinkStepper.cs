@@ -121,9 +121,12 @@ namespace SinkingShip.Core.Sinking
         /// <summary>
         /// Per cell, the openings that touch it, by index; and, within a step, 1 where it is a
         /// stiff cell whose head is held, as the sea's is, at the height solved for the step.
+        /// And per cell every opening with it for a side, open or shut, by index: what Touch
+        /// sorts each time an opening gives way.
         /// </summary>
         private readonly int[][] _touching;
         protected readonly byte[] _held;
+        private readonly int[][] _sided;
 
         /// <summary>Her lifeboats, in her fittings' order (§5b.1, step 10 of the physics: fittings).</summary>
         private readonly List<ShipFitting> _lifeboats = new List<ShipFitting>();
@@ -184,6 +187,15 @@ namespace SinkingShip.Core.Sinking
         private byte[] _alone = Array.Empty<byte>();
         private readonly double _g;
         private readonly double _discharge;
+
+        /// <summary>
+        /// What a step works in, kept from one to the next: the heads a held cell's openings
+        /// pass at and the order the sweep takes the openings in (Sweep), and two cells' floors
+        /// and ceilings as their common level is sought (Levelling).
+        /// </summary>
+        private readonly double[] _solved;
+        private readonly List<int> _order = new List<int>();
+        private readonly double[] _breaks = new double[4];
 
         /// <summary>The laws an opening passes water by.</summary>
         private readonly OpeningFlow _law;
@@ -272,6 +284,23 @@ namespace SinkingShip.Core.Sinking
             _flowSolve = new int[count * 2];
             _flowLast = new byte[count];
             _shares = new double[count];
+            _solved = new double[cells];
+            _sided = new int[cells][];
+            List<int> sided = new List<int>();
+            for (int cell = 0; cell < cells; cell++)
+            {
+                sided.Clear();
+                for (int index = 0; index < count; index++)
+                {
+                    if (_first[index] == cell || _second[index] == cell)
+                    {
+                        sided.Add(index);
+                    }
+                }
+
+                _sided[cell] = sided.ToArray();
+            }
+
             Touch(_opened);
             _air.Close(_touching);
             _held = new byte[cells];
@@ -466,8 +495,10 @@ namespace SinkingShip.Core.Sinking
             int count = _names.Count;
 
             // A held cell's openings pass what its solve said: the sweep's heads overfill a small one.
-            double[] solved = (double[])heads.Clone();
-            List<int> order = new List<int>(count);
+            double[] solved = _solved.Length == heads.Length ? _solved : new double[heads.Length];
+            Array.Copy(heads, solved, heads.Length);
+            List<int> order = _order;
+            order.Clear();
             if (state.Steps % 2 == 0)
             {
                 for (int index = 0; index < count; index++)
@@ -592,13 +623,8 @@ namespace SinkingShip.Core.Sinking
             for (int cell = 0; cell < _boxes.Count; cell++)
             {
                 touching.Clear();
-                for (int index = 0; index < _names.Count; index++)
+                foreach (int index in _sided[cell])
                 {
-                    if (_first[index] != cell && _second[index] != cell)
-                    {
-                        continue;
-                    }
-
                     if (_shutTime[index] >= 0.0 || opened[index] > 0.0)
                     {
                         touching.Add(index);
@@ -1537,7 +1563,11 @@ namespace SinkingShip.Core.Sinking
             double level = (down == Outside ? sea : heads[down]) - lifted;
             if (!downHeld)
             {
-                double[] breaks = { _floor[up], _ceiling[up], _floor[down], _ceiling[down] };
+                double[] breaks = _breaks;
+                breaks[0] = _floor[up];
+                breaks[1] = _ceiling[up];
+                breaks[2] = _floor[down];
+                breaks[3] = _ceiling[down];
                 double total = water + _boxes[down].Volume(heads[down]);
                 level = TiltedBox.CommonLevel(_boxes[up], _boxes[down], breaks, total);
             }
