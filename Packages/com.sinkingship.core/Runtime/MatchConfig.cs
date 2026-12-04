@@ -45,7 +45,10 @@ namespace SinkingShip.Core
         public SinkScenario Scenario;
         public int CountdownTicks;
 
-        /// <summary>Seats 0…humans-1 are played locally; the rest are bots of bot_tier.</summary>
+        /// <summary>
+        /// Seats 0…humans-1 are played locally; the rest are bots of bot_tier. An online
+        /// client's counts every seat: the server plays the bots (RoomClient).
+        /// </summary>
         public int Humans;
 
         /// <summary>A BotProfile under Data/bots/, by file name.</summary>
