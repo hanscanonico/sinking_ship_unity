@@ -855,6 +855,41 @@ namespace SinkingShip.Game
 
         public static GameObject Loose(ModelKit kit, string part, Transform parent, string named, Finish? only = null)
         {
+            GameObject made = UnityEngine.Object.Instantiate(Template(kit, part, only), parent, false);
+            made.name = named;
+            return made;
+        }
+
+        /// <summary>
+        /// Each part's loose copy, or its meshes of one finish, built once (Built) under a node
+        /// never shown, for Loose to clone whole: a Titanic's five and a half thousand lamps'
+        /// fittings were each built a node, a filter and a renderer at a time, most of her lamps'
+        /// time on the main thread (#312). Built again where its scene was let go.
+        /// </summary>
+        private static readonly Dictionary<(ModelKit Kit, string Part, Finish? Only), GameObject> Templates = new Dictionary<(ModelKit Kit, string Part, Finish? Only), GameObject>();
+        private static GameObject? _templates;
+
+        private static GameObject Template(ModelKit kit, string part, Finish? only)
+        {
+            if (_templates == null)
+            {
+                _templates = new GameObject("Loose fittings");
+                _templates.SetActive(false);
+                Templates.Clear();
+            }
+
+            if (!Templates.TryGetValue((kit, part, only), out GameObject? template) || template == null)
+            {
+                template = Built(kit, part, _templates.transform, part, only);
+                Templates[(kit, part, only)] = template;
+            }
+
+            return template;
+        }
+
+        /// <summary>A part, or its meshes of one finish, built under a parent a node, a filter and a renderer at a time, each mesh with its twin in the sea's excluder: what Loose clones.</summary>
+        public static GameObject Built(ModelKit kit, string part, Transform parent, string named, Finish? only)
+        {
             GameObject made = new GameObject(named);
             made.transform.SetParent(parent, false);
             foreach (ModelKit.Piece piece in kit.Part(part))

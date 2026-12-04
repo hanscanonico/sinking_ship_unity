@@ -232,6 +232,74 @@ namespace SinkingShip.Tests
             Assert.That(globe.center.y, Is.LessThan(0f));
         }
 
+        /// <summary>
+        /// A loose part cloned from the copy built once (Fittings.Loose, #312) is what was built
+        /// a node at a time (Fittings.Built): the same nodes in the same order, named and placed
+        /// alike, each with the same mesh, materials, layers and switches — a lamp's globe and
+        /// its caged fitting's glow, a sliding door's leaf, a boat's hull.
+        /// </summary>
+        [TestCase(LampFittings.Globe, null)]
+        [TestCase(LampFittings.Caged, Finish.Glow)]
+        [TestCase(DoorFittings.Sliding, null)]
+        [TestCase(LampFittings.Globe, Finish.Opal)]
+        public void ALooseFittingClonedIsWhatIsBuilt(string part, Finish? only)
+        {
+            ModelKit kit = Kit();
+            Assume.That(kit.Has(part), part + " is not in the kit");
+            GameObject holder = new GameObject("loose");
+            try
+            {
+                GameObject built = Fittings.Built(kit, part, holder.transform, "Built", only);
+                GameObject first = Fittings.Loose(kit, part, holder.transform, "Built", only);
+                GameObject again = Fittings.Loose(kit, part, holder.transform, "Built", only);
+                Assert.That(built.transform.childCount, Is.GreaterThan(0), "a part with meshes");
+                Same(built.transform, first.transform, part);
+                Same(built.transform, again.transform, part);
+                Assert.That(first.transform.parent, Is.SameAs(holder.transform));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(holder);
+            }
+        }
+
+        private static void Same(Transform built, Transform cloned, string path)
+        {
+            Assert.That(cloned.name, Is.EqualTo(built.name), path);
+            Assert.That(cloned.gameObject.activeSelf, Is.EqualTo(built.gameObject.activeSelf), path);
+            Assert.That(cloned.localPosition, Is.EqualTo(built.localPosition), path);
+            Assert.That(cloned.localRotation, Is.EqualTo(built.localRotation), path);
+            Assert.That(cloned.localScale, Is.EqualTo(built.localScale), path);
+            Component[] builtParts = built.GetComponents<Component>();
+            Component[] clonedParts = cloned.GetComponents<Component>();
+            Assert.That(Array.ConvertAll(clonedParts, part => part.GetType()), Is.EqualTo(Array.ConvertAll(builtParts, part => part.GetType())), path);
+            MeshFilter? filter = built.GetComponent<MeshFilter>();
+            if (filter != null)
+            {
+                Assert.That(cloned.GetComponent<MeshFilter>().sharedMesh, Is.SameAs(filter.sharedMesh), path);
+            }
+
+            MeshRenderer? drawn = built.GetComponent<MeshRenderer>();
+            if (drawn != null)
+            {
+                MeshRenderer clone = cloned.GetComponent<MeshRenderer>();
+                Assert.That(clone.sharedMaterials, Is.EqualTo(drawn.sharedMaterials), path);
+                Assert.That(clone.enabled, Is.EqualTo(drawn.enabled), path);
+                Assert.That(clone.renderingLayerMask, Is.EqualTo(drawn.renderingLayerMask), path);
+                Assert.That(clone.lightProbeUsage, Is.EqualTo(drawn.lightProbeUsage), path);
+                Assert.That(clone.reflectionProbeUsage, Is.EqualTo(drawn.reflectionProbeUsage), path);
+                Assert.That(clone.shadowCastingMode, Is.EqualTo(drawn.shadowCastingMode), path);
+                Assert.That(clone.receiveShadows, Is.EqualTo(drawn.receiveShadows), path);
+                Assert.That(clone.motionVectorGenerationMode, Is.EqualTo(drawn.motionVectorGenerationMode), path);
+            }
+
+            Assert.That(cloned.childCount, Is.EqualTo(built.childCount), path);
+            for (int at = 0; at < built.childCount; at++)
+            {
+                Same(built.GetChild(at), cloned.GetChild(at), path + "/" + built.GetChild(at).name);
+            }
+        }
+
         [Test]
         public void EveryFinishHasItsMaterial()
         {
