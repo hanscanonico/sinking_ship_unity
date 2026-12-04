@@ -1064,9 +1064,14 @@ namespace SinkingShip.Core.Ai
             double[] far = new double[platforms.Count];
 
             // Two platforms touch (Touch) only where their spans along x come within Edge of
-            // each other: each is tried against those that start no further along x past its
-            // end, in the order they start — her thousands of faces' floors never all against all.
-            List<Vec2> starts = new List<Vec2>();
+            // each other and they stand at one height: each is tried against those that start no
+            // further along x past its end, in the order they start — her thousands of faces' floors
+            // never all against all — and of those only the ones at a height its own is equal to
+            // (IsEqualApprox), never the thousands beside it along x at other heights that a turned
+            // piece's floors stand at. Which pairs touch is all that makes the decks: the lower of
+            // two joined roots becomes theirs, so a deck's root is its first platform, whatever
+            // order its pairs are found in.
+            List<Vec2> starts = new List<Vec2>(platforms.Count);
             for (int index = 0; index < platforms.Count; index++)
             {
                 Rect2 area = platforms[index].Area;
@@ -1079,30 +1084,109 @@ namespace SinkingShip.Core.Ai
             }
 
             starts.Sort(Vec2.Compare);
-            for (int at = 0; at < starts.Count; at++)
+            int count = starts.Count;
+            int[] platformAt = new int[count];
+            double[] startAt = new double[count];
+            for (int at = 0; at < count; at++)
             {
-                int first = (int)starts[at].Y;
-                double reach = ends[first] + Edge + SweepSlack;
-                for (int next = at + 1; next < starts.Count; next++)
+                platformAt[at] = (int)starts[at].Y;
+                startAt[at] = starts[at].X;
+            }
+
+            // The places in that order by height, lowest first, each height's in that order: a
+            // run per height, which IsEqualApprox's tolerance about one height spans whole.
+            int[] byHeight = new int[count];
+            for (int at = 0; at < count; at++)
+            {
+                byHeight[at] = at;
+            }
+
+            Array.Sort(byHeight, (one, other) =>
+            {
+                int height = heights[platformAt[one]].CompareTo(heights[platformAt[other]]);
+                return height != 0 ? height : one.CompareTo(other);
+            });
+            List<int> runStarts = new List<int>();
+            int[] runOf = new int[count];
+            for (int sorted = 0; sorted < count; sorted++)
+            {
+                if (sorted == 0
+                    || heights[platformAt[byHeight[sorted]]].CompareTo(heights[platformAt[byHeight[sorted - 1]]]) != 0)
                 {
-                    if (starts[next].X > reach)
+                    runStarts.Add(sorted);
+                }
+
+                runOf[byHeight[sorted]] = runStarts.Count - 1;
+            }
+
+            int runs = runStarts.Count;
+            runStarts.Add(count);
+            for (int at = 0; at < count; at++)
+            {
+                int first = platformAt[at];
+                double height = heights[first];
+                if (!SimMath.IsEqualApprox(height, height))
+                {
+                    // Not a number: equal to no height, its own neither.
+                    continue;
+                }
+
+                // The runs of the heights equal to its own: its own, and the next ones down and up
+                // while they are — the heights it is equal to lie together about its own.
+                int lowest = runOf[at];
+                int highest = lowest;
+                while (lowest > 0 && SimMath.IsEqualApprox(height, heights[platformAt[byHeight[runStarts[lowest - 1]]]]))
+                {
+                    lowest--;
+                }
+
+                while (highest < runs - 1 && SimMath.IsEqualApprox(height, heights[platformAt[byHeight[runStarts[highest + 1]]]]))
+                {
+                    highest++;
+                }
+
+                double reach = ends[first] + Edge + SweepSlack;
+                for (int run = lowest; run <= highest; run++)
+                {
+                    // The run's first place after this one's, then on while they start within reach.
+                    int low = runStarts[run];
+                    int high = runStarts[run + 1];
+                    int end = high;
+                    while (low < high)
                     {
-                        break;
+                        int middle = low + ((high - low) / 2);
+                        if (byHeight[middle] <= at)
+                        {
+                            low = middle + 1;
+                        }
+                        else
+                        {
+                            high = middle;
+                        }
                     }
 
-                    int second = (int)starts[next].Y;
-
-                    // Touch's own first two tests, asked of the numbers in hand first.
-                    if (!SimMath.IsEqualApprox(heights[first], heights[second])
-                        || SimMath.Min(far[first], far[second]) - SimMath.Max(near[first], near[second]) < -Edge
-                        || !Touch(platforms[first], platforms[second]))
+                    for (int sorted = low; sorted < end; sorted++)
                     {
-                        continue;
-                    }
+                        int next = byHeight[sorted];
+                        if (startAt[next] > reach)
+                        {
+                            break;
+                        }
 
-                    int a = Root(parent, first);
-                    int b = Root(parent, second);
-                    parent[SimMath.Max(a, b)] = SimMath.Min(a, b);
+                        int second = platformAt[next];
+
+                        // Touch's own first two tests, asked of the numbers in hand first.
+                        if (!SimMath.IsEqualApprox(heights[first], heights[second])
+                            || SimMath.Min(far[first], far[second]) - SimMath.Max(near[first], near[second]) < -Edge
+                            || !Touch(platforms[first], platforms[second]))
+                        {
+                            continue;
+                        }
+
+                        int a = Root(parent, first);
+                        int b = Root(parent, second);
+                        parent[SimMath.Max(a, b)] = SimMath.Min(a, b);
+                    }
                 }
             }
 

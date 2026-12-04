@@ -14,20 +14,29 @@ namespace SinkingShip.Core
         public readonly Vec2 Position;
         public readonly Vec2 Size;
 
+        /// <summary>
+        /// Its end, worked out once as it is made, never again each time it is asked: the
+        /// spatial questions ask it of every area they pass, each time two roundings to 32 bits.
+        /// Not a public field, so the data's hash (MatchConfig.DataHash) walks it as before.
+        /// </summary>
+        private readonly Vec2 _end;
+
         public Rect2(Vec2 position, Vec2 size)
         {
             Position = Held(position);
             Size = Held(size);
+            _end = Held(Position + Size);
         }
 
         public Rect2(double x, double y, double width, double height)
         {
             Position = new Vec2(SimMath.RoundToSingle(x), SimMath.RoundToSingle(y));
             Size = new Vec2(SimMath.RoundToSingle(width), SimMath.RoundToSingle(height));
+            _end = Held(Position + Size);
         }
 
         /// <summary>Its greatest corner: its position plus its size.</summary>
-        public Vec2 End => Held(Position + Size);
+        public Vec2 End => _end;
 
         /// <summary>Godot's get_area: its width by its depth, as one 32-bit float.</summary>
         public double GetArea() => SimMath.RoundToSingle(Size.X * Size.Y);

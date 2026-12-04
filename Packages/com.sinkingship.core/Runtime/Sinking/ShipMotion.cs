@@ -102,18 +102,25 @@ namespace SinkingShip.Core.Sinking
 
         /// <summary>
         /// Where a section's outline crosses the sea's line, along the line then z and y, while
-        /// it is cut: more than two only where the line crosses a deckhouse too.
+        /// it is cut — more than two only where the line crosses a deckhouse too — and how many
+        /// numbers of it are in: never more than three for each of its points.
         /// </summary>
-        private readonly List<double> _crossings = new List<double>();
+        private readonly double[] _crossings;
+        private int _crossed = 0;
 
         /// <summary>
         /// The last LiftUnder() worked out — the bake asks it again of each state it keeps, to
         /// move her on from it and to measure her bending: the bits of the rotation and the sea
-        /// it was asked of, and its answer with each section's share.
+        /// it was asked of, and its answer with each section's share; and the one worked out
+        /// before it, asked again where a step is taken over from the state it left, once the
+        /// state it came to is measured (SinkStepper.Advance's halvings, SinkBake's landings).
         /// </summary>
         private long[] _liftAsked = Array.Empty<long>();
         private double[] _liftMade = Array.Empty<double>();
         private double[] _liftShares = Array.Empty<double>();
+        private long[] _liftAskedBefore = Array.Empty<long>();
+        private double[] _liftMadeBefore = Array.Empty<double>();
+        private double[] _liftSharesBefore = Array.Empty<double>();
 
         /// <summary>The bottom under her, or null where the sea is too deep for her to reach it.</summary>
         private readonly Seabed? _seabed;
@@ -162,6 +169,13 @@ namespace SinkingShip.Core.Sinking
             _cornerFirst = cornerFirst.ToArray();
             _cornerCount = cornerCount.ToArray();
             _corners = allCorners.ToArray();
+            int most = 0;
+            foreach (int outline in _count)
+            {
+                most = SimMath.Max(most, outline);
+            }
+
+            _crossings = new double[most * 3];
             _centre = structure.MassCentre();
             _own = structure.TotalMass() / sea.SeaDensity;
             _added = structure.AddedMass;
@@ -519,6 +533,20 @@ namespace SinkingShip.Core.Sinking
 
             asked[rotation.Length] = BitConverter.DoubleToInt64Bits(sea);
             bool wanted = bySection != null && bySection.Length == _x.Length;
+            if (!SameBits(asked, _liftAsked) && SameBits(asked, _liftAskedBefore))
+            {
+                // The one worked out before the last, asked again: the last now, the last before it.
+                long[] lastAsked = _liftAsked;
+                double[] lastMade = _liftMade;
+                double[] lastShares = _liftShares;
+                _liftAsked = _liftAskedBefore;
+                _liftMade = _liftMadeBefore;
+                _liftShares = _liftSharesBefore;
+                _liftAskedBefore = lastAsked;
+                _liftMadeBefore = lastMade;
+                _liftSharesBefore = lastShares;
+            }
+
             if (SameBits(asked, _liftAsked))
             {
                 if (wanted)
@@ -539,6 +567,9 @@ namespace SinkingShip.Core.Sinking
             }
 
             double[] made = Lifted(rotation, sea, bySection!);
+            _liftAskedBefore = _liftAsked;
+            _liftMadeBefore = _liftMade;
+            _liftSharesBefore = _liftShares;
             _liftAsked = asked;
             _liftMade = (double[])made.Clone();
             _liftShares = (double[])bySection!.Clone();
@@ -551,6 +582,18 @@ namespace SinkingShip.Core.Sinking
         /// </summary>
         private double[] Lifted(double[] rotation, double sea, double[] bySection)
         {
+            // Her arrays read once: this runs for every state the bake keeps, over every point
+            // of every section's outline.
+            double[] xs = _x;
+            double[] lengths = _length;
+            double[] wholes = _whole;
+            int[] firsts = _first;
+            int[] counts = _count;
+            double[] points = _points;
+            int[] cornerFirsts = _cornerFirst;
+            int[] cornerCounts = _cornerCount;
+            double[] corners = _corners;
+            double[] crossings = _crossings;
             double ux = rotation[3];
             double uy = rotation[4];
             double uz = rotation[5];
@@ -561,18 +604,19 @@ namespace SinkingShip.Core.Sinking
             double mz = 0.0;
             double highest = double.NegativeInfinity;
             double[] plane = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 };
-            for (int section = 0; section < _x.Length; section++)
+            for (int section = 0; section < xs.Length; section++)
             {
-                double x = _x[section];
+                double x = xs[section];
                 double level = sea - (ux * x);
 
                 // Wholly over the sea's line, or wholly under it: nothing to cut.
                 double low = double.PositiveInfinity;
                 double high = double.NegativeInfinity;
-                int corner = _cornerFirst[section];
-                for (int index = 0; index < _cornerCount[section]; index++)
+                int corner = cornerFirsts[section];
+                int cornerCount = cornerCounts[section];
+                for (int index = 0; index < cornerCount; index++)
                 {
-                    double off = (uz * _corners[corner + (index * 2)]) + (uy * _corners[corner + (index * 2) + 1]);
+                    double off = (uz * corners[corner + (index * 2)]) + (uy * corners[corner + (index * 2) + 1]);
                     low = SimMath.Min(low, off);
                     high = SimMath.Max(high, off);
                 }
@@ -586,18 +630,18 @@ namespace SinkingShip.Core.Sinking
 
                 if (high <= level)
                 {
-                    double whole = _whole[section * 3];
-                    double piece = whole * 0.5 * _length[section];
+                    double whole = wholes[section * 3];
+                    double piece = whole * 0.5 * lengths[section];
                     bySection[section] = piece;
                     volume += piece;
                     mx += piece * x;
-                    mz += piece * _whole[(section * 3) + 1] / (3.0 * whole);
-                    my += piece * _whole[(section * 3) + 2] / (3.0 * whole);
+                    mz += piece * wholes[(section * 3) + 1] / (3.0 * whole);
+                    my += piece * wholes[(section * 3) + 2] / (3.0 * whole);
                     continue;
                 }
 
-                int from = _first[section];
-                int count = _count[section];
+                int from = firsts[section];
+                int count = counts[section];
 
                 // The outline's part under the sea's line, walked round once: its area and its
                 // moments, by the shoelace over the points kept and where the line cuts it.
@@ -609,23 +653,24 @@ namespace SinkingShip.Core.Sinking
                 double lastZ = 0.0;
                 double lastY = 0.0;
                 bool started = false;
-                _crossings.Clear();
-                double z0 = _points[from + ((count - 1) * 2)];
-                double y0 = _points[from + ((count - 1) * 2) + 1];
+                int crossed = 0;
+                double z0 = points[from + ((count - 1) * 2)];
+                double y0 = points[from + ((count - 1) * 2) + 1];
                 double f0 = (uz * z0) + (uy * y0) - level;
                 for (int index = 0; index < count; index++)
                 {
-                    double z1 = _points[from + (index * 2)];
-                    double y1 = _points[from + (index * 2) + 1];
+                    double z1 = points[from + (index * 2)];
+                    double y1 = points[from + (index * 2) + 1];
                     double f1 = (uz * z1) + (uy * y1) - level;
                     if ((f0 <= 0.0) != (f1 <= 0.0))
                     {
                         double t = f0 / (f0 - f1);
                         double cz = z0 + ((z1 - z0) * t);
                         double cy = y0 + ((y1 - y0) * t);
-                        _crossings.Add((uy * cz) - (uz * cy));
-                        _crossings.Add(cz);
-                        _crossings.Add(cy);
+                        crossings[crossed] = (uy * cz) - (uz * cy);
+                        crossings[crossed + 1] = cz;
+                        crossings[crossed + 2] = cy;
+                        crossed += 3;
                         if (started)
                         {
                             double cross = (lastZ * cy) - (cz * lastY);
@@ -680,7 +725,7 @@ namespace SinkingShip.Core.Sinking
                 sumY += (lastY + firstY) * closing;
                 if (twice > Epsilon)
                 {
-                    double part = twice * 0.5 * _length[section];
+                    double part = twice * 0.5 * lengths[section];
                     bySection[section] = part;
                     volume += part;
                     mx += part * x;
@@ -688,8 +733,9 @@ namespace SinkingShip.Core.Sinking
                     my += part * sumY / (3.0 * twice);
                 }
 
-                if (_crossings.Count >= 6 && across > Epsilon)
+                if (crossed >= 6 && across > Epsilon)
                 {
+                    _crossed = crossed;
                     Strips(rotation, section, across, plane);
                 }
             }
@@ -722,7 +768,7 @@ namespace SinkingShip.Core.Sinking
         /// </summary>
         private void Strips(double[] rotation, int section, double across, double[] plane)
         {
-            int pairs = _crossings.Count / 3;
+            int pairs = _crossed / 3;
             if (pairs > 2)
             {
                 SortCrossings();
@@ -764,7 +810,7 @@ namespace SinkingShip.Core.Sinking
         /// </summary>
         private void SortCrossings()
         {
-            int count = _crossings.Count / 3;
+            int count = _crossed / 3;
             for (int index = 1; index < count; index++)
             {
                 int at = index;

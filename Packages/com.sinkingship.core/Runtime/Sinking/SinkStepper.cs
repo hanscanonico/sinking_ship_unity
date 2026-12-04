@@ -157,6 +157,23 @@ namespace SinkingShip.Core.Sinking
         private int _solving = 0;
 
         /// <summary>
+        /// What a solve together works in (Newton), kept from one to the next, each as long as
+        /// the most cells held together has asked: the slopes, a row of them per held cell; the
+        /// surpluses it stands at and those it tries; the values and the change the slopes are
+        /// solved for in place (LinearSystem.Solve) and a place per column that solve works in;
+        /// each held cell's head where the change is tried from; and per cell of hers its row,
+        /// -1 for one not held. Nothing a solve finds is kept in them past it.
+        /// </summary>
+        private double[] _slopes = Array.Empty<double>();
+        private double[] _surplus = Array.Empty<double>();
+        private double[] _tried = Array.Empty<double>();
+        private double[] _values = Array.Empty<double>();
+        private double[] _change = Array.Empty<double>();
+        private int[] _filled = Array.Empty<int>();
+        private double[] _started = Array.Empty<double>();
+        private readonly int[] _rows;
+
+        /// <summary>
         /// In the step under way: each opening's share open (ShareOut) and the second it was
         /// worked out for; 1 for each cell whose water a pocket holds (SinkAir.Holding); and 1
         /// for each cell whose push hangs on its own head alone (SinkAir.Alone).
@@ -258,6 +275,7 @@ namespace SinkingShip.Core.Sinking
             Touch(_opened);
             _air.Close(_touching);
             _held = new byte[cells];
+            _rows = new int[cells];
             foreach (ShipFitting fitting in structure.Fittings)
             {
                 if (fitting.Kind == ShipFitting.FittingKind.Lifeboat)
@@ -870,7 +888,18 @@ namespace SinkingShip.Core.Sinking
         {
             int count = held.Length;
             double since = state.Seconds;
-            int[] rows = new int[_area.Length];
+            if (_surplus.Length < count)
+            {
+                _slopes = new double[count * count];
+                _surplus = new double[count];
+                _tried = new double[count];
+                _values = new double[count];
+                _change = new double[count];
+                _filled = new int[count];
+                _started = new double[count];
+            }
+
+            int[] rows = _rows;
             Array.Fill(rows, -1);
             double highest = sea;
             for (int row = 0; row < count; row++)
@@ -884,10 +913,12 @@ namespace SinkingShip.Core.Sinking
                 highest = SimMath.Max(highest, at);
             }
 
-            double[] surplus = Surpluses(held, state, heads, sea, seconds);
-            double worst = LinearSystem.Largest(surplus);
-            double[] slopes = new double[count * count];
-            double[] started = new double[count];
+            double[] surplus = SurplusesInto(_surplus, held, state, heads, sea, seconds);
+            double[] tried = _tried;
+            double worst = LinearSystem.Largest(surplus, count);
+            double[] slopes = _slopes;
+            double[] started = _started;
+            double[] change = _change;
             for (int attempt = 0; attempt < NewtonTries; attempt++)
             {
                 if (worst <= SurplusTolerance)
@@ -895,7 +926,7 @@ namespace SinkingShip.Core.Sinking
                     return true;
                 }
 
-                Array.Fill(slopes, 0.0);
+                Array.Clear(slopes, 0, count * count);
                 for (int column = 0; column < count; column++)
                 {
                     int cell = held[column];
@@ -946,7 +977,8 @@ namespace SinkingShip.Core.Sinking
                     heads[cell] = was;
                 }
 
-                double[] change = LinearSystem.Solved(slopes, surplus, count);
+                Array.Copy(surplus, _values, count);
+                LinearSystem.Solve(slopes, _values, count, _filled, change);
                 for (int row = 0; row < count; row++)
                 {
                     started[row] = heads[held[row]];
@@ -962,11 +994,14 @@ namespace SinkingShip.Core.Sinking
                         heads[cell] = SimMath.Clamp(started[row] - (share * change[row]), _floor[cell], highest);
                     }
 
-                    double[] tried = Surpluses(held, state, heads, sea, seconds);
-                    double triedWorst = LinearSystem.Largest(tried);
+                    SurplusesInto(tried, held, state, heads, sea, seconds);
+                    double triedWorst = LinearSystem.Largest(tried, count);
                     if (triedWorst < worst)
                     {
+                        // The surpluses tried are those it stands at now, and the last ones' place the next try's.
+                        double[] left = surplus;
                         surplus = tried;
+                        tried = left;
                         worst = triedWorst;
                         improved = true;
                         break;
@@ -992,7 +1027,12 @@ namespace SinkingShip.Core.Sinking
         /// <summary>Every held cell's surplus (Surplus) at the heads in heads.</summary>
         private double[] Surpluses(int[] held, FloodState state, double[] heads, double sea, double seconds)
         {
-            double[] found = new double[held.Length];
+            return SurplusesInto(new double[held.Length], held, state, heads, sea, seconds);
+        }
+
+        /// <summary>Surpluses() into found, its first place per held cell: found.</summary>
+        private double[] SurplusesInto(double[] found, int[] held, FloodState state, double[] heads, double sea, double seconds)
+        {
             for (int at = 0; at < held.Length; at++)
             {
                 int cell = held[at];
