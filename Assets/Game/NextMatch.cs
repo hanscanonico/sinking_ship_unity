@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SinkingShip.Core;
+using SinkingShip.Socket;
 
 namespace SinkingShip.Game
 {
@@ -13,9 +14,10 @@ namespace SinkingShip.Game
     /// results show. A Play with a blank seed takes it, and the sinking made of it so far, the
     /// rest of its choices — seats, tier, goal, bonuses, watching — its own; the match after
     /// draws a seed of its own, so a blank seed is never played twice. Choices aimed at that
-    /// shape another sinking drop the one under way, which stops at its next step.
+    /// shape another sinking drop the one under way, which stops at its bakes' next slice.
     /// <para>
-    /// The bake is the sim's own (MatchConfig.BakeSome), a pure function of its config (D7),
+    /// The bake is the sim's own (MatchConfig.Choosing), its hits baked side by side on workers
+    /// of their own (SideBySideBakes), a pure function of its config (D7),
     /// made on choices and rules of its own loaded for it alone, so the worker shares nothing
     /// with the scene's match; the match a Play takes is made from those, sharing that very
     /// sinking (MatchConfig.ShareSinking), only once it is made. Only where and when it runs is
@@ -100,7 +102,7 @@ namespace SinkingShip.Game
                 _stopping = true;
             }
 
-            /// <summary>The bake, run here: a step at a time, till made or stopped.</summary>
+            /// <summary>The bake, run from here: its hits side by side, till made or stopped.</summary>
             public bool Bake()
             {
                 // Choices of its own: a copy made with WithSeed shares its ships and sinkings with the
@@ -130,17 +132,7 @@ namespace SinkingShip.Game
                 Rules = rules;
                 Config = config;
                 _configured.TrySetResult(config);
-                while (!_stopping)
-                {
-                    bool made = config.BakeSome(1);
-                    Interlocked.Exchange(ref _steps, config.BakeSteps());
-                    if (made)
-                    {
-                        return true;
-                    }
-                }
-
-                return false;
+                return SideBySideBakes.Bake(config, SideBySideBakes.Width, () => _stopping, steps => Interlocked.Add(ref _steps, steps));
             }
 
             /// <summary>
