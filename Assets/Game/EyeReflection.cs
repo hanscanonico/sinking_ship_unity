@@ -61,40 +61,83 @@ namespace SinkingShip.Game
         private Bounds _box;
         private float _rendered = float.NegativeInfinity;
 
-        /// <summary>A probe for the rooms of a layout of hers, under the node of the piece it dresses.</summary>
+        /// <summary>
+        /// A probe for the rooms of a layout of hers, under the node of the piece it dresses. It
+        /// is woken once as it is made, as her load goes on, and put to sleep at once: HDRP's
+        /// waking of a probe, four milliseconds, was the frame the eye first came into a room's
+        /// (#312). Asleep before anything is drawn, and asked for no render, it lit nothing.
+        /// </summary>
         public EyeReflection(ShipLayout layout, CellMap? cells, Transform ship)
         {
             _layout = layout;
             _rooms = new RoomIndex(layout);
             _cells = cells;
             _node = new GameObject("the eye's room mirrored");
-            _node.transform.SetParent(ship, false);
-            _node.SetActive(false);
             _unity = _node.AddComponent<ReflectionProbe>();
             _probe = _node.AddComponent<HDAdditionalReflectionData>();
-            Configure();
+            Configure(_unity, _probe);
+            _node.SetActive(false);
+            _node.transform.SetParent(ship, false);
         }
 
         /// <summary>
-        /// Sets the probe as it is wanted. Done again each time it is woken: HDRP takes a probe's
-        /// settings over from Unity's ReflectionProbe as it first wakes, and with them a
+        /// Sets a probe as hers are wanted. Done again each time one is woken: HDRP takes a
+        /// probe's settings over from Unity's ReflectionProbe as it first wakes, and with them a
         /// multiplier of one, which left her mirrors black under IndoorReflection.
         /// </summary>
-        private void Configure()
+        private static void Configure(ReflectionProbe unity, HDAdditionalReflectionData probe)
         {
-            _unity.mode = ReflectionProbeMode.Realtime;
-            _unity.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
-            _unity.intensity = Multiplier;
-            _probe.mode = ProbeSettings.Mode.Realtime;
-            _probe.realtimeMode = ProbeSettings.RealtimeMode.OnDemand;
-            _probe.timeSlicing = true;
-            _probe.lightLayers = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
-            _probe.multiplier = Multiplier;
-            _probe.settingsRaw.proxySettings.useInfluenceVolumeAsProxyVolume = true;
-            _probe.influenceVolume.shape = InfluenceShape.Box;
-            _probe.influenceVolume.boxBlendDistancePositive = Vector3.one * Blend;
-            _probe.influenceVolume.boxBlendDistanceNegative = Vector3.one * Blend;
+            unity.mode = ReflectionProbeMode.Realtime;
+            unity.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
+            unity.intensity = Multiplier;
+            probe.mode = ProbeSettings.Mode.Realtime;
+            probe.realtimeMode = ProbeSettings.RealtimeMode.OnDemand;
+            probe.timeSlicing = true;
+            probe.lightLayers = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
+            probe.multiplier = Multiplier;
+            probe.settingsRaw.proxySettings.useInfluenceVolumeAsProxyVolume = true;
+            probe.influenceVolume.shape = InfluenceShape.Box;
+            probe.influenceVolume.boxBlendDistancePositive = Vector3.one * Blend;
+            probe.influenceVolume.boxBlendDistanceNegative = Vector3.one * Blend;
         }
+
+        /// <summary>How far ahead of the eyes a warmed probe is laid (Warm): inside their view, so HDRP renders it.</summary>
+        public const float WarmAhead = 2f;
+
+        /// <summary>Whether a probe has been warmed in this run of the game (Warm): what it made, HDRP keeps.</summary>
+        private static bool _warmed;
+
+        /// <summary>
+        /// A throwaway probe set as hers are, rendered whole in one frame while she is still
+        /// hidden. HDRP's first render of a realtime probe makes what every later one reuses —
+        /// the cameras its faces are drawn from, which HDRP keeps between renders, and the
+        /// program of the final pass for a probe's target, a 23 ms wait of its own — and the
+        /// frame the eye first came into one of her rooms paid for all of it (#312). Laid ahead
+        /// of the eyes, where they see it to be rendered, it lights only faces of her rooms
+        /// (MatchView.Inside), none of them shown yet; the caller lets it go once it has rendered
+        /// (Warmed). Null where one has been warmed already.
+        /// </summary>
+        public static HDAdditionalReflectionData? Warm(Transform eyes)
+        {
+            if (_warmed)
+            {
+                return null;
+            }
+
+            _warmed = true;
+            GameObject made = new GameObject("a probe warmed");
+            made.transform.SetPositionAndRotation(eyes.position + (eyes.forward * WarmAhead), Quaternion.identity);
+            ReflectionProbe unity = made.AddComponent<ReflectionProbe>();
+            HDAdditionalReflectionData probe = made.AddComponent<HDAdditionalReflectionData>();
+            Configure(unity, probe);
+            probe.timeSlicing = false;
+            probe.influenceVolume.boxSize = Vector3.one;
+            probe.RequestRenderNextUpdate();
+            return probe;
+        }
+
+        /// <summary>Whether a warmed probe has been rendered: its texture is made as its render begins, and the whole of its cube is drawn in that frame (Warm).</summary>
+        public static bool Warmed(HDAdditionalReflectionData probe) => probe.realtimeTexture != null;
 
         /// <summary>
         /// The share of the room as the probe saw it that a face reflects. One probe stands for
@@ -173,7 +216,7 @@ namespace SinkingShip.Game
                 _node.transform.localPosition = box.center;
                 _node.transform.localRotation = Quaternion.identity;
                 _node.SetActive(true);
-                Configure();
+                Configure(_unity, _probe);
                 _probe.influenceVolume.boxSize = box.size + (Vector3.one * (2f * Over));
                 _probe.settingsRaw.proxySettings.capturePositionProxySpace = new Vector3(0f, seen - box.center.y, 0f);
             }

@@ -30,6 +30,8 @@ namespace SinkingShip.Tests
                 Assert.That(probe.multiplier * EyeReflection.Sky, Is.EqualTo(EyeReflection.Seen).Within(1e-4f), "as bright as the sky's share inside her was cut");
                 Assert.That(probe.realtimeMode, Is.EqualTo(ProbeSettings.RealtimeMode.OnDemand), "rendered as the eye comes in, not every frame");
                 Assert.That(probe.timeSlicing, Is.True, "a face of its cube a frame: all six in one held the frame the eye came in for half a second (#312)");
+                Assert.That(probe.gameObject.activeSelf, Is.False, "asleep once made: woken as it was made, while her load went on, not as the eye first comes into a room (#312)");
+                Assert.That(probe.transform.parent, Is.SameAs(holder.transform), "under the piece it dresses");
 
                 int tried = 0;
                 for (int index = 0; index < layout.Rooms.Count && tried < 6; index++)
@@ -71,6 +73,44 @@ namespace SinkingShip.Tests
             finally
             {
                 Object.DestroyImmediate(holder);
+            }
+        }
+
+        /// <summary>
+        /// A probe warmed while she is hidden (EyeReflection.Warm, #312): set as hers are but its
+        /// whole cube drawn in one frame, ahead of the eyes, lighting only what is inside her; and
+        /// only once in a run of the game, HDRP keeping what it made. One may have been warmed
+        /// before this test in the same run, so the first is checked only where it is made.
+        /// </summary>
+        [Test]
+        public void AProbeIsWarmedOnceAheadOfTheEyes()
+        {
+            GameObject eyes = new GameObject("eyes under test");
+            HDAdditionalReflectionData? warmed = null;
+            try
+            {
+                eyes.transform.SetPositionAndRotation(new Vector3(3f, 2f, 1f), Quaternion.Euler(0f, 90f, 0f));
+                warmed = EyeReflection.Warm(eyes.transform);
+                if (warmed != null)
+                {
+                    Assert.That(warmed.timeSlicing, Is.False, "its whole cube in one frame, while she is hidden");
+                    Assert.That(warmed.realtimeMode, Is.EqualTo(ProbeSettings.RealtimeMode.OnDemand));
+                    Assert.That((uint)warmed.lightLayers, Is.EqualTo(MatchView.Inside), "it lights only what is inside her, none of it shown yet");
+                    Vector3 ahead = eyes.transform.position + (eyes.transform.forward * EyeReflection.WarmAhead);
+                    Assert.That((warmed.transform.position - ahead).magnitude, Is.LessThan(1e-3f), "ahead of the eyes, where they see it to be rendered");
+                    Assert.That(EyeReflection.Warmed(warmed), Is.False, "not rendered before a frame is drawn");
+                }
+
+                Assert.That(EyeReflection.Warm(eyes.transform), Is.Null, "warmed once: what HDRP made for it, it keeps");
+            }
+            finally
+            {
+                if (warmed != null)
+                {
+                    Object.DestroyImmediate(warmed.gameObject);
+                }
+
+                Object.DestroyImmediate(eyes);
             }
         }
     }
