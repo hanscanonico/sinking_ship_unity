@@ -163,6 +163,7 @@ namespace SinkingShip.Game
             List<float> main = new List<float>();
             List<float> render = new List<float>();
             List<float> gpu = new List<float>();
+            List<float> presenting = new List<float>();
             List<float> steps = new List<float>();
             List<float> drawn = new List<float>();
             ProfilerRecorder[] counters = new ProfilerRecorder[Counters.Length];
@@ -250,6 +251,7 @@ namespace SinkingShip.Game
                     main.Add((float)timing[0].cpuMainThreadFrameTime);
                     render.Add((float)timing[0].cpuRenderThreadFrameTime);
                     gpu.Add((float)timing[0].gpuFrameTime);
+                    presenting.Add((float)timing[0].cpuMainThreadPresentWaitTime);
                 }
             }
 
@@ -266,6 +268,7 @@ namespace SinkingShip.Game
             told.Append("bench: main thread ").Append(Spread(main)).Append((char)10);
             told.Append("bench: render thread ").Append(Spread(render)).Append((char)10);
             told.Append("bench: graphics card ").Append(Spread(gpu)).Append((char)10);
+            told.Append("bench: of the main thread's, waiting on the card to show a frame ").Append(Spread(presenting)).Append((char)10);
             told.Append("bench: sim steps ").Append(Spread(steps.FindAll(step => step > 0f))).Append((char)10);
             foreach (KeyValuePair<string, List<float>> part in MatchLoop.StepParts)
             {
