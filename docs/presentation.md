@@ -154,7 +154,9 @@ batches, draw calls, triangles). Read the PNGs; hold each to its line.
 
 `make bench` is how a change made for speed is judged, as `make capture` judges a look: it
 needs a `make build` of the head it times, takes the Titanic on seed 1701 unless told
-(`SHIP=`, `SEED=`, `SECONDS=`, `W=` `H=`, `FAST=1`, `TIME=dusk`), and takes every slot of the
+(`SHIP=`, `SEED=`, `SECONDS=`, `W=` `H=`, `FAST=1`, `TIME=dusk`, and `LATE=` seconds of her
+match played ahead, held, before the timing, for her sinking rather than the calm before
+her hit), and takes every slot of the
 machine's queue, since a frame's time means nothing while another player shares the card.
 The player says its load in `load:` lines as it goes (`LoadClock`): the scene loaded, her
 sinking baked and her shapes warmed, then each piece of her drawing — its body worked out
@@ -168,7 +170,12 @@ percentiles and worst; the sim's steps and the drawing of the match; garbage col
 the set-pass calls, draw calls, shadow casters, triangles and vertices of a frame — and
 quits. Run it on the same seed before and after a change, and put both in its PR.
 
-What a slow frame was spent on is said beside it. Each part of a step is timed apart
+What a slow frame was spent on is said beside it. Each of the slowest frames, over twice a
+missed frame's time, has a line of its own: when it came, by the timing's seconds and the
+match's tick (the line after them says the tick of her hit), the steps and drawing in it, and
+whether it had a garbage collection, her lamps' kept shadows drawn again or the eye's room
+mirrored anew (`EyeReflection`, whose render once held such a frame for half a second); in a
+development player, with the engine's costliest markers in it. Each part of a step is timed apart
 (`MatchLoop.StepParts`): the sim's step, its stats and snapshot, and each of what is told of
 it by its type and method — a frame's "sim steps" were mostly the sinking's effects, not the
 sim. The process's private memory is read every ten seconds of the timing, and the engine's

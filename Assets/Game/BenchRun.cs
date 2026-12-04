@@ -42,6 +42,15 @@ namespace SinkingShip.Game
         /// <summary>How many of the engine's markers a development player's bench says, the costliest first.</summary>
         public const int MarkersTold = 90;
 
+        /// <summary>A frame slower than this is told on its own, with what was done in it (Slow).</summary>
+        public const float SlowMs = 2f * HitchMs;
+
+        /// <summary>How many of the slowest frames a bench tells, the slowest first.</summary>
+        public const int SlowTold = 12;
+
+        /// <summary>How many of the engine's markers a development player tells of a slow frame, the costliest first.</summary>
+        public const int SlowMarkersTold = 14;
+
         /// <summary>The environment's word that has the costs weighed (`make bench COSTS=1`).</summary>
         public const string CostsVariable = "BENCH_COSTS";
 
@@ -75,6 +84,21 @@ namespace SinkingShip.Game
             }
 
             LoadClock.Mark("her countdown over, the match live");
+            if (_loop.Arguments.Late > 0.0 && _loop.Runner != null)
+            {
+                // LATE=: her match played ahead, held, to that many seconds of it, and timed from there.
+                int late = Ticks.FromSeconds(_loop.Arguments.Late);
+                _loop.Hold = true;
+                while (_loop.Runner != null && !_loop.Runner.IsOver() && _loop.Runner.Tick() < late)
+                {
+                    _loop.Advance(Mathf.Min(CaptureRun.TicksPerFrame, late - _loop.Runner.Tick()));
+                    yield return null;
+                }
+
+                _loop.Hold = false;
+                LoadClock.Mark("her match played ahead to " + _loop.Arguments.Late.ToString("F0", CultureInfo.InvariantCulture) + " s");
+            }
+
             float warmed = 0f;
             while (warmed < WarmSeconds)
             {
@@ -104,12 +128,41 @@ namespace SinkingShip.Game
             ProfilerRecorder triangles = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count", 100000);
             float timed = 0f;
             FrameTiming[] timing = new FrameTiming[1];
+            List<Slow> slowest = new List<Slow>();
+            int collectedBefore = GC.CollectionCount(0);
+            int redrawsBefore = ShipLamps.Redraws;
+            int mirroredBefore = EyeReflection.Renders;
+            List<int> mirroredAt = new List<int>();
+            float stepped = 0f;
             while (timed < _seconds && _loop.Runner != null && !_loop.Runner.IsOver())
             {
+                // Resumed after this frame's step and before its drawing: what is read here of
+                // the drawing, the probe and the lamps was done in the frame just timed, and the
+                // step of it was read the last time round.
                 yield return null;
                 float ms = Time.unscaledDeltaTime * 1000f;
                 timed += Time.unscaledDeltaTime;
                 frames.Add(ms);
+                int tick = _loop.Runner?.Tick() ?? 0;
+                bool mirrored = EyeReflection.Renders != mirroredBefore;
+                if (mirrored)
+                {
+                    mirroredAt.Add(tick);
+                }
+
+                if (ms > SlowMs)
+                {
+                    slowest.Add(new Slow(ms, timed, tick, GC.CollectionCount(0) - collectedBefore, stepped, _view.DrawnMs, ShipLamps.Redraws - redrawsBefore, mirrored));
+                    if (markers.Count > 0)
+                    {
+                        Debug.Log("bench: markers of a slow frame, " + ms.ToString("F0", CultureInfo.InvariantCulture) + " ms at tick " + tick + ":" + Costliest(markers));
+                    }
+                }
+
+                collectedBefore = GC.CollectionCount(0);
+                redrawsBefore = ShipLamps.Redraws;
+                mirroredBefore = EyeReflection.Renders;
+                stepped = _loop.SteppedMs;
                 if (timed >= memory.Count * MemoryEvery)
                 {
                     memory.Add(LoadClock.PrivateGb());
@@ -149,6 +202,15 @@ namespace SinkingShip.Game
             }
 
             MatchLoop.StepParts = null;
+            slowest.Sort((a, b) => b.Ms.CompareTo(a.Ms));
+            for (int at = 0; at < slowest.Count && at < SlowTold; at++)
+            {
+                told.Append(slowest[at].Told()).Append((char)10);
+            }
+
+            told.Append("bench: ticks ").Append(startTick.ToString(plain)).Append(" to ").Append((startTick + ticks).ToString(plain)).Append(" timed · her hit at tick ")
+                .Append(_loop.Sim.Schedule.HitTick().ToString(plain)).Append(" · the eye's room mirrored anew at ")
+                .Append(mirroredAt.Count == 0 ? "none" : string.Join(", ", mirroredAt.ConvertAll(at => at.ToString(plain)))).Append((char)10);
             told.Append("bench: her lamps' kept shadows asked drawn again ").Append((ShipLamps.Redraws - redrawn).ToString(plain)).Append(" times, ")
                 .Append(((ShipLamps.Redraws - redrawn) / Math.Max(timed, 0.001f)).ToString("F1", plain)).Append(" a second").Append((char)10);
             List<float> trianglesEach = new List<float>();
@@ -257,6 +319,37 @@ namespace SinkingShip.Game
         }
 
         /// <summary>The markers' mean milliseconds a frame, the costliest MarkersTold, a `bench: marker` line each.</summary>
+        /// <summary>
+        /// The markers of the frame just gone, the costliest first and at least a millisecond
+        /// each: a slow frame's own. Those that only wait, or hold the whole of a frame, are left
+        /// out — every slow frame has them.
+        /// </summary>
+        private static string Costliest(List<(string Named, ProfilerRecorder Recorder)> markers)
+        {
+            CultureInfo plain = CultureInfo.InvariantCulture;
+            List<(string Named, double Ms)> costs = new List<(string Named, double Ms)>();
+            foreach ((string named, ProfilerRecorder recorder) in markers)
+            {
+                double ms = recorder.Valid ? recorder.LastValue / 1e6 : 0.0;
+                if (ms >= 1.0 && !Array.Exists(Waits, wait => named.Contains(wait)))
+                {
+                    costs.Add((named, ms));
+                }
+            }
+
+            costs.Sort((a, b) => b.Ms.CompareTo(a.Ms));
+            StringBuilder told = new StringBuilder();
+            for (int at = 0; at < costs.Count && at < SlowMarkersTold; at++)
+            {
+                told.Append(at == 0 ? " " : ", ").Append(costs[at].Named).Append(' ').Append(costs[at].Ms.ToString("F0", plain));
+            }
+
+            return told.ToString();
+        }
+
+        /// <summary>Words in the names of the markers that only wait, or hold the whole of a frame.</summary>
+        private static readonly string[] Waits = { "PlayerLoop", "Main Thread", "Frame Time", "Idle", "WaitFor", "Semaphore" };
+
         private static string Ranked(List<(string Named, ProfilerRecorder Recorder)> markers)
         {
             CultureInfo plain = CultureInfo.InvariantCulture;
@@ -679,6 +772,44 @@ namespace SinkingShip.Game
             Cost(told, "every light but the sun (" + lamps.Count + ")", whole, without);
             yield return Median(without);
             told.Append((char)10).Append("bench: everything on again: ").Append(Said(without));
+        }
+
+        /// <summary>A timed frame slower than SlowMs, and what was done in it.</summary>
+        private readonly struct Slow
+        {
+            private readonly float _ms;
+            private readonly float _at;
+            private readonly int _tick;
+            private readonly int _collected;
+            private readonly float _stepped;
+            private readonly float _drawn;
+            private readonly int _redrawn;
+            private readonly bool _mirrored;
+
+            public Slow(float ms, float at, int tick, int collected, float stepped, float drawn, int redrawn, bool mirrored)
+            {
+                _ms = ms;
+                _at = at;
+                _tick = tick;
+                _collected = collected;
+                _stepped = stepped;
+                _drawn = drawn;
+                _redrawn = redrawn;
+                _mirrored = mirrored;
+            }
+
+            public float Ms => _ms;
+
+            /// <summary>Its `bench: slow frame` line: when it came, the steps and drawing in it, and what else was done.</summary>
+            public string Told()
+            {
+                CultureInfo plain = CultureInfo.InvariantCulture;
+                return "bench: slow frame " + _ms.ToString("F0", plain) + " ms at " + _at.ToString("F2", plain) + " s, tick " + _tick.ToString(plain)
+                    + " · steps " + _stepped.ToString("F1", plain) + " · drawing " + _drawn.ToString("F1", plain)
+                    + (_collected > 0 ? " · a garbage collection" : string.Empty)
+                    + (_redrawn > 0 ? " · kept shadows drawn again " + _redrawn.ToString(plain) : string.Empty)
+                    + (_mirrored ? " · the eye's room mirrored anew" : string.Empty);
+            }
         }
     }
 }
