@@ -272,6 +272,12 @@ namespace SinkingShip.Game
             /// <summary>What dressing its fittings took on a worker, family by family (LoadClock).</summary>
             public LoadClock.Parts? Dressed;
 
+            /// <summary>Where its deck lights hang, worked out on a worker as its body is (BeginWorkers); taken as they are hung.</summary>
+            public Task<List<DeckLightPlaces.Light>>? DeckPlaces;
+
+            /// <summary>The tiles its open decks are lidded in (DeckLids.Tiles), worked out on a worker as its body is (BeginWorkers); taken as they are lidded.</summary>
+            public Task<List<Vector3[]>>? LidTiles;
+
             public int Index;
             public ShipLayout Layout = null!;
             public Transform Holder = null!;
@@ -394,6 +400,8 @@ namespace SinkingShip.Game
             public readonly List<ShipLayout> Layouts = new List<ShipLayout>();
             public readonly List<Task<Bodywork>?> Bodies = new List<Task<Bodywork>?>();
             public readonly List<Task<(Fittings Dressed, LoadClock.Parts Took)>?> Dressings = new List<Task<(Fittings Dressed, LoadClock.Parts Took)>?>();
+            public readonly List<Task<List<DeckLightPlaces.Light>>?> DeckPlaces = new List<Task<List<DeckLightPlaces.Light>>?>();
+            public readonly List<Task<List<Vector3[]>>?> LidTiles = new List<Task<List<Vector3[]>>?>();
             public readonly double[] WorkedMs;
 
             /// <summary>Done once every body is worked out and every piece dressed.</summary>
@@ -411,9 +419,10 @@ namespace SinkingShip.Game
         /// <summary>
         /// Begins on workers what her drawing works out of a match apart from Unity's objects —
         /// each piece's body, the whole of her and each piece she parts into, each on a worker of
-        /// its own, the bulk of a large ship's load; and each piece's fittings, the whole of her
-        /// taken as dressed ahead where she was (FittingsAhead) —, and gives what is done once all
-        /// of it is. Begun by MatchLoop as soon as her match's shapes are warmed, while the rest
+        /// its own, the bulk of a large ship's load; each piece's fittings, the whole of her
+        /// taken as dressed ahead where she was (FittingsAhead); and where each piece's deck
+        /// lights hang and the tiles its open decks are lidded in —, and gives what is done once
+        /// all of it is. Begun by MatchLoop as soon as her match's shapes are warmed, while the rest
         /// of her match is made and the scene's other parts start: a Titanic's workers stood
         /// idle through those two seconds and more (#312); begun before the warming, they took
         /// the main thread's cores from it, and it took twice as long. Reads only her schedule
@@ -475,9 +484,23 @@ namespace SinkingShip.Game
                 }));
             }
 
+            // Where each piece's deck lights hang and the tiles its open decks are lidded in, worked
+            // out beside her bodies: every doorway of a Titanic looked along her decks for the sky,
+            // and every tile of her decks asked whether a room covers it, up to near half a second
+            // of the main thread a piece where it made them (#312). Arithmetic over its layout alone,
+            // asked indoors of its own (ShipDrawing.Indoors) on the worker.
+            double railing = rules.RailingHeight;
+            foreach (ShipLayout part in begun.Layouts)
+            {
+                begun.DeckPlaces.Add(kit == null ? null : Task.Run(() => DeckLightPlaces.All(part, railing)));
+                begun.LidTiles.Add(part.Structure == null ? null : Task.Run(() => DeckLids.Tiles(part, ShipDrawing.Indoors(part))));
+            }
+
             List<Task> all = new List<Task>();
             all.AddRange(begun.Bodies.FindAll(body => body != null)!);
             all.AddRange(begun.Dressings.FindAll(dressing => dressing != null)!);
+            all.AddRange(begun.DeckPlaces.FindAll(places => places != null)!);
+            all.AddRange(begun.LidTiles.FindAll(tiles => tiles != null)!);
             begun.All = Task.WhenAll(all);
             _begun = begun;
             LoadClock.Mark("her bodies begun on workers, " + count + (count == 1 ? " piece" : " pieces"));
@@ -526,6 +549,8 @@ namespace SinkingShip.Game
             List<ShipLayout> layouts = begun.Layouts;
             List<Task<Bodywork>?> bodies = begun.Bodies;
             List<Task<(Fittings Dressed, LoadClock.Parts Took)>?> dressings = begun.Dressings;
+            List<Task<List<DeckLightPlaces.Light>>?> deckPlaces = begun.DeckPlaces;
+            List<Task<List<Vector3[]>>?> lidTiles = begun.LidTiles;
             double[] workedMs = begun.WorkedMs;
             LoadClock.Mark("her drawing begun, " + count + (count == 1 ? " piece" : " pieces"));
 
@@ -553,8 +578,10 @@ namespace SinkingShip.Game
                         continue;
                     }
 
-                    making.Add(Begin(index, layouts[index], bodies[index]!.Result, workedMs[index], dressings[index]));
+                    making.Add(Begin(index, layouts[index], bodies[index]!.Result, workedMs[index], dressings[index], deckPlaces[index], lidTiles[index]));
                     dressings[index] = null;
+                    deckPlaces[index] = null;
+                    lidTiles[index] = null;
                     bodies[index] = null;
                 }
 
@@ -723,13 +750,20 @@ namespace SinkingShip.Game
         }
 
         /// <summary>A piece begun, its body come: its making, said in the load's log (LoadClock), and what that takes.</summary>
-        private (Piece Piece, IEnumerator Steps, LoadClock.Parts Took) Begin(int index, ShipLayout layout, Bodywork body, double ms, Task<(Fittings Dressed, LoadClock.Parts Took)>? dressing)
+        private (Piece Piece, IEnumerator Steps, LoadClock.Parts Took) Begin(
+            int index,
+            ShipLayout layout,
+            Bodywork body,
+            double ms,
+            Task<(Fittings Dressed, LoadClock.Parts Took)>? dressing,
+            Task<List<DeckLightPlaces.Light>>? deckPlaces,
+            Task<List<Vector3[]>>? lidTiles)
         {
             System.Globalization.CultureInfo plain = System.Globalization.CultureInfo.InvariantCulture;
             LoadClock.Mark("piece " + index + "'s body worked out (" + ms.ToString("F0", plain)
                 + " ms on " + (body.Runs == 1 ? "a worker" : body.Runs + " workers") + ": " + body.Took
                 + (body.RunMs.Count > 1 ? "; runs " + string.Join(" ", body.RunMs.ConvertAll(run => run.ToString("F0", plain))) + " ms" : string.Empty) + ")");
-            Piece piece = new Piece { Index = index, Layout = layout };
+            Piece piece = new Piece { Index = index, Layout = layout, DeckPlaces = deckPlaces, LidTiles = lidTiles };
             LoadClock.Parts took = new LoadClock.Parts();
             if (index == 0)
             {
@@ -974,9 +1008,23 @@ namespace SinkingShip.Game
             {
                 HullShape shell = HullShape.Of(layout);
                 piece.Water = new InnerWater(layout.Structure, shell);
+                took.Took("inner water");
                 piece.Waist = new WaistLids(shell, holder, excluder, OpenAir);
-                piece.Decks = new DeckLids(layout, inside, holder, excluder, OpenAir);
+                took.Took("waist lids");
+                // The tiles worked out on a worker beside its body (BeginWorkers), long done by now.
+                Task<List<Vector3[]>>? tiling = piece.LidTiles;
+                piece.LidTiles = null;
+                while (tiling != null && !tiling.IsCompleted)
+                {
+                    yield return null;
+                }
+
+                List<Vector3[]> tiles = tiling != null ? tiling.GetAwaiter().GetResult() : DeckLids.Tiles(layout, inside);
+                took.Took("deck lids' tiles");
+                piece.Decks = new DeckLids(tiles, holder, excluder, OpenAir);
+                took.Took("deck lids");
                 piece.Cells = new CellMap(layout.Structure);
+                took.Took("cells");
                 piece.RailingBuilder.Indoors = inside;
                 piece.RailingBuilder.Indoor = piece.RailingIndoorBuilder;
 
@@ -1001,8 +1049,9 @@ namespace SinkingShip.Game
                     piece.Pours = new InnerPours(new PourPlan(layout.Structure, passages, failing, layout), holder, pour, new PocketPlan(layout.Structure, passages, failing));
                 }
 
+                took.Took("pours");
                 piece.Middle = Weather(layout.Structure, holder);
-                took.Took("water, pours and lids");
+                took.Took("weather");
                 if (Due())
                 {
                     yield return null;
@@ -1011,11 +1060,24 @@ namespace SinkingShip.Game
 
             Fittings? fittings = kit != null ? new Fittings(kit, layout, _share) : null;
             piece.Lamps = new ShipLamps(layout, holder, globe, excluder, fittings);
+            took.Took("lamps");
             piece.Fires = MachineryFittings.Has(kit) ? new FurnaceFires(layout, holder, kit) : null;
+            took.Took("furnace fires");
             if (fittings != null)
             {
-                piece.DeckLights = new DeckLights(layout, loop.Sim != null ? loop.Sim.Config.Rules.RailingHeight : 1.0, holder, fittings);
-                took.Took("lamps");
+                // Where they hang worked out on a worker beside its body (BeginWorkers), long done by now.
+                Task<List<DeckLightPlaces.Light>>? placing = piece.DeckPlaces;
+                piece.DeckPlaces = null;
+                while (placing != null && !placing.IsCompleted)
+                {
+                    yield return null;
+                }
+
+                List<DeckLightPlaces.Light> placed = placing != null
+                    ? placing.GetAwaiter().GetResult()
+                    : DeckLightPlaces.All(layout, loop.Sim != null ? loop.Sim.Config.Rules.RailingHeight : 1.0);
+                piece.DeckLights = new DeckLights(placed, holder, fittings);
+                took.Took("deck lights");
                 if (Due())
                 {
                     yield return null;

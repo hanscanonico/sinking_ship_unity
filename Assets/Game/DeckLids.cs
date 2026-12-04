@@ -74,26 +74,33 @@ namespace SinkingShip.Game
         }
 
         public DeckLids(ShipLayout layout, Func<Vector3, bool>? indoors, Transform holder, Material excluder, uint layers)
+            : this(Tiles(layout, indoors), holder, excluder, layers)
         {
-            List<Vector3[]> tiles = Tiles(layout, indoors);
+        }
+
+        /// <summary>
+        /// A lid over each tile of her open decks (Tiles, worked out ahead where it may be), under
+        /// her node: every one the same square (Square), set over its tile and stretched to it.
+        /// A mesh of its own for each, a Titanic's thousands of lids were near a fifth of a second
+        /// of her load's main thread a piece, and as many buffers made on the graphics card (#312).
+        /// </summary>
+        public DeckLids(List<Vector3[]> tiles, Transform holder, Material excluder, uint layers)
+        {
             if (tiles.Count == 0)
             {
                 return;
             }
 
+            Mesh square = Square();
             foreach (Vector3[] corners in tiles)
             {
-                // Facing up: wound so its front faces her up in Unity's left-handed axes.
-                Vector3 normal = Vector3.Cross(corners[1] - corners[0], corners[2] - corners[0]);
-                int[] triangles = normal.y > 0f ? new[] { 0, 1, 2, 0, 2, 3 } : new[] { 0, 2, 1, 0, 3, 2 };
-                Mesh mesh = new Mesh { name = "deck lid" };
-                mesh.vertices = corners;
-                mesh.triangles = triangles;
-                mesh.RecalculateNormals();
-                mesh.RecalculateBounds();
                 GameObject made = MeshNode.Made("Deck lid");
                 made.transform.SetParent(holder, false);
-                made.GetComponent<MeshFilter>().sharedMesh = mesh;
+                Vector3 low = Vector3.Min(corners[0], corners[2]);
+                Vector3 high = Vector3.Max(corners[0], corners[2]);
+                made.transform.localPosition = (low + high) * 0.5f;
+                made.transform.localScale = new Vector3(high.x - low.x, 1f, high.z - low.z);
+                made.GetComponent<MeshFilter>().sharedMesh = square;
                 MeshRenderer drawn = made.GetComponent<MeshRenderer>();
                 drawn.sharedMaterial = excluder;
                 drawn.renderingLayerMask = layers;
@@ -101,6 +108,35 @@ namespace SinkingShip.Game
                 _lids.Add(drawn);
                 _corners.Add(corners);
             }
+        }
+
+        /// <summary>The square every lid is drawn with: a metre across each way, lying level about its middle, facing up.</summary>
+        private static Mesh? _square;
+
+        /// <summary>The square every lid is drawn with (Square), made once.</summary>
+        public static Mesh Square()
+        {
+            if (_square == null)
+            {
+                // Its corners in a tile's order (Tiles): along her first, then across; facing up,
+                // wound so its front faces her up in Unity's left-handed axes.
+                Vector3[] corners =
+                {
+                    new Vector3(-0.5f, 0f, -0.5f),
+                    new Vector3(-0.5f, 0f, 0.5f),
+                    new Vector3(0.5f, 0f, 0.5f),
+                    new Vector3(0.5f, 0f, -0.5f),
+                };
+                Vector3 normal = Vector3.Cross(corners[1] - corners[0], corners[2] - corners[0]);
+                Mesh made = new Mesh { name = "deck lid" };
+                made.vertices = corners;
+                made.triangles = normal.y > 0f ? new[] { 0, 1, 2, 0, 2, 3 } : new[] { 0, 2, 1, 0, 3, 2 };
+                made.RecalculateNormals();
+                made.RecalculateBounds();
+                _square = made;
+            }
+
+            return _square;
         }
 
         /// <summary>Shows each lid whose lowest corner, where her node now stands, is clear of the sea.</summary>

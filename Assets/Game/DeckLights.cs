@@ -60,8 +60,14 @@ namespace SinkingShip.Game
 
         /// <summary>Hangs the lights of a layout's open decks under a node that follows its pose, its fittings set down by the Fittings given (before they are gathered).</summary>
         public DeckLights(ShipLayout layout, double railingHeight, Transform ship, Fittings fittings)
+            : this(DeckLightPlaces.All(layout, railingHeight), ship, fittings)
         {
-            _placed = DeckLightPlaces.All(layout, railingHeight);
+        }
+
+        /// <summary>Hangs lights placed on a layout's open decks (DeckLightPlaces.All, worked out ahead on a worker) under a node that follows its pose, its fittings set down by the Fittings given.</summary>
+        public DeckLights(List<DeckLightPlaces.Light> places, Transform ship, Fittings fittings)
+        {
+            _placed = places;
             Mesh cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
             foreach (DeckLightPlaces.Light placed in _placed)
             {

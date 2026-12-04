@@ -238,7 +238,10 @@ fittings are dressed on a worker of their own from the start of her drawing, int
 of their own — every family's work is arithmetic over her layout and the kit's corners,
 read off its meshes on the main thread first (`ModelKit.Load`) —, and appended, on a worker
 too, after those her lamps set down, as if set down there in turn (`Fittings.Append`, held
-to the bit by `FittingsTests`). Her pieces are made on the main thread side by side, each
+to the bit by `FittingsTests`). Where each piece's deck lights hang (`DeckLightPlaces.All`)
+and the tiles its open decks are lidded in (`DeckLids.Tiles`) are worked out on workers
+beside its body too, and every lid is the one square set over its tile and stretched to it
+(`DeckLids.Square`), not a mesh of its own. Her pieces are made on the main thread side by side, each
 begun as its body comes and stepped a frame's share at a time, so one is made while another
 waits on its fittings; once a piece is made its body's builders and its fittings' lists,
 gigabytes for a Titanic, are collected at once, since the managed heap never gives back

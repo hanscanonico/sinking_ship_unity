@@ -39,6 +39,49 @@ namespace SinkingShip.Tests
             }
         }
 
+        [TestCase("tug")]
+        [TestCase("steamer")]
+        public void EachLidIsDrawnOverItsTileFacingUp(string ship)
+        {
+            // Every lid is the one square set over its tile and stretched to it (DeckLids.Square):
+            // its corners, where it is drawn, are its tile's, and it faces her up as each did drawn alone.
+            ShipLayout layout = Ship(ship);
+            List<Vector3[]> tiles = DeckLids.Tiles(layout, ShipDrawing.Indoors(layout));
+            GameObject holder = new GameObject(ship);
+            Material excluder = new Material(Shader.Find("HDRP/Unlit"));
+            try
+            {
+                DeckLids lids = new DeckLids(tiles, holder.transform, excluder, 1u);
+                MeshFilter[] drawn = holder.GetComponentsInChildren<MeshFilter>(true);
+                Assert.That(drawn.Length, Is.EqualTo(tiles.Count));
+                Mesh square = DeckLids.Square();
+                Vector3[] corners = square.vertices;
+                int[] triangles = square.triangles;
+                for (int lid = 0; lid < tiles.Count; lid++)
+                {
+                    Assert.That(drawn[lid].sharedMesh, Is.SameAs(square));
+                    for (int corner = 0; corner < 4; corner++)
+                    {
+                        Vector3 at = drawn[lid].transform.TransformPoint(corners[corner]);
+                        Assert.That(Vector3.Distance(at, tiles[lid][corner]), Is.LessThan(1e-4f), ship + ": lid " + lid + ", corner " + corner);
+                    }
+
+                    // Wound as each lid drawn alone was, whichever way its tile's corners ran: facing up.
+                    Vector3 a = drawn[lid].transform.TransformPoint(corners[triangles[0]]);
+                    Vector3 b = drawn[lid].transform.TransformPoint(corners[triangles[1]]);
+                    Vector3 c = drawn[lid].transform.TransformPoint(corners[triangles[2]]);
+                    Assert.That(Vector3.Cross(b - a, c - a).y, Is.GreaterThan(0f), ship + ": lid " + lid + " faces up");
+                }
+
+                Assert.That(lids.Count, Is.EqualTo(tiles.Count));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(holder);
+                UnityEngine.Object.DestroyImmediate(excluder);
+            }
+        }
+
         [Test]
         public void ALidShowsOnlyWhileItsDeckIsClearOfTheSea()
         {
