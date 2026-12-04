@@ -171,7 +171,8 @@ The player says its load in `load:` lines as it goes (`LoadClock`): the scene lo
 sinking baked and the shapes of her first minutes warmed (`ShapeWarmer.Ahead`), then each
 piece of her drawing — its body worked out
 on a worker, step by step of `ShipDrawing.Body`, and made on the main thread, part by part
-of `MatchView.Make` and over how many frames —, ready, and her first frames, each line with
+of `MatchView.Make` and over how many frames —, her railings and crates drawn and her effects
+made while she is hidden, ready, and her first frames, each line with
 the seconds since the player started and its memory; the rest of her shapes, her break's,
 is begun on a worker once she is ready and taken in between her steps when it is done
 (`MatchLoop.TakeRest`), a line each. Then, her countdown over and three
@@ -209,7 +210,10 @@ the engine timed them, each one's main thread, render thread and graphics card, 
 development player with each one's costliest markers, waits and all: her first frame once
 held two seconds of her funnels made on it, a frame of her body worked out again for each of
 their parts — what is drawn apart of her is now made as her load's last step
-(`StructureView.Make`). Each part of a step is timed apart
+(`StructureView.Make`). It then held near a second of her railings and crates drawn for the
+first time and her effects made: these are now done while she is still hidden, the same, her
+crates asking her lamps to draw their kept shadows again only once she is shown, and her decks'
+wetness (`DeckWetness`) is worked out on a worker meanwhile (#312). Each part of a step is timed apart
 (`MatchLoop.StepParts`): the sim's step, its stats and snapshot, and each of what is told of
 it by its type and method — a frame's "sim steps" were mostly the sinking's effects, not the
 sim. The process's private memory is read every ten seconds of the timing, and the engine's
@@ -241,6 +245,18 @@ and every light but the sun. Its lines say the triangles, draws and shadow caste
 frame as well as its times. A development
 player (`make build DEV=1`) also ranks every timed marker of the engine by what it costs a
 frame, every thread's samples summed: where a release player's main thread goes.
+A sum over every thread says neither whose time it was nor what asked for it: with `RAW=1` a
+development player's bench also writes the engine's profile (`Profiler.enableBinaryLog`), her
+load to her first frames shown in `Logs/bench-load.raw` and the timing in
+`Logs/bench-play.raw`, and `make profile` reads them in the editor (`Editor/BenchProfile`) into
+`Logs/bench-profile.txt`: each profile's frames' times; every sample of a name
+`PROFILE_FIND` holds a word of (`|` between them; the graphics device's tasks by default), with
+its thread and the chain of samples it ran under; each frame slower than `PROFILE_MS` (33.4)
+as its main thread's and render thread's trees; and the main thread's tree summed over the
+profile. `Render/GfxTask_ReadValue`, which the sums put at a second of her first frame and in
+every hitch, is a task of the D3D12 submission thread (`D3D12 Task/Worker`) waiting out the
+frame, as long as the frame whatever held it: never a wait of the main thread's, and left out
+of a hitch's markers with the other waits (#312).
 
 A change made for speed to her drawing draws the same: her body is worked out the same
 to the bit, which a digest of every ship's builders before and after the change shows.
