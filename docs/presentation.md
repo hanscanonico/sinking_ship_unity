@@ -31,7 +31,9 @@ the wedges of a shove winding up out of view, the grab and climb prompts, the pl
 `MainMenu` and `PauseMenu` (`MenuText`, `Assets/UI/Menu.uss` in her livery, Playfair
 Display): the game opens on the menu over the data's ship held `MatchLoop.MenuSeconds` into
 her sinking — while it or the results show, the next blank-seed match's seed is drawn on
-the choices that shape her sinking and baked on a worker thread (`NextMatch`), which Play
+the choices that shape her sinking and baked on a worker thread (`NextMatch`), its hits side
+by side on workers of their own (`SideBySideBakes`, as a match from the command line bakes
+them too), which Play
 takes, the countdown held with a bar while a bake still runs (`BakeHold`), her fittings
 dressed on another as soon as its config is made (`MatchLoop.DressNextAhead`,
 `FittingsAhead`), and, once her sinking is baked, the match itself a Play on the choices
