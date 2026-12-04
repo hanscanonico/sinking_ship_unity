@@ -119,16 +119,11 @@ namespace SinkingShip.Game
                 Lines[side].Add(Narrowed(lines[sections.Count - 1], TornFore ? 1.0 : 0.0));
             }
 
-            if (plain)
-            {
-                return;
-            }
-
-            if (sail)
+            if (!plain && sail)
             {
                 Sail();
             }
-            else
+            else if (!plain)
             {
                 Faired();
                 if (_counter)
@@ -136,6 +131,50 @@ namespace SinkingShip.Game
                     Counter();
                 }
             }
+
+            // Kept once she is shaped, for what she is asked at every point sorted indoors or out.
+            _stations = Stations.ToArray();
+            for (int side = 0; side < 2; side++)
+            {
+                _lowest[side] = new double[Lines[side].Count];
+                _highest[side] = new double[Lines[side].Count];
+                for (int station = 0; station < Lines[side].Count; station++)
+                {
+                    double lowest = double.PositiveInfinity;
+                    double highest = double.NegativeInfinity;
+                    foreach (Vec2 point in Lines[side][station])
+                    {
+                        lowest = Math.Min(lowest, point.Y);
+                        highest = Math.Max(highest, point.Y);
+                    }
+
+                    _lowest[side][station] = lowest;
+                    _highest[side][station] = highest;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Her stations, as Stations has them once she is shaped, and per side and station the
+        /// lowest and the highest her line there reaches: a height further past them than Beyond
+        /// the line does not reach (At), and is not walked up it (#312).
+        /// </summary>
+        private readonly double[] _stations;
+        private readonly double[][] _lowest = new double[2][];
+        private readonly double[][] _highest = new double[2][];
+
+        /// <summary>How far past the ends of a line a height is for no step of the line to be asked: far more than a product of two of its rises rounds to nothing.</summary>
+        private const double Beyond = 1e-9;
+
+        /// <summary>The outermost a side's line at a station stands at a height (At); NaN without asking where the height is past the line's ends.</summary>
+        private double LineAt(int side, int station, double y, int way)
+        {
+            if (y > _highest[side][station] + Beyond || y < _lowest[side][station] - Beyond)
+            {
+                return double.NaN;
+            }
+
+            return At(Lines[side][station], y, way);
         }
 
         /// <summary>How far in from each of her ends her waterlines are faired (Faired): FairRun, or FairShare of her length if that is more.</summary>
@@ -843,7 +882,8 @@ namespace SinkingShip.Game
         /// </summary>
         public double Breadth(double x, double y, int way)
         {
-            if (x < Stations[0] || x > Stations[Stations.Count - 1])
+            double[] stations = _stations;
+            if (x < stations[0] || x > stations[stations.Length - 1])
             {
                 return double.NaN;
             }
@@ -851,10 +891,10 @@ namespace SinkingShip.Game
             int fore = Fore(x);
 
             int side = way > 0 ? 0 : 1;
-            double aftReach = At(Lines[side][fore - 1], y, way);
-            double foreReach = At(Lines[side][fore], y, way);
-            double span = Stations[fore] - Stations[fore - 1];
-            double share = span > 0.0 ? (x - Stations[fore - 1]) / span : 0.0;
+            double aftReach = LineAt(side, fore - 1, y, way);
+            double foreReach = LineAt(side, fore, y, way);
+            double span = stations[fore] - stations[fore - 1];
+            double share = span > 0.0 ? (x - stations[fore - 1]) / span : 0.0;
             if (double.IsNaN(aftReach) || double.IsNaN(foreReach))
             {
                 return share <= 0.5 ? aftReach : foreReach;
@@ -888,7 +928,8 @@ namespace SinkingShip.Game
         /// <summary>How high her keel is at x: the foot of her drawn shell there; NaN past her ends.</summary>
         public double Keel(double x)
         {
-            if (x < Stations[0] || x > Stations[Stations.Count - 1])
+            double[] stations = _stations;
+            if (x < stations[0] || x > stations[stations.Length - 1])
             {
                 return double.NaN;
             }
@@ -897,8 +938,8 @@ namespace SinkingShip.Game
 
             double aftKeel = Lines[0][fore - 1][0].Y;
             double foreKeel = Lines[0][fore][0].Y;
-            double span = Stations[fore] - Stations[fore - 1];
-            return aftKeel + ((foreKeel - aftKeel) * (span > 0.0 ? (x - Stations[fore - 1]) / span : 0.0));
+            double span = stations[fore] - stations[fore - 1];
+            return aftKeel + ((foreKeel - aftKeel) * (span > 0.0 ? (x - stations[fore - 1]) / span : 0.0));
         }
 
         /// <summary>
@@ -909,12 +950,13 @@ namespace SinkingShip.Game
         /// </summary>
         private int Fore(double x)
         {
+            double[] stations = _stations;
             int low = 1;
-            int high = Stations.Count - 1;
+            int high = stations.Length - 1;
             while (low < high)
             {
                 int middle = (low + high) / 2;
-                if (Stations[middle] < x)
+                if (stations[middle] < x)
                 {
                     low = middle + 1;
                 }
