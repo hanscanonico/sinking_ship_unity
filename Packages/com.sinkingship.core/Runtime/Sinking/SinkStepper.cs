@@ -177,6 +177,19 @@ namespace SinkingShip.Core.Sinking
         private readonly int[] _rows;
 
         /// <summary>
+        /// Within a solve together (Newton), per opening, what it passes at the heads the solve
+        /// stands at, at the heads it tries, and with the one held cell whose slopes are measured
+        /// nudged — each as the surpluses found it (Surplus) — and the pass of surpluses that last
+        /// worked it out, and the pass under way: a flow both its sides ask in one pass is worked
+        /// out once, and the slopes read the flows the surpluses found rather than asking again.
+        /// </summary>
+        private readonly double[] _atStanding;
+        private readonly double[] _atTried;
+        private readonly double[] _atNudged;
+        private readonly int[] _flowPass;
+        private int _pass = 0;
+
+        /// <summary>
         /// In the step under way: each opening's share open (ShareOut) and the second it was
         /// worked out for; 1 for each cell whose water a pocket holds (SinkAir.Holding); and 1
         /// for each cell whose push hangs on its own head alone (SinkAir.Alone).
@@ -283,6 +296,10 @@ namespace SinkingShip.Core.Sinking
             _flowTo = new double[count * 2];
             _flowSolve = new int[count * 2];
             _flowLast = new byte[count];
+            _atStanding = new double[count];
+            _atTried = new double[count];
+            _atNudged = new double[count];
+            _flowPass = new int[count];
             _shares = new double[count];
             _solved = new double[cells];
             _sided = new int[cells][];
@@ -939,7 +956,9 @@ namespace SinkingShip.Core.Sinking
                 highest = SimMath.Max(highest, at);
             }
 
-            double[] surplus = SurplusesInto(_surplus, held, state, heads, sea, seconds);
+            double[] standing = _atStanding;
+            double[] triedFlows = _atTried;
+            double[] surplus = SurplusesInto(_surplus, held, state, heads, sea, seconds, standing);
             double[] tried = _tried;
             double worst = LinearSystem.Largest(surplus, count);
             double[] slopes = _slopes;
@@ -958,8 +977,10 @@ namespace SinkingShip.Core.Sinking
                     int cell = held[column];
                     double was = heads[cell];
                     heads[cell] = was + Nudge;
+                    NextPass();
                     slopes[(column * count) + column] =
-                        (Surplus(cell, heads[cell], state.Water[cell], heads, sea, since, seconds) - surplus[column])
+                        (Surplus(cell, heads[cell], state.Water[cell], heads, sea, since, seconds, _atNudged)
+                            - surplus[column])
                         / Nudge;
                     if (_alone[cell] == 0)
                     {
@@ -991,11 +1012,10 @@ namespace SinkingShip.Core.Sinking
                             continue;
                         }
 
-                        // Only what passes between the two moves the other's surplus.
-                        double nudged = Transfer(index, heads, sea, since, seconds);
-                        heads[cell] = was;
-                        double before = Transfer(index, heads, sea, since, seconds);
-                        heads[cell] = was + Nudge;
+                        // Only what passes between the two moves the other's surplus: as the
+                        // surpluses found it, nudged and standing.
+                        double nudged = _atNudged[index];
+                        double before = standing[index];
                         double intoOther = _second[index] == other ? 1.0 : -1.0;
                         slopes[(rows[other] * count) + column] += intoOther * (nudged - before) / Nudge;
                     }
@@ -1020,14 +1040,18 @@ namespace SinkingShip.Core.Sinking
                         heads[cell] = SimMath.Clamp(started[row] - (share * change[row]), _floor[cell], highest);
                     }
 
-                    SurplusesInto(tried, held, state, heads, sea, seconds);
+                    SurplusesInto(tried, held, state, heads, sea, seconds, triedFlows);
                     double triedWorst = LinearSystem.Largest(tried, count);
                     if (triedWorst < worst)
                     {
-                        // The surpluses tried are those it stands at now, and the last ones' place the next try's.
+                        // The surpluses tried, and their flows, are those it stands at now, and the
+                        // last ones' places the next try's.
                         double[] left = surplus;
                         surplus = tried;
                         tried = left;
+                        double[] flowsLeft = standing;
+                        standing = triedFlows;
+                        triedFlows = flowsLeft;
                         worst = triedWorst;
                         improved = true;
                         break;
@@ -1056,16 +1080,38 @@ namespace SinkingShip.Core.Sinking
             return SurplusesInto(new double[held.Length], held, state, heads, sea, seconds);
         }
 
-        /// <summary>Surpluses() into found, its first place per held cell: found.</summary>
-        private double[] SurplusesInto(double[] found, int[] held, FloodState state, double[] heads, double sea, double seconds)
+        /// <summary>
+        /// Surpluses() into found, its first place per held cell: found. Given flows, each
+        /// opening's flow goes into it, in a pass of its own (Surplus).
+        /// </summary>
+        private double[] SurplusesInto(
+            double[] found, int[] held, FloodState state, double[] heads, double sea, double seconds, double[]? flows = null)
         {
+            if (flows != null)
+            {
+                NextPass();
+            }
+
             for (int at = 0; at < held.Length; at++)
             {
                 int cell = held[at];
-                found[at] = Surplus(cell, heads[cell], state.Water[cell], heads, sea, state.Seconds, seconds);
+                found[at] = Surplus(cell, heads[cell], state.Water[cell], heads, sea, state.Seconds, seconds, flows);
             }
 
             return found;
+        }
+
+        /// <summary>
+        /// The next pass of surpluses (_flowPass): no flow found before it is one of it.
+        /// </summary>
+        private void NextPass()
+        {
+            _pass++;
+            if (_pass == int.MaxValue)
+            {
+                Array.Clear(_flowPass, 0, _flowPass.Length);
+                _pass = 1;
+            }
         }
 
         /// <summary>
@@ -1172,10 +1218,12 @@ namespace SinkingShip.Core.Sinking
         /// <summary>
         /// What a step of seconds would pass into a cell, its head held at
         /// at, beyond lifting its water m³ to that head: positive while more
-        /// comes in than at holds.
+        /// comes in than at holds. Given flows, each of its openings' flows goes into it — 0 where
+        /// both sides stand under its sill, as Transfer has it — and a flow the pass under way
+        /// has found already, from the opening's other side at the same heads, is that one.
         /// </summary>
         private double Surplus(
-            int cell, double at, double water, double[] heads, double sea, double since, double seconds)
+            int cell, double at, double water, double[] heads, double sea, double since, double seconds, double[]? flows = null)
         {
             double was = heads[cell];
             heads[cell] = at;
@@ -1186,10 +1234,30 @@ namespace SinkingShip.Core.Sinking
                 double bottom = _bottom[index];
                 if (at <= bottom && (other == Outside ? sea : heads[other]) <= bottom)
                 {
+                    if (flows != null)
+                    {
+                        flows[index] = 0.0;
+                    }
+
                     continue;
                 }
 
-                double amount = Transfer(index, heads, sea, since, seconds);
+                double amount;
+                if (flows == null)
+                {
+                    amount = Transfer(index, heads, sea, since, seconds);
+                }
+                else if (_flowPass[index] == _pass)
+                {
+                    amount = flows[index];
+                }
+                else
+                {
+                    amount = Transfer(index, heads, sea, since, seconds);
+                    flows[index] = amount;
+                    _flowPass[index] = _pass;
+                }
+
                 into += _second[index] == cell ? amount : -amount;
             }
 
