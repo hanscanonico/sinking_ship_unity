@@ -10,7 +10,8 @@ using UnityEngine.SceneManagement;
 namespace SinkingShip.Game
 {
     /// <summary>
-    /// Meshes made together of corners gathered in lists (MeshBuilder.ToChunks, Fittings.Begin):
+    /// Meshes made together of corners gathered in lists (MeshBuilder.ToChunks, Fittings.Begin), or in
+    /// runs of lists laid one after another (Run):
     /// every mesh's numbers — its corners, its triangles, each submesh's range and bounds and its
     /// own bounds — written on workers straight into the engine's mesh data while the main thread
     /// goes on, a slice of the meshes at a time (SliceBytes), each slice handed to its meshes in
@@ -63,16 +64,49 @@ namespace SinkingShip.Game
         private const MeshUpdateFlags Given = MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontRecalculateBounds
             | MeshUpdateFlags.DontNotifyMeshUsers | MeshUpdateFlags.DontResetBoneBounds | MeshUpdateFlags.DontValidateLodRanges;
 
-        /// <summary>A mesh to be made: the lists its corners are read from, which of them, and its triangles.</summary>
+        /// <summary>
+        /// A run of a mesh's corners in lists, and its triangles numbered among its own corners, a
+        /// list to each submesh: what a mesh made of runs is laid out from, one run after another
+        /// (Add), as if their lists were one and each run's triangles numbered past the corners of
+        /// the runs before it — her fittings' families, each dressed on a worker of its own and
+        /// appended in turn, not copied into one list (Fittings.Append, #312).
+        /// </summary>
+        public readonly struct Run
+        {
+            public readonly List<Vector3> Points;
+            public readonly List<Vector3> Normals;
+            public readonly List<Vector4> Tangents;
+            public readonly List<Vector2> Places;
+            public readonly IReadOnlyList<List<int>> Subs;
+
+            public Run(List<Vector3> points, List<Vector3> normals, List<Vector4> tangents, List<Vector2> places, IReadOnlyList<List<int>> subs)
+            {
+                Points = points;
+                Normals = normals;
+                Tangents = tangents;
+                Places = places;
+                Subs = subs;
+            }
+        }
+
+        /// <summary>
+        /// A mesh to be made: its runs, laid one after another — or the lists of a builder its
+        /// corners are read from, which of them (From), and its triangles —, and how many corners,
+        /// indices and submeshes it has.
+        /// </summary>
         private sealed class Planned
         {
             public Mesh Mesh = null!;
+            public IReadOnlyList<Run>? Runs;
             public List<Vector3> Points = null!;
             public List<Vector3> Normals = null!;
             public List<Vector4> Tangents = null!;
             public List<Vector2> Places = null!;
             public int[]? From;
             public IReadOnlyList<List<int>> Subs = null!;
+            public int Corners;
+            public int Indices;
+            public int SubMeshes;
             public Bounds Bounds;
         }
 
@@ -136,9 +170,17 @@ namespace SinkingShip.Game
         public void Add(
             Mesh mesh, List<Vector3> points, List<Vector3> normals, List<Vector4> tangents, List<Vector2> places, int[]? from, IReadOnlyList<List<int>> subs)
         {
-            if (_begun || _ended)
+            if (from == null)
             {
-                throw new InvalidOperationException("a mesh added to a batch begun");
+                Add(mesh, new[] { new Run(points, normals, tangents, places, subs) });
+                return;
+            }
+
+            Adding();
+            int indices = 0;
+            foreach (List<int> triangles in subs)
+            {
+                indices += triangles.Count;
             }
 
             _planned.Add(new Planned
@@ -150,7 +192,47 @@ namespace SinkingShip.Game
                 Places = places,
                 From = from,
                 Subs = subs,
+                Corners = from.Length,
+                Indices = indices,
+                SubMeshes = subs.Count,
             });
+        }
+
+        /// <summary>
+        /// A mesh to be made (Begin, End) of runs laid one after another (Run), a submesh to each
+        /// list of triangles a run has — every run as many —, each its runs' triangles in turn.
+        /// Nothing is read till it is begun, and nothing given may change till it is ended.
+        /// </summary>
+        public void Add(Mesh mesh, IReadOnlyList<Run> runs)
+        {
+            Adding();
+            int corners = 0;
+            int indices = 0;
+            foreach (Run run in runs)
+            {
+                corners += run.Points.Count;
+                foreach (List<int> triangles in run.Subs)
+                {
+                    indices += triangles.Count;
+                }
+            }
+
+            _planned.Add(new Planned
+            {
+                Mesh = mesh,
+                Runs = runs,
+                Corners = corners,
+                Indices = indices,
+                SubMeshes = runs.Count > 0 ? runs[0].Subs.Count : 0,
+            });
+        }
+
+        private void Adding()
+        {
+            if (_begun || _ended)
+            {
+                throw new InvalidOperationException("a mesh added to a batch begun");
+            }
         }
 
         /// <summary>The batch a mesh is still being made in — begun, its slice not yet made —, or null.</summary>
@@ -387,14 +469,8 @@ namespace SinkingShip.Game
         /// <summary>The bytes a mesh's corners and indices take in its mesh data.</summary>
         private static long Bytes(Planned planned)
         {
-            long corners = planned.From != null ? planned.From.Length : planned.Points.Count;
-            long indices = 0;
-            for (int sub = 0; sub < planned.Subs.Count; sub++)
-            {
-                indices += planned.Subs[sub].Count;
-            }
-
-            return corners * CornerBytes + indices * (corners > Narrow ? sizeof(int) : sizeof(ushort));
+            long corners = planned.Corners;
+            return corners * CornerBytes + planned.Indices * (long)(corners > Narrow ? sizeof(int) : sizeof(ushort));
         }
 
         /// <summary>
@@ -404,16 +480,10 @@ namespace SinkingShip.Game
         /// </summary>
         private static void Room(Planned planned, Mesh.MeshData data)
         {
-            int count = planned.From != null ? planned.From.Length : planned.Points.Count;
+            int count = planned.Corners;
             data.SetVertexBufferParams(count, Stream);
-            int indices = 0;
-            for (int sub = 0; sub < planned.Subs.Count; sub++)
-            {
-                indices += planned.Subs[sub].Count;
-            }
-
-            data.SetIndexBufferParams(indices, count > Narrow ? IndexFormat.UInt32 : IndexFormat.UInt16);
-            data.subMeshCount = planned.Subs.Count;
+            data.SetIndexBufferParams(planned.Indices, count > Narrow ? IndexFormat.UInt32 : IndexFormat.UInt16);
+            data.subMeshCount = planned.SubMeshes;
         }
 
         /// <summary>
@@ -425,6 +495,12 @@ namespace SinkingShip.Game
         /// </summary>
         private static void Write(Planned planned, Mesh.MeshData data)
         {
+            if (planned.Runs != null)
+            {
+                Write(planned.Runs, planned, data);
+                return;
+            }
+
             int[]? from = planned.From;
             List<Vector3> points = planned.Points;
             List<Vector3> normals = planned.Normals;
@@ -485,6 +561,86 @@ namespace SinkingShip.Game
 
                 data.SetSubMesh(sub, said, Given);
                 start += triangles.Count;
+            }
+        }
+
+        /// <summary>
+        /// A mesh of runs written as Write writes one of lists (Write): its runs' corners one after
+        /// another, and each submesh's triangles run by run, each numbered past the corners of the
+        /// runs before it — the numbers, ranges and bounds of the one list the runs would make.
+        /// </summary>
+        private static void Write(IReadOnlyList<Run> runs, Planned planned, Mesh.MeshData data)
+        {
+            NativeArray<Corner> corners = data.GetVertexData<Corner>();
+            Vector3 low = Vector3.positiveInfinity;
+            Vector3 high = Vector3.negativeInfinity;
+            int written = 0;
+            foreach (Run run in runs)
+            {
+                List<Vector3> points = run.Points;
+                List<Vector3> normals = run.Normals;
+                List<Vector4> tangents = run.Tangents;
+                List<Vector2> places = run.Places;
+                for (int at = 0; at < points.Count; at++)
+                {
+                    Vector3 point = points[at];
+                    corners[written++] = new Corner { Point = point, Normal = normals[at], Tangent = tangents[at], Place = places[at] };
+                    low = Vector3.Min(low, point);
+                    high = Vector3.Max(high, point);
+                }
+            }
+
+            planned.Bounds = written > 0 ? Box(low, high) : default;
+            bool wide = written > Narrow;
+            NativeArray<int> broad = wide ? data.GetIndexData<int>() : default;
+            NativeArray<ushort> narrow = wide ? default : data.GetIndexData<ushort>();
+            int start = 0;
+            for (int sub = 0; sub < planned.SubMeshes; sub++)
+            {
+                Vector3 least = Vector3.positiveInfinity;
+                Vector3 most = Vector3.negativeInfinity;
+                int first = int.MaxValue;
+                int last = int.MinValue;
+                int count = 0;
+                int past = 0;
+                foreach (Run run in runs)
+                {
+                    List<int> triangles = run.Subs[sub];
+                    List<Vector3> points = run.Points;
+                    for (int at = 0; at < triangles.Count; at++)
+                    {
+                        int own = triangles[at];
+                        int index = past + own;
+                        if (wide)
+                        {
+                            broad[start + count] = index;
+                        }
+                        else
+                        {
+                            narrow[start + count] = (ushort)index;
+                        }
+
+                        count++;
+                        Vector3 point = points[own];
+                        least = Vector3.Min(least, point);
+                        most = Vector3.Max(most, point);
+                        first = Math.Min(first, index);
+                        last = Math.Max(last, index);
+                    }
+
+                    past += points.Count;
+                }
+
+                SubMeshDescriptor said = new SubMeshDescriptor(start, count, MeshTopology.Triangles);
+                if (count > 0)
+                {
+                    said.firstVertex = first;
+                    said.vertexCount = last - first + 1;
+                    said.bounds = Box(least, most);
+                }
+
+                data.SetSubMesh(sub, said, Given);
+                start += count;
             }
         }
 

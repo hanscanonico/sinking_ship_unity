@@ -32,12 +32,12 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>
-        /// A piece's fittings are dressed on a worker from the start of her drawing, into fittings
-        /// of their own, and appended after her lamps' (MatchView.Make, #312): what every family
-        /// and her rigging set down there, appended after what was set down first, is what they
-        /// set down here in turn, to the bit, touching no Unity object the kit's corners were not
-        /// read off first (ModelKit.Load) — the small Titanic, every family of hers at work, and
-        /// the barque's rig.
+        /// A piece's fittings are dressed on workers from the start of her drawing, each family on
+        /// one of its own beside the others and appended in turn (ShipFittings.OnAWorker), and
+        /// appended after her lamps' (MatchView.Make, #312): what every family and her rigging set
+        /// down there, appended after what was set down first, is what they set down here in turn,
+        /// to the bit, touching no Unity object the kit's corners were not read off first
+        /// (ModelKit.Load) — the small Titanic, every family of hers at work, and the barque's rig.
         /// </summary>
         [TestCase("small_titanic")]
         [TestCase("barque")]

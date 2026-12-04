@@ -215,6 +215,21 @@ namespace SinkingShip.Game
             /// <summary>How many runs of her blockers her seams are found in, on workers at once.</summary>
             public const int SeamRuns = 64;
 
+            /// <summary>
+            /// Her drawn shell, her cells and her rooms' space, and no seams: what her fittings'
+            /// families share, each sorting indoors or out over it with eaves of its own (Indoors,
+            /// ShipFittings). Null for a ship with no cells.
+            /// </summary>
+            public static BodyFrame? Bare(ShipLayout layout)
+            {
+                if (layout.Structure == null || layout.Structure.Sections.Count < 2)
+                {
+                    return null;
+                }
+
+                return new BodyFrame { Shell = HullShape.Of(layout), Cells = new CellMap(layout.Structure), Rooms = new RoomSpace(layout) };
+            }
+
             public static BodyFrame? Of(ShipLayout layout)
             {
                 if (layout.Structure == null || layout.Structure.Sections.Count < 2)
@@ -582,6 +597,17 @@ namespace SinkingShip.Game
         public static Func<Vector3, bool>? Indoors(ShipLayout layout)
         {
             return Indoors(layout, null, null);
+        }
+
+        /// <summary>
+        /// The same sorting over a frame of hers worked out once (BodyFrame.Bare), its eaves its
+        /// own: one worker's, since its eaves remember what they are asked, where the frame is read
+        /// by every worker at once — her fittings' families, each dressed on a worker of its own
+        /// (ShipFittings, #312). Null for a ship with no cells.
+        /// </summary>
+        public static Func<Vector3, bool>? Indoors(ShipLayout layout, BodyFrame? frame)
+        {
+            return frame == null ? null : Indoors(layout, null, frame);
         }
 
         /// <summary>
