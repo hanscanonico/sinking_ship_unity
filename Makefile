@@ -17,7 +17,7 @@ CAPTURES ?= $(HERE)/captures
 HUB_UNITY := C:/Program Files/Unity/Hub/Editor/$(shell sed -n 's/^m_EditorVersion: //p' ProjectSettings/ProjectVersion.txt)/Editor/Unity.exe
 UNITY ?= $(shell test -f "$(HUB_UNITY)" && echo "$(HUB_UNITY)")
 
-.PHONY: scene test-unity build play capture bench need-unity textures models figures
+.PHONY: scene test-unity build play capture bench profile need-unity textures models figures
 .PHONY: match serve test test-quick test-long test-bots test-matches test-brains test-stairs test-walks test-slow format format-check check verify import export-data export-fixtures goldens
 
 # One match, headless, as the Godot game's `make match` transcript, every seat a bot of the
@@ -217,7 +217,9 @@ capture:
 # load's steps and the frames' times are printed (its `load:` and `bench:` lines). SEED= (1701),
 # SHIP= (titanic), W= H= the window (1920 by 1080), FAST=1, TIME=dusk, LATE= seconds of her match
 # played ahead, held, before the timed ones (her sinking, not the calm before it); COSTS=1 then holds the
-# match and weighs what each costly part of the look takes of a frame. MENU=SECONDS loads her as a
+# match and weighs what each costly part of the look takes of a frame; RAW=1, in a development
+# player, writes the engine's profile of her load and of the timing, every thread's samples,
+# for `make profile` to read (Logs/bench-load.raw, Logs/bench-play.raw). MENU=SECONDS loads her as a
 # Play from the menu does: the menu stands SECONDS on her choices, her sinking baked ahead on a seed
 # of its own meanwhile, then plays them, her load timed from the Play. It takes every slot of
 # the machine's queue (CAPTURE_EXCLUSIVE): a frame's time means nothing while another player
@@ -225,10 +227,19 @@ capture:
 bench:
 	@test -f $(PLAYER) || { echo "bench: no $(PLAYER): make build UNITY=… first"; exit 1; }
 	@mkdir -p Logs
-	@CAPTURE_EXCLUSIVE=1 MAXGB=$(or $(MAXGB),24) $(if $(COSTS),BENCH_COSTS=1) $(LOCK) sh tools/capture_watch.sh Logs/bench.log $(or $(MINUTES),20) $(PLAYER) -screen-fullscreen 0 -screen-width $(or $(W),1920) -screen-height $(or $(H),1080) -logFile "$(HERE)/Logs/bench.log" \
+	@CAPTURE_EXCLUSIVE=1 MAXGB=$(or $(MAXGB),24) $(if $(COSTS),BENCH_COSTS=1) $(if $(RAW),BENCH_RAW="$(HERE)/Logs") $(LOCK) sh tools/capture_watch.sh Logs/bench.log $(or $(MINUTES),20) $(PLAYER) -screen-fullscreen 0 -screen-width $(or $(W),1920) -screen-height $(or $(H),1080) -logFile "$(HERE)/Logs/bench.log" \
 		--bench=$(or $(SECONDS),30) --watch --goal=survival --seed=$(or $(SEED),1701) --ship=$(or $(SHIP),titanic) $(if $(MENU),--menu=$(MENU)) $(if $(LATE),--late=$(LATE)) $(if $(FAST),--fast) $(if $(TIME),--time=$(TIME)) --language=en; \
 	status=$$?; grep -E "^(load|bench|match|models|costliest models): |Exception" Logs/bench.log; \
 	[ $$status -eq 0 ] && grep -q "^bench: " Logs/bench.log && echo "bench: PASS" || { echo "bench: FAIL (Logs/bench.log)"; exit 1; }
+
+# The engine's profiles a development player's bench wrote (make bench RAW=1) read in the editor
+# (BenchProfile): Logs/bench-profile.txt, every thread's samples of her load, her first frames
+# and the timing. PROFILE_FIND="ReadValue|GC.Collect" the samples to find with their chains
+# (by default the graphics device's waits), PROFILE_MS= a slow frame's milliseconds (33.4).
+profile: need-unity
+	$(LOCK) "$(UNITY)" -batchmode -quit -projectPath "$(UNITY_PROJECT)" -executeMethod SinkingShip.Game.Editor.BenchProfile.Read -logFile Logs/profile.log; \
+	status=$$?; grep -E "error CS|^profile: " Logs/profile.log | sort -u; \
+	[ $$status -eq 0 ] && echo "profile: PASS" || { echo "profile: FAIL (Logs/profile.log)"; exit 1; }
 
 export-data:
 	@test -n "$(GODOT)" || { echo "export-data: set GODOT to the Godot 4 engine the game in GODOT_REPO runs on"; exit 1; }

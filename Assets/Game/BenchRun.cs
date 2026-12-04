@@ -60,6 +60,14 @@ namespace SinkingShip.Game
         /// <summary>The environment's word that has the costs weighed (`make bench COSTS=1`).</summary>
         public const string CostsVariable = "BENCH_COSTS";
 
+        /// <summary>
+        /// The environment's word naming the folder a development player's bench writes the
+        /// engine's profile into (`make bench RAW=1`), as binary logs the editor reads (`make
+        /// profile`, Editor/BenchProfile): her load to her first frames shown (bench-load.raw)
+        /// and the timing (bench-play.raw), every thread's samples.
+        /// </summary>
+        public const string RawVariable = "BENCH_RAW";
+
         private MatchLoop _loop = null!;
         private MatchView _view = null!;
         private double _seconds;
@@ -78,6 +86,8 @@ namespace SinkingShip.Game
             Application.runInBackground = true;
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
+            string raw = Debug.isDebugBuild ? Environment.GetEnvironmentVariable(RawVariable) ?? string.Empty : string.Empty;
+            Profile(raw, "bench-load.raw");
 
             // In a development player, the engine's costliest markers in each of her first frames,
             // waits and all — a wait says what the frame waited in: the engine's first draw of
@@ -108,6 +118,7 @@ namespace SinkingShip.Game
             }
 
             first.ForEach(marker => marker.Recorder.Dispose());
+            Profile(raw, null);
 
             // Her first frames' times as the engine took them — the main thread's, the render
             // thread's and the graphics card's —, the earliest first: which of them held her
@@ -195,6 +206,7 @@ namespace SinkingShip.Game
 
             triangles.Reset();
             triangles.Start();
+            Profile(raw, "bench-play.raw");
             int collections = GC.CollectionCount(0);
             int startTick = _loop.Runner?.Tick() ?? 0;
             List<double> memory = new List<double> { LoadClock.PrivateGb() };
@@ -256,6 +268,7 @@ namespace SinkingShip.Game
                 }
             }
 
+            Profile(raw, null);
             int ticks = (_loop.Runner?.Tick() ?? 0) - startTick;
             CultureInfo plain = CultureInfo.InvariantCulture;
             StringBuilder told = new StringBuilder();
@@ -350,6 +363,32 @@ namespace SinkingShip.Game
             told.Append((char)10).Append("bench: shadow casters not kept still: ").Append(Moving());
             Debug.Log(told.ToString());
             Application.Quit(0);
+        }
+
+        /// <summary>
+        /// The engine's profile written from now into a file of the folder RawVariable names, as
+        /// a binary log (Profiler.enableBinaryLog), or no longer for no file. Nothing where no
+        /// folder is named.
+        /// </summary>
+        private static void Profile(string folder, string? file)
+        {
+            if (folder.Length == 0)
+            {
+                return;
+            }
+
+            UnityEngine.Profiling.Profiler.enabled = false;
+            UnityEngine.Profiling.Profiler.enableBinaryLog = false;
+            if (file == null)
+            {
+                return;
+            }
+
+            UnityEngine.Profiling.Profiler.maxUsedMemory = 256 << 20;
+            UnityEngine.Profiling.Profiler.logFile = System.IO.Path.Combine(folder, file);
+            UnityEngine.Profiling.Profiler.enableBinaryLog = true;
+            UnityEngine.Profiling.Profiler.enabled = true;
+            Debug.Log("bench: the engine's profile written to " + UnityEngine.Profiling.Profiler.logFile);
         }
 
         /// <summary>The median, 95th and 99th percentiles and the worst of a run of milliseconds, in a line: the menu's frames' too (MatchLoop.PlayFromMenu).</summary>
@@ -471,8 +510,13 @@ namespace SinkingShip.Game
             return told.ToString();
         }
 
-        /// <summary>Words in the names of the markers that only wait, or hold the whole of a frame.</summary>
-        private static readonly string[] Waits = { "PlayerLoop", "Main Thread", "Frame Time", "Idle", "WaitFor", "Semaphore" };
+        /// <summary>
+        /// Words in the names of the markers that only wait, or hold the whole of a frame: the
+        /// D3D12 submission thread's GfxTask_ReadValue among them, a task of its own thread that
+        /// waits out the frame, as long as the frame whatever made it slow — never the main
+        /// thread's, whose wait it was once taken for (`make profile`, #312).
+        /// </summary>
+        private static readonly string[] Waits = { "PlayerLoop", "Main Thread", "Frame Time", "Idle", "WaitFor", "Semaphore", "GfxTask_ReadValue" };
 
         /// <summary>The markers' mean milliseconds a frame, the costliest MarkersTold, a `bench: marker` line each.</summary>
         private static string Ranked(List<(string Named, ProfilerRecorder Recorder)> markers)

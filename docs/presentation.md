@@ -241,6 +241,18 @@ and every light but the sun. Its lines say the triangles, draws and shadow caste
 frame as well as its times. A development
 player (`make build DEV=1`) also ranks every timed marker of the engine by what it costs a
 frame, every thread's samples summed: where a release player's main thread goes.
+A sum over every thread says neither whose time it was nor what asked for it: with `RAW=1` a
+development player's bench also writes the engine's profile (`Profiler.enableBinaryLog`), her
+load to her first frames shown in `Logs/bench-load.raw` and the timing in
+`Logs/bench-play.raw`, and `make profile` reads them in the editor (`Editor/BenchProfile`) into
+`Logs/bench-profile.txt`: each profile's frames' times; every sample of a name
+`PROFILE_FIND` holds a word of (`|` between them; the graphics device's tasks by default), with
+its thread and the chain of samples it ran under; each frame slower than `PROFILE_MS` (33.4)
+as its main thread's and render thread's trees; and the main thread's tree summed over the
+profile. `Render/GfxTask_ReadValue`, which the sums put at a second of her first frame and in
+every hitch, is a task of the D3D12 submission thread (`D3D12 Task/Worker`) waiting out the
+frame, as long as the frame whatever held it: never a wait of the main thread's, and left out
+of a hitch's markers with the other waits (#312).
 
 A change made for speed to her drawing draws the same: her body is worked out the same
 to the bit, which a digest of every ship's builders before and after the change shows.
