@@ -4,7 +4,8 @@ using SinkingShip.Core;
 namespace SinkingShip.Game
 {
     /// <summary>
-    /// Her fittings dressed ahead of her drawing, on a worker (ShipFittings.OnAWorker): begun
+    /// Her fittings dressed ahead of her drawing, on workers, so many families at once
+    /// (ShipFittings.OnAWorker, AheadAtOnce): begun
     /// by MatchLoop as soon as her match's config is made — before her sinking is baked and her
     /// shapes warmed on the loading frame, or before the scene loads again on a sinking baked on
     /// a worker —, and taken by MatchView for the whole of her as her drawing begins. Begun
@@ -32,7 +33,7 @@ namespace SinkingShip.Game
 
             kit.Load();
             _layout = layout;
-            _dressing = ShipFittings.OnAWorker(kit, layout, rules);
+            _dressing = ShipFittings.OnAWorker(kit, layout, rules, ShipFittings.AheadAtOnce);
             return _dressing;
         }
 

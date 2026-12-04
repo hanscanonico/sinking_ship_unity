@@ -69,6 +69,14 @@ namespace SinkingShip.Game
         public const int DoorwaysARun = 96;
         public const int DoorRuns = 12;
 
+        /// <summary>
+        /// How many of her families are dressed at once at the most where her fittings are dressed
+        /// ahead (FittingsAhead): her sinking is baked on the main thread meanwhile, and every
+        /// family of a Titanic dressed at once slowed it by a quarter of a second and more, where
+        /// so many dressed her in five seconds, long before her drawing begins (#312).
+        /// </summary>
+        public const int AheadAtOnce = 4;
+
         /// <summary>Every family of hers set down in turn, her doors first: her rigging is RigFittings'.</summary>
         public static void Dress(Fittings fittings)
         {
@@ -103,13 +111,15 @@ namespace SinkingShip.Game
         /// each is done, what it gathered taken and not copied (Fittings.Append): her doors in runs
         /// of doorways once their leaves are laid out (DoorFittings.Lay), the families that keep
         /// clear of those leaves given them then, the rest begun at once. On one worker a Titanic's
-        /// took twelve seconds, and her making waited on them (#312).
+        /// took twelve seconds, and her making waited on them (#312). At most so many of them are
+        /// dressed at once where given (AheadAtOnce), the rest waiting their turn without a worker.
         /// </summary>
-        public static Task<(Fittings Dressed, LoadClock.Parts Took)> OnAWorker(ModelKit kit, ShipLayout layout, BrawlRules rules)
+        public static Task<(Fittings Dressed, LoadClock.Parts Took)> OnAWorker(ModelKit kit, ShipLayout layout, BrawlRules rules, int atOnce = int.MaxValue)
         {
             return Task.Run(() =>
             {
                 LoadClock.Parts took = new LoadClock.Parts();
+                System.Threading.SemaphoreSlim? gate = atOnce < int.MaxValue ? new System.Threading.SemaphoreSlim(Math.Max(1, atOnce)) : null;
                 ShipDrawing.BodyFrame? frame = ShipDrawing.BodyFrame.Bare(layout);
                 Fittings dressed = new Fittings(kit, layout, frame);
                 took.Took("her cells");
@@ -121,11 +131,11 @@ namespace SinkingShip.Game
                     if (!Families[at].KeepsClearOfLeaves)
                     {
                         Action<Fittings> dress = Families[at].Dress;
-                        families[at] = Begun(dressed.BesideUnlaid(ShipDrawing.Indoors(layout, frame)), dress);
+                        families[at] = Begun(dressed.BesideUnlaid(ShipDrawing.Indoors(layout, frame)), dress, gate);
                     }
                 }
 
-                families[Families.Length] = Begun(dressed.BesideUnlaid(ShipDrawing.Indoors(layout, frame)), into => RigFittings.Dress(into, rules));
+                families[Families.Length] = Begun(dressed.BesideUnlaid(ShipDrawing.Indoors(layout, frame)), into => RigFittings.Dress(into, rules), gate);
 
                 // Her doors' leaves laid out, where she keeps them as her doors set them down in turn;
                 // then her doors a run of doorways at a time, and what keeps clear of her leaves.
@@ -141,7 +151,7 @@ namespace SinkingShip.Game
                     {
                         int from = count * run / runs;
                         int to = count * (run + 1) / runs;
-                        doors.Add(Begun(dressed.Beside(ShipDrawing.Indoors(layout, frame)), into => DoorFittings.Dress(into, laid, from, to)));
+                        doors.Add(Begun(dressed.Beside(ShipDrawing.Indoors(layout, frame)), into => DoorFittings.Dress(into, laid, from, to), gate));
                     }
                 }
 
@@ -149,7 +159,7 @@ namespace SinkingShip.Game
                 {
                     if (Families[at].KeepsClearOfLeaves)
                     {
-                        families[at] = Begun(dressed.Beside(ShipDrawing.Indoors(layout, frame)), Families[at].Dress);
+                        families[at] = Begun(dressed.Beside(ShipDrawing.Indoors(layout, frame)), Families[at].Dress, gate);
                     }
                 }
 
@@ -180,14 +190,35 @@ namespace SinkingShip.Game
             });
         }
 
-        /// <summary>A family set down on a worker of its own into fittings of its own, and how long it took there.</summary>
-        private static Task<(Fittings Into, double Ms)> Begun(Fittings into, Action<Fittings> dress)
+        /// <summary>
+        /// A family set down on a worker of its own into fittings of its own, and how long it took
+        /// there: once the gate lets it through where there is one, waiting without a worker.
+        /// </summary>
+        private static Task<(Fittings Into, double Ms)> Begun(Fittings into, Action<Fittings> dress, System.Threading.SemaphoreSlim? gate)
         {
-            return Task.Run(() =>
+            if (gate == null)
             {
-                Stopwatch watch = Stopwatch.StartNew();
-                dress(into);
-                return (into, watch.Elapsed.TotalMilliseconds);
+                return Task.Run(() =>
+                {
+                    Stopwatch watch = Stopwatch.StartNew();
+                    dress(into);
+                    return (into, watch.Elapsed.TotalMilliseconds);
+                });
+            }
+
+            return Task.Run(async () =>
+            {
+                await gate.WaitAsync().ConfigureAwait(false);
+                try
+                {
+                    Stopwatch watch = Stopwatch.StartNew();
+                    dress(into);
+                    return (into, watch.Elapsed.TotalMilliseconds);
+                }
+                finally
+                {
+                    gate.Release();
+                }
             });
         }
     }

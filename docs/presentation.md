@@ -250,7 +250,9 @@ as it is done, what it gathered taken whole and not copied — a mesh is made of
 one after another (`MeshBatch.Run`) —, and all of them appended, on a worker too, after those
 her lamps set down, as if set down there in turn (`Fittings.Append`, held to the bit by
 `FittingsTests` and `MeshBatchTests`). On one worker a Titanic's took twelve seconds, and her
-making waited on them. Where each piece's deck lights and lamps hang
+making waited on them. Those dressed ahead (`FittingsAhead`) are dressed while her sinking is
+baked, and only `ShipFittings.AheadAtOnce` families at once: every family at once slowed her
+bake by a quarter of a second and more. Where each piece's deck lights and lamps hang
 (`DeckLightPlaces.All`, `ShipLamps.Plan`) and the tiles its open decks are lidded in
 (`DeckLids.Tiles`) are worked out on workers beside its body too, and every lid is the one square set over its tile and stretched to it
 (`DeckLids.Square`), not a mesh of its own. Her pieces are made on the main thread side by side, each
