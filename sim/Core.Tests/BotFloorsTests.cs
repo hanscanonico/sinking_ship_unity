@@ -308,5 +308,17 @@ namespace SinkingShip.Core.Tests
             Assert.That(
                 floors.FactsWorkedOut(), Is.EqualTo(read.Count), "once for each snapshot read, not each reading");
         }
+
+        /// <summary>
+        /// The sim's own (#312): asked to fill no seat, every seat from the first asked taken
+        /// already, bots make no floors, nor her decks' Surfaces they would stand on.
+        /// </summary>
+        [Test]
+        public void BotsFillingNoSeatMakeNoFloors()
+        {
+            MatchConfig config = Steamer(TestData.Calm(), 1);
+            Assert.That(BotInputSource.Fill(config, TestData.Bot(), config.Seats), Is.Empty);
+            Assert.That(config.Shapes().Has(ShapeStock.Key("deck", 0)), Is.False, "her decks' Surfaces never built");
+        }
     }
 }

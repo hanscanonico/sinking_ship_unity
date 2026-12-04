@@ -69,10 +69,15 @@ namespace SinkingShip.Core.Ai
             return new WalkGraph(config.Ship, surfaces, config.Rules);
         }
 
-        /// <summary>One bot source per seat from a first seat to the match's last.</summary>
+        /// <summary>One bot source per seat from a first seat to the match's last; none, and no floors made, past it.</summary>
         public static List<InputSource> Fill(MatchConfig config, BotProfile profile, int firstSeat = 0)
         {
             List<InputSource> sources = new List<InputSource>();
+            if (firstSeat >= config.Seats)
+            {
+                return sources;
+            }
+
             BotFloors floors = FloorsOf(config);
             for (int seat = firstSeat; seat < config.Seats; seat++)
             {
