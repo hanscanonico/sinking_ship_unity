@@ -185,11 +185,24 @@ namespace SinkingShip.Tests
         /// <summary>
         /// A body's runs are shared out at the priority of the thread asking for it
         /// (ShipDrawing.Shared): below the frames' where her drawing is worked out ahead
-        /// (DrawingWork.Below), and the pool's threads are handed back at their own after.
+        /// (DrawingWork.Below), and there between a share of the machine's threads only
+        /// (ShipDrawing.BelowShare); and the pool's threads are handed back at their own after.
         /// </summary>
         [Test]
         public void ABodysRunsAreSharedOutAtThePriorityOfTheThreadAskingForIt()
         {
+            // How many threads at once worked its runs: each run held long enough for every helper to join.
+            int Width()
+            {
+                System.Collections.Concurrent.ConcurrentDictionary<int, bool> threads = new System.Collections.Concurrent.ConcurrentDictionary<int, bool>();
+                ShipDrawing.Shared(Environment.ProcessorCount * 4, () => 0, (_, run) =>
+                {
+                    threads[System.Threading.Thread.CurrentThread.ManagedThreadId] = true;
+                    System.Threading.Thread.Sleep(5);
+                });
+                return threads.Count;
+            }
+
             System.Threading.ThreadPriority[] Seen()
             {
                 System.Threading.ThreadPriority[] seen = new System.Threading.ThreadPriority[64];
@@ -204,6 +217,7 @@ namespace SinkingShip.Tests
             System.Threading.ThreadPriority own = System.Threading.Thread.CurrentThread.Priority;
             Assert.That(Seen(), Is.All.EqualTo(own), "asked at this thread's priority, at it");
             Assert.That(DrawingWork.Below(Seen).Result, Is.All.EqualTo(System.Threading.ThreadPriority.BelowNormal), "asked below the frames', below them");
+            Assert.That(DrawingWork.Below(Width).Result, Is.LessThanOrEqualTo(Math.Max(1, Environment.ProcessorCount / ShipDrawing.BelowShare)), "and on a share of the machine's threads");
             System.Threading.ThreadPriority[] after = Task.WhenAll(Enumerable.Range(0, 64).Select(_ => Task.Run(() =>
             {
                 System.Threading.Thread.Sleep(1);

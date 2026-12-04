@@ -37,9 +37,11 @@ dressed on another as soon as its config is made (`MatchLoop.DressNextAhead`,
 `FittingsAhead`), and, once her sinking is baked, the match itself a Play on the choices
 standing makes, the shapes of her first minutes warmed, made ahead on a thread below the
 frames' priority (`NextMatch.Sinking.MakeAhead`), then, the menu's only, the rest of her
-drawing worked out ahead — her pieces cut, their bodies, their fittings, their deck lights and
-lids — on others (`MatchLoop.DrawNextAhead`, `DrawingAhead`, `DrawingWork`), never beside her
-making, which it slowed, and taken only by a match on that very layout and sinking —, and Escape
+drawing worked out ahead — her pieces cut, their bodies, their fittings, their deck lights,
+lamps and lids — on others, a body's runs on a quarter of the machine's threads
+(`MatchLoop.DrawNextAhead`, `DrawingAhead`, `DrawingWork`, `ShipDrawing.BelowShare`), never
+beside her making, which it slowed, and taken only by a match on that very layout and sinking
+—, and Escape
 pauses an offline match; `SettingsMenu`, from either, keeps the
 player's `GameSettings` (volumes, mouse sensitivity, invert Y, field of view, window mode,
 VSync, a frame-rate cap, the frame rate shown on the HUD, and the graphics: a preset of
