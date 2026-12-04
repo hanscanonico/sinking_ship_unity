@@ -81,18 +81,20 @@ namespace SinkingShip.Game
         /// <summary>
         /// Whether a ship point is in the open air as her cells and her shell have it: in none of
         /// her cells, and over her sheer — where no plating of hers stands between it and her
-        /// inside (HullShape), so not the sliver between a cell and her side.
+        /// inside (HullShape), so not the sliver between a cell and her side. Her shell is asked
+        /// first, the cheaper question: two of three points her eaves ask of stand under her
+        /// sheer, and finding the cell a point is in was most of the asking (#312).
         /// </summary>
         public static bool OpenAir(CellMap cells, HullShape shell, Vec3 point)
         {
-            if (cells.Covered(point))
+            double x = Math.Max(shell.Stations[0], Math.Min(shell.Stations[shell.Stations.Count - 1], point.X));
+            double keel = shell.Keel(x);
+            if (double.IsNaN(keel) || !(point.Y > keel) || !double.IsNaN(shell.Breadth(x, point.Y, point.Z >= 0.0 ? 1 : -1)))
             {
                 return false;
             }
 
-            double x = Math.Max(shell.Stations[0], Math.Min(shell.Stations[shell.Stations.Count - 1], point.X));
-            double keel = shell.Keel(x);
-            return !double.IsNaN(keel) && point.Y > keel && double.IsNaN(shell.Breadth(x, point.Y, point.Z >= 0.0 ? 1 : -1));
+            return !cells.Covered(point);
         }
 
         /// <summary>Whether a point looks out of its cell's side one way, that side so far off.</summary>
