@@ -26,6 +26,26 @@ namespace SinkingShip.Tests
         }
 
         [Test]
+        public void ASeatOnHerSternIsSomewhereOnceSheBreaks()
+        {
+            MatchRules rules = Rules();
+            ShipLayout ship = rules.Ship!;
+            double step = rules.Rules!.StepHeight;
+            ShipRoom room = ship.Rooms[0];
+            Vec2 middle = room.Area.GetCenter();
+            Dictionary<string, object> seat = new Dictionary<string, object>
+            {
+                { "seat", 0 }, { "piece", 1 }, { "pos", new Vec3(middle.X, room.FloorHeight, middle.Y) }, { "surface", -1 },
+            };
+            Dictionary<string, object> snapshot = new Dictionary<string, object> { { "up", new List<int> { (int)Faces.Up.Deck, (int)Faces.Up.Deck } } };
+            RoomIndex rooms = new RoomIndex(ship);
+            Assert.That(HudText.SeatPlace(ship, rooms, snapshot, seat, step), Is.EqualTo(ResultsText.Titled(room.Name)), "the piece aft of her break");
+
+            snapshot["up"] = new List<int> { (int)Faces.Up.Deck, (int)Faces.Up.Starboard };
+            Assert.That(HudText.SeatPlace(ship, rooms, snapshot, seat, step), Is.Empty, "but not while that piece lies on her side");
+        }
+
+        [Test]
         public void TheGrabPromptSaysWhatAPressWouldDo()
         {
             MatchRules rules = Rules();

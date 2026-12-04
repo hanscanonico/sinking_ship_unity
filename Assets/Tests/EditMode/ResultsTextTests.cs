@@ -79,5 +79,14 @@ namespace SinkingShip.Tests
             Assert.That(ResultsText.Titled("trawler"), Is.EqualTo("Trawler"));
             Assert.That(ResultsText.Titled("small_titanic"), Is.EqualTo("Small Titanic"));
         }
+
+        [Test]
+        public void AHeadingKeepsItsSmallWordsSmall()
+        {
+            Assert.That(
+                ResultsText.Titled("two-berth third-class room, G deck, aft of O"), Is.EqualTo("Two-berth Third-class Room, G Deck, Aft of O"),
+                "the Titanic's rooms, as a bonus's notice names them");
+            Assert.That(ResultsText.Titled("the bridge and wheelhouse"), Is.EqualTo("The Bridge and Wheelhouse"), "but as its first word");
+        }
     }
 }

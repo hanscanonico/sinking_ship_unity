@@ -173,13 +173,20 @@ namespace SinkingShip.Game
                 share);
         }
 
-        /// <summary>A ship's name as a heading in English: each word's first letter up (the Godot game's String.capitalize).</summary>
+        /// <summary>The small words a heading keeps small but as its first: "Aft of O", not the Godot game's "Aft Of O".</summary>
+        public static readonly HashSet<string> SmallWords = new HashSet<string> { "a", "an", "and", "at", "by", "for", "in", "of", "on", "or", "the", "to", "with" };
+
+        /// <summary>
+        /// A name as a heading in English: each word's first letter up (the Godot game's
+        /// String.capitalize), but a small word's (SmallWords) after the first — a room "E
+        /// deck aft of O" in a bonus's notice read "Aft Of O".
+        /// </summary>
         public static string Titled(string name)
         {
             string[] words = name.Replace('_', ' ').Split(' ');
             for (int at = 0; at < words.Length; at++)
             {
-                if (words[at].Length != 0)
+                if (words[at].Length != 0 && (at == 0 || !SmallWords.Contains(words[at])))
                 {
                     words[at] = char.ToUpperInvariant(words[at][0]) + words[at].Substring(1);
                 }

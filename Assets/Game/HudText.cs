@@ -276,6 +276,23 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
+        /// Where a seat of a snapshot is (Place): the room its feet are in, else the deck it
+        /// stands on, while its piece of her floats on her keel; "" while that piece lies over.
+        /// On whichever piece it walks — a piece's points are her ship space — as the Godot
+        /// game's FirstPersonHud.place: asked of the first piece only, the plate went blank on
+        /// her stern for the rest of a match once she broke in two.
+        /// </summary>
+        public static string SeatPlace(ShipLayout layout, RoomIndex rooms, Dictionary<string, object> snapshot, Dictionary<string, object> seat, double step)
+        {
+            if (MatchState.UpOf(snapshot, seat) != (int)Faces.Up.Deck)
+            {
+                return string.Empty;
+            }
+
+            return Place(layout, rooms.RoomAt((Vec3)seat["pos"], step), (int)seat["surface"]);
+        }
+
+        /// <summary>
         /// What the prompt under the crosshair says a Grab press would do (the Godot game's
         /// grab_words): take a bonus in reach, by its kind's title; let go of the prop in the
         /// hands; or grab one, the prop with its article; empty for nothing.
