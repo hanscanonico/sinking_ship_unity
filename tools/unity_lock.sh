@@ -9,6 +9,11 @@
 #   - a job starts only while at least MINFREE_GB of RAM is free (CAPTURE_MINFREE_GB, default 6),
 #     and no sooner than STAGGER seconds after the last start (CAPTURE_STAGGER, default 45),
 #     so a job that has just started has taken its memory before the next one looks;
+#   - a player (a capture's or a bench's) starts only while at least MINFREE_VRAM_GB of the
+#     card's memory is free (CAPTURE_MINFREE_VRAM_GB, default 5; read from nvidia-smi, not
+#     checked where there is none): the Titanic takes about 4 GB of this machine's 8, and two
+#     or three players over its budget hung the card (DXGI_ERROR_DEVICE_HUNG), which kills
+#     every player on it, the owner's own game among them. A game the owner plays counts too;
 #   - one job at a time per worktree (Unity takes one editor per project folder);
 #   - CAPTURE_EXCLUSIVE=1 takes every slot: use it for frame-time measurements, which are
 #     meaningless while other players share the GPU. While one waits it drains the queue: no
@@ -25,6 +30,7 @@ D=${CAPTURE_LOCK_DIR:-${common:+${common%/.git}-worktrees}}
 export CAPTURE_LOCK_HELD=1
 SLOTS=${CAPTURE_SLOTS:-3}
 MINFREE_GB=${CAPTURE_MINFREE_GB:-6}
+MINFREE_VRAM_GB=${CAPTURE_MINFREE_VRAM_GB:-5}
 STAGGER=${CAPTURE_STAGGER:-45}
 CMD="$*"
 TREE=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
@@ -63,6 +69,15 @@ draining() {
 
 free_gb() { awk '/^MemFree:/ { printf "%d", $2 / 1048576 }' /proc/meminfo; }
 
+# whether the card has room for this job: always for an editor's, which draws little; for a
+# player, MINFREE_VRAM_GB free on the first card nvidia-smi lists (always, without one)
+vram_ok() {
+  case "$CMD" in *capture_watch.sh*) ;; *) return 0 ;; esac
+  command -v nvidia-smi >/dev/null 2>&1 || return 0
+  mb=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>/dev/null | awk 'NR == 1 { printf "%d", $1 }')
+  [ -z "$mb" ] || [ $((mb / 1024)) -ge "$MINFREE_VRAM_GB" ]
+}
+
 until take "$TREE_LOCK"; do sleep 15; done
 
 if [ "${CAPTURE_EXCLUSIVE:-0}" = 1 ]; then
@@ -70,6 +85,7 @@ if [ "${CAPTURE_EXCLUSIVE:-0}" = 1 ]; then
   touch "$D/.capture-drain.$$"
   i=1; while [ $i -le "$SLOTS" ]; do until take "$(slot_path $i)"; do sleep 15; done; i=$((i + 1)); done
   rm -f "$D/.capture-drain.$$"
+  until vram_ok; do sleep 15; done
 else
   while :; do
     until mkdir "$D/.capture-start" 2>/dev/null; do
@@ -78,7 +94,7 @@ else
     done
     got=""
     last=$(stat -c %Y "$D/.capture-last-start" 2>/dev/null || echo 0)
-    if ! draining && [ $(( $(date +%s) - last )) -ge "$STAGGER" ] && [ "$(free_gb)" -ge "$MINFREE_GB" ]; then
+    if ! draining && [ $(( $(date +%s) - last )) -ge "$STAGGER" ] && [ "$(free_gb)" -ge "$MINFREE_GB" ] && vram_ok; then
       i=1; while [ $i -le "$SLOTS" ]; do
         if take "$(slot_path $i)"; then got=$i; touch "$D/.capture-last-start"; break; fi
         i=$((i + 1))

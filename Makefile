@@ -9,7 +9,8 @@ HERE := $(shell cygpath -m "$(CURDIR)" 2>/dev/null || echo "$(CURDIR)")
 UNITY_PROJECT = $$(cygpath -w . 2>/dev/null || pwd)
 PLAYER := Build/Windows/SinkingShip.exe
 # Every Unity job queues for this machine's shared slots (tools/unity_lock.sh): at most three
-# at once, none while RAM is short, one per worktree; CAPTURE_EXCLUSIVE=1 takes them all.
+# at once, none while RAM is short, no player while the card's memory is, one per worktree;
+# CAPTURE_EXCLUSIVE=1 takes them all.
 LOCK := sh tools/unity_lock.sh
 PLAYER_SCRIPTS := Build/Windows/SinkingShip_Data/Managed/SinkingShip.Game.dll
 CAPTURES ?= $(HERE)/captures
