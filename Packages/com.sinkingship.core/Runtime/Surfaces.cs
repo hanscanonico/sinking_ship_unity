@@ -695,6 +695,8 @@ namespace SinkingShip.Core
         /// edge of it — wholly in under its area the body is through the deck, under it or sunk
         /// into it, and at no edge of it however far off the nearest one is. One contact per
         /// direction, the deepest; a crate's names it (Contact.Prop). ObstacleContacts works it.
+        /// Made in into when it is given — a list of the asker's, emptied first, what an asker
+        /// at every step of every crate hands in — else in a list of its own.
         /// </summary>
         public List<Contact> ObstacleContacts(
             Vec3 shipPoint,
@@ -704,10 +706,11 @@ namespace SinkingShip.Core
             int exceptProp = None,
             double crawlHeight = double.PositiveInfinity,
             double crawlReach = -1.0,
-            bool there = false)
+            bool there = false,
+            List<Contact>? into = null)
         {
             return Core.ObstacleContacts.Contacts(
-                this, shipPoint, radius, bodyHeight, step, exceptProp, crawlHeight, crawlReach, there);
+                this, shipPoint, radius, bodyHeight, step, exceptProp, crawlHeight, crawlReach, there, into);
         }
 
         /// <summary>
@@ -746,17 +749,25 @@ namespace SinkingShip.Core
         /// stair's side of its line. A railing holds only along its span: a centre level with a
         /// gap is touching nothing. A body that has walked there this tick from cameFrom (x/z)
         /// meets those of the surface it stands over too, and any railing it crossed, on the
-        /// side it came from (RailContacts.Walked, #592). No cameFrom is a Vec2.Inf.
+        /// side it came from (RailContacts.Walked, #592). No cameFrom is a Vec2.Inf. Made in into
+        /// when it is given, as ObstacleContacts is.
         /// </summary>
         public List<Contact> RailContacts(
-            Vec3 shipPoint, double radius, int surface, double step, double railingHeight, Vec2? cameFrom = null)
+            Vec3 shipPoint,
+            double radius,
+            int surface,
+            double step,
+            double railingHeight,
+            Vec2? cameFrom = null,
+            List<Contact>? into = null)
         {
             if (cameFrom.HasValue && cameFrom.Value != Vec2.Inf)
             {
-                return Core.RailContacts.Walked(this, shipPoint, cameFrom.Value, radius, surface, step, railingHeight);
+                return Core.RailContacts.Walked(this, shipPoint, cameFrom.Value, radius, surface, step, railingHeight, into);
             }
 
-            List<Contact> contacts = new List<Contact>();
+            List<Contact> contacts = into ?? new List<Contact>();
+            contacts.Clear();
             Core.RailContacts.Standing(this, surface, shipPoint, radius, step, railingHeight, contacts);
             return PlaneShapes.DeepestPerDirection(contacts);
         }
@@ -766,12 +777,19 @@ namespace SinkingShip.Core
         /// circle of a radius whose centre stood at cameFrom (x/z) before it moved: one standing
         /// railingHeight on a deck the body overlaps in height — feet below the rail's top,
         /// head above its deck — whose span the circle overlaps, met from its platform's side,
-        /// where the body came from. One per direction.
+        /// where the body came from. One per direction. Made in into when it is given, as
+        /// ObstacleContacts is.
         /// </summary>
         public List<Contact> AirborneRailContacts(
-            Vec3 shipPoint, Vec2 cameFrom, double radius, double bodyHeight, double railingHeight)
+            Vec3 shipPoint,
+            Vec2 cameFrom,
+            double radius,
+            double bodyHeight,
+            double railingHeight,
+            List<Contact>? into = null)
         {
-            List<Contact> contacts = new List<Contact>();
+            List<Contact> contacts = into ?? new List<Contact>();
+            contacts.Clear();
             Vec2 point = new Vec2(shipPoint.X, shipPoint.Z);
             Rect2 box = new Rect2(point - new Vec2(radius, radius), new Vec2(radius, radius) * 2.0);
             double low = shipPoint.Y - railingHeight;

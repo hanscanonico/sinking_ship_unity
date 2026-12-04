@@ -23,6 +23,12 @@ namespace SinkingShip.Core.Ai
         private readonly Vec2[] _sentMoves;
         private readonly int[] _sentTicks;
 
+        /// <summary>
+        /// The railings that hold it at a tick it steps (Walked), found into this list tick
+        /// after tick: read before the next is asked.
+        /// </summary>
+        private readonly List<Surfaces.Contact> _held = new List<Surfaces.Contact>();
+
         public BotReckoning(BotProfile profile, BrawlRules rules)
         {
             _rules = rules;
@@ -155,7 +161,7 @@ namespace SinkingShip.Core.Ai
                 double radius = _rules.BodyRadius;
                 double railing = _rules.RailingHeight;
                 foreach (Surfaces.Contact held in _surfaces.RailContacts(
-                    at, radius, surface, _rules.StepHeight, railing, came))
+                    at, radius, surface, _rules.StepHeight, railing, came, _held))
                 {
                     at += new Vec3(held.Normal.X, 0.0, held.Normal.Y) * held.Depth;
                     vel += held.Normal * SimMath.Max(-vel.Dot(held.Normal), 0.0);

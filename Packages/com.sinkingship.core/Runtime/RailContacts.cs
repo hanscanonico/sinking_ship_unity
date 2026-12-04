@@ -120,12 +120,20 @@ namespace SinkingShip.Core
         /// tick from cameFrom (x/z) to a point, off a surface: those it meets standing on the
         /// surface and on the surface it stands over now, within a step — that one's, where
         /// both hold it by one railing — and every railing whose span its centre crossed on the
-        /// way (Crossed), in their stead. One per direction.
+        /// way (Crossed), in their stead. One per direction. Made in into when it is given,
+        /// emptied first.
         /// </summary>
         public static List<Surfaces.Contact> Walked(
-            Surfaces s, Vec3 shipPoint, Vec2 cameFrom, double radius, int surface, double step, double railingHeight)
+            Surfaces s,
+            Vec3 shipPoint,
+            Vec2 cameFrom,
+            double radius,
+            int surface,
+            double step,
+            double railingHeight,
+            List<Surfaces.Contact>? into = null)
         {
-            List<Surfaces.Contact> contacts = Crossed(s, cameFrom, shipPoint, radius, step, railingHeight);
+            List<Surfaces.Contact> contacts = Crossed(s, cameFrom, shipPoint, radius, step, railingHeight, into);
             List<int> held = new List<int>();
             foreach (Surfaces.Contact contact in contacts)
             {
@@ -159,12 +167,20 @@ namespace SinkingShip.Core
         /// Every railing whose span a centre walking straight from cameFrom (x/z) to a point
         /// crosses, its deck no more than a step over the feet nor railingHeight or more under
         /// them, as on a stair beside it: each holding a circle of a radius back on the side of
-        /// its line the centre came from, however far past the line the centre is.
+        /// its line the centre came from, however far past the line the centre is. Into into
+        /// when it is given, emptied first.
         /// </summary>
         private static List<Surfaces.Contact> Crossed(
-            Surfaces s, Vec2 cameFrom, Vec3 shipPoint, double radius, double step, double railingHeight)
+            Surfaces s,
+            Vec2 cameFrom,
+            Vec3 shipPoint,
+            double radius,
+            double step,
+            double railingHeight,
+            List<Surfaces.Contact>? into)
         {
-            List<Surfaces.Contact> contacts = new List<Surfaces.Contact>();
+            List<Surfaces.Contact> contacts = into ?? new List<Surfaces.Contact>();
+            contacts.Clear();
             Vec2 point = new Vec2(shipPoint.X, shipPoint.Z);
             if (point == cameFrom)
             {
