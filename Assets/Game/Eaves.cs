@@ -111,7 +111,21 @@ namespace SinkingShip.Game
                 return false;
             }
 
-            // Further in than PromenadeReach, only across what no room of hers holds (#204).
+            // Further in than PromenadeReach, only across what no room of hers holds (#204); and
+            // further in than Reach, only through no wall at its height on the way to the side,
+            // as the walls round it are asked below. That asked before the walks out (Roomless,
+            // Promenade), the cheaper question: most points along her A deck's houses look down
+            // her promenade at a wall short of its end, and the walks were most of her load (#312).
+            if (far > PromenadeReach && !OverSheer(point))
+            {
+                return false;
+            }
+
+            if (far > Reach && Walled(cell, point, past))
+            {
+                return false;
+            }
+
             if (far > PromenadeReach && !Roomless(point, way, far))
             {
                 return false;
@@ -155,6 +169,87 @@ namespace SinkingShip.Game
             // Across what no room holds, it need stand before no wall: the deck and the deckhead
             // over a promenade look out at the sea as its walls do.
             return backed || far > PromenadeReach || Roomless(point, way, far);
+        }
+
+        /// <summary>
+        /// Whether a wall round a cell — a blocker's box (RoundOf), not a deck — stands at a
+        /// point's height between it and a point past its cell's side (Open). Only the blockers
+        /// filed in the squares of her plan the way across runs through are asked, from the
+        /// point's own on (Walls): a box the way crosses reaches into one of them. Going through
+        /// every box round a cell, thousands of a Titanic's, was most of her eaves (#312).
+        /// </summary>
+        private bool Walled(int cell, Vec3 point, Vec3 past)
+        {
+            FloodCell box = _cells.Structure.Cells[cell];
+            double reach = Reach + Past + Clear + 0.01;
+            double fromX = box.Low.X - reach;
+            double toX = box.High.X + reach;
+            double fromZ = box.Low.Z - reach;
+            double toZ = box.High.Z + reach;
+            (Box[] walls, Dictionary<(int, int), List<int>> filed) = Walls();
+            int x = Key(point.X);
+            int z = Key(point.Z);
+            int endX = Key(past.X);
+            int endZ = Key(past.Z);
+            int stepX = endX >= x ? 1 : -1;
+            int stepZ = endZ >= z ? 1 : -1;
+            for (int squareX = x; squareX != endX + stepX; squareX += stepX)
+            {
+                for (int squareZ = z; squareZ != endZ + stepZ; squareZ += stepZ)
+                {
+                    if (!filed.TryGetValue((squareX, squareZ), out List<int>? near))
+                    {
+                        continue;
+                    }
+
+                    foreach (int index in near)
+                    {
+                        // Round the cell as RoundOf has it: a blocker no nearer, or no higher, is not asked.
+                        Box wall = walls[index];
+                        if (!(wall.Low.X < toX && wall.High.X > fromX && wall.Low.Z < toZ && wall.High.Z > fromZ && wall.High.Y > box.Low.Y))
+                        {
+                            continue;
+                        }
+
+                        if (wall.Low.Y > point.Y || wall.High.Y <= point.Y)
+                        {
+                            continue;
+                        }
+
+                        if (wall.Crosses(point, past))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Her blockers' boxes, by their number in her layout, as RoundOf makes them; per square of her plan, the numbers of those whose plans reach into it. Filed when first asked for.</summary>
+        private Box[]? _walls;
+        private Dictionary<(int, int), List<int>>? _filedWalls;
+
+        private (Box[] Walls, Dictionary<(int, int), List<int>> Filed) Walls()
+        {
+            if (_walls == null || _filedWalls == null)
+            {
+                _walls = new Box[_layout.Blockers.Count];
+                _filedWalls = new Dictionary<(int, int), List<int>>();
+                for (int index = 0; index < _walls.Length; index++)
+                {
+                    ShipBlocker blocker = _layout.Blockers[index];
+                    bool square = blocker.Shape == ShipBlocker.BlockerShape.Box;
+                    Vec2 radius = new Vec2(blocker.Radius, blocker.Radius);
+                    Vec2 low = square ? blocker.Area.Position : blocker.Centre - radius;
+                    Vec2 high = square ? blocker.Area.End : blocker.Centre + radius;
+                    _walls[index] = new Box(new Vec3(low.X, blocker.Bottom, low.Y), new Vec3(high.X, blocker.Top, high.Y), false);
+                    File(_filedWalls, low, high, index);
+                }
+            }
+
+            return (_walls, _filedWalls);
         }
 
         /// <summary>
