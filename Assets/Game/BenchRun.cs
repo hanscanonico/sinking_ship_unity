@@ -89,6 +89,13 @@ namespace SinkingShip.Game
                 yield return null;
             }
 
+            // In a development player, the engine's costliest markers added up over every frame
+            // of her load from here, waits and all: what her making's frames ran besides her making.
+            if (first.Count > 0)
+            {
+                Debug.Log("bench: markers over her load's " + first[0].Recorder.Count + " frames:" + Summed(first));
+            }
+
             if (Time.frameCount == _view.ReadyFrame)
             {
                 yield return null;
@@ -387,6 +394,41 @@ namespace SinkingShip.Game
             costs.Sort((a, b) => b.Ms.CompareTo(a.Ms));
             StringBuilder told = new StringBuilder();
             for (int at = 0; at < costs.Count && at < (waits ? FirstMarkersTold : SlowMarkersTold); at++)
+            {
+                told.Append(at == 0 ? " " : ", ").Append(costs[at].Named).Append(' ').Append(costs[at].Ms.ToString("F0", plain));
+            }
+
+            return told.ToString();
+        }
+
+        /// <summary>The markers' milliseconds added up over every frame they hold, the costliest FirstMarkersTold, waits and all.</summary>
+        private static string Summed(List<(string Named, ProfilerRecorder Recorder)> markers)
+        {
+            CultureInfo plain = CultureInfo.InvariantCulture;
+            List<(string Named, double Ms)> costs = new List<(string Named, double Ms)>();
+            foreach ((string named, ProfilerRecorder recorder) in markers)
+            {
+                if (!recorder.Valid)
+                {
+                    continue;
+                }
+
+                double sum = 0.0;
+                for (int sample = 0; sample < recorder.Count; sample++)
+                {
+                    double ms = recorder.GetSample(sample).Value / 1e6;
+                    sum += ms < 60000.0 ? ms : 0.0;
+                }
+
+                if (sum >= 1.0)
+                {
+                    costs.Add((named, sum));
+                }
+            }
+
+            costs.Sort((a, b) => b.Ms.CompareTo(a.Ms));
+            StringBuilder told = new StringBuilder();
+            for (int at = 0; at < costs.Count && at < FirstMarkersTold; at++)
             {
                 told.Append(at == 0 ? " " : ", ").Append(costs[at].Named).Append(' ').Append(costs[at].Ms.ToString("F0", plain));
             }
