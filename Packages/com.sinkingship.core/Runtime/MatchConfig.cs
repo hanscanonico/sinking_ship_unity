@@ -254,15 +254,26 @@ namespace SinkingShip.Core
         }
 
         /// <summary>
-        /// Runs the must-sink rule's bakes on by up to so many steps (MustSink.Choosing), so a
+        /// Runs the must-sink rule's bakes on by up to so many steps, one after another, so a
         /// scene can spread them across frames; whether they are over — at once for a match
         /// with nothing to bake.
         /// </summary>
         public bool BakeSome(long steps)
         {
+            MustSink.Choosing? choosing = Choosing();
+            return choosing == null || choosing.Work(steps);
+        }
+
+        /// <summary>
+        /// The must-sink rule her sinking is chosen by, begun at the first ask, for a host to
+        /// run its bakes where it will (MustSink.Choosing.Next); null for a match with nothing
+        /// to bake: her sinking received, no structure, or a scenario that is not physical.
+        /// </summary>
+        public MustSink.Choosing? Choosing()
+        {
             if (_received != null || Ship.Structure == null || !Scenario.IsPhysical())
             {
-                return true;
+                return null;
             }
 
             if (_choosing == null)
@@ -272,7 +283,7 @@ namespace SinkingShip.Core
                 _choosing = new MustSink.Choosing(Ship.Structure, Scenario, sinkStream, sea);
             }
 
-            return _choosing.Work(steps);
+            return _choosing;
         }
 
         /// <summary>The steps its bakes have taken so far, for a scene's progress.</summary>

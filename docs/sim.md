@@ -23,7 +23,9 @@ out, to the last bit of the Godot game's on a ship as loaded. And what makes the
 hit and bakes the flood into a timeline: `SinkScenario` with its `SinkKeyframe`s, `SinkEvent`s
 and `SinkPacing` (the `PacedClock`), `HitMapper`, `Hydrostatics`, `PieceStructure`, the bake
 (`SinkBake` over `BakePiece`s, parted by `HullBreak`), `SinkTimeline`, the must-sink rule
-(`MustSink`), the flooding's invariants (`FloodWatch`, `WatchedStepper`) and what names
+(`MustSink`, whose `Choosing` hands out its bakes — `MustSink.Bake`, each made as if every
+bake before it left her afloat — and weighs them in its order as they come back, so a host
+can bake them side by side and choose to the bit what one after another chooses), the flooding's invariants (`FloodWatch`, `WatchedStepper`) and what names
 a timeline's outcome (`OutcomeClassifier`): a ship, a scenario and a seed in, Godot's hit
 and Godot's timeline out, number for number until her hull parts once the test rounds what
 Godot rounds as it bakes (`SinkBakeGoldenTests`). The sinking's Godot tests are ported
@@ -80,7 +82,9 @@ from, `SeededDraws`). Every Godot test of `net/` is ported. And the wire between
 processes beside the sim, not in it: `WebSocketTransport`, in its own package
 `Packages/com.sinkingship.socket` (asmdef `SinkingShip.Socket`, engine-free, built as
 `sim/Socket/Socket.csproj`), since a socket runs on threads and the sim may not, with the
-`SecureDraws` a server's room codes come from; its tests play over this machine's loopback,
+`SecureDraws` a server's room codes come from, and `SideBySideBakes`, which runs the
+must-sink rule's bakes on workers, so many at once (`SideBySideBakesTests` holds it to one
+after another); its tests play over this machine's loopback,
 RoomServer's rooms among them. And the server, `sim/Server` (`make serve`, the Godot game's
 `--server`): `ServerLoop` steps RoomServer's rooms at 30 Hz over that socket, headless,
 with no Unity, as told by `ServerArgs`. And the game plays over it: the menu's Online

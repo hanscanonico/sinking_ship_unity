@@ -5,6 +5,7 @@ using System.IO;
 using SinkingShip.Core;
 using SinkingShip.Core.Ai;
 using SinkingShip.Core.Net;
+using SinkingShip.Socket;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -427,8 +428,14 @@ namespace SinkingShip.Game
             bool bakedAhead = !InMenu && baked != null && baked.Config == config;
 
             // Her fittings dressed on a worker meanwhile, for her drawing to take as it begins:
-            // her sinking is baked and her shapes warmed here, every worker idle (FittingsAhead).
+            // her sinking is baked, its hits side by side on workers (SideBySideBakes), and her
+            // shapes warmed here (FittingsAhead).
             DressAhead(config);
+            if (!bakedAhead)
+            {
+                SideBySideBakes.Bake(config);
+            }
+
             MatchSim sim = InMenu
                 ? MatchSim.FromSnapshot(MatchJump.Snapshot(config, Ticks.FromSeconds(MenuSeconds)), config)
                 : bakedAhead ? baked!.Sim : MatchSim.Create(config);
