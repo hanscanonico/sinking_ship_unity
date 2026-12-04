@@ -540,11 +540,15 @@ Runtime), so a player carries none of its code. When the editor adds packages on
   game's `FirstPersonArms`): its person again, dressed as its `FigureLook` (its coat, its
   skin), only its body and clothes kept and its head drawn at nothing, hung from the eyes
   by its shoulders and held upright under them. Its poses are its own, framed for the eye
-  (`ArmPoses`: fists low at rest, drawn up in a wind-up, palms out in a shove, a guard in a
+  (`ArmPoses`: loose fists low at rest, knuckles ahead, drawn up in a wind-up turned a
+  quarter in, palms out in a shove, a guard in a
   brace, knocked aside, spread in the air, a breaststroke, a climb), read off the seat's
   entry and nothing else; each hand is put at its place by the humanoid's own reach
   (`ArmsJob`, an animation job over the standing clip), its fingers closed by the rig's
-  muscles. No pose covers the crosshair, the prompt under it or the readouts. It is drawn
+  muscles, a fist's thumb swung across its front over the index finger. They ride the body:
+  the fists pump with a stride, the arms dip at each footfall and sway with it at the seat's
+  pace across the deck, breathe standing still, and trail the eye a few degrees as it turns
+  (`FirstPersonArms.Ride`, `ArmPoses.Ride`). No pose covers the crosshair, the prompt under it or the readouts. It is drawn
   squashed toward the eye (`ArmPoses.Squash`), so no wall within a body's radius cuts it,
   casts no shadow, and keeps the sea off itself inside her. It shows only from a seat's own
   eyes — not a station's, a detached view's or the menu's, nor once the seat is out —, and

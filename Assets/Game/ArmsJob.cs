@@ -11,9 +11,12 @@ namespace SinkingShip.Game
     /// </summary>
     public struct ArmsJob : IAnimationJob
     {
-        /// <summary>The finger muscle's value of a finger curled into a fist, and of one held open.</summary>
+        /// <summary>The finger muscle's value of a finger curled into a fist, and of one held open: long, with a little of a relaxed hand's curl.</summary>
         public const float Curled = -1f;
-        public const float Open = 0.6f;
+        public const float Open = 0.5f;
+
+        /// <summary>The thumb's spread muscle in a fist: swung across its front, over the index finger.</summary>
+        public const float ThumbTucked = 1f;
 
         private static readonly HumanPartDof[] LeftFingers =
         {
@@ -71,15 +74,17 @@ namespace SinkingShip.Game
         {
             for (int finger = 0; finger < fingers.Length; finger++)
             {
-                bool thumb = finger == 0;
-                float curl = Mathf.Lerp(Open, Curled, fist * (thumb ? 0.6f : 1f));
+                // Each finger curls from open to its fist; the thumb as far, and swung in across the
+                // fist's front so it lies over the index finger and stands out from none of it.
+                float curl = Mathf.Lerp(Open, Curled, fist);
                 human.SetMuscle(new MuscleHandle(fingers[finger], FingerDof.ProximalDownUp), curl);
                 human.SetMuscle(new MuscleHandle(fingers[finger], FingerDof.IntermediateCloseOpen), curl);
                 human.SetMuscle(new MuscleHandle(fingers[finger], FingerDof.DistalCloseOpen), curl);
 
                 // Spread: the index and the thumb out one way, the ring and the little finger the other.
                 float splay = finger < 2 ? 1f : finger == 2 ? 0f : -1f;
-                human.SetMuscle(new MuscleHandle(fingers[finger], FingerDof.ProximalInOut), splay * spread * (1f - fist));
+                float aside = splay * spread * (1f - fist);
+                human.SetMuscle(new MuscleHandle(fingers[finger], FingerDof.ProximalInOut), finger == 0 ? Mathf.Lerp(aside, ThumbTucked, fist) : aside);
             }
         }
     }
