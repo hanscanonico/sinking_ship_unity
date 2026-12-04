@@ -399,8 +399,21 @@ namespace SinkingShip.Game
             DressAhead(config);
             MatchSim sim = InMenu
                 ? MatchSim.FromSnapshot(MatchJump.Snapshot(config, Ticks.FromSeconds(MenuSeconds)), config)
-                : bakedAhead ? baked!.Sim : Warmed(MatchSim.Create(config));
-            LoadClock.Mark(InMenu ? "the menu's match made" : bakedAhead ? "the match taken as baked ahead" : "her shapes warmed");
+                : bakedAhead ? baked!.Sim : MatchSim.Create(config);
+            LoadClock.Mark(InMenu ? "the menu's match made" : bakedAhead ? "the match taken as baked ahead" : "her sinking baked");
+
+            if (!InMenu && !bakedAhead)
+            {
+                Warm(sim);
+            }
+
+            // Her drawing's workers begun on her at once, while the rest of her match is made here
+            // and the scene's other parts start (MatchView.BeginWorkers).
+            if (FindAnyObjectByType<MatchView>() is MatchView drawing)
+            {
+                drawing.BeginWorkers(sim);
+            }
+
             bool played = config.Humans > 0;
             List<InputSource> sources = new List<InputSource>();
             if (played)
@@ -652,16 +665,15 @@ namespace SinkingShip.Game
             return Arguments.Data.Length != 0 ? Arguments.Data : DataRoot();
         }
 
-        /// <summary>A match made here, on the loading frame, its shapes built ahead before anything reads it (ShapeWarmer); one the menu shows is not played into her parting, and is left cold.</summary>
-        private MatchSim Warmed(MatchSim sim)
+        /// <summary>
+        /// A match made here, on the loading frame, its shapes built ahead before anything reads
+        /// them (ShapeWarmer); one the menu shows is not played into her parting, and is left
+        /// cold. Her drawing's workers read none of them meanwhile (MatchView.BeginWorkers).
+        /// </summary>
+        private static void Warm(MatchSim sim)
         {
-            if (!InMenu)
-            {
-                LoadClock.Mark("her sinking baked");
-                ShapeWarmer.Warm(sim);
-            }
-
-            return sim;
+            ShapeWarmer.Warm(sim);
+            LoadClock.Mark("her shapes warmed");
         }
 
         /// <summary>The match the worker makes for choices, as the loop takes it: for its tests.</summary>
