@@ -245,7 +245,17 @@ beside its body too, and every lid is the one square set over its tile and stret
 begun as its body comes and stepped a frame's share at a time, so one is made while another
 waits on its fittings; once a piece is made its body's builders and its fittings' lists,
 gigabytes for a Titanic, are collected at once, since the managed heap never gives back
-what it grew to.
+what it grew to. Of her meshes the main thread makes only the engine's calls: the stretches
+her body is cut into are worked out on workers as each piece is begun
+(`MeshBuilder.ChunkAhead`), and each piece's body and fittings are made in batches
+(`MeshBatch`), a slice of 64 MB a frame.
+The main thread makes a slice's mesh data with all its room, workers write every mesh's
+corners, triangles, ranges and bounds into it while the main thread makes her other pieces,
+and the slice is handed to its meshes in one call and put on the card. Room made on a worker
+the engine never took back once the meshes let it go, a gigabyte and a half of a Titanic's.
+A piece drawn with meshes another piece's batch is still making waits on that batch. Every
+mesh is the one the simple calls made of the same numbers a mesh at a time, to the bit
+(`MeshBatchTests`).
 
 ## The Unity CLI
 

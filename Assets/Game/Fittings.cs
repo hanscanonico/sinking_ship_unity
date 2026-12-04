@@ -138,44 +138,31 @@ namespace SinkingShip.Game
                 return hash.Done(Points.Count, indices);
             }
 
-            /// <summary>
-            /// The mesh of what is gathered, a submesh to each finish it has and no more — a
-            /// renderer's every material is a draw the engine prepares, empty or not —, and the
-            /// materials of those finishes in order; null for nothing gathered.
-            /// </summary>
-            public Mesh? ToMesh(string name, Material[] kit, out Material[] materials)
-            {
-                materials = Array.Empty<Material>();
-                if (Points.Count == 0)
-                {
-                    return null;
-                }
+            /// <summary>The mesh it is drawn with, made here or shared (Fittings.Begin), and its materials.</summary>
+            public Mesh? Mesh;
+            public Material[] Materials = Array.Empty<Material>();
 
-                Mesh mesh = new Mesh { name = name };
-                mesh.indexFormat = Points.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
-                mesh.SetVertices(Points);
-                mesh.SetNormals(Normals);
-                mesh.SetTangents(Tangents);
-                mesh.SetUVs(0, Places);
-                List<int> used = new List<int>();
+            /// <summary>
+            /// Its mesh begun in a batch (MeshBatch): a submesh to each finish it has and no more
+            /// — a renderer's every material is a draw the engine prepares, empty or not —, with
+            /// those finishes' materials in order.
+            /// </summary>
+            public void Begin(MeshBatch batch, string name, Material[] kit)
+            {
+                List<List<int>> subs = new List<List<int>>();
+                List<Material> materials = new List<Material>();
                 for (int finish = 0; finish < Corners.Length; finish++)
                 {
                     if (Corners[finish].Count != 0)
                     {
-                        used.Add(finish);
+                        subs.Add(Corners[finish]);
+                        materials.Add(kit[finish]);
                     }
                 }
 
-                mesh.subMeshCount = used.Count;
-                materials = new Material[used.Count];
-                for (int at = 0; at < used.Count; at++)
-                {
-                    mesh.SetTriangles(Corners[used[at]], at);
-                    materials[at] = kit[used[at]];
-                }
-
-                mesh.RecalculateBounds();
-                return mesh;
+                Mesh = new Mesh { name = name };
+                Materials = materials.ToArray();
+                batch.Add(Mesh, Points, Normals, Tangents, Places, null, subs);
             }
         }
 
@@ -793,22 +780,84 @@ namespace SinkingShip.Game
             }
         }
 
+        /// <summary>
+        /// Every mesh gathered here and apart that is not shared made at once (Begin,
+        /// MeshBatch) — in a match, which never reads them again, put on the card and their
+        /// copies in memory let go; the edit-mode tests read what was drawn —, and all of them
+        /// hung in turn (Hang).
+        /// </summary>
         public void Into(Transform parent)
+        {
+            MeshBatch meshes = new MeshBatch(Application.isPlaying);
+            Begin(meshes);
+            meshes.Make();
+            Hang(parent);
+        }
+
+        /// <summary>
+        /// Begins its meshes and those of what is set down apart in a batch, in the order Hang
+        /// hangs them: what another layout of hers gathered alike drawn with its mesh, not a copy
+        /// (MeshShare) — the batch awaiting that mesh's, where it is still being made —, the rest
+        /// added to the batch and shared in turn, as if each were made as it is hung. Hung (Hang)
+        /// once the batch is ended.
+        /// </summary>
+        public void Begin(MeshBatch meshes)
+        {
+            foreach (KeyValuePair<(bool Inside, bool Glass, bool Casts, int Along, int Up), Gathered> held in _gathered)
+            {
+                Gathered gathered = held.Value;
+                if (gathered.Points.Count == 0)
+                {
+                    continue;
+                }
+
+                MeshShare.Key key = _share != null ? gathered.Shared() : default;
+                if (_share != null && _share.TryGet(key, out Mesh mesh, out Material[] materials))
+                {
+                    gathered.Mesh = mesh;
+                    gathered.Materials = materials;
+                    MeshBatch? making = MeshBatch.Making(mesh);
+                    if (making != null)
+                    {
+                        meshes.Await(making);
+                    }
+
+                    continue;
+                }
+
+                gathered.Begin(meshes, Named(held.Key), _kit.Materials);
+                _share?.Add(key, gathered.Mesh!, gathered.Materials);
+            }
+
+            foreach (Fittings apart in _apart.Values)
+            {
+                apart.Begin(meshes);
+            }
+        }
+
+        private static string Named((bool Inside, bool Glass, bool Casts, int Along, int Up) key)
+        {
+            return "Fittings" + (key.Glass ? "' glass" : string.Empty) + (key.Inside ? " indoors" : string.Empty) + " " + key.Along + " " + key.Up;
+        }
+
+        /// <summary>
+        /// What was gathered hung under a node of hers, its meshes begun (Begin) and their batch
+        /// ended.
+        /// </summary>
+        public void Hang(Transform parent)
         {
             GameObject holder = new GameObject("Fittings");
             holder.transform.SetParent(parent, false);
             foreach (KeyValuePair<(bool Inside, bool Glass, bool Casts, int Along, int Up), Gathered> held in _gathered)
             {
-                string named = "Fittings" + (held.Key.Glass ? "' glass" : string.Empty) + (held.Key.Inside ? " indoors" : string.Empty)
-                    + " " + held.Key.Along + " " + held.Key.Up;
-                Draw(holder.transform, named, held.Value, held.Key.Inside ? MatchView.Indoors : MatchView.OpenAir, held.Key.Casts, held.Key.Inside);
+                Draw(holder.transform, Named(held.Key), held.Value, held.Key.Inside ? MatchView.Indoors : MatchView.OpenAir, held.Key.Casts, held.Key.Inside);
             }
 
             foreach (KeyValuePair<string, Fittings> apart in _apart)
             {
                 GameObject node = new GameObject("Apart " + apart.Key);
                 node.transform.SetParent(holder.transform, false);
-                apart.Value.Into(node.transform);
+                apart.Value.Hang(node.transform);
                 node.SetActive(false);
                 _aparts[apart.Key] = node;
             }
@@ -816,26 +865,17 @@ namespace SinkingShip.Game
 
         private void Draw(Transform parent, string named, Gathered gathered, uint layers, bool shadows, bool inside)
         {
-            if (gathered.Points.Count == 0)
+            Mesh? mesh = gathered.Mesh;
+            if (mesh == null)
             {
                 return;
-            }
-
-            // What another layout of hers gathered alike is drawn with its mesh, not a copy.
-            MeshShare.Key key = _share != null ? gathered.Shared() : default;
-            bool fresh = false;
-            if (_share == null || !_share.TryGet(key, out Mesh mesh, out Material[] materials))
-            {
-                mesh = gathered.ToMesh(named, _kit.Materials, out materials)!;
-                _share?.Add(key, mesh, materials);
-                fresh = true;
             }
 
             GameObject made = MeshNode.Made(named);
             made.transform.SetParent(parent, false);
             made.GetComponent<MeshFilter>().sharedMesh = mesh;
             MeshRenderer drawn = made.GetComponent<MeshRenderer>();
-            drawn.sharedMaterials = materials;
+            drawn.sharedMaterials = gathered.Materials;
             drawn.renderingLayerMask = layers;
             drawn.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
 
@@ -844,13 +884,6 @@ namespace SinkingShip.Game
             if (inside)
             {
                 StructureView.Twin(drawn, _kit.Excluder).enabled = true;
-            }
-
-            // Nothing in a match reads it again: its copy in memory is let go once it is on the
-            // card. The edit-mode tests read what was drawn, so out of play it is kept.
-            if (fresh && Application.isPlaying)
-            {
-                mesh.UploadMeshData(true);
             }
         }
     }
