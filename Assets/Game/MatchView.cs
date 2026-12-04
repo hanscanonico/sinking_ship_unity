@@ -927,9 +927,22 @@ namespace SinkingShip.Game
             Transform holder = piece.Holder;
             // Her body never moves within her: a lamp's shadow keeps it (ShipLamps.ShadowTurn).
             // Drawn in stretches, as her fittings are, so what is out of sight or out of a
-            // shadow's reach is not drawn (MeshBuilder.ToChunks): the stretches worked out with
-            // her body, on its workers, and their meshes' numbers written on workers while her
-            // other pieces are made, a slice a frame put on the card (MeshBatch).
+            // shadow's reach is not drawn (MeshBuilder.ToChunks): the stretches worked out on
+            // workers, and their meshes' numbers written on workers, while her other pieces are
+            // made, a slice a frame put on the card (MeshBatch). Worked out here, not with her
+            // body: her bodies are worked out while the managed heap is at its fullest, and it
+            // never gives back what it grows to (#312).
+            Bodywork cut = body;
+            Task stretches = Task.Run(() => Parallel.Invoke(
+                () => cut.Open.ChunkAhead(Fittings.Along, Fittings.Deck),
+                () => cut.Indoor.ChunkAhead(Fittings.Along, Fittings.Deck),
+                () => cut.Unsea.ChunkAhead(Fittings.Along, Fittings.Deck)));
+            while (!stretches.IsCompleted)
+            {
+                yield return null;
+            }
+
+            stretches.GetAwaiter().GetResult();
             MeshBatch bodyMeshes = new MeshBatch(Application.isPlaying);
             List<(Mesh Mesh, Material[] Materials)> open = body.Open.ToChunks("body", Fittings.Along, Fittings.Deck, paints, bodyMeshes);
             List<(Mesh Mesh, Material[] Materials)> indoor = body.Indoor.ToChunks("body indoors", Fittings.Along, Fittings.Deck, paints, bodyMeshes);

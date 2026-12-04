@@ -266,6 +266,7 @@ namespace SinkingShip.Tests
                     List<(Mesh Mesh, Material[] Materials)> made;
                     if (how == "worked out ahead")
                     {
+                        built.ChunkAhead(Fittings.Along, Fittings.Deck);
                         made = built.ToChunks(name, Fittings.Along, Fittings.Deck, paints);
                     }
                     else
@@ -299,9 +300,9 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>
-        /// Her body's stretches (MeshBuilder.ToChunks), worked out on her body's workers ahead
-        /// (Bodywork.Of) and made in a batch, are the meshes the simple calls made of them; and
-        /// worked out as they are made, the same again.
+        /// Her body's stretches (MeshBuilder.ToChunks), worked out ahead as MatchView works them
+        /// out on workers (MeshBuilder.ChunkAhead) and made in a batch, are the meshes the simple
+        /// calls made of them; and worked out as they are made, the same again.
         /// </summary>
         [TestCase("small_titanic")]
         [TestCase("steamer")]
@@ -309,7 +310,6 @@ namespace SinkingShip.Tests
         {
             ShipLayout layout = Ship(name);
             Bodywork body = Bodywork.Of(layout, DrawnApart.Of(layout, null), false, true, true, Furnished(layout));
-            Assert.That(body.Took.ToString(), Does.Contain("her meshes' stretches"), "worked out ahead on her body's workers");
             Material[] paints = Paints();
             try
             {

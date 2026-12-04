@@ -52,7 +52,6 @@ namespace SinkingShip.Game
             if (runs.Count == 1)
             {
                 ShipDrawing.Body(layout, made.Open, made.Indoor, made.Unsea, apart, stairs, boats, vents, furnished, made.Took.Took, runs[0], frame);
-                made.ChunkAhead();
                 return made;
             }
 
@@ -117,23 +116,7 @@ namespace SinkingShip.Game
                 made.RunMs.Add(busy[worker]);
             }
 
-            made.ChunkAhead();
             return made;
-        }
-
-        /// <summary>
-        /// The stretches her meshes are cut into (MeshBuilder.ChunkAhead), worked out here, each
-        /// builder's on a worker of its own, for MatchView only to make the meshes (#312): her
-        /// stretches are her fittings' (Fittings.Along, Fittings.Deck).
-        /// </summary>
-        private void ChunkAhead()
-        {
-            System.Diagnostics.Stopwatch chunking = System.Diagnostics.Stopwatch.StartNew();
-            System.Threading.Tasks.Parallel.Invoke(
-                () => Open.ChunkAhead(Fittings.Along, Fittings.Deck),
-                () => Indoor.ChunkAhead(Fittings.Along, Fittings.Deck),
-                () => Unsea.ChunkAhead(Fittings.Along, Fittings.Deck));
-            Took.Add("her meshes' stretches", chunking.Elapsed.TotalMilliseconds);
         }
 
         /// <summary>One worker drawing runs of a body: its own sorting, set up at its first run, and the time it has spent drawing.</summary>

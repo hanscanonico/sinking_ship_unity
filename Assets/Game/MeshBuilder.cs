@@ -1006,8 +1006,8 @@ namespace SinkingShip.Game
         /// Works out ahead how ToChunks cuts what was gathered into stretches of this size — the
         /// stretch every triangle lies in, each stretch's corners and its triangles over them —,
         /// for ToChunks to take: arithmetic over what was gathered alone, touching no Unity
-        /// object, so a worker does it as soon as all is gathered (Bodywork.Of) and the main
-        /// thread only makes the meshes. Gathering more after it, ToChunks works them out anew.
+        /// object, so a worker does it as her piece is begun (MatchView.Make) and the main thread
+        /// only makes the meshes. Gathering more after it, ToChunks works them out anew.
         /// </summary>
         public void ChunkAhead(float along, float deck)
         {
@@ -1143,13 +1143,13 @@ namespace SinkingShip.Game
                 }
             }
 
-            // Each stretch's corners, each once, in the order its triangles first use them.
+            // Each stretch's corners, each once, in the order its triangles first use them: what
+            // each of hers is in the stretch, none till it is met, and none again after.
             int[] remap = new int[_points.Count];
-            int[] stamp = new int[_points.Count];
+            Array.Fill(remap, -1);
             List<int> from = new List<int>();
             for (int at = 0; at < order.Length; at++)
             {
-                int stamped = at + 1;
                 from.Clear();
                 Chunk chunk = new Chunk { Along = places[order[at]].Along, Up = places[order[at]].Up };
                 for (int paint = 0; paint < paints; paint++)
@@ -1168,9 +1168,8 @@ namespace SinkingShip.Game
                         for (int corner = 0; corner < 3; corner++)
                         {
                             int index = triangles[starts[start] + corner];
-                            if (stamp[index] != stamped)
+                            if (remap[index] < 0)
                             {
-                                stamp[index] = stamped;
                                 remap[index] = from.Count;
                                 from.Add(index);
                             }
@@ -1184,6 +1183,11 @@ namespace SinkingShip.Game
                 }
 
                 chunk.From = from.ToArray();
+                foreach (int index in chunk.From)
+                {
+                    remap[index] = -1;
+                }
+
                 chunking.Chunks.Add(chunk);
             }
 
