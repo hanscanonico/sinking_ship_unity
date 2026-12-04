@@ -46,7 +46,7 @@ namespace SinkingShip.Game
         private RoomSpace? _rooms;
 
         /// <summary>Per cell, the boxes of her blockers and decks round it, gathered when first asked for.</summary>
-        private readonly Dictionary<int, List<Box>> _round = new Dictionary<int, List<Box>>();
+        private readonly Dictionary<int, Round> _round = new Dictionary<int, Round>();
 
         /// <summary>Her eaves over her cells and her drawn shell; her rooms' space given, or made when first wanted.</summary>
         public Eaves(ShipLayout layout, CellMap cells, HullShape shell, RoomSpace? rooms = null)
@@ -87,9 +87,9 @@ namespace SinkingShip.Game
         /// </summary>
         public static bool OpenAir(CellMap cells, HullShape shell, Vec3 point)
         {
-            double x = Math.Max(shell.Stations[0], Math.Min(shell.Stations[shell.Stations.Count - 1], point.X));
-            double keel = shell.Keel(x);
-            if (double.IsNaN(keel) || !(point.Y > keel) || !double.IsNaN(shell.Breadth(x, point.Y, point.Z >= 0.0 ? 1 : -1)))
+            // Over her keel and clear of her sides (HullShape.OverKeelClear: Keel and Breadth, her
+            // stations searched once and no line of hers walked).
+            if (!shell.OverKeelClear(point.X, point.Y, point.Z >= 0.0 ? 1 : -1))
             {
                 return false;
             }
@@ -102,11 +102,16 @@ namespace SinkingShip.Game
         {
             // Past the side the open air first: most points of her look out of their cell's side
             // into another cell, and walking across to the side (Roomless) is the dearer question,
-            // most of a Titanic's load when it was asked first (#298).
-            Vec3 side = point + (way * (far + Edge));
+            // most of a Titanic's load when it was asked first (#298). Each point on the way out
+            // worked out as it is first wanted: most are never wanted (#312).
             Vec3 past = point + (way * (far + Past));
+            if (!OpenAir(_cells, _shell, past))
+            {
+                return false;
+            }
+
             Vec3 beyond = past + (way * Clear);
-            if (!OpenAir(_cells, _shell, past) || !OpenAir(_cells, _shell, beyond))
+            if (!OpenAir(_cells, _shell, beyond))
             {
                 return false;
             }
@@ -121,7 +126,11 @@ namespace SinkingShip.Game
                 return false;
             }
 
-            if (far > Reach && Walled(cell, point, past))
+            // The boxes round the cell that stand across the line the way out runs along, in order:
+            // no other is crossed by it (Round).
+            Round round = RoundOf(cell);
+            int[] across = way.X != 0.0 ? round.AcrossZ(point.Z) : round.AcrossX(point.X);
+            if (far > Reach && Walled(round, across, point, past))
             {
                 return false;
             }
@@ -142,10 +151,13 @@ namespace SinkingShip.Game
 
             // The wall it stands before, no further from the side than Reach (or PromenadeReach,
             // or, across what no room holds, just behind it).
+            Vec3 side = point + (way * (far + Edge));
             Vec3 behind = point - (way * (far > PromenadeReach ? Clear : (far > Reach ? PromenadeReach : Reach) - far));
             bool backed = false;
-            foreach (Box wall in RoundOf(cell))
+            foreach (int index in across)
             {
+                Box wall = round.Boxes[index];
+
                 // A deck or a roof over what is past the side: not the open sky, but a promenade's deckhead.
                 if (wall.Crosses(side, beyond) && wall.High.Y > point.Y && !Opens())
                 {
@@ -173,83 +185,28 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// Whether a wall round a cell — a blocker's box (RoundOf), not a deck — stands at a
-        /// point's height between it and a point past its cell's side (Open). Only the blockers
-        /// filed in the squares of her plan the way across runs through are asked, from the
-        /// point's own on (Walls): a box the way crosses reaches into one of them. Going through
-        /// every box round a cell, thousands of a Titanic's, was most of her eaves (#312).
+        /// point's height between it and a point past its cell's side (Open). Only the boxes of
+        /// the round that stand across the line the way runs along are asked (Round): no other
+        /// can stand on the way. Going through every box round a cell, thousands of a Titanic's,
+        /// was most of her eaves, and then the squares of her plan the way runs through (#312).
         /// </summary>
-        private bool Walled(int cell, Vec3 point, Vec3 past)
+        private static bool Walled(Round round, int[] across, Vec3 point, Vec3 past)
         {
-            FloodCell box = _cells.Structure.Cells[cell];
-            double reach = Reach + Past + Clear + 0.01;
-            double fromX = box.Low.X - reach;
-            double toX = box.High.X + reach;
-            double fromZ = box.Low.Z - reach;
-            double toZ = box.High.Z + reach;
-            (Box[] walls, Dictionary<(int, int), List<int>> filed) = Walls();
-            int x = Key(point.X);
-            int z = Key(point.Z);
-            int endX = Key(past.X);
-            int endZ = Key(past.Z);
-            int stepX = endX >= x ? 1 : -1;
-            int stepZ = endZ >= z ? 1 : -1;
-            for (int squareX = x; squareX != endX + stepX; squareX += stepX)
+            foreach (int index in across)
             {
-                for (int squareZ = z; squareZ != endZ + stepZ; squareZ += stepZ)
+                Box wall = round.Boxes[index];
+                if (wall.Deck || wall.Low.Y > point.Y || wall.High.Y <= point.Y)
                 {
-                    if (!filed.TryGetValue((squareX, squareZ), out List<int>? near))
-                    {
-                        continue;
-                    }
+                    continue;
+                }
 
-                    foreach (int index in near)
-                    {
-                        // Round the cell as RoundOf has it: a blocker no nearer, or no higher, is not asked.
-                        Box wall = walls[index];
-                        if (!(wall.Low.X < toX && wall.High.X > fromX && wall.Low.Z < toZ && wall.High.Z > fromZ && wall.High.Y > box.Low.Y))
-                        {
-                            continue;
-                        }
-
-                        if (wall.Low.Y > point.Y || wall.High.Y <= point.Y)
-                        {
-                            continue;
-                        }
-
-                        if (wall.Crosses(point, past))
-                        {
-                            return true;
-                        }
-                    }
+                if (wall.Crosses(point, past))
+                {
+                    return true;
                 }
             }
 
             return false;
-        }
-
-        /// <summary>Her blockers' boxes, by their number in her layout, as RoundOf makes them; per square of her plan, the numbers of those whose plans reach into it. Filed when first asked for.</summary>
-        private Box[]? _walls;
-        private Dictionary<(int, int), List<int>>? _filedWalls;
-
-        private (Box[] Walls, Dictionary<(int, int), List<int>> Filed) Walls()
-        {
-            if (_walls == null || _filedWalls == null)
-            {
-                _walls = new Box[_layout.Blockers.Count];
-                _filedWalls = new Dictionary<(int, int), List<int>>();
-                for (int index = 0; index < _walls.Length; index++)
-                {
-                    ShipBlocker blocker = _layout.Blockers[index];
-                    bool square = blocker.Shape == ShipBlocker.BlockerShape.Box;
-                    Vec2 radius = new Vec2(blocker.Radius, blocker.Radius);
-                    Vec2 low = square ? blocker.Area.Position : blocker.Centre - radius;
-                    Vec2 high = square ? blocker.Area.End : blocker.Centre + radius;
-                    _walls[index] = new Box(new Vec3(low.X, blocker.Bottom, low.Y), new Vec3(high.X, blocker.Top, high.Y), false);
-                    File(_filedWalls, low, high, index);
-                }
-            }
-
-            return (_walls, _filedWalls);
         }
 
         /// <summary>
@@ -289,7 +246,7 @@ namespace SinkingShip.Game
         public static bool OverSheer(HullShape shell, Vec3 at)
         {
             double x = Math.Max(shell.Stations[0], Math.Min(shell.Stations[shell.Stations.Count - 1], at.X));
-            return double.IsNaN(shell.Breadth(x, at.Y, at.Z >= 0.0 ? 1 : -1));
+            return !shell.Reaches(x, at.Y, at.Z >= 0.0 ? 1 : -1);
         }
 
         /// <summary>
@@ -438,11 +395,11 @@ namespace SinkingShip.Game
                 : new Vec2(at.X, at.Z).DistanceTo(blocker.Centre) <= blocker.Radius;
         }
 
-        private List<Box> RoundOf(int cell)
+        private Round RoundOf(int cell)
         {
-            if (_round.TryGetValue(cell, out List<Box>? round))
+            if (_round.TryGetValue(cell, out Round? kept))
             {
-                return round;
+                return kept;
             }
 
             FloodCell box = _cells.Structure.Cells[cell];
@@ -451,7 +408,7 @@ namespace SinkingShip.Game
             double toX = box.High.X + reach;
             double fromZ = box.Low.Z - reach;
             double toZ = box.High.Z + reach;
-            round = new List<Box>();
+            List<Box> round = new List<Box>();
             foreach (ShipBlocker blocker in _layout.Blockers)
             {
                 bool square = blocker.Shape == ShipBlocker.BlockerShape.Box;
@@ -474,8 +431,108 @@ namespace SinkingShip.Game
                 }
             }
 
-            _round[cell] = round;
-            return round;
+            kept = new Round(round);
+            _round[cell] = kept;
+            return kept;
+        }
+
+        /// <summary>
+        /// The boxes round a cell (RoundOf), in their order, and filed by the stretch of her each
+        /// stands over across her and along her: a level line along her at a z crosses no box
+        /// whose own z-span does not hold z, and one across her at an x none whose x-span does not
+        /// hold x (Box.Crosses), so the boxes filed in the band of her that z, or x, falls in are
+        /// every box such a line can cross, and more, in their order. A cell of a Titanic's has
+        /// hundreds round it, and every point looking out of it went through them all (#312).
+        /// </summary>
+        private sealed class Round
+        {
+            /// <summary>How wide a band of her is, in metres; and the most bands a round is filed in.</summary>
+            public const double Band = 1.0;
+            public const int MostBands = 4096;
+
+            public readonly Box[] Boxes;
+
+            private int[][]? _byZ;
+            private double _fromZ;
+            private int[][]? _byX;
+            private double _fromX;
+
+            public Round(List<Box> boxes)
+            {
+                Boxes = boxes.ToArray();
+            }
+
+            /// <summary>The numbers of the boxes, in order, that a level line along her at a z may cross: every one whose z-span holds z.</summary>
+            public int[] AcrossZ(double z)
+            {
+                if (_byZ == null)
+                {
+                    _byZ = Banded(false, out _fromZ);
+                }
+
+                return _byZ[BandOf(z, _fromZ, _byZ.Length)];
+            }
+
+            /// <summary>The numbers of the boxes, in order, that a level line across her at an x may cross: every one whose x-span holds x.</summary>
+            public int[] AcrossX(double x)
+            {
+                if (_byX == null)
+                {
+                    _byX = Banded(true, out _fromX);
+                }
+
+                return _byX[BandOf(x, _fromX, _byX.Length)];
+            }
+
+            /// <summary>Each band's boxes, filed by their x-spans or their z-spans, from the lowest of them.</summary>
+            private int[][] Banded(bool byX, out double from)
+            {
+                double low = double.PositiveInfinity;
+                double high = double.NegativeInfinity;
+                foreach (Box box in Boxes)
+                {
+                    low = Math.Min(low, byX ? box.Low.X : box.Low.Z);
+                    high = Math.Max(high, byX ? box.High.X : box.High.Z);
+                }
+
+                from = Boxes.Length == 0 ? 0.0 : low;
+                int count = Boxes.Length == 0 ? 1 : Math.Max(1, Math.Min(MostBands, (int)Math.Floor((high - low) / Band) + 1));
+                List<int>[] bands = new List<int>[count];
+                for (int band = 0; band < count; band++)
+                {
+                    bands[band] = new List<int>();
+                }
+
+                for (int index = 0; index < Boxes.Length; index++)
+                {
+                    Box box = Boxes[index];
+                    int last = BandOf(byX ? box.High.X : box.High.Z, from, count);
+                    for (int band = BandOf(byX ? box.Low.X : box.Low.Z, from, count); band <= last; band++)
+                    {
+                        bands[band].Add(index);
+                    }
+                }
+
+                int[][] filed = new int[count][];
+                for (int band = 0; band < count; band++)
+                {
+                    filed[band] = bands[band].ToArray();
+                }
+
+                return filed;
+            }
+
+            /// <summary>The band a coordinate falls in, held to the bands there are: never fewer for a lower one.</summary>
+            private static int BandOf(double at, double from, int count)
+            {
+                double band = Math.Floor((at - from) / Band);
+                if (!(band > 0.0))
+                {
+                    return 0;
+                }
+
+                return band >= count - 1 ? count - 1 : (int)band;
+            }
         }
 
         /// <summary>A blocker's box, or a deck's sheet (Deck): a roof to what is under it, never a wall.</summary>

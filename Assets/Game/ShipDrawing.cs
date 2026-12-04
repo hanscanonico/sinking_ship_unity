@@ -227,7 +227,7 @@ namespace SinkingShip.Game
                     return null;
                 }
 
-                return new BodyFrame { Shell = HullShape.Of(layout), Cells = new CellMap(layout.Structure), Rooms = new RoomSpace(layout) };
+                return new BodyFrame { Shell = HullShape.Of(layout), Cells = new CellMap(layout.Structure, true), Rooms = new RoomSpace(layout) };
             }
 
             public static BodyFrame? Of(ShipLayout layout)
@@ -237,7 +237,7 @@ namespace SinkingShip.Game
                     return null;
                 }
 
-                BodyFrame frame = new BodyFrame { Shell = HullShape.Of(layout), Cells = new CellMap(layout.Structure), Rooms = new RoomSpace(layout) };
+                BodyFrame frame = new BodyFrame { Shell = HullShape.Of(layout), Cells = new CellMap(layout.Structure, true), Rooms = new RoomSpace(layout) };
 
                 // Her walls asked of in runs on workers at once, each worker sorting with eaves of
                 // its own, and the seams gathered in her layout's order, as one sorting finds them
@@ -685,7 +685,7 @@ namespace SinkingShip.Game
             }
 
             ShipStructure structure = layout.Structure;
-            CellMap cells = frame?.Cells ?? new CellMap(structure);
+            CellMap cells = frame?.Cells ?? new CellMap(structure, true);
             HullShape shell = frame?.Shell ?? HullShape.Of(layout);
             Eaves eaves = new Eaves(layout, cells, shell, frame?.Rooms);
             return point =>
@@ -794,7 +794,7 @@ namespace SinkingShip.Game
             }
 
             ShipStructure structure = layout.Structure;
-            CellMap cells = frame?.Cells ?? new CellMap(structure);
+            CellMap cells = frame?.Cells ?? new CellMap(structure, true);
             HullShape shell = frame?.Shell ?? HullShape.Of(layout);
             RoomLining linings = new RoomLining(layout);
             mesh.Coat = (point, normal, paint, top) =>
