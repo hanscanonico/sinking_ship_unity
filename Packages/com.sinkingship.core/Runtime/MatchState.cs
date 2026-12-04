@@ -209,29 +209,30 @@ namespace SinkingShip.Core
         /// <summary>
         /// The snapshot's state: its seed and its generator's state 64-bit numbers, its seats,
         /// props, bonuses and events lists of their entries, its railings' hits a double[] and
-        /// its frames a list of ints.
+        /// its frames a list of ints. Each list is made as long as it will be at once: a liner's
+        /// crates are hundreds, and a snapshot is made every tick.
         /// </summary>
         public Dictionary<string, object> ToDict(int version)
         {
-            List<Dictionary<string, object>> seatEntries = new List<Dictionary<string, object>>();
+            List<Dictionary<string, object>> seatEntries = new List<Dictionary<string, object>>(Seats.Count);
             foreach (PlayerState player in Seats)
             {
                 seatEntries.Add(player.ToDict());
             }
 
-            List<Dictionary<string, object>> propEntries = new List<Dictionary<string, object>>();
+            List<Dictionary<string, object>> propEntries = new List<Dictionary<string, object>>(Props.Count);
             foreach (PropState crate in Props)
             {
                 propEntries.Add(crate.ToDict());
             }
 
-            List<Dictionary<string, object>> bonusEntries = new List<Dictionary<string, object>>();
+            List<Dictionary<string, object>> bonusEntries = new List<Dictionary<string, object>>(Bonuses.Count);
             foreach (BonusState bonus in Bonuses)
             {
                 bonusEntries.Add(bonus.ToDict());
             }
 
-            List<Dictionary<string, object>> eventEntries = new List<Dictionary<string, object>>();
+            List<Dictionary<string, object>> eventEntries = new List<Dictionary<string, object>>(Events.Count);
             foreach (SimEvent simEvent in Events)
             {
                 eventEntries.Add(simEvent.ToDict());
