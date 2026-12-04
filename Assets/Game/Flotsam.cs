@@ -77,7 +77,7 @@ namespace SinkingShip.Game
             flotsam._paints = new[] { wood, wood, wood, belt.Length != 0 ? belt : wood };
             for (int index = 0; index < Cap; index++)
             {
-                GameObject piece = new GameObject("Piece " + index, typeof(MeshFilter), typeof(MeshRenderer));
+                GameObject piece = MeshNode.Made("Piece " + index);
                 piece.transform.SetParent(made.transform, false);
                 flotsam._pieces[index] = piece.transform;
                 flotsam._shapes[index] = piece.GetComponent<MeshFilter>();

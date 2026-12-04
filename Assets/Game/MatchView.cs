@@ -536,7 +536,7 @@ namespace SinkingShip.Game
             _bodiesUnsea = new Renderer[config.Seats];
             for (int seat = 0; seat < config.Seats; seat++)
             {
-                GameObject made = new GameObject("Seat " + seat, typeof(MeshFilter), typeof(MeshRenderer));
+                GameObject made = MeshNode.Made("Seat " + seat);
                 made.transform.SetParent(transform, false);
                 made.GetComponent<MeshFilter>().sharedMesh = capsule;
                 MeshRenderer drawn = made.GetComponent<MeshRenderer>();
@@ -547,7 +547,7 @@ namespace SinkingShip.Game
                 _bodies[seat] = drawn;
 
                 // A body inside her keeps the sea off itself: the same capsule, a little larger.
-                GameObject keep = new GameObject("Sea excluder", typeof(MeshFilter), typeof(MeshRenderer));
+                GameObject keep = MeshNode.Made("Sea excluder");
                 keep.transform.SetParent(made.transform, false);
                 keep.transform.localScale = Vector3.one * 1.02f;
                 keep.GetComponent<MeshFilter>().sharedMesh = capsule;
@@ -1994,7 +1994,7 @@ namespace SinkingShip.Game
 
         private static MeshRenderer Draw(Transform holder, string named, Mesh mesh, Material[] materials, uint layers)
         {
-            GameObject made = new GameObject(named, typeof(MeshFilter), typeof(MeshRenderer));
+            GameObject made = MeshNode.Made(named);
             made.transform.SetParent(holder, false);
             made.GetComponent<MeshFilter>().sharedMesh = mesh;
             MeshRenderer drawn = made.GetComponent<MeshRenderer>();

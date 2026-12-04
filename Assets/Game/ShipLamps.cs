@@ -424,7 +424,7 @@ namespace SinkingShip.Game
             }
 
             _widths.Add(Globe);
-            GameObject drawn = new GameObject("Globe", typeof(MeshFilter), typeof(MeshRenderer));
+            GameObject drawn = MeshNode.Made("Globe");
             drawn.transform.SetParent(made.transform, false);
             drawn.transform.localScale = Vector3.one * Globe;
             drawn.GetComponent<MeshFilter>().sharedMesh = sphere;
@@ -435,7 +435,7 @@ namespace SinkingShip.Game
             _globes.Add(renderer);
 
             // The sea is not drawn over a globe inside her.
-            GameObject unsea = new GameObject("Sea excluder", typeof(MeshFilter), typeof(MeshRenderer));
+            GameObject unsea = MeshNode.Made("Sea excluder");
             unsea.transform.SetParent(drawn.transform, false);
             unsea.transform.localScale = Vector3.one * 1.05f;
             unsea.GetComponent<MeshFilter>().sharedMesh = sphere;

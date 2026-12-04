@@ -15,6 +15,9 @@ namespace SinkingShip.Game
     /// pane's glass or a varnished leaf shows black where its reflection leaves the screen. The
     /// probe lights only faces on MatchView.Inside, scaled up by the same share the sky is held
     /// down by, so the room mirrors itself at its own brightness. Out of every room it is off.
+    /// A render is HDRP's time-sliced one, a face of its cube a frame and its mirror changed on
+    /// the seventh: all six faces drawn in one frame — six views of the whole of her, with
+    /// their own shadows — held the frame the eye came into a room for half a second (#312).
     /// Presentation only (D5).
     /// </summary>
     public sealed class EyeReflection
@@ -84,6 +87,7 @@ namespace SinkingShip.Game
             _unity.intensity = Multiplier;
             _probe.mode = ProbeSettings.Mode.Realtime;
             _probe.realtimeMode = ProbeSettings.RealtimeMode.OnDemand;
+            _probe.timeSlicing = true;
             _probe.lightLayers = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
             _probe.multiplier = Multiplier;
             _probe.settingsRaw.proxySettings.useInfluenceVolumeAsProxyVolume = true;
@@ -102,6 +106,12 @@ namespace SinkingShip.Game
 
         /// <summary>How much brighter than as rendered the probe lights a face inside her: what the sky's share there took off, by Seen.</summary>
         public static float Multiplier => Seen / Sky;
+
+        /// <summary>
+        /// How many renders every probe has been asked for: a bench says which of its frames
+        /// had one begun (BenchRun).
+        /// </summary>
+        public static int Renders { get; private set; }
 
         /// <summary>The room the probe lies over, or -1 when the eye is in none.</summary>
         public int Room => _room;
@@ -169,6 +179,7 @@ namespace SinkingShip.Game
             }
 
             _rendered = now;
+            Renders++;
             _probe.RequestRenderNextUpdate();
         }
     }

@@ -738,7 +738,7 @@ namespace SinkingShip.Game
 
         private static Transform MakePiece(Transform parent, string name, Mesh mesh, Material[] paints)
         {
-            GameObject piece = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            GameObject piece = MeshNode.Made(name);
             piece.transform.SetParent(parent, false);
             piece.GetComponent<MeshFilter>().sharedMesh = mesh;
             MeshRenderer drawn = piece.GetComponent<MeshRenderer>();

@@ -289,7 +289,7 @@ namespace SinkingShip.Game
         /// <summary>A box of a lantern: its middle in ship space, its size across, up and out, painted a material, tinted where a colour is given.</summary>
         private Renderer Box(Transform light, DeckLightPlaces.Light placed, string named, Vec3 middle, Vec3 outward, Vec3 size, Material paint, Mesh cube, Color? tint)
         {
-            GameObject box = new GameObject(named, typeof(MeshFilter), typeof(MeshRenderer));
+            GameObject box = MeshNode.Made(named);
             box.transform.SetParent(light, false);
             box.transform.localPosition = Axes.Point(middle - placed.Glass);
             Vector3 forward = Axes.Point(outward);

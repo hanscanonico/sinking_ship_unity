@@ -344,7 +344,7 @@ namespace SinkingShip.Game
 
         private Sheet Make(string named, Mesh mesh, float kind)
         {
-            GameObject made = new GameObject(named, typeof(MeshFilter), typeof(MeshRenderer));
+            GameObject made = MeshNode.Made(named);
             made.transform.SetParent(_holder, false);
             made.GetComponent<MeshFilter>().sharedMesh = mesh;
             MeshRenderer drawn = made.GetComponent<MeshRenderer>();

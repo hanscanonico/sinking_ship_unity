@@ -68,10 +68,9 @@ namespace SinkingShip.Game
             MeshRenderer drawn;
             if (index >= _torn.Count)
             {
-                GameObject made = new GameObject("Rent " + index);
+                GameObject made = MeshNode.Made("Rent " + index);
                 made.transform.SetParent(_holder, false);
-                made.AddComponent<MeshFilter>();
-                drawn = made.AddComponent<MeshRenderer>();
+                drawn = made.GetComponent<MeshRenderer>();
                 drawn.sharedMaterials = new[] { _lip, _hole };
                 drawn.shadowCastingMode = ShadowCastingMode.Off;
                 _torn.Add((drawn, 0.0));

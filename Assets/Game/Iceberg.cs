@@ -149,7 +149,7 @@ namespace SinkingShip.Game
 
         private static Transform Draw(Transform parent, string named, Mesh mesh, Material material)
         {
-            GameObject made = new GameObject(named, typeof(MeshFilter), typeof(MeshRenderer));
+            GameObject made = MeshNode.Made(named);
             made.transform.SetParent(parent, false);
             made.GetComponent<MeshFilter>().sharedMesh = mesh;
             MeshRenderer drawn = made.GetComponent<MeshRenderer>();
