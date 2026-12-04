@@ -210,5 +210,34 @@ namespace SinkingShip.Core.Tests
             Assert.That(floors.Graph(Faces.UpCount), Is.SameAs(graph));
             Assert.That(config.Shapes().Has(key), Is.False, "claimed by one reader");
         }
+
+        /// <summary>
+        /// The sim's own (#312): a warmer builds ahead her decks' walk graph, the floors the bots
+        /// stand on from the first tick. The first to ask for floors takes that very graph, claimed
+        /// by one reader, and the next builds its own; and a match never warmed builds the same
+        /// graph: its zones, the deck of each platform and every portal, to the bit.
+        /// </summary>
+        [Test]
+        [Category("Bots")]
+        public void BotsTakeHerDecksFloorsAWarmerBuiltAhead()
+        {
+            WalkGraph cold = BotInputSource.FloorsOf(Sims.Breaking(4, null)).Graph((int)Faces.Up.Deck);
+            MatchConfig config = Sims.Breaking(4, null);
+            ShapeWarmer.Warm(MatchSim.Create(config));
+            string key = ShapeStock.Key("walk", 0, (int)Faces.Up.Deck, new double[0]);
+            Assert.That(config.Shapes().Has(key), Is.True, "her decks' walk graph, waiting");
+            WalkGraph waiting = config.Shapes().Take<WalkGraph>(key, () => throw new AssertionException("none waiting"));
+            Assert.That(BotInputSource.FloorsOf(config).Graph((int)Faces.Up.Deck), Is.SameAs(waiting));
+            Assert.That(config.Shapes().Has(key), Is.False, "claimed by one reader");
+            Assert.That(BotInputSource.FloorsOf(config).Graph((int)Faces.Up.Deck), Is.Not.SameAs(waiting), "the next builds its own");
+            Assert.That(waiting.ZoneCount(), Is.EqualTo(cold.ZoneCount()), "zones");
+            for (int platform = 0; platform < config.Ship.Platforms.Count; platform++)
+            {
+                Assert.That(waiting.DeckOf(platform), Is.EqualTo(cold.DeckOf(platform)), "platform " + platform);
+            }
+
+            Assert.That(waiting.Portals().Count, Is.GreaterThan(0));
+            Assert.That(MatchConfig.Describe(waiting.Portals()), Is.EqualTo(MatchConfig.Describe(cold.Portals())), "portals");
+        }
     }
 }
