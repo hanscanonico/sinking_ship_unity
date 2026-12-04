@@ -184,16 +184,16 @@ namespace SinkingShip.Game
         /// <summary>
         /// Sets a builder of a part of her drawn apart to sort its faces as Body sorts hers —
         /// into those looking into a cell, and a copy of those for the sea's excluder — and to
-        /// bring its corners in onto her shell.
+        /// bring its corners in onto her shell, over her frame (BodyFrame.Of, once for all her
+        /// parts: it is most of a second of a Titanic's). Nothing for a ship with no cells.
         /// </summary>
-        public static void Inside(ShipLayout layout, MeshBuilder open, MeshBuilder indoor, MeshBuilder excluder)
+        public static void Inside(ShipLayout layout, MeshBuilder open, MeshBuilder indoor, MeshBuilder excluder, BodyFrame? frame)
         {
-            if (layout.Structure == null || layout.Structure.Sections.Count < 2)
+            if (frame == null || layout.Structure == null || layout.Structure.Sections.Count < 2)
             {
                 return;
             }
 
-            BodyFrame frame = BodyFrame.Of(layout)!;
             HullShape shell = frame.Shell;
             LastDrawn last = new LastDrawn();
             open.Indoors = Indoors(layout, last, frame);

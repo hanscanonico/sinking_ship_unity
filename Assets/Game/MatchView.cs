@@ -362,6 +362,12 @@ namespace SinkingShip.Game
 
         public bool Ready { get; private set; }
 
+        /// <summary>The frame the whole of her body was worked out over (Bodywork.Frame), kept till what is drawn apart of her is made over it too.</summary>
+        private ShipDrawing.BodyFrame? _wholeFrame;
+
+        /// <summary>The frame she was made ready in (Time.frameCount), or -1 before: her first drawn.</summary>
+        public int ReadyFrame { get; private set; } = -1;
+
         /// <summary>How much of her is made, 0 to 1, for the hold the HUD shows meanwhile.</summary>
         public float Built { get; private set; }
 
@@ -525,6 +531,13 @@ namespace SinkingShip.Game
             Built = (float)count / (count + 1);
             Transform ship = _pieces[0].Holder;
 
+            // What is drawn apart of her — the doors that slide shut at her hit, her funnels and
+            // the decks that fall — made under her still hidden, over the frame her body was
+            // worked out on (StructureView.Make), and that frame let go.
+            GetComponent<StructureView>()?.Make(layout, loop.Sim.Schedule, ship, kit, _wholeFrame);
+            _wholeFrame = null;
+            LoadClock.Mark("her doors, funnels and falling decks made");
+
             if (Due())
             {
                 yield return null;
@@ -629,6 +642,7 @@ namespace SinkingShip.Game
 
             Built = 1f;
             Ready = true;
+            ReadyFrame = Time.frameCount;
             loop.Loading = false;
             LoadClock.Mark("ready, her people and effects made");
 
@@ -652,6 +666,11 @@ namespace SinkingShip.Game
                 + (body.RunMs.Count > 1 ? "; runs " + string.Join(" ", body.RunMs.ConvertAll(run => run.ToString("F0", plain))) + " ms" : string.Empty) + ")");
             Piece piece = new Piece { Index = index, Layout = layout };
             LoadClock.Parts took = new LoadClock.Parts();
+            if (index == 0)
+            {
+                _wholeFrame = body.Frame;
+            }
+
             return (piece, Make(piece, body, took, dressing), took);
         }
 

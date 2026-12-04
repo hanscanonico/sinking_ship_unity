@@ -51,6 +51,12 @@ namespace SinkingShip.Game
         /// <summary>How many of the engine's markers a development player tells of a slow frame, the costliest first.</summary>
         public const int SlowMarkersTold = 14;
 
+        /// <summary>How many of the engine's markers a development player tells of each of her first frames, waits and all, the costliest first.</summary>
+        public const int FirstMarkersTold = 40;
+
+        /// <summary>Frames the engine's timing of a frame comes after it: the graphics card's is read back late.</summary>
+        public const int FrameTimingLag = 4;
+
         /// <summary>The environment's word that has the costs weighed (`make bench COSTS=1`).</summary>
         public const string CostsVariable = "BENCH_COSTS";
 
@@ -72,10 +78,50 @@ namespace SinkingShip.Game
             Application.runInBackground = true;
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
+
+            // In a development player, the engine's costliest markers in each of her first frames,
+            // waits and all — a wait says what the frame waited in: the engine's first draw of
+            // her, all of her shown at once as she is ready, and what was made on it. The frame
+            // she was made ready in is timed as the next begins.
+            List<(string Named, ProfilerRecorder Recorder)> first = Markers();
             while (!_view.Ready)
             {
                 yield return null;
             }
+
+            if (Time.frameCount == _view.ReadyFrame)
+            {
+                yield return null;
+            }
+
+            for (int frame = 0; frame < MatchView.FirstFramesTold && first.Count > 0; frame++)
+            {
+                Debug.Log("bench: markers of her first frame " + (frame + 1) + ", " + (Time.unscaledDeltaTime * 1000f).ToString("F0", CultureInfo.InvariantCulture) + " ms:" + Costliest(first, true));
+                yield return null;
+            }
+
+            first.ForEach(marker => marker.Recorder.Dispose());
+
+            // Her first frames' times as the engine took them — the main thread's, the render
+            // thread's and the graphics card's —, the earliest first: which of them held her
+            // first frame. The card's come a few frames late, so a few more frames go by first.
+            for (int frame = 0; frame < FrameTimingLag; frame++)
+            {
+                yield return null;
+            }
+
+            FrameTimingManager.CaptureFrameTimings();
+            FrameTiming[] shown = new FrameTiming[MatchView.FirstFramesTold + FrameTimingLag + 2];
+            uint taken = FrameTimingManager.GetLatestTimings((uint)shown.Length, shown);
+            StringBuilder firstTold = new StringBuilder("bench: her first frames, main thread / render thread / card ms:");
+            for (int at = (int)taken - 1; at >= 0; at--)
+            {
+                firstTold.Append(' ').Append(shown[at].cpuMainThreadFrameTime.ToString("F0", CultureInfo.InvariantCulture)).Append('/')
+                    .Append(shown[at].cpuRenderThreadFrameTime.ToString("F0", CultureInfo.InvariantCulture)).Append('/')
+                    .Append(shown[at].gpuFrameTime.ToString("F0", CultureInfo.InvariantCulture));
+            }
+
+            Debug.Log(firstTold.ToString());
 
             // Her countdown let run out, then a moment of play before anything is timed.
             while (_loop.Runner != null && !_loop.Runner.IsOver() && _loop.Runner.Tick() < _loop.Sim!.Config.CountdownTicks)
@@ -321,17 +367,18 @@ namespace SinkingShip.Game
         /// <summary>
         /// The markers of the frame just gone, the costliest first and at least a millisecond
         /// each: a slow frame's own. Those that only wait, or hold the whole of a frame, are left
-        /// out — every slow frame has them —, and those that say more than a minute, which count
-        /// rather than time though the engine says they time (the jobs' and the loading's).
+        /// out — every slow frame has them — unless waits are asked for, and those that say more
+        /// than a minute, which count rather than time though the engine says they time (the
+        /// jobs' and the loading's).
         /// </summary>
-        private static string Costliest(List<(string Named, ProfilerRecorder Recorder)> markers)
+        private static string Costliest(List<(string Named, ProfilerRecorder Recorder)> markers, bool waits = false)
         {
             CultureInfo plain = CultureInfo.InvariantCulture;
             List<(string Named, double Ms)> costs = new List<(string Named, double Ms)>();
             foreach ((string named, ProfilerRecorder recorder) in markers)
             {
                 double ms = recorder.Valid ? recorder.LastValue / 1e6 : 0.0;
-                if (ms >= 1.0 && ms < 60000.0 && !Array.Exists(Waits, wait => named.Contains(wait)))
+                if (ms >= 1.0 && ms < 60000.0 && (waits || !Array.Exists(Waits, wait => named.Contains(wait))))
                 {
                     costs.Add((named, ms));
                 }
@@ -339,7 +386,7 @@ namespace SinkingShip.Game
 
             costs.Sort((a, b) => b.Ms.CompareTo(a.Ms));
             StringBuilder told = new StringBuilder();
-            for (int at = 0; at < costs.Count && at < SlowMarkersTold; at++)
+            for (int at = 0; at < costs.Count && at < (waits ? FirstMarkersTold : SlowMarkersTold); at++)
             {
                 told.Append(at == 0 ? " " : ", ").Append(costs[at].Named).Append(' ').Append(costs[at].Ms.ToString("F0", plain));
             }

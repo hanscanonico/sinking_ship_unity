@@ -175,7 +175,12 @@ missed frame's time, has a line of its own: when it came, by the timing's second
 match's tick (the line after them says the tick of her hit), the steps and drawing in it, and
 whether it had a garbage collection, her lamps' kept shadows drawn again or the eye's room
 mirrored anew (`EyeReflection`, whose render once held such a frame for half a second); in a
-development player, with the engine's costliest markers in it. Each part of a step is timed apart
+development player, with the engine's costliest markers in it. Her first frames are said as
+the engine timed them, each one's main thread, render thread and graphics card, and in a
+development player with each one's costliest markers, waits and all: her first frame once
+held two seconds of her funnels made on it, a frame of her body worked out again for each of
+their parts — what is drawn apart of her is now made as her load's last step
+(`StructureView.Make`). Each part of a step is timed apart
 (`MatchLoop.StepParts`): the sim's step, its stats and snapshot, and each of what is told of
 it by its type and method — a frame's "sim steps" were mostly the sinking's effects, not the
 sim. The process's private memory is read every ten seconds of the timing, and the engine's

@@ -27,21 +27,29 @@ namespace SinkingShip.Game
         /// <summary>Each run's milliseconds on its worker, in Body's order (the load's log says them).</summary>
         public readonly List<double> RunMs = new List<double>();
 
+        /// <summary>
+        /// Her shell, cells, rooms and seams it was worked out over (ShipDrawing.BodyFrame), or
+        /// null for a ship with no cells: what is drawn apart of her is made over it too
+        /// (StructureView.Make).
+        /// </summary>
+        public ShipDrawing.BodyFrame? Frame;
+
         /// <summary>A piece's body worked out, in the runs given or those BodyRun.Of shares it out in.</summary>
         public static Bodywork Of(ShipLayout layout, DrawnApart? apart, bool stairs, bool boats, bool vents, HashSet<ShipBlocker>? furnished = null, List<BodyRun>? runs = null)
         {
             runs ??= BodyRun.Of(layout);
             Bodywork made = new Bodywork { Runs = runs.Count };
+            System.Diagnostics.Stopwatch framing = System.Diagnostics.Stopwatch.StartNew();
+            ShipDrawing.BodyFrame? frame = ShipDrawing.BodyFrame.Of(layout);
+            made.Frame = frame;
+            made.Took.Add("her shell, cells, rooms and seams, once", framing.Elapsed.TotalMilliseconds);
             if (runs.Count == 1)
             {
-                ShipDrawing.Body(layout, made.Open, made.Indoor, made.Unsea, apart, stairs, boats, vents, furnished, made.Took.Took);
+                ShipDrawing.Body(layout, made.Open, made.Indoor, made.Unsea, apart, stairs, boats, vents, furnished, made.Took.Took, null, frame);
                 return made;
             }
 
             // Each run read off the same layout and frame, which nothing changes, into builders of its own.
-            System.Diagnostics.Stopwatch framing = System.Diagnostics.Stopwatch.StartNew();
-            ShipDrawing.BodyFrame? frame = ShipDrawing.BodyFrame.Of(layout);
-            made.Took.Add("her shell, cells, rooms and seams, once", framing.Elapsed.TotalMilliseconds);
             List<Task<Bodywork>> drawing = new List<Task<Bodywork>>();
             foreach (BodyRun run in runs)
             {

@@ -122,5 +122,51 @@ namespace SinkingShip.Tests
                 Is.LessThan(whole.ToMesh("whole").vertexCount),
                 "her funnel is not in her body");
         }
+
+        /// <summary>
+        /// What is drawn apart of her is made under the node it is given, before her view has a
+        /// ship to hang it from — MatchView makes it as her load's last step, under her ship still
+        /// hidden —, once only, and over the frame it is given just as over one worked out for it
+        /// (#312): made on her first frame shown, a frame worked out anew for every part of each
+        /// funnel held that frame for two seconds. The steamer's funnels and doors, part by part.
+        /// </summary>
+        [Test]
+        public void WhatIsDrawnApartIsMadeUnderTheNodeGivenOverTheFrameGiven()
+        {
+            ShipLayout layout = Steamer();
+            Assert.That(DrawnApart.Of(layout, null).Funnels.Count, Is.GreaterThan(0), "the steamer's funnels are drawn apart");
+            GameObject over = new GameObject("structure over a frame given");
+            GameObject own = new GameObject("structure over its own frame");
+            try
+            {
+                Transform overShip = new GameObject("Ship").transform;
+                overShip.SetParent(over.transform, false);
+                Transform ownShip = new GameObject("Ship").transform;
+                ownShip.SetParent(own.transform, false);
+                StructureView given = over.AddComponent<StructureView>();
+                given.Make(layout, null, overShip, null, ShipDrawing.BodyFrame.Of(layout));
+                own.AddComponent<StructureView>().Make(layout, null, ownShip, null, null);
+
+                MeshFilter[] made = overShip.GetComponentsInChildren<MeshFilter>(true);
+                MeshFilter[] alone = ownShip.GetComponentsInChildren<MeshFilter>(true);
+                Assert.That(made.Length, Is.GreaterThan(2), "her funnels and doors made under the node given");
+                Assert.That(made.Length, Is.EqualTo(alone.Length));
+                for (int at = 0; at < made.Length; at++)
+                {
+                    Assert.That(made[at].name, Is.EqualTo(alone[at].name));
+                    Assert.That(made[at].sharedMesh.vertices, Is.EqualTo(alone[at].sharedMesh.vertices), made[at].name + ": the same over the frame given");
+                    Assert.That(made[at].sharedMesh.triangles, Is.EqualTo(alone[at].sharedMesh.triangles), made[at].name);
+                }
+
+                int nodes = overShip.childCount;
+                given.Make(layout, null, overShip, null, null);
+                Assert.That(overShip.childCount, Is.EqualTo(nodes), "made once only");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(over);
+                UnityEngine.Object.DestroyImmediate(own);
+            }
+        }
     }
 }
