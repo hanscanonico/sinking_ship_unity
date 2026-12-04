@@ -220,26 +220,34 @@ namespace SinkingShip.Core.Sinking
         }
 
         /// <summary>
-        /// The must-sink rule a slice at a time (R20): Work() takes as many of the bakes' steps
-        /// as it is given, so a scene can spread the rule across frames, and Choose() runs it
-        /// straight through — the same draws and bakes either way, in the same order. Draw a
-        /// hit; throw it out when the quick check finds her afloat; bake the one that passes,
-        /// and draw again while the bake leaves her afloat, within quick_redraws and bakes; then
-        /// the fallback's rungs, the first the quick check founders on baked; then the sure hit,
-        /// with every door and porthole shut. An explicit hit is baked once, as given.
+        /// The must-sink rule's bakes, one after another or side by side (R20). The rule bakes
+        /// hits in a fixed order: draw a hit; throw it out when the quick check finds her afloat;
+        /// bake the one that passes, and draw again while the bake leaves her afloat, within
+        /// quick_redraws and bakes; then the fallback's rungs, the first the quick check
+        /// founders on baked; then the sure hit, with every door and porthole shut. An explicit
+        /// hit is baked once, as given. It takes the first of its bakes that is played.
+        /// <para>
+        /// How a bake ends never changes what the rule draws, only whether it draws again: so
+        /// each of its bakes is made before the one before it has ended (Next), as the rule makes
+        /// it were every bake before it to leave her afloat, run to its end wherever its caller
+        /// runs it — on a worker, beside the others — and weighed in the rule's order once it is
+        /// handed back (Baked). Work() runs them one after another, as many of their steps as it
+        /// is given, so a scene can spread the rule across frames, and Choose() runs it straight
+        /// through. Every way, the same draws, the same bakes and the same choice, to the bit: a
+        /// bake is a pure function of its hit, and its bakes share only what none of them
+        /// changes. The rule itself is asked of one thread at a time.
+        /// </para>
         /// </summary>
         public sealed class Choosing
         {
-            public enum Stage
+            /// <summary>Where the rule's next bake comes from: a given hit, draws, the fallback's rungs, the sure hit; or none is left.</summary>
+            private enum Source
             {
-                Drawing,
-                Baking,
-                Rungs,
-                BakingRung,
-                Sure,
-                BakingSure,
                 Given,
-                Done,
+                Drawing,
+                Rungs,
+                Sure,
+                Out,
             }
 
             private readonly ShipStructure _structure;
@@ -249,23 +257,41 @@ namespace SinkingShip.Core.Sinking
             private readonly HitBands _bands;
             private readonly LevelHull _hull;
             private readonly ShipMotion? _motion;
-            private Stage _stage = Stage.Drawing;
+            private Source _source = Source.Drawing;
 
-            /// <summary>The draws' Choice, the fallback's being baked, and the one chosen once done.</summary>
-            private readonly Choice _drawn = new Choice();
-            private Choice? _tried;
-            private Choice? _chosen;
-            private IcebergHit? _weighted;
+            /// <summary>
+            /// The rule as it stands were every bake made so far to leave her afloat: the hits
+            /// drawn, those the quick check threw out and those baked; the last drawn and its
+            /// damage, which the fallback makes heavier and the sure hit takes its moment from;
+            /// the fallback's rung and the hit it has made of it; whether a rung was baked.
+            /// </summary>
+            private int _draws = 0;
+            private int _thrown = 0;
+            private int _baked = 0;
+            private IcebergHit? _lastHit;
+            private HitDamage? _lastDamage;
             private int _rung = 0;
+            private IcebergHit? _weighted;
+            private bool _rungBaked = false;
 
             /// <summary>
             /// The sea's wave height, drawn after the first hit's draws: every hit's damage is
             /// struck in it.
             /// </summary>
             private double _waveHeight = 0.0;
-            private SinkBake? _bake;
 
-            /// <summary>The steps every bake has taken so far.</summary>
+            /// <summary>
+            /// Its bakes made so far, in its order, and how many of them it has weighed; whether
+            /// one handed back is one it takes, so that none after it is made; the one Work()
+            /// runs; what it chose, once it has.
+            /// </summary>
+            private readonly List<Bake> _bakes = new List<Bake>();
+            private int _weighed = 0;
+            private bool _taking = false;
+            private Bake? _working;
+            private Choice? _chosen;
+
+            /// <summary>The steps its bakes have taken so far: Work's, and those of the bakes handed back.</summary>
             private long _steps = 0;
 
             /// <summary>
@@ -282,10 +308,7 @@ namespace SinkingShip.Core.Sinking
                 _hull = new LevelHull(structure.Sections);
                 if (scenario.ExplicitHit != null)
                 {
-                    _drawn.Hit = scenario.ExplicitHit;
-                    _drawn.Damage = HitMapper.MapExplicit(_drawn.Hit, structure, _bands);
-                    Start(_drawn.Damage, scenario.BakeCap);
-                    _stage = Stage.Given;
+                    _source = Source.Given;
                     return;
                 }
 
@@ -293,33 +316,41 @@ namespace SinkingShip.Core.Sinking
                 _motion = new ShipMotion(structure, sea, _hull.HeightOf(own));
             }
 
-            /// <summary>Goes on for up to so many of the bakes' steps; whether it is done.</summary>
+            /// <summary>
+            /// Goes on for up to so many of its bakes' steps, one bake after another — first any
+            /// made before and not handed back, from where it was left; whether it is done.
+            /// </summary>
             public bool Work(long steps)
             {
                 long left = steps;
-                while (_stage != Stage.Done && left > 0)
+                while (_chosen == null && left > 0)
                 {
-                    if (_bake != null)
+                    _working ??= Unfinished() ?? Next();
+                    if (_working == null)
                     {
-                        int before = _bake.Steps();
-                        _bake.Run(left);
-                        left -= _bake.Steps() - before;
-                        _steps += _bake.Steps() - before;
-                        if (!_bake.IsDone())
-                        {
-                            break;
-                        }
+                        break;
                     }
 
-                    Advance();
+                    int before = _working.Steps();
+                    _working.Run(left);
+                    left -= _working.Steps() - before;
+                    _steps += _working.Steps() - before;
+                    if (!_working.IsDone())
+                    {
+                        break;
+                    }
+
+                    Bake done = _working;
+                    _working = null;
+                    Weigh(done);
                 }
 
-                return _stage == Stage.Done;
+                return _chosen != null;
             }
 
             public bool IsDone()
             {
-                return _stage == Stage.Done;
+                return _chosen != null;
             }
 
             /// <summary>The steps its bakes have taken so far.</summary>
@@ -335,147 +366,227 @@ namespace SinkingShip.Core.Sinking
             }
 
             /// <summary>
-            /// Moves on from where the rule stands — a bake just over, or a draw to make — to
-            /// the next bake, or to its end.
+            /// The rule's next bake, to be run to its end and handed back (Baked): the next hit it
+            /// bakes were every bake before it to leave her afloat. Null once it has chosen, once
+            /// a bake handed back is one it takes — it never takes one after that —, or once its
+            /// last bake is made.
             /// </summary>
-            private void Advance()
+            public Bake? Next()
             {
-                switch (_stage)
+                while (_chosen == null && !_taking)
                 {
-                    case Stage.Drawing:
-                        Draw();
-                        break;
-                    case Stage.Baking:
-                        _drawn.Bakes += 1;
-                        if (Played(_bake!.End()))
-                        {
-                            Finish(_drawn);
-                        }
-                        else if (_drawn.Bakes >= _scenario.Bakes)
-                        {
-                            ToRungs();
-                        }
-                        else
-                        {
-                            _bake = null;
-                            _stage = Stage.Drawing;
-                        }
+                    switch (_source)
+                    {
+                        case Source.Given:
+                            _source = Source.Out;
+                            return GivenBake();
+                        case Source.Drawing:
+                            Bake? drawn = Draw();
+                            if (drawn != null)
+                            {
+                                return drawn;
+                            }
 
-                        break;
-                    case Stage.Rungs:
-                        NextRung();
-                        break;
-                    case Stage.BakingRung:
-                        _tried!.Bakes += 1;
-                        if (Played(_bake!.End()))
-                        {
-                            _tried.Bakes += _drawn.Bakes;
-                            _tried.Rung = _rung;
-                            Finish(_tried);
-                        }
-                        else
-                        {
-                            _drawn.Bakes += _tried.Bakes;
-                            _stage = Stage.Sure;
-                        }
+                            break;
+                        case Source.Rungs:
+                            Bake? rung = NextRung();
+                            if (rung != null)
+                            {
+                                return rung;
+                            }
 
-                        break;
-                    case Stage.Sure:
-                        _tried = new Choice();
-                        _tried.Hit = _structure.SureHit!.Copy();
-                        _tried.Hit.Moment = _drawn.Hit!.Moment;
-                        _tried.Damage = HitMapper.MapExplicit(_tried.Hit, _structure, _bands);
-                        _tried.Damage.WaveHeight = _waveHeight;
-                        Start(_tried.Damage, _scenario.BakeCap);
-                        _stage = Stage.BakingSure;
-                        break;
-                    case Stage.BakingSure:
-                        _tried!.Bakes += 1 + _drawn.Bakes;
-                        _tried.Sure = true;
-                        Finish(_tried);
-                        break;
-                    case Stage.Given:
-                        _drawn.Bakes += 1;
-                        Finish(_drawn);
-                        break;
-                    default:
-                        break;
+                            break;
+                        case Source.Sure:
+                            _source = Source.Out;
+                            return SureBake();
+                        default:
+                            return null;
+                    }
                 }
+
+                return null;
+            }
+
+            /// <summary>
+            /// A bake Next() made, run to its end, handed back in any order: weighed once every
+            /// bake before it has been — the first played, or the last, chosen. One not over is
+            /// left for Work() to run on from where it stands.
+            /// </summary>
+            public void Baked(Bake bake)
+            {
+                if (_chosen != null || bake.Back || !bake.IsDone())
+                {
+                    return;
+                }
+
+                _steps += bake.Steps();
+                Weigh(bake);
+            }
+
+            /// <summary>The first bake made and not handed back, for Work() to run on: null for none.</summary>
+            private Bake? Unfinished()
+            {
+                for (int at = _weighed; at < _bakes.Count; at++)
+                {
+                    if (!_bakes[at].Back)
+                    {
+                        return _bakes[at];
+                    }
+                }
+
+                return null;
+            }
+
+            /// <summary>
+            /// Takes a bake back — one that leaves her afloat lets its states go at once, the rule
+            /// needing nothing more of it — and weighs every bake in the rule's order while the
+            /// next is back: the first played, or the last whatever it leaves, is chosen.
+            /// </summary>
+            private void Weigh(Bake bake)
+            {
+                bake.Back = true;
+                bake.Taken = bake.Last || Played(bake.End());
+                if (bake.Taken)
+                {
+                    _taking = true;
+                }
+                else
+                {
+                    bake.Drop();
+                }
+
+                while (_chosen == null && _weighed < _bakes.Count && _bakes[_weighed].Back)
+                {
+                    Bake next = _bakes[_weighed];
+                    if (next.Taken)
+                    {
+                        Finish(next);
+                        return;
+                    }
+
+                    _weighed += 1;
+                }
+            }
+
+            /// <summary>The scenario's explicit hit, made as given and baked to its cap: taken whatever it leaves.</summary>
+            private Bake GivenBake()
+            {
+                Choice given = new Choice();
+                given.Hit = _scenario.ExplicitHit;
+                given.Damage = HitMapper.MapExplicit(given.Hit!, _structure, _bands);
+                given.Bakes = 1;
+                return Made(given, _scenario.BakeCap, true);
             }
 
             /// <summary>
             /// Draws a hit: thrown out at once where the quick check finds her afloat — on to the
-            /// fallback once quick_redraws are — else baked.
+            /// fallback once quick_redraws are — else baked, the fallback next once bakes are.
             /// </summary>
-            private void Draw()
+            private Bake? Draw()
             {
-                _drawn.Hit = IcebergHit.Draw(_bands, _stream!);
-                _drawn.Damage = HitMapper.Map(_drawn.Hit, _structure, _bands, _stream!);
-                if (_drawn.Draws == 0)
+                IcebergHit hit = IcebergHit.Draw(_bands, _stream!);
+                HitDamage damage = HitMapper.Map(hit, _structure, _bands, _stream!);
+                if (_draws == 0)
                 {
                     _waveHeight = _scenario.DrawWaveHeight(_stream!);
                 }
 
-                _drawn.Damage.WaveHeight = _waveHeight;
-                _drawn.Draws += 1;
+                damage.WaveHeight = _waveHeight;
+                _draws += 1;
+                _lastHit = hit;
+                _lastDamage = damage;
                 double spare = _scenario.SpareDeck;
                 double failing = _scenario.QuickFailing;
-                if (Founders(_structure, _drawn.Damage, _hull, _sea, spare, failing, _motion))
+                if (Founders(_structure, damage, _hull, _sea, spare, failing, _motion))
                 {
-                    Start(_drawn.Damage, Bound());
-                    _stage = Stage.Baking;
-                    return;
+                    _baked += 1;
+                    Choice drawn = new Choice();
+                    drawn.Hit = hit;
+                    drawn.Damage = damage;
+                    drawn.Draws = _draws;
+                    drawn.Thrown = _thrown;
+                    drawn.Bakes = _baked;
+                    if (_baked >= _scenario.Bakes)
+                    {
+                        ToRungs();
+                    }
+
+                    return Made(drawn, Bound(), false);
                 }
 
-                _drawn.Thrown += 1;
-                if (_drawn.Thrown >= _scenario.QuickRedraws)
+                _thrown += 1;
+                if (_thrown >= _scenario.QuickRedraws)
                 {
                     ToRungs();
                 }
+
+                return null;
             }
 
             private void ToRungs()
             {
-                _bake = null;
-                _weighted = _drawn.Hit;
+                _weighted = _lastHit;
                 _rung = 0;
-                _stage = Stage.Rungs;
+                _source = Source.Rungs;
             }
 
             /// <summary>
-            /// The next rung heavier, baked once the quick check says she founders on it; past
-            /// the last rung, the sure hit.
+            /// The next rung heavier, baked once the quick check says she founders on it — the
+            /// sure hit after it; past the last rung, the sure hit.
             /// </summary>
-            private void NextRung()
+            private Bake? NextRung()
             {
                 while (_rung < _scenario.Rungs)
                 {
                     _rung += 1;
                     _weighted = Heavier(_weighted!, _structure, _rung);
-                    _weighted.Jammed = new List<string>(_drawn.Damage!.Jammed);
-                    _weighted.LeftOpen = new List<string>(_drawn.Damage.LeftOpen);
+                    _weighted.Jammed = new List<string>(_lastDamage!.Jammed);
+                    _weighted.LeftOpen = new List<string>(_lastDamage.LeftOpen);
                     HitDamage damage = HitMapper.MapExplicit(_weighted, _structure, _bands);
                     damage.WaveHeight = _waveHeight;
                     double spare = _scenario.SpareDeck;
                     double failing = _scenario.QuickFailing;
                     if (Founders(_structure, damage, _hull, _sea, spare, failing, _motion))
                     {
-                        _tried = new Choice();
-                        _tried.Hit = _weighted;
-                        _tried.Damage = damage;
-                        Start(damage, Bound());
-                        _stage = Stage.BakingRung;
-                        return;
+                        _rungBaked = true;
+                        _source = Source.Sure;
+                        Choice tried = new Choice();
+                        tried.Hit = _weighted;
+                        tried.Damage = damage;
+                        tried.Draws = _draws;
+                        tried.Thrown = _thrown;
+                        tried.Bakes = _baked + 1;
+                        tried.Rung = _rung;
+                        return Made(tried, Bound(), false);
                     }
                 }
 
-                _stage = Stage.Sure;
+                _source = Source.Sure;
+                return null;
             }
 
-            private void Start(HitDamage damage, double cap)
+            /// <summary>Her sure hit, with every door and porthole shut, struck at the last hit's moment: taken whatever it leaves.</summary>
+            private Bake SureBake()
             {
-                damage.SeaDepth = _scenario.SeaDepth;
-                _bake = SinkBake.Of(_structure, damage, _sea, cap);
+                Choice sure = new Choice();
+                sure.Hit = _structure.SureHit!.Copy();
+                sure.Hit.Moment = _lastHit!.Moment;
+                sure.Damage = HitMapper.MapExplicit(sure.Hit, _structure, _bands);
+                sure.Damage.WaveHeight = _waveHeight;
+                sure.Draws = _draws;
+                sure.Thrown = _thrown;
+                sure.Bakes = 1 + _baked + (_rungBaked ? 1 : 0);
+                sure.Sure = true;
+                return Made(sure, _scenario.BakeCap, true);
+            }
+
+            /// <summary>A bake of a choice's damage to a cap, in the scenario's sea depth, made the rule's next.</summary>
+            private Bake Made(Choice choice, double cap, bool last)
+            {
+                choice.Damage!.SeaDepth = _scenario.SeaDepth;
+                Bake bake = new Bake(_structure, _sea, cap, choice, last);
+                _bakes.Add(bake);
+                return bake;
             }
 
             /// <summary>
@@ -489,18 +600,91 @@ namespace SinkingShip.Core.Sinking
             }
 
             /// <summary>
-            /// Ends the rule on a choice: its bake made its timeline — compacted only now,
-            /// for the one bake kept — stamped with how it was come by.
+            /// Ends the rule on a bake: its choice, its timeline — compacted only now, for the one
+            /// bake kept — stamped with how it was come by. Every other bake is let go.
             /// </summary>
-            private void Finish(Choice chosen)
+            private void Finish(Bake bake)
             {
-                chosen.Draws = _drawn.Draws;
-                chosen.Thrown = _drawn.Thrown;
-                chosen.Timeline = _bake!.Timeline();
+                Choice chosen = bake.Choice;
+                chosen.Timeline = bake.Timeline();
                 chosen.Timeline.Origin = OriginOf(chosen);
                 _chosen = chosen;
+                _working = null;
+                _bakes.Clear();
+                _source = Source.Out;
+            }
+        }
+
+        /// <summary>
+        /// One of the must-sink rule's bakes (Choosing.Next): a hit's sinking, made at its first
+        /// step and run to its end wherever its caller runs it — a slice of steps at a time, on
+        /// one thread at a time —, and what the rule chooses if it takes it.
+        /// </summary>
+        public sealed class Bake
+        {
+            private readonly ShipStructure _structure;
+            private readonly SeaPhysics _sea;
+            private readonly double _cap;
+            private SinkBake? _bake;
+
+            /// <summary>What the rule chooses if it takes this bake: its hit, its damage, how it came by them.</summary>
+            internal readonly Choice Choice;
+
+            /// <summary>Whether the rule takes it whatever it leaves: the sure hit, or a given one.</summary>
+            internal readonly bool Last;
+
+            /// <summary>
+            /// Whether it is back with the rule, run to its end — handed back (Choosing.Baked) or
+            /// ended under Work() —, and whether the rule takes it if every bake before it leaves
+            /// her afloat: played, or the last.
+            /// </summary>
+            internal bool Back;
+            internal bool Taken;
+
+            internal Bake(ShipStructure structure, SeaPhysics sea, double cap, Choice choice, bool last)
+            {
+                _structure = structure;
+                _sea = sea;
+                _cap = cap;
+                Choice = choice;
+                Last = last;
+            }
+
+            /// <summary>Runs it on by up to so many steps, made at the first; whether it is over.</summary>
+            public bool Run(long steps)
+            {
+                _bake ??= SinkBake.Of(_structure, Choice.Damage!, _sea, _cap);
+                _bake.Run(steps);
+                return _bake.IsDone();
+            }
+
+            public bool IsDone()
+            {
+                return _bake != null && _bake.IsDone();
+            }
+
+            /// <summary>The steps it has taken so far.</summary>
+            public int Steps()
+            {
+                return _bake != null ? _bake.Steps() : 0;
+            }
+
+            /// <summary>How it ended: to be asked once it has.</summary>
+            internal SinkTimeline.TimelineEnd End()
+            {
+                return _bake!.End();
+            }
+
+            /// <summary>Its timeline, compacted: to be asked once it has ended.</summary>
+            internal SinkTimeline Timeline()
+            {
+                return _bake!.Timeline();
+            }
+
+            /// <summary>Lets its states go: the rule needs nothing more of a bake that left her afloat.</summary>
+            internal void Drop()
+            {
                 _bake = null;
-                _stage = Stage.Done;
             }
         }
 
