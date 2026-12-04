@@ -295,7 +295,11 @@ after another (`ShipFittings.Dressed`): what they set down side by side, to the 
 each piece's deck lights and lamps hang
 (`DeckLightPlaces.All`, `ShipLamps.Plan`) and the tiles its open decks are lidded in
 (`DeckLids.Tiles`) are worked out on workers beside its body too, and every lid is the one square set over its tile and stretched to it
-(`DeckLids.Square`), not a mesh of its own. Her pieces are made on the main thread side by side, each
+(`DeckLids.Square`), not a mesh of its own. A room's boxes of light, what its floor gives back
+up and onto its four walls, five lights, are made only as the room first comes among the
+`ShipLamps.MostRooms` nearest the eye (`ShipLamps.Make`), and kept: a Titanic's are some
+twenty-three thousand, most of her lamps' time on the main thread when all were made as she
+was drawn, and only those few rooms' are ever on. Her pieces are made on the main thread side by side, each
 begun as its body comes and stepped a frame's share at a time, so one is made while another
 waits on its fittings; once a piece is made its body's builders and its fittings' lists,
 gigabytes for a Titanic, are collected at once, since the managed heap never gives back
