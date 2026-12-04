@@ -393,6 +393,10 @@ namespace SinkingShip.Game
             }
 
             bool bakedAhead = !InMenu && baked != null && baked.Config == config;
+
+            // Her fittings dressed on a worker meanwhile, for her drawing to take as it begins:
+            // her sinking is baked and her shapes warmed here, every worker idle (FittingsAhead).
+            DressAhead(config);
             MatchSim sim = InMenu
                 ? MatchSim.FromSnapshot(MatchJump.Snapshot(config, Ticks.FromSeconds(MenuSeconds)), config)
                 : bakedAhead ? baked!.Sim : Warmed(MatchSim.Create(config));
@@ -477,6 +481,11 @@ namespace SinkingShip.Game
                 else
                 {
                     _baked = _baking.Result;
+                    if (_baked != null)
+                    {
+                        // Her fittings dressed while the scene loads again on her (FittingsAhead).
+                        DressAhead(_baked.Config);
+                    }
                 }
 
                 LoadClock.Mark("her sinking baked on a worker");
@@ -626,6 +635,15 @@ namespace SinkingShip.Game
             _baking = sinking.Done.ContinueWith(
                 done => done.Result ? From(seeded, sinking) : Bake(seeded, dataRoot),
                 System.Threading.Tasks.TaskScheduler.Default);
+        }
+
+        /// <summary>Her fittings dressed ahead on a worker for the match a config makes, where her drawing has models to dress her with (FittingsAhead).</summary>
+        private static void DressAhead(MatchConfig config)
+        {
+            if (FindAnyObjectByType<MatchView>() is MatchView drawn && drawn.Kit != null)
+            {
+                FittingsAhead.Begin(drawn.Kit, config.Ship, config.Rules);
+            }
         }
 
         /// <summary>The Data folder bakes load their rules from: the command line's, else the game's.</summary>

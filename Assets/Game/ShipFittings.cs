@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
+using SinkingShip.Core;
 using SinkingShip.Core.Sinking;
 
 namespace SinkingShip.Game
@@ -15,6 +17,31 @@ namespace SinkingShip.Game
             foreach (string _ in Dressing(fittings))
             {
             }
+        }
+
+        /// <summary>
+        /// A layout's fittings and her rigging dressed on a worker, into fittings of their own:
+        /// what Dress and RigFittings set down in turn, and what each family took, by name.
+        /// Only arithmetic over the layout and the kit's corners, read off its meshes on the
+        /// main thread first (ModelKit.Load): appended after her lamps' as if set down there in
+        /// turn (MatchView.Make, #312).
+        /// </summary>
+        public static Task<(Fittings Dressed, LoadClock.Parts Took)> OnAWorker(ModelKit kit, ShipLayout layout, BrawlRules rules)
+        {
+            return Task.Run(() =>
+            {
+                LoadClock.Parts families = new LoadClock.Parts();
+                Fittings dressed = new Fittings(kit, layout);
+                families.Took("her cells");
+                foreach (string family in Dressing(dressed))
+                {
+                    families.Took(family);
+                }
+
+                RigFittings.Dress(dressed, rules);
+                families.Took(nameof(RigFittings));
+                return (dressed, families);
+            });
         }
 
         /// <summary>
