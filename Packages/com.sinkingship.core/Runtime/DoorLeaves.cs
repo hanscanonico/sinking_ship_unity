@@ -140,6 +140,15 @@ namespace SinkingShip.Core
             return found;
         }
 
+        /// <summary>
+        /// Contacts(...) added onto the end of a list of the asker's, in their order: what an
+        /// asker gathering every contact a body meets hands in (ObstacleContacts).
+        /// </summary>
+        public void AddContacts(Vec2 point, double reachUp, double head, double radius, List<Surfaces.Contact> into)
+        {
+            Reach(point, reachUp, head, radius, into);
+        }
+
         /// <summary>Whether a leaf holds that circle back at all: Contacts(...).Count != 0, with nothing made.</summary>
         public bool Holds(Vec2 point, double reachUp, double head, double radius)
         {
