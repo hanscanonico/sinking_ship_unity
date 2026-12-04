@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using SinkingShip.Core;
@@ -148,6 +149,9 @@ namespace SinkingShip.Game
         /// <summary>Whether the next load opens on the menu, whatever the command line named.</summary>
         private static bool _toMenu;
 
+        /// <summary>Whether the menu has played what the command line named after its seconds (--menu, PlayFromMenu).</summary>
+        private static bool _playedFromMenu;
+
         /// <summary>The session's tally (SessionTally), kept across the matches of a session; and whether the match loading is a rematch of the last.</summary>
         private static SessionTally? _session;
 
@@ -182,6 +186,9 @@ namespace SinkingShip.Game
 
         /// <summary>The next blank-seed match, drawn and baked ahead; kept across loads.</summary>
         private static readonly NextMatch Next = new NextMatch();
+
+        /// <summary>The next match's sinking whose fittings were begun dressed ahead, while the menu or the results show (DressNextAhead); null once none is ahead.</summary>
+        private static NextMatch.Sinking? _dressedNext;
 
         /// <summary>The sinking the match asked for waits on, for its progress, and when it began.</summary>
         private NextMatch.Sinking? _holding;
@@ -311,7 +318,8 @@ namespace SinkingShip.Game
                 online.Playing = false;
                 _toMenu = true;
             }
-            InMenu = _toMenu || (replay == null && _pending == null && menuFirst && !NamesAMatch(Arguments));
+            bool fromMenu = Arguments.Menu >= 0.0 && !_playedFromMenu && replay == null && _pending == null;
+            InMenu = _toMenu || fromMenu || (replay == null && _pending == null && menuFirst && !NamesAMatch(Arguments));
             _toMenu = false;
             MatchChoices chosen = Chosen();
             Baked? baked = _baked != null && ReferenceEquals(_baked.Choices, chosen) && !_toMenu ? _baked : null;
@@ -440,6 +448,11 @@ namespace SinkingShip.Game
                 Hold = true;
                 Cursor.lockState = CursorLockMode.None;
                 Debug.Log("menu: " + Fleet.NameOf(config.Ship) + " at " + MenuSeconds + " s of her sinking");
+                if (fromMenu)
+                {
+                    StartCoroutine(PlayFromMenu(Arguments.Menu));
+                }
+
                 return;
             }
 
@@ -485,6 +498,7 @@ namespace SinkingShip.Game
             }
 
             online?.Poll();
+            DressNextAhead();
             if (_baking != null && _baking.IsCompleted)
             {
                 if (_baking.IsFaulted)
@@ -599,6 +613,24 @@ namespace SinkingShip.Game
             BakeThenReload(Choices.WithSeed(string.Empty));
         }
 
+        /// <summary>
+        /// The match the command line names played from the menu, its seconds on (--menu): the
+        /// menu offers its choices, so the next match's sinking is baked ahead on them meanwhile
+        /// (MainMenu, NextMatch), and a Play takes it as it would for someone choosing them.
+        /// </summary>
+        private IEnumerator PlayFromMenu(double seconds)
+        {
+            float waited = 0f;
+            while (waited < seconds)
+            {
+                yield return null;
+                waited += Time.unscaledDeltaTime;
+            }
+
+            _playedFromMenu = true;
+            Play(Choices);
+        }
+
         /// <summary>Plays the menu's choices: the scene is loaded anew on them, a blank seed drawn fresh.</summary>
         public void Play(MatchChoices choices)
         {
@@ -649,6 +681,33 @@ namespace SinkingShip.Game
             _baking = sinking.Done.ContinueWith(
                 done => done.Result ? From(seeded, sinking) : Bake(seeded, dataRoot),
                 System.Threading.Tasks.TaskScheduler.Default);
+        }
+
+        /// <summary>
+        /// The next match's fittings dressed on a worker as soon as its config is made, while the
+        /// menu or the results show and her sinking is baked on another (NextMatch): a Play takes
+        /// them dressed, where begun as it was asked for, a Titanic's dressing, nine seconds, was
+        /// the longest of her load from the menu (#312).
+        /// </summary>
+        private static void DressNextAhead()
+        {
+            NextMatch.Sinking? ahead = Next.Ahead;
+            if (ahead == null)
+            {
+                _dressedNext = null;
+                return;
+            }
+
+            if (ReferenceEquals(ahead, _dressedNext) || !ahead.Configured.IsCompleted)
+            {
+                return;
+            }
+
+            _dressedNext = ahead;
+            if (ahead.Configured.Result is MatchConfig next)
+            {
+                DressAhead(next);
+            }
         }
 
         /// <summary>Her fittings dressed ahead on a worker for the match a config makes, where her drawing has models to dress her with (FittingsAhead).</summary>

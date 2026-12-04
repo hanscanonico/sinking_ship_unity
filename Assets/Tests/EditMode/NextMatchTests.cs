@@ -94,6 +94,29 @@ namespace SinkingShip.Tests
         }
 
         [Test]
+        public void ItsConfigComesBeforeItsSinkingOnTheShipItsMatchIsPlayedOn()
+        {
+            // Her fittings are dressed ahead on the config as soon as it comes (MatchLoop.DressNextAhead),
+            // and taken only for that very layout (FittingsAhead): the match a Play makes of it is played on it.
+            NextMatch next = new NextMatch();
+            next.Aim(new MatchChoices { Ship = "trawler" }, _rules, Data, Seed);
+            NextMatch.Sinking ahead = next.Ahead!;
+            Assert.That(ahead.Configured.Wait(120000), Is.True, "configured within two minutes");
+            MatchConfig configured = ahead.Configured.Result!;
+            Assert.That(configured, Is.Not.Null);
+            MatchChoices played = new MatchChoices { Ship = "trawler", Seats = 5 };
+            NextMatch.Sinking taken = next.Take(played, _rules, Data, Seed)!;
+            Assert.That(taken, Is.SameAs(ahead));
+            Assert.That(taken.Done.Wait(120000), Is.True, "baked within two minutes");
+            (MatchConfig config, MatchSim _) = taken.Made(played.WithSeed(taken.Choices.SeedText));
+            Assert.That(config.Ship, Is.SameAs(configured.Ship), "the very layout her fittings were dressed on");
+
+            NextMatch.Sinking nothing = new NextMatch.Sinking(new MatchChoices { Ship = "no_such_ship" }, Data).Start();
+            Assert.That(nothing.Configured.Wait(120000), Is.True);
+            Assert.That(nothing.Configured.Result, Is.Null, "choices that make no match configure none");
+        }
+
+        [Test]
         public void TheHoldShowsPastItsGraceItsFirstNumberAndItsBar()
         {
             Assert.That(BakeHold.Due(-1f), Is.False, "no bake");

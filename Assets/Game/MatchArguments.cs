@@ -45,6 +45,13 @@ namespace SinkingShip.Game
         public string Replay = "";
         public double Late = -1.0;
 
+        /// <summary>
+        /// Seconds the menu stands before it plays the match the command line names, with a seed
+        /// of its own (--menu=SECONDS): a bench of a Play from the menu, her sinking baked ahead
+        /// meanwhile as it is for someone choosing (NextMatch). Less than 0 for none.
+        /// </summary>
+        public double Menu = -1.0;
+
         /// <summary>--play=DIR: the folder a driver plays the local seat from (PlayDriver); empty for the keys.</summary>
         public string Play = "";
 
@@ -188,6 +195,9 @@ namespace SinkingShip.Game
                         break;
                     case "--bench":
                         double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed.Bench);
+                        break;
+                    case "--menu":
+                        double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed.Menu);
                         break;
                     default:
                         continue;
