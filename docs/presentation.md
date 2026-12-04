@@ -212,11 +212,17 @@ her or out of her (`Eaves`), and `RoomSpace` answers whether a point is in a roo
 working out a deckhead it need not: between the two heights a room's deckhead stands at
 over all its area (`RoomSpace.Bounds`), from the few decks and slabs that can be it
 (`RoomWalls.Roofing`), held to the long way at a million points by `RoomSpaceTests` (#312).
-A large ship's body is shared out between workers in runs (`BodyRun`) — runs of her decks,
-her beams and stairs, runs of her blockers, her ladders and hull, in `ShipDrawing.Body`'s
-order —, each into builders of its own over what they share worked out once (her shell, her
-cells, her rooms' space and her seams: `ShipDrawing.BodyFrame`), and appended in turn into
-the faces one builder draws, to the bit (`Bodywork`, `BodyworkTests`). Each piece's
+Her eaves ask first what is cheapest and settles most: her shell before her cells, and,
+looking down her promenade, whether a wall stands in the way — her blockers filed by squares
+of her plan — before walking out across it. A large ship's body is shared out between
+workers in hundreds of runs of about the same weight (`BodyRun`) — runs of her decks, of her
+rooms' beams and cornices, her stairs, runs of her blockers, stretches of her shell's lofts
+and her stern, in `ShipDrawing.Body`'s order —, each worker, the one working her out among
+them, taking the dearest left as it is free and sorting with what it set up once
+(`ShipDrawing.Sorting`), each run into builders of its own over what they share worked out
+once (her shell, her cells, her rooms' space and her seams, found on workers too:
+`ShipDrawing.BodyFrame`), and appended in turn into the faces one builder draws, to the bit
+(`Bodywork`, `BodyworkTests`). Each piece's
 fittings are dressed on a worker of their own from the start of her drawing, into fittings
 of their own — every family's work is arithmetic over her layout and the kit's corners,
 read off its meshes on the main thread first (`ModelKit.Load`) —, and appended, on a worker

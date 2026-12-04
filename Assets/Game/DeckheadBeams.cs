@@ -182,12 +182,16 @@ namespace SinkingShip.Game
             return new Rect2(x, z, Math.Max(0.0, toX - x), Math.Max(0.0, toZ - z));
         }
 
-        /// <summary>Every beam of her rooms, under their deckheads.</summary>
-        public static List<Beam> Of(ShipLayout layout, RoomLining linings, CellMap cells, DrawnApart? apart = null)
+        /// <summary>
+        /// Every beam of her rooms, under their deckheads, room by room in her layout's order;
+        /// given two numbers, only the beams of the rooms from the one and short of the other —
+        /// a run of her body on a worker of its own (BodyRun).
+        /// </summary>
+        public static List<Beam> Of(ShipLayout layout, RoomLining linings, CellMap cells, DrawnApart? apart = null, int fromRoom = 0, int toRoom = int.MaxValue)
         {
             List<Beam> beams = new List<Beam>();
             Neighbourhood neighbourhood = new Neighbourhood(layout);
-            for (int index = 0; index < layout.Rooms.Count; index++)
+            for (int index = Math.Max(0, fromRoom); index < Math.Min(toRoom, layout.Rooms.Count); index++)
             {
                 RoomKind kind = linings.Kinds[index];
                 Make make = For(kind);

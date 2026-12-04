@@ -64,8 +64,9 @@ namespace SinkingShip.Game
         /// stairs — and their flights' stepped side rails, which the stairs' handrails stand
         /// for —, her boats and her ventilators too where their models are drawn for them
         /// (StairFittings, BoatFittings, VentFittings), and the boxes furnished given (FurnitureFittings).
-        /// Given a run, only that run of her body is drawn (BodyRun, Bodywork); given took, each
-        /// step's name is told it as the step is done (LoadClock).
+        /// Given a run, only that run of her body is drawn (BodyRun, Bodywork), sorted as the
+        /// sorting given sorts or as one made for it; given took, each step's name is told it as
+        /// the step is done (LoadClock).
         /// </summary>
         public static void Body(
             ShipLayout layout,
@@ -79,25 +80,15 @@ namespace SinkingShip.Game
             ISet<ShipBlocker>? furnished = null,
             Action<string>? took = null,
             BodyRun? run = null,
-            BodyFrame? frame = null)
+            BodyFrame? frame = null,
+            Sorting? sorting = null)
         {
             run ??= BodyRun.Whole;
             MeshBuilder mesh = open;
-            HullShape? shape = null;
-            (RoomLining Linings, CellMap Cells)? lined = null;
             frame ??= BodyFrame.Of(layout);
             took?.Invoke("shell, cells and seams");
-            if (frame != null)
-            {
-                HullShape shell = frame.Shell;
-                shape = shell;
-                LastDrawn last = new LastDrawn();
-                mesh.Indoors = Indoors(layout, last, frame);
-                lined = Line(layout, mesh, last, frame);
-                mesh.Indoor = indoor;
-                mesh.Excluder = excluder;
-                mesh.Fit = point => Fitted(shell, point);
-            }
+            sorting ??= Sorting.Of(layout, frame);
+            sorting?.Set(mesh, indoor, excluder);
 
             // Her decks, deckheads and walls cut where a house's wall parts a room from the open air (Seams).
             mesh.Seams = frame?.Seams;
@@ -112,17 +103,21 @@ namespace SinkingShip.Game
             }
 
             took?.Invoke("decks");
-            if (lined != null && run.Beams)
+            if (sorting != null && run.BeamsFrom < Math.Min(run.BeamsTo, layout.Rooms.Count))
             {
-                DeckheadBeams.Draw(mesh, DeckheadBeams.Of(layout, lined.Value.Linings, lined.Value.Cells, apart));
+                DeckheadBeams.Draw(mesh, DeckheadBeams.Of(layout, sorting.Linings, sorting.Cells, apart, run.BeamsFrom, run.BeamsTo));
                 took?.Invoke("beams");
-                Cornices.Draw(mesh, Cornices.Of(layout, lined.Value.Linings, lined.Value.Cells, mesh.Indoors, apart));
+            }
+
+            if (sorting != null && run.CornicesFrom < Math.Min(run.CornicesTo, layout.Rooms.Count))
+            {
+                Cornices.Draw(mesh, Cornices.Of(layout, sorting.Linings, sorting.Cells, mesh.Indoors, apart, run.CornicesFrom, run.CornicesTo));
                 took?.Invoke("cornices");
             }
 
             foreach (ShipRamp ramp in layout.Ramps)
             {
-                if (stairs && run.Beams)
+                if (stairs && run.Stairs)
                 {
                     Stair(mesh, ramp);
                 }
@@ -142,7 +137,7 @@ namespace SinkingShip.Game
             }
 
             took?.Invoke("walls and blocks");
-            if (!run.Hull)
+            if (!run.Ladders && run.LoftsFrom >= run.LoftsTo && !run.Stern)
             {
                 return;
             }
@@ -151,21 +146,26 @@ namespace SinkingShip.Game
             mesh.Seams = null;
             mesh.Fit = null;
             mesh.Outdoors = true;
-            foreach (ShipLadder ladder in layout.Ladders)
+            for (int index = 0; run.Ladders && index < layout.Ladders.Count; index++)
             {
-                Ladder(mesh, layout, ladder);
+                Ladder(mesh, layout, layout.Ladders[index]);
             }
 
             took?.Invoke("ladders");
             mesh.Outdoors = false;
-            if (shape != null)
+            if (frame != null)
             {
-                HullDrawing.Into(mesh, layout, shape);
-                mesh.Outdoors = true;
-                SternGear.Of(layout, shape)?.Draw(mesh);
-                HullGear.Of(layout, shape)?.Draw(mesh);
-                HeadKnee.Draw(mesh, shape, layout.Structure!.WaterlineY);
-                mesh.Outdoors = false;
+                HullShape shape = frame.Shell;
+                HullDrawing.Into(mesh, layout, shape, run.LoftsFrom, run.LoftsTo, BodyRun.LoftShares, run.Stern);
+                if (run.Stern)
+                {
+                    mesh.Outdoors = true;
+                    SternGear.Of(layout, shape)?.Draw(mesh);
+                    HullGear.Of(layout, shape)?.Draw(mesh);
+                    HeadKnee.Draw(mesh, shape, layout.Structure!.WaterlineY);
+                    mesh.Outdoors = false;
+                }
+
                 took?.Invoke("hull");
             }
         }
@@ -194,22 +194,16 @@ namespace SinkingShip.Game
                 return;
             }
 
-            HullShape shell = frame.Shell;
-            LastDrawn last = new LastDrawn();
-            open.Indoors = Indoors(layout, last, frame);
-            Line(layout, open, last, frame);
-            open.Indoor = indoor;
-            open.Excluder = excluder;
-            open.Fit = point => Fitted(shell, point);
+            Sorting.Of(layout, frame)!.Set(open, indoor, excluder);
             open.Seams = frame.Seams;
         }
 
         /// <summary>
         /// What every run of one piece's body shares (Body, BodyRun): her drawn shell, her cells,
         /// her rooms' space and the seams her walls cut her faces at (Seams), worked out once —
-        /// none of it changed once made, so read by the runs' workers at once, where each run
-        /// keeps its own sorting and linings, which remember what they were asked. Null for a
-        /// ship with no cells.
+        /// none of it changed once made, so read by the runs' workers at once, where each worker
+        /// keeps its own sorting and linings (Sorting), which remember what they were asked. Null
+        /// for a ship with no cells.
         /// </summary>
         public sealed class BodyFrame
         {
@@ -217,6 +211,9 @@ namespace SinkingShip.Game
             public CellMap Cells = null!;
             public RoomSpace Rooms = null!;
             public Action<Vector3, Vector3, Vector3, List<float>, List<float>>? Seams;
+
+            /// <summary>How many runs of her blockers her seams are found in, on workers at once.</summary>
+            public const int SeamRuns = 64;
 
             public static BodyFrame? Of(ShipLayout layout)
             {
@@ -226,8 +223,137 @@ namespace SinkingShip.Game
                 }
 
                 BodyFrame frame = new BodyFrame { Shell = HullShape.Of(layout), Cells = new CellMap(layout.Structure), Rooms = new RoomSpace(layout) };
-                frame.Seams = ShipDrawing.Seams(layout, Indoors(layout, null, frame));
+
+                // Her walls asked of in runs on workers at once, each worker sorting with eaves of
+                // its own, and the seams gathered in her layout's order, as one sorting finds them
+                // (#312): most of a second of a Titanic's on one.
+                int blockers = layout.Blockers.Count;
+                int runs = Math.Max(1, Math.Min(SeamRuns, blockers / 64));
+                List<Seam>[] found = new List<Seam>[runs];
+                Shared(runs, () => Indoors(layout, null, frame)!, (indoors, run) =>
+                {
+                    List<Seam> seams = new List<Seam>();
+                    SeamsOf(layout, indoors, blockers * run / runs, blockers * (run + 1) / runs, seams);
+                    found[run] = seams;
+                });
+
+                List<Seam> all = new List<Seam>();
+                foreach (List<Seam> seams in found)
+                {
+                    all.AddRange(seams);
+                }
+
+                frame.Seams = Cutting(all);
                 return frame;
+            }
+        }
+
+        /// <summary>
+        /// How a worker's builders sort her faces indoors or out and coat those inside her, over
+        /// her frame (Indoors, Line), set on each builder it draws into (Set) as Body sets one: a
+        /// worker's own, since what it remembers of what it is asked — the walls round a cell
+        /// under her eaves, each room's lining and deckhead, the cell of the last point it found
+        /// indoors — it keeps as it goes, so each run a worker draws after its first finds it set
+        /// up (Bodywork, #312). Null for a ship with no cells.
+        /// </summary>
+        public sealed class Sorting
+        {
+            /// <summary>Her rooms' linings and her cells, as her beams and cornices are worked out over them.</summary>
+            public readonly RoomLining Linings;
+            public readonly CellMap Cells;
+
+            /// <summary>A builder that draws nothing, set as Body sets the builders it draws into.</summary>
+            private readonly MeshBuilder _set = new MeshBuilder(0);
+
+            private Sorting(ShipLayout layout, BodyFrame frame)
+            {
+                HullShape shell = frame.Shell;
+                LastDrawn last = new LastDrawn();
+                _set.Indoors = Indoors(layout, last, frame);
+                (Linings, Cells) = Line(layout, _set, last, frame)!.Value;
+                _set.Fit = point => Fitted(shell, point);
+            }
+
+            public static Sorting? Of(ShipLayout layout, BodyFrame? frame)
+            {
+                return frame == null || layout.Structure == null || layout.Structure.Sections.Count < 2 ? null : new Sorting(layout, frame);
+            }
+
+            /// <summary>Sets a builder to sort its faces into indoor and a copy of those into excluder, coated by the rooms they look into, its corners brought in onto her shell.</summary>
+            public void Set(MeshBuilder open, MeshBuilder indoor, MeshBuilder excluder)
+            {
+                open.Indoors = _set.Indoors;
+                open.Coat = _set.Coat;
+                open.Dado = _set.Dado;
+                open.DadoRail = _set.DadoRail;
+                open.Indoor = indoor;
+                open.Excluder = excluder;
+                open.Fit = _set.Fit;
+            }
+        }
+
+        /// <summary>
+        /// Work of count runs shared out between as many workers at once as the machine has
+        /// threads, each taking the next run to be done as it is free and each set up once
+        /// (setUp): this thread one of them, so it goes on however busy the rest of the machine
+        /// is, and a helper the pool starts late finds nothing left and is not waited for.
+        /// Returns once every run is done; a run that failed is thrown again then.
+        /// </summary>
+        public static void Shared<T>(int count, Func<T> setUp, Action<T, int> work)
+        {
+            int next = -1;
+            int done = 0;
+            Exception? failed = null;
+            object gate = new object();
+            void Work()
+            {
+                T state = default!;
+                bool set = false;
+                for (int run = System.Threading.Interlocked.Increment(ref next); run < count; run = System.Threading.Interlocked.Increment(ref next))
+                {
+                    try
+                    {
+                        if (!set)
+                        {
+                            state = setUp();
+                            set = true;
+                        }
+
+                        work(state, run);
+                    }
+                    catch (Exception thrown)
+                    {
+                        System.Threading.Interlocked.CompareExchange(ref failed, thrown, null);
+                    }
+
+                    lock (gate)
+                    {
+                        if (++done == count)
+                        {
+                            System.Threading.Monitor.PulseAll(gate);
+                        }
+                    }
+                }
+            }
+
+            int helpers = Math.Min(count, Environment.ProcessorCount) - 1;
+            for (int helper = 0; helper < helpers; helper++)
+            {
+                System.Threading.Tasks.Task.Run(Work);
+            }
+
+            Work();
+            lock (gate)
+            {
+                while (done < count)
+                {
+                    System.Threading.Monitor.Wait(gate);
+                }
+            }
+
+            if (failed != null)
+            {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failed).Throw();
             }
         }
 
@@ -277,8 +403,16 @@ namespace SinkingShip.Game
             }
 
             List<Seam> seams = new List<Seam>();
-            foreach (ShipBlocker wall in layout.Blockers)
+            SeamsOf(layout, indoors, 0, layout.Blockers.Count, seams);
+            return Cutting(seams);
+        }
+
+        /// <summary>The seams of her blockers from and short of two numbers in her layout (Seams), added to seams in its order.</summary>
+        private static void SeamsOf(ShipLayout layout, Func<Vector3, bool> indoors, int from, int to, List<Seam> seams)
+        {
+            for (int index = from; index < to; index++)
             {
+                ShipBlocker wall = layout.Blockers[index];
                 Rect2 area = wall.Area;
                 double high = wall.Top - wall.Bottom;
                 if (wall.Shape != ShipBlocker.BlockerShape.Box || high < SeamHigh)
@@ -320,7 +454,11 @@ namespace SinkingShip.Game
                     }
                 }
             }
+        }
 
+        /// <summary>Faces cut at seams found (Seams), in her layout's order; null for none.</summary>
+        private static Action<Vector3, Vector3, Vector3, List<float>, List<float>>? Cutting(List<Seam> seams)
+        {
             if (seams.Count == 0)
             {
                 return null;

@@ -35,13 +35,22 @@ namespace SinkingShip.Game
         /// <summary>A deck this near her sheer covers her there: no lid.</summary>
         public const double LidSlack = 0.35;
 
-        public static void Into(MeshBuilder mesh, ShipLayout layout, HullShape shape)
+        /// <summary>
+        /// Her shell into a builder: her lofts from station to station, then her stern and her
+        /// deck plating; given shares, only the lofts from the one share of her stations, aft to
+        /// fore, and short of the other, out of so many, and the rest only if told — a run of her
+        /// body on a worker of its own (BodyRun).
+        /// </summary>
+        public static void Into(MeshBuilder mesh, ShipLayout layout, HullShape shape, int fromShare = 0, int toShare = 1, int shares = 1, bool rest = true)
         {
             ShipStructure structure = layout.Structure!;
             List<double> stations = shape.Stations;
             List<Vec2[]>[] lines = shape.Lines;
             double boot = structure.WaterlineY + BootAbove;
-            for (int station = 0; station + 1 < stations.Count; station++)
+            int lofts = Math.Max(0, stations.Count - 1);
+            int first = lofts * fromShare / shares;
+            int last = lofts * toShare / shares;
+            for (int station = first; station < last && station + 1 < stations.Count; station++)
             {
                 double aft = stations[station];
                 double fore = stations[station + 1];
@@ -75,6 +84,11 @@ namespace SinkingShip.Game
                 }
 
                 Lid(mesh, layout, (aft + fore) * 0.5, tops[1][0], tops[0][0], tops[0][1], tops[1][1]);
+            }
+
+            if (!rest)
+            {
+                return;
             }
 
             // Flat across her stern, port to starboard, where she does not round in to a point
