@@ -429,6 +429,13 @@ namespace SinkingShip.Core
         }
 
         /// <summary>
+        /// A seat's entry's points and its speeds, by key: what SeenFrom carries into a piece's
+        /// space, in this order. Never changed.
+        /// </summary>
+        private static readonly string[] SeatPoints = { "pos", "climb_to" };
+        private static readonly string[] SeatSpeeds = { "vel", "held_vel" };
+
+        /// <summary>
         /// A snapshot with every seat's points in a piece's space, under a pose — the whole
         /// ship's: a seat on another piece carried there through the world, as it stands now,
         /// on no surface of this one. Itself while she is whole.
@@ -441,8 +448,9 @@ namespace SinkingShip.Core
             }
 
             Transform3D into = pose.OfPiece(piece).Transform.AffineInverse();
-            List<Dictionary<string, object>> seats = new List<Dictionary<string, object>>();
-            foreach (Dictionary<string, object> entry in (List<Dictionary<string, object>>)snapshot["seats"])
+            List<Dictionary<string, object>> all = (List<Dictionary<string, object>>)snapshot["seats"];
+            List<Dictionary<string, object>> seats = new List<Dictionary<string, object>>(all.Count);
+            foreach (Dictionary<string, object> entry in all)
             {
                 if ((int)entry["piece"] == piece)
                 {
@@ -453,12 +461,12 @@ namespace SinkingShip.Core
                 Dictionary<string, object> made = new Dictionary<string, object>(entry);
                 Transform3D from = pose.OfPiece((int)entry["piece"]).Transform;
                 Basis turn = into.Basis * from.Basis;
-                foreach (string key in new[] { "pos", "climb_to" })
+                foreach (string key in SeatPoints)
                 {
                     made[key] = into * (from * (Vec3)entry[key]);
                 }
 
-                foreach (string key in new[] { "vel", "held_vel" })
+                foreach (string key in SeatSpeeds)
                 {
                     made[key] = turn * (Vec3)entry[key];
                 }

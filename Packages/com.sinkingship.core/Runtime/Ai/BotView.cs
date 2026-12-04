@@ -48,8 +48,16 @@ namespace SinkingShip.Core.Ai
         private int _perceivedTick = -1;
 
         /// <summary>The perceived snapshot's entries by seat, built with it.</summary>
-        private Dictionary<int, Dictionary<string, object>> _perceivedBySeat =
+        private readonly Dictionary<int, Dictionary<string, object>> _perceivedBySeat =
             new Dictionary<int, Dictionary<string, object>>();
+
+        /// <summary>
+        /// A snapshot the bot does not perceive whole as it perceives it (Perceive): a copy of it
+        /// with only the seats it perceives and remembers, made into this dictionary and this
+        /// list snapshot after snapshot — nothing it is handed to keeps it past the tick it is of.
+        /// </summary>
+        private readonly Dictionary<string, object> _part = new Dictionary<string, object>();
+        private readonly List<Dictionary<string, object>> _partSeats = new List<Dictionary<string, object>>();
 
         /// <summary>
         /// The piece the bot stood on in the delayed snapshot and that piece's frame, worked
@@ -113,7 +121,7 @@ namespace SinkingShip.Core.Ai
                 Dictionary<string, object> seen = Pieces.SeenFrom(delayed, Piece(), _pose);
                 _perceived = Faces.FramedSnapshot(Perceive(seen), Frame());
                 _perceivedTick = (int)delayed["tick"];
-                _perceivedBySeat = new Dictionary<int, Dictionary<string, object>>();
+                _perceivedBySeat.Clear();
                 foreach (Dictionary<string, object> entry in (List<Dictionary<string, object>>)_perceived["seats"])
                 {
                     int seat = (int)entry["seat"];
@@ -218,7 +226,8 @@ namespace SinkingShip.Core.Ai
             }
 
             int tick = (int)delayed["tick"];
-            List<Dictionary<string, object>> seats = new List<Dictionary<string, object>>();
+            List<Dictionary<string, object>> seats = _partSeats;
+            seats.Clear();
             bool whole = true;
             foreach (Dictionary<string, object> entry in (List<Dictionary<string, object>>)delayed["seats"])
             {
@@ -251,7 +260,14 @@ namespace SinkingShip.Core.Ai
                 return delayed;
             }
 
-            Dictionary<string, object> perceived = new Dictionary<string, object>(delayed);
+            // A copy of the snapshot, key for key in its order, its seats those perceived.
+            Dictionary<string, object> perceived = _part;
+            perceived.Clear();
+            foreach (KeyValuePair<string, object> field in delayed)
+            {
+                perceived.Add(field.Key, field.Value);
+            }
+
             perceived["seats"] = seats;
             return perceived;
         }
