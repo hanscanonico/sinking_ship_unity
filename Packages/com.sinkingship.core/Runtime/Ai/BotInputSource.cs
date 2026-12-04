@@ -40,19 +40,44 @@ namespace SinkingShip.Core.Ai
                 config.BonusRules);
         }
 
-        /// <summary>The floors a config's bots find their way on, her decks' walk graph first.</summary>
+        /// <summary>
+        /// The key of her decks' walk graph in a match's ShapeStock, which a ShapeWarmer builds
+        /// the bots ahead (DecksGraph) and the first floors made claim (FloorsOf).
+        /// </summary>
+        public static readonly string DecksWalk = ShapeStock.Key("walk", 0, (int)Faces.Up.Deck, new double[0]);
+
+        /// <summary>
+        /// The floors a config's bots find their way on, her decks' walk graph first: the one a
+        /// ShapeWarmer built ahead (ShapeStock), claimed by the first floors made, else built here.
+        /// Built from the same data either way, it is the same graph (D4).
+        /// </summary>
         public static BotFloors FloorsOf(MatchConfig config)
         {
-            Surfaces surfaces = new Surfaces(
-                config.Ship, null, ShapeStock.DeckOf(config.Shapes(), config.Ship, config.Grid()));
-            WalkGraph deck = new WalkGraph(config.Ship, surfaces, config.Rules);
+            WalkGraph deck = config.Shapes().Claim(DecksWalk) as WalkGraph ?? DecksGraph(config);
             return new BotFloors(deck, config);
         }
 
-        /// <summary>One bot source per seat from a first seat to the match's last.</summary>
+        /// <summary>
+        /// Her decks' walk graph for a config's bots, over a Surfaces of their own that shares
+        /// her decks' in the stock (ShapeStock.DeckOf): on a liner, every square of her rooms
+        /// asked of it, a second and more.
+        /// </summary>
+        public static WalkGraph DecksGraph(MatchConfig config)
+        {
+            Surfaces surfaces = new Surfaces(
+                config.Ship, null, ShapeStock.DeckOf(config.Shapes(), config.Ship, config.Grid()));
+            return new WalkGraph(config.Ship, surfaces, config.Rules);
+        }
+
+        /// <summary>One bot source per seat from a first seat to the match's last; none, and no floors made, past it.</summary>
         public static List<InputSource> Fill(MatchConfig config, BotProfile profile, int firstSeat = 0)
         {
             List<InputSource> sources = new List<InputSource>();
+            if (firstSeat >= config.Seats)
+            {
+                return sources;
+            }
+
             BotFloors floors = FloorsOf(config);
             for (int seat = firstSeat; seat < config.Seats; seat++)
             {

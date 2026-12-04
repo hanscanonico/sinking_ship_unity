@@ -69,9 +69,14 @@ namespace SinkingShip.Match
         /// <summary>A config's match with every seat a bot of its tier.</summary>
         public static MatchRunner BotsOnly(MatchConfig config)
         {
-            return new MatchRunner(
-                MatchSim.Create(config),
-                BotInputSource.Fill(config, BotProfile.ForTier(config.DataRoot, config.BotTier)!));
+            return BotsOnly(MatchSim.Create(config));
+        }
+
+        /// <summary>A match with every seat a bot of its config's tier.</summary>
+        public static MatchRunner BotsOnly(MatchSim sim)
+        {
+            MatchConfig config = sim.Config;
+            return new MatchRunner(sim, BotInputSource.Fill(config, BotProfile.ForTier(config.DataRoot, config.BotTier)!));
         }
 
         /// <summary>
@@ -177,16 +182,19 @@ namespace SinkingShip.Match
             }
 
             watch.Restart();
-            MatchRunner runner = BotsOnly(config);
+            MatchSim sim = MatchSim.Create(config);
             if (warm)
             {
-                // Her shapes built ahead as the game builds them (ShapeWarmer): the same match, without the ticks that build them.
+                // Her shapes built ahead as the game builds them (ShapeWarmer), before her bots are
+                // made, who take their floors from them: the same match, without the ticks that build them.
                 Stopwatch warming = Stopwatch.StartNew();
-                int shapes = ShapeWarmer.Warm(runner.Sim);
+                int shapes = ShapeWarmer.Warm(sim);
                 Console.Error.WriteLine(
                     "warm " + warming.Elapsed.TotalSeconds.ToString("F2", CultureInfo.InvariantCulture) + " s · "
                     + shapes.ToString(CultureInfo.InvariantCulture) + " shapes");
             }
+
+            MatchRunner runner = BotsOnly(sim);
             string transcript;
             List<double> stepSeconds = new List<double>();
             if (tracePath.Length != 0)

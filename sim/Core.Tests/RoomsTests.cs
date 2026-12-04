@@ -482,6 +482,24 @@ namespace SinkingShip.Core.Tests
         }
 
         /// <summary>
+        /// The sim's own (#312): a client plays no bot, the server playing its bots (D11), so its
+        /// match counts every seat as played, and nothing is built ahead for bots it never runs
+        /// (ShapeWarmer). The one match all the same: its data hash is the server's.
+        /// </summary>
+        [Test]
+        public void AClientsMatchCountsEverySeatPlayed()
+        {
+            RoomFixtures fixture = new RoomFixtures(RoomFixtures.RulesWith(rules => rules.Fast = true), RoomFixtures.FlatRules());
+            RoomClient player = fixture.RoomOf(1)[0];
+            List<MatchConfig> begun = Begun(player);
+            player.StartMatch();
+            fixture.Beat();
+            Assert.That(begun.Count, Is.EqualTo(1), "the match began");
+            Assert.That(begun[0].Humans, Is.EqualTo(begun[0].Seats), "no bot played here");
+            Assert.That(begun[0].DataHash(), Is.EqualTo(fixture.Room(player).Host!.Runner.Sim.Config.DataHash()), "one match");
+        }
+
+        /// <summary>
         /// The server says the pace — paced as shipped, as a player's local match, or fast — and
         /// its player builds the match from what BEGIN said: both ends play the one match, its
         /// data hash the same, so the server's snapshots are the client's to read.

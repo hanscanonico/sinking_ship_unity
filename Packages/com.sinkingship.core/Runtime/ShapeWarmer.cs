@@ -16,6 +16,13 @@ namespace SinkingShip.Core
     /// what a reader would have built (ShapeStock), so nothing the match does depends on it
     /// having run (D4).
     /// <para>
+    /// What making the match asks for next it builds first (#312): the bots' walk graph of
+    /// her decks, which their floors are made with (BotInputSource.FloorsOf) — a liner's rooms
+    /// read square by square, a second and more — and her data's hash, which her runner's log
+    /// is made with (MatchConfig.KeepDataHash). Made with the match, they would be made while
+    /// her drawing's workers hold the cores.
+    /// </para>
+    /// <para>
     /// The sim starts no threads and the stock takes no locks: this runs on whatever thread
     /// calls it, and must be done before anything else reads the match's stock — the game
     /// runs it where it makes the match, off the main thread, before the match is shown.
@@ -41,9 +48,26 @@ namespace SinkingShip.Core
             ShapeStock stock = config.Shapes();
             Pieces pieces = new Pieces(config.Ship, schedule, sim.Faces, keep, true, config.Sea(), stock);
 
-            // The bots' own (BotFloors): each piece's faces and walk graphs, theirs to claim.
+            // The bots' own (BotFloors): her decks' walk graph, which they stand on from the first
+            // tick, then each piece's faces and walk graphs, theirs to claim.
             Pieces? bots = config.Humans < config.Seats ? new Pieces(config.Ship, schedule, sim.Faces, keep, true, config.Sea(), stock) : null;
             int built = 0;
+            if (bots != null)
+            {
+                if (stop != null && stop())
+                {
+                    return built;
+                }
+
+                stock.Offer(BotInputSource.DecksWalk, BotInputSource.DecksGraph(config));
+            }
+
+            if (stop != null && stop())
+            {
+                return built;
+            }
+
+            config.KeepDataHash();
             for (int piece = 1; piece < schedule.PieceCount(); piece++)
             {
                 if (stop != null && stop())

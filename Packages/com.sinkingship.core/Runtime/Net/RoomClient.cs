@@ -330,6 +330,10 @@ namespace SinkingShip.Core.Net
             }
 
             _config = RoomServer.ConfigFor(_matchRules, message.Value, message.Fast, message.Bonuses, seats);
+
+            // No seat is a bot here: the server plays its bots (D11). Counted so, the client's
+            // match has none of their shapes built ahead (ShapeWarmer) that nothing here claims.
+            _config.Humans = seats;
             _seat = message.Seat;
             State = ClientState.Playing;
             _digest = message.Text;
