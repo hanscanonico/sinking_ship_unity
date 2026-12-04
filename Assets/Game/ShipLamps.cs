@@ -199,8 +199,8 @@ namespace SinkingShip.Game
         /// A room's boxes of light (GivesBack) are made as it first comes among the MostRooms
         /// nearest the eye (Make, as Shade has found them), and kept: a Titanic's are five to a
         /// room, some twenty-three thousand lights, of which those few rooms' are ever on. Made
-        /// all as she was drawn, they were most of the main thread's time on her lamps, and then
-        /// lay off (#312).
+        /// all as she was drawn, they were a seventh of the main thread's time on her lamps, and
+        /// a quarter of all her nodes, and then lay off (#312).
         /// </summary>
         private readonly List<(ShipRoom Room, Vec3 Place, double Deckhead)?> _givesBack = new List<(ShipRoom Room, Vec3 Place, double Deckhead)?>();
 
