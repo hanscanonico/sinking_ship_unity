@@ -159,6 +159,7 @@ namespace SinkingShip.Game
 
         /// <summary>Whether the next load opens on the menu, whatever the command line named.</summary>
         private static bool _toMenu;
+        private static bool _windowApplied;
 
         /// <summary>Whether the menu has played what the command line named after its seconds (--menu, PlayFromMenu).</summary>
         private static bool _playedFromMenu;
@@ -298,7 +299,12 @@ namespace SinkingShip.Game
             LoadClock.Mark("the scene loaded");
             Arguments = MatchArguments.Parse(Environment.GetCommandLineArgs());
             PlayDriver.Begin(Arguments.Play);
-            GameSettings.Current.Apply(false);
+            // The saved window once a run, unless a command line set one: the player otherwise
+            // starts in whatever mode its last run left (a capture's small window).
+            bool window = !_windowApplied && !Application.isEditor && !Application.isBatchMode
+                && !GameSettings.WindowFromCommandLine(Environment.GetCommandLineArgs());
+            _windowApplied = true;
+            GameSettings.Current.Apply(window);
             Language.Start(Language.Chosen(Arguments.Language, GameSettings.Current.language, GameSettings.SystemCode()), DataRoot());
             if (Arguments.Autoplay && Arguments.Connect.Length != 0)
             {

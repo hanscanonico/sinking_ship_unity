@@ -179,13 +179,60 @@ namespace SinkingShip.Game
             QualitySettings.vSyncCount = vsync ? 1 : 0;
             if (window)
             {
-                Screen.fullScreenMode = this.window switch
-                {
-                    Window.Windowed => FullScreenMode.Windowed,
-                    Window.Exclusive => FullScreenMode.ExclusiveFullScreen,
-                    _ => FullScreenMode.FullScreenWindow,
-                };
+                ApplyWindow(this.window);
             }
+        }
+
+        /// <summary>
+        /// Puts the window in a mode. A full screen takes the display's own resolution, since
+        /// a mode alone keeps the size the window had (a capture's 1280×720 stretched over the
+        /// screen); a window left from a full screen is three quarters of the display.
+        /// </summary>
+        public static void ApplyWindow(Window mode)
+        {
+            int width = Display.main.systemWidth;
+            int height = Display.main.systemHeight;
+            switch (mode)
+            {
+                case Window.Windowed:
+                    if (Screen.fullScreenMode != FullScreenMode.Windowed)
+                    {
+                        Screen.SetResolution(width * 3 / 4, height * 3 / 4, FullScreenMode.Windowed);
+                    }
+
+                    break;
+                case Window.Exclusive:
+                    Screen.SetResolution(width, height, FullScreenMode.ExclusiveFullScreen, Screen.currentResolution.refreshRateRatio);
+                    break;
+                default:
+                    Screen.SetResolution(width, height, FullScreenMode.FullScreenWindow);
+                    break;
+            }
+        }
+
+        /// <summary>The mode the window is in now, which a command line or Alt+Enter may have set apart from the saved one.</summary>
+        public static Window Showing()
+        {
+            return Screen.fullScreenMode switch
+            {
+                FullScreenMode.Windowed or FullScreenMode.MaximizedWindow => Window.Windowed,
+                FullScreenMode.ExclusiveFullScreen => Window.Exclusive,
+                _ => Window.Borderless,
+            };
+        }
+
+        /// <summary>Whether a command line set the window (`make play`, a capture, a bench): then it, not the saved mode, holds at start.</summary>
+        public static bool WindowFromCommandLine(string[] arguments)
+        {
+            foreach (string argument in arguments)
+            {
+                if (argument.StartsWith("-screen-", StringComparison.Ordinal) || argument == "-popupwindow" || argument == "-window-mode")
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }
