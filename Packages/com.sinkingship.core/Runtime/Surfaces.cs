@@ -150,14 +150,18 @@ namespace SinkingShip.Core
 
         /// <summary>
         /// Lists the questions a bot asks at every step it probes work in, made once and emptied
-        /// as each is asked, so asking makes nothing: the crates over a point (Under), and what
-        /// ObstacleContacts.Any gathers. No question asked while one of these is read uses it.
+        /// as each is asked, so asking makes nothing: the crates over a point (Under), what
+        /// ObstacleContacts.Any gathers, and what a long line passes over (SpatialIndex.AlongInto)
+        /// for Railed, Blocked and LineOfSight. No question asked while one of these is read uses it.
         /// </summary>
         private readonly List<int> _underProps = new List<int>();
         internal readonly List<int> AnyProps = new List<int>();
         internal readonly List<Rect2> AnyFlats = new List<Rect2>();
         internal readonly List<Vec2> AnyCorners = new List<Vec2>();
         internal readonly List<int> AnyCornersOf = new List<int>();
+        private readonly List<int> _railedAlong = new List<int>();
+        private readonly List<int> _blockedAlong = new List<int>();
+        private readonly List<int> _sightAlong = new List<int>();
 
         /// <summary>
         /// Per surface, its area, and how low its sides reach and how high it stands — what
@@ -835,7 +839,7 @@ namespace SinkingShip.Core
             bool stair = IsRamp(surface);
             Vec2 middle = stair ? Areas[surface].GetCenter() : Vec2.Zero;
             double bottom = low - (stair ? rules.RailingHeight : rules.StepHeight);
-            foreach (int index in RailGrid.Along(start, end, bottom, high))
+            foreach (int index in RailGrid.AlongInto(start, end, bottom, high, _railedAlong))
             {
                 ShipRailing railing = Railings[index];
                 if (RailGone[index] == 1 || railing.Platform == surface)
@@ -902,7 +906,7 @@ namespace SinkingShip.Core
                 return true;
             }
 
-            foreach (int surface in Grid.Along(start, end, feet, head))
+            foreach (int surface in Grid.AlongInto(start, end, feet, head, _blockedAlong))
             {
                 if (Across(surface, start, end, fromPoint, toPoint, bodyHeight, step))
                 {
@@ -1021,7 +1025,7 @@ namespace SinkingShip.Core
             }
 
             Rect2 reach = new Rect2(start, Vec2.Zero).Expand(end);
-            foreach (int surface in Grid.Along(start, end, low, high))
+            foreach (int surface in Grid.AlongInto(start, end, low, high, _sightAlong))
             {
                 if (Tops[surface] <= low || Bottoms[surface] >= high)
                 {
@@ -1066,9 +1070,11 @@ namespace SinkingShip.Core
                 Vec3 last = fromPoint.Lerp(toPoint, span.Y);
                 if (IsRamp(surface))
                 {
-                    // A stair is a solid wedge: hidden where the line runs under its slope.
-                    foreach (Vec3 at in new[] { first, last })
+                    // A stair is a solid wedge: hidden where the line runs under its slope — at the
+                    // first point, then the last.
+                    for (int point = 0; point < 2; point++)
                     {
+                        Vec3 at = point == 0 ? first : last;
                         if (at.Y < HeightAt(surface, at) && at.Y > Bottoms[surface])
                         {
                             return false;

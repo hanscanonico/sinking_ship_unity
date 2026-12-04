@@ -70,6 +70,9 @@ namespace SinkingShip.Core
         private readonly Dictionary<(int, int, int, int), List<int>> _blocks =
             new Dictionary<(int, int, int, int), List<int>>();
 
+        /// <summary>A block's cells' items as Near() gathers them, before they are sorted: kept from one block to the next.</summary>
+        private readonly List<int> _gathered = new List<int>();
+
         private int _last = -1;
 
         /// <summary>
@@ -318,7 +321,8 @@ namespace SinkingShip.Core
                 return kept;
             }
 
-            List<int> gathered = new List<int>();
+            List<int> gathered = _gathered;
+            gathered.Clear();
             for (int band = first; band <= last; band++)
             {
                 for (int row = low.Y; row <= high.Y; row++)
@@ -331,7 +335,15 @@ namespace SinkingShip.Core
             }
 
             gathered.Sort();
-            List<int> found = new List<int>();
+
+            // As many as there are items, each once: the list it keeps is made that long at once.
+            int distinct = 0;
+            for (int at = 0; at < gathered.Count; at++)
+            {
+                distinct += at == 0 || gathered[at - 1] != gathered[at] ? 1 : 0;
+            }
+
+            List<int> found = new List<int>(distinct);
             foreach (int item in gathered)
             {
                 if (found.Count == 0 || found[found.Count - 1] != item)
@@ -361,13 +373,25 @@ namespace SinkingShip.Core
         public List<int> Along(
             Vec2 start, Vec2 end, double bottom = double.NegativeInfinity, double top = double.PositiveInfinity)
         {
+            return AlongInto(start, end, bottom, top, null);
+        }
+
+        /// <summary>
+        /// Along(), a line of more than one stretch gathered into a list of the caller's,
+        /// emptied first, rather than a new one (none, a new one): what it hands back is that
+        /// list or one of Near()'s, to be read — never added to — before that list is handed in
+        /// again.
+        /// </summary>
+        public List<int> AlongInto(Vec2 start, Vec2 end, double bottom, double top, List<int>? into)
+        {
             int stretches = SimMath.CeilToInt(start.DistanceTo(end) / (_side * StretchCells));
             if (stretches <= 1)
             {
                 return Near(new Rect2(start, Vec2.Zero).Expand(end), bottom, top);
             }
 
-            List<int> found = new List<int>();
+            List<int> found = into ?? new List<int>();
+            found.Clear();
             for (int stretch = 0; stretch < stretches; stretch++)
             {
                 Vec2 from = start.Lerp(end, (double)stretch / stretches);
