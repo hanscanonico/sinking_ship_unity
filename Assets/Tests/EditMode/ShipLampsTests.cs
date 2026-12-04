@@ -516,6 +516,64 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>
+        /// Her lamps are made off, and HDRP holds none of them (#312); shaded for an eye before
+        /// she is first shown lit, only the lamps nearest it come on, and no room's boxes of light
+        /// are made but those near it.
+        /// </summary>
+        [Test]
+        public void HerLampsAreMadeOffAndOnlyThoseNearTheEyeComeOn()
+        {
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(UnityEngine.Application.dataPath, ".."));
+            SinkingShip.Core.ShipLayout layout = new SinkingShip.Core.Fleet(System.IO.Path.Combine(root, "Data")).Layout("titanic")!;
+            UnityEngine.GameObject holder = new UnityEngine.GameObject("lamps");
+            try
+            {
+                ShipLamps lamps = new ShipLamps(layout, holder.transform, null!, null!, null);
+                UnityEngine.Light[] made = holder.GetComponentsInChildren<UnityEngine.Light>(true);
+                Assert.That(made.Length, Is.GreaterThan(1000), "a Titanic's lamps");
+                foreach (UnityEngine.Light light in made)
+                {
+                    Assert.That(light.enabled, Is.False, light.name + " made on");
+                    Assert.That(light.GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>().enabled, Is.False, light.name + " held by HDRP as made");
+                }
+
+                SinkingShip.Core.Sinking.ShipStructure structure = layout.Structure!;
+                SinkingShip.Core.ShipPose pose = new SinkingShip.Core.ShipPose(0.0, 0.0, 0.0, SinkingShip.Core.Transform3D.Identity)
+                {
+                    Levels = new double[structure.Cells.Count],
+                    Lit = new byte[structure.Cells.Count],
+                    Cells = new CellMap(structure),
+                };
+                for (int cell = 0; cell < structure.Cells.Count; cell++)
+                {
+                    pose.Levels[cell] = -100.0;
+                    pose.Lit[cell] = (byte)SinkingShip.Core.Sinking.ShipPower.Power.Main;
+                }
+
+                // The eye of capture 702, in her first-class smoking room, shaded before she is first shown lit, as MatchView does.
+                SinkingShip.Core.Vec3 eye = new SinkingShip.Core.Vec3(-65.3, 7.1, -3.5);
+                Assert.That(lamps.Shaded, Is.False);
+                lamps.Shade(eye);
+                Assert.That(lamps.Shaded, Is.True);
+                lamps.Show(pose, 1.0);
+                int on = 0;
+                int boxes = 0;
+                foreach (UnityEngine.Light light in holder.GetComponentsInChildren<UnityEngine.Light>(true))
+                {
+                    on += light.name.StartsWith("Lamp") && light.enabled ? 1 : 0;
+                    boxes += light.name == "Bounce" ? 1 : 0;
+                }
+
+                Assert.That(on, Is.InRange(1, ShipLamps.MostLamps), "only the lamps nearest the eye on");
+                Assert.That(boxes, Is.InRange(1, ShipLamps.MostRooms), "only the rooms nearest the eye boxed");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(holder);
+            }
+        }
+
+        /// <summary>
         /// Her shadowed lamps draw their kept shadows again as she turns a few a frame
         /// (ShipLamps.TurnShadows, #312): none while she stands as they were drawn; turned past
         /// ShadowTurn, TurnedAFrame of them a frame until every one has, and then none again

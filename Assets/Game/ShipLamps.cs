@@ -207,6 +207,13 @@ namespace SinkingShip.Game
         /// <summary>How many rooms' boxes of light have been made since the game began (Make).</summary>
         public static int RoomsBoxed { get; private set; }
 
+        /// <summary>
+        /// Whether she has been shaded for an eye (Shade): until then every lamp counts as in
+        /// reach, and Show switches on every lamp her power lights. MatchView shades her before
+        /// she is first shown lit, so only the lamps near the eye come on.
+        /// </summary>
+        public bool Shaded => _wallsNear.Count >= _lamps.Count;
+
         /// <summary>Per lamp, how many bulbs and lamps its room has in all, which its Bounce gives back.</summary>
         private readonly List<int> _roomBulbs = new List<int>();
         private readonly List<int> _roomLamps = new List<int>();
@@ -245,6 +252,9 @@ namespace SinkingShip.Game
 
         /// <summary>Where the eye was when her lamps were last shaded, in her ship space: how far it has gone since (PlacedAFrame).</summary>
         private Vec3 _shadedFrom = Vec3.Inf;
+
+        /// <summary>Whether she had been shown lit (Show) when last shaded: the first shading after is placed whole, as a jump.</summary>
+        private bool _shadedLit;
 
         /// <summary>Per lamp, how it stood when its kept shadow was last drawn: the turn its shadow is true for (TurnShadows).</summary>
         private readonly List<Quaternion> _drawnAt = new List<Quaternion>();
@@ -596,6 +606,10 @@ namespace SinkingShip.Game
             data.fadeDistance = Reach;
             data.affectsVolumetric = false;
             data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
+
+            // Off till Show and Shade switch it on near the eye: made on, every lamp of hers was
+            // held by HDRP as she was shown, and switched off again the same frame (#312).
+            LightSwitch.Turn(lamp, false);
             return lamp;
         }
 
@@ -893,8 +907,10 @@ namespace SinkingShip.Game
 
             _near.Sort((a, b) => a.Far != b.Far ? a.Far.CompareTo(b.Far) : a.Lamp.CompareTo(b.Lamp));
             _shadowed.Clear();
-            bool jumped = _shadedFrom == Vec3.Inf || _shadedFrom.DistanceTo(eye) > JumpMetres;
+            // A jump, or the first shading since she was shown lit (MatchView shades her once before).
+            bool jumped = _shadedFrom == Vec3.Inf || _shadedFrom.DistanceTo(eye) > JumpMetres || !_shadedLit;
             _shadedFrom = eye;
+            _shadedLit = _set.Count > 0;
             int placing = 0;
             for (int at = 0; at < _near.Count && at < ShadowedNow; at++)
             {

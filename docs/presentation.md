@@ -299,7 +299,10 @@ each piece's deck lights and lamps hang
 up and onto its four walls, five lights, are made only as the room first comes among the
 `ShipLamps.MostRooms` nearest the eye (`ShipLamps.Make`), and kept: a Titanic's are some
 twenty-three thousand, most of her lamps' time on the main thread when all were made as she
-was drawn, and only those few rooms' are ever on. Her pieces are made on the main thread side by side, each
+was drawn, and only those few rooms' are ever on. Her lamps are made off, and she is shaded for the
+eye once before she is first shown lit (`ShipLamps.Shaded`), so only the lamps near it come on: made
+on, every lamp of hers was held by HDRP as she was shown, and all but the nearest switched off again
+in that frame. Her pieces are made on the main thread side by side, each
 begun as its body comes and stepped a frame's share at a time, so one is made while another
 waits on its fittings; once a piece is made its body's builders and its fittings' lists,
 gigabytes for a Titanic, are collected at once, since the managed heap never gives back
