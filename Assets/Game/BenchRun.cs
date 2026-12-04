@@ -366,6 +366,7 @@ namespace SinkingShip.Game
             ("shadow casters", ProfilerCategory.Render, "Shadow Casters Count"),
             ("triangles", ProfilerCategory.Render, "Triangles Count"),
             ("vertices", ProfilerCategory.Render, "Vertices Count"),
+            ("bytes of garbage", ProfilerCategory.Memory, "GC Allocated In Frame"),
         };
 
         /// <summary>
