@@ -613,14 +613,9 @@ namespace SinkingShip.Game
         /// </summary>
         private void ShowPlace(MatchConfig config, Dictionary<string, object> snapshot, Dictionary<string, object> seat, bool swimming)
         {
-            bool decks = (int)seat["piece"] == 0 && MatchState.UpOf(snapshot, seat) == (int)Faces.Up.Deck;
-            string place = string.Empty;
-            if (decks)
-            {
-                _rooms ??= new RoomIndex(config.Ship);
-                int room = _rooms.RoomAt((Vec3)seat["pos"], config.Rules.StepHeight);
-                place = HudText.Place(config.Ship, room, (int)seat["surface"]);
-            }
+            bool decks = MatchState.UpOf(snapshot, seat) == (int)Faces.Up.Deck;
+            _rooms ??= new RoomIndex(config.Ship);
+            string place = HudText.SeatPlace(config.Ship, _rooms, snapshot, seat, config.Rules.StepHeight);
 
             if (place.Length != 0 || swimming || !decks || (int)seat["seat"] != _placeSeat)
             {
