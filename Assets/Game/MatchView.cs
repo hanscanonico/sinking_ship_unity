@@ -457,6 +457,12 @@ namespace SinkingShip.Game
             ShipLayout layout = config.Ship;
             _eyeWater = new EyeWater(underCellWater);
             _eyeFill = new EyeFill(eyes.transform);
+
+            // Which of her decks the sea can wet, asked of every patch of every one of them, worked
+            // out on a worker while she is made and taken with her effects (DeckWetness): two
+            // tenths of a second of her first frame shown, where it was worked out (#312).
+            SinkSchedule schedule = loop.Sim.Schedule;
+            Task<DeckWetness>? wetting = spray != null && drops != null ? Task.Run(() => new DeckWetness(layout, schedule)) : null;
             if (layout.Structure != null)
             {
                 _cells = new CellMap(layout.Structure);
@@ -580,6 +586,104 @@ namespace SinkingShip.Game
                 _slice.Restart();
             }
 
+            // What her first frame shown drew of her first (Drawn) drawn while she is still
+            // hidden, the same: every piece's railings, and the crates of those standing. The
+            // Titanic's held that frame near four tenths of a second (#312). The match waits on her
+            // (Loading), so none is drawn again then; online, where it goes on, what moved or went
+            // meanwhile is drawn again there as ever.
+            ShipPose posed = loop.Sim.Schedule.PoseAt((int)loop.Current["tick"]);
+            if (Gone(loop.Current, posed))
+            {
+                foreach (Piece piece in _pieces)
+                {
+                    ShowRailings(piece, config.Rules.RailingHeight);
+                    if (Due())
+                    {
+                        yield return null;
+                        _slice.Restart();
+                    }
+                }
+            }
+
+            _standing = posed.Standing;
+            List<Vec2>? walked = _standing.Length > 1 ? loop.Sim.Pieces.Walked(_standing) : null;
+            foreach (Piece piece in _pieces)
+            {
+                if (Array.IndexOf(_standing, piece.Index) >= 0)
+                {
+                    ShowProps(piece, (List<Dictionary<string, object>>)loop.Previous["props"], (List<Dictionary<string, object>>)loop.Current["props"], loop.Alpha, walked, true);
+                }
+            }
+
+            LoadClock.Mark("her railings and crates drawn");
+            if (Due())
+            {
+                yield return null;
+                _slice.Restart();
+            }
+
+            // Her effects made while she is still hidden: they show nothing of themselves till
+            // the match is drawn on her (Drawn) and stepped on her (Show), from her first frame
+            // shown, and what they make under her is hidden with her. Made on that frame, they
+            // held it a third of a second (#312).
+            _marks = new BrawlMarks(config.Seats, config.Rules, ship, waterline);
+            if (spray != null && drops != null)
+            {
+                _fx = new SinkingFx(loop.Sim.Schedule, layout, transform, spray, drops, wash, eyes.transform, config.MatchSeed, SeaAt, Atmosphere(config), puffs);
+                _lens = LensDrops.Make(transform);
+                while (!wetting!.IsCompleted)
+                {
+                    yield return null;
+                    _slice.Restart();
+                }
+
+                _fx.Wetness = wetting.GetAwaiter().GetResult();
+                _fx.Marks = _marks;
+                if (ship != null)
+                {
+                    List<Transform> nodes = new List<Transform>();
+                    List<Vec2> spans = new List<Vec2>();
+                    foreach (Piece piece in _pieces)
+                    {
+                        nodes.Add(piece.Holder);
+                        spans.Add(loop.Sim.Schedule.SpanOf(piece.Index));
+                    }
+
+                    _fx.Wet = new WetDecks(_fx.Wetness, nodes, spans, waterline);
+                    if (layout.Structure != null && layout.Structure.Sections.Count > 1)
+                    {
+                        Extent(layout.Structure, out _, out _, out double beam);
+                        _fx.HullWetness = new HullWetness(layout, loop.Sim.Schedule);
+                        _fx.WetHull = new WetHull(_fx.HullWetness, nodes, spans, beam, waterline);
+                    }
+
+                    if (paints.Length > (int)ShipPaint.Steel)
+                    {
+                        _fx.Rents = new GashRents(ship, paints[(int)ShipPaint.Steel], excluder);
+                    }
+                }
+                LooseView? loose = GetComponent<LooseView>();
+                _fx.Wreckage = Flotsam.Make(transform, paints.Length > (int)ShipPaint.Tread ? paints[(int)ShipPaint.Tread] : null, loose != null ? loose.Belt : Array.Empty<Material>(), SeaAt);
+                if (ship != null)
+                {
+                    // A piece's wreckage on deck hangs under that piece, on its own decks.
+                    DeckDebris[] debris = new DeckDebris[_pieces.Count];
+                    for (int piece = 0; piece < _pieces.Count; piece++)
+                    {
+                        debris[piece] = DeckDebris.Make(_pieces[piece].Holder, paints.Length > (int)ShipPaint.Tread ? paints[(int)ShipPaint.Tread] : null, _pieces[piece].Layout);
+                    }
+
+                    _fx.Debris = debris;
+                }
+            }
+
+            LoadClock.Mark("her effects made");
+            if (Due())
+            {
+                yield return null;
+                _slice.Restart();
+            }
+
             Mesh capsule = Resources.GetBuiltinResource<Mesh>("Capsule.fbx");
             _bodies = new Renderer[config.Seats];
             _bodiesUnsea = new Renderer[config.Seats];
@@ -620,51 +724,6 @@ namespace SinkingShip.Game
                 Cameras = new ViewCameras(config, loop.Arguments.Observer, loop.Arguments.ObserverSide, loop.LocalSeat < 0);
             }
 
-            _marks = new BrawlMarks(config.Seats, config.Rules, ship, waterline);
-            if (spray != null && drops != null)
-            {
-                _fx = new SinkingFx(loop.Sim.Schedule, layout, transform, spray, drops, wash, eyes.transform, config.MatchSeed, SeaAt, Atmosphere(config), puffs);
-                _lens = LensDrops.Make(transform);
-                _fx.Wetness = new DeckWetness(layout, loop.Sim.Schedule);
-                _fx.Marks = _marks;
-                if (ship != null)
-                {
-                    List<Transform> nodes = new List<Transform>();
-                    List<Vec2> spans = new List<Vec2>();
-                    foreach (Piece piece in _pieces)
-                    {
-                        nodes.Add(piece.Holder);
-                        spans.Add(loop.Sim.Schedule.SpanOf(piece.Index));
-                    }
-
-                    _fx.Wet = new WetDecks(_fx.Wetness, nodes, spans, waterline);
-                    if (layout.Structure != null && layout.Structure.Sections.Count > 1)
-                    {
-                        Extent(layout.Structure, out _, out _, out double beam);
-                        _fx.HullWetness = new HullWetness(layout, loop.Sim.Schedule);
-                        _fx.WetHull = new WetHull(_fx.HullWetness, nodes, spans, beam, waterline);
-                    }
-
-                    if (paints.Length > (int)ShipPaint.Steel)
-                    {
-                        _fx.Rents = new GashRents(ship, paints[(int)ShipPaint.Steel], excluder);
-                    }
-                }
-                LooseView? loose = GetComponent<LooseView>();
-                _fx.Wreckage = Flotsam.Make(transform, paints.Length > (int)ShipPaint.Tread ? paints[(int)ShipPaint.Tread] : null, loose != null ? loose.Belt : Array.Empty<Material>(), SeaAt);
-                if (ship != null)
-                {
-                    // A piece's wreckage on deck hangs under that piece, on its own decks.
-                    DeckDebris[] debris = new DeckDebris[_pieces.Count];
-                    for (int piece = 0; piece < _pieces.Count; piece++)
-                    {
-                        debris[piece] = DeckDebris.Make(_pieces[piece].Holder, paints.Length > (int)ShipPaint.Tread ? paints[(int)ShipPaint.Tread] : null, _pieces[piece].Layout);
-                    }
-
-                    _fx.Debris = debris;
-                }
-            }
-
             // Only now is she drawn, and stepped ticks shown on her: none was stepped before
             // but online, where a match cannot wait and she only catches up.
             _ship = ship;
@@ -680,7 +739,7 @@ namespace SinkingShip.Game
             Ready = true;
             ReadyFrame = Time.frameCount;
             loop.Loading = false;
-            LoadClock.Mark("ready, her people and effects made");
+            LoadClock.Mark("ready, her people made");
 
             // Her first frames shown, each said: the engine's first draw of her and its uploads.
             System.Text.StringBuilder first = new System.Text.StringBuilder("her first frames shown:");
@@ -1153,6 +1212,7 @@ namespace SinkingShip.Game
         private static readonly ProfilerMarker FxMarker = new ProfilerMarker("MatchView.Fx");
         private static readonly ProfilerMarker SeatsMarker = new ProfilerMarker("MatchView.Seats");
         private static readonly ProfilerMarker EyeMarker = new ProfilerMarker("MatchView.Eye");
+        private static readonly ProfilerMarker RailingsMarker = new ProfilerMarker("MatchView.Railings");
 
         /// <summary>The scene's sun, found once: how high it stands sets how bright the day through her panes is (WindowDaylight).</summary>
         private Light? _sun;
@@ -1220,7 +1280,9 @@ namespace SinkingShip.Game
 
                 if (railingsDue)
                 {
+                    RailingsMarker.Begin();
                     ShowRailings(piece, sim.Config.Rules.RailingHeight);
+                    RailingsMarker.End();
                 }
 
                 if (!standing)
@@ -1255,65 +1317,7 @@ namespace SinkingShip.Game
 
                 WaterMarker.End();
                 PropsMarker.Begin();
-
-                // Its crates: those over its stretch, while she is in pieces. Made again only
-                // when one of them is drawn elsewhere, or the pieces standing change.
-                int index = piece.Index;
-                List<Dictionary<string, object>> propsThen = (List<Dictionary<string, object>>)previous["props"];
-                List<Dictionary<string, object>> propsNow = (List<Dictionary<string, object>>)current["props"];
-                bool regrouped = !Same(piece.PropsStanding, _standing);
-                piece.PropsStanding = regrouped ? (int[])_standing.Clone() : piece.PropsStanding;
-                Func<Vec3, bool>? onPiece = spans == null ? null : (Func<Vec3, bool>)(at => Pieces.PieceIn(_standing, spans, at.X) == index);
-                foreach (PropChunk chunk in piece.PropChunks)
-                {
-                    if (ShipDrawing.PropsMoved(propsThen, propsNow, alpha, chunk.Seen, chunk.From, chunk.To) || regrouped)
-                    {
-                        // Its first making is no move, but her lamps may have kept their shadows
-                        // before it stood there: they draw them again, with it in them.
-                        chunk.MovedAt = Time.unscaledTime;
-                        bool first = !chunk.Made;
-                        chunk.Made = true;
-                        if (chunk.Still && !first)
-                        {
-                            // The lamps it stood in reach of keep it no more: it is drawn into them every frame till it rests.
-                            chunk.Still = false;
-                            RedrawNear(chunk);
-                            chunk.Kept.ForEach(drawn => drawn.staticShadowCaster = false);
-                        }
-
-                        chunk.Open.Clear();
-                        chunk.Indoor.Clear();
-                        chunk.Unsea.Clear();
-                        chunk.Models.Clear();
-                        chunk.ModelsIndoors.Clear();
-                        ShipDrawing.Props(
-                            chunk.Open, piece.Layout, propsThen, propsNow, alpha, onPiece, chunk.From, chunk.To, kit, chunk.Models, chunk.ModelsIndoors);
-                        chunk.Models.Into(chunk.ModelProps);
-                        chunk.ModelsIndoors.Into(chunk.ModelPropsIndoors);
-                        chunk.Open.Into(chunk.Props);
-                        chunk.Indoor.Into(chunk.PropsIndoors);
-                        if (chunk.PropsUnsea != null)
-                        {
-                            chunk.Unsea.Into(chunk.PropsUnsea);
-                        }
-
-                        if (first)
-                        {
-                            RedrawNear(chunk);
-                        }
-                    }
-                }
-
-                foreach (PropChunk chunk in piece.PropChunks)
-                {
-                    if (!chunk.Still && Time.unscaledTime - chunk.MovedAt > Unstill)
-                    {
-                        chunk.Still = true;
-                        chunk.Kept.ForEach(drawn => drawn.staticShadowCaster = _keepingStill);
-                        RedrawNear(chunk);
-                    }
-                }
-
+                ShowProps(piece, (List<Dictionary<string, object>>)previous["props"], (List<Dictionary<string, object>>)current["props"], alpha, spans);
                 PropsMarker.End();
                 LampsMarker.Begin();
                 if (piece.Lamps != null && lampsDue)
@@ -1521,6 +1525,77 @@ namespace SinkingShip.Game
         /// </summary>
         private readonly List<Bounds> _redrawNear = new List<Bounds>();
 
+        /// <summary>
+        /// A standing piece's crates: those over its stretch, while she is in pieces. Made again
+        /// only when one of them is drawn elsewhere, or the pieces standing change. Hidden — her
+        /// first drawing, made while she is still out of sight (Start) —, a run first made asks
+        /// nothing of her lamps till she is shown (Unshown): then it asks what its first making
+        /// would have, where it stands, unless it is made again first.
+        /// </summary>
+        private void ShowProps(
+            Piece piece, List<Dictionary<string, object>> propsThen, List<Dictionary<string, object>> propsNow, float alpha, List<Vec2>? spans, bool hidden = false)
+        {
+            int index = piece.Index;
+            bool regrouped = !Same(piece.PropsStanding, _standing);
+            piece.PropsStanding = regrouped ? (int[])_standing.Clone() : piece.PropsStanding;
+            Func<Vec3, bool>? onPiece = spans == null ? null : (Func<Vec3, bool>)(at => Pieces.PieceIn(_standing, spans, at.X) == index);
+            foreach (PropChunk chunk in piece.PropChunks)
+            {
+                if (ShipDrawing.PropsMoved(propsThen, propsNow, alpha, chunk.Seen, chunk.From, chunk.To) || regrouped)
+                {
+                    // Its first making is no move, but her lamps may have kept their shadows
+                    // before it stood there: they draw them again, with it in them.
+                    chunk.MovedAt = Time.unscaledTime;
+                    bool first = !chunk.Made || chunk.Unshown;
+                    chunk.Made = true;
+                    if (chunk.Still && !first)
+                    {
+                        // The lamps it stood in reach of keep it no more: it is drawn into them every frame till it rests.
+                        chunk.Still = false;
+                        RedrawNear(chunk);
+                        chunk.Kept.ForEach(drawn => drawn.staticShadowCaster = false);
+                    }
+
+                    chunk.Open.Clear();
+                    chunk.Indoor.Clear();
+                    chunk.Unsea.Clear();
+                    chunk.Models.Clear();
+                    chunk.ModelsIndoors.Clear();
+                    ShipDrawing.Props(
+                        chunk.Open, piece.Layout, propsThen, propsNow, alpha, onPiece, chunk.From, chunk.To, kit, chunk.Models, chunk.ModelsIndoors);
+                    chunk.Models.Into(chunk.ModelProps);
+                    chunk.ModelsIndoors.Into(chunk.ModelPropsIndoors);
+                    chunk.Open.Into(chunk.Props);
+                    chunk.Indoor.Into(chunk.PropsIndoors);
+                    if (chunk.PropsUnsea != null)
+                    {
+                        chunk.Unsea.Into(chunk.PropsUnsea);
+                    }
+
+                    chunk.Unshown = first && hidden;
+                    if (first && !hidden)
+                    {
+                        RedrawNear(chunk);
+                    }
+                }
+                else if (chunk.Unshown && !hidden)
+                {
+                    chunk.Unshown = false;
+                    RedrawNear(chunk);
+                }
+            }
+
+            foreach (PropChunk chunk in piece.PropChunks)
+            {
+                if (!chunk.Still && Time.unscaledTime - chunk.MovedAt > Unstill)
+                {
+                    chunk.Still = true;
+                    chunk.Kept.ForEach(drawn => drawn.staticShadowCaster = _keepingStill);
+                    RedrawNear(chunk);
+                }
+            }
+        }
+
         /// <summary>A run of her props has started moving, come to rest or been made: the box round it where it is drawn now, while her lamps keep it in their shadows.</summary>
         private void RedrawNear(PropChunk chunk)
         {
@@ -1583,6 +1658,9 @@ namespace SinkingShip.Game
             public bool Still = true;
             public bool Made;
             public float MovedAt;
+
+            /// <summary>First made while she was hidden (ShowProps): what its first making asks of her lamps is asked once she is shown.</summary>
+            public bool Unshown;
 
             /// <summary>Where its props were drawn last (ShipDrawing.PropsMoved).</summary>
             public readonly List<(int State, Vec3 At)> Seen = new List<(int State, Vec3 At)>();
