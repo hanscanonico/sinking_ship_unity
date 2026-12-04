@@ -47,6 +47,23 @@ namespace SinkingShip.Game
             private volatile bool _stopping;
             private readonly TaskCompletionSource<MatchConfig?> _configured = new TaskCompletionSource<MatchConfig?>(TaskCreationOptions.RunContinuationsAsynchronously);
 
+            /// <summary>The match made ahead on the choices a Play is looked for on (MakeAhead), and its making; null for none. Under the gate: the menu asks on the main thread, a Play on a worker.</summary>
+            private Making? _making;
+            private readonly object _gate = new object();
+
+            /// <summary>A match made ahead: the choices it was made on and its making, on a thread below the frames' priority.</summary>
+            private sealed class Making
+            {
+                public readonly MatchChoices Played;
+                public readonly Task<(MatchConfig Config, MatchSim Sim, ShapeWarmer.Rest? ToWarm)> Match;
+
+                public Making(MatchChoices played, Task<(MatchConfig Config, MatchSim Sim, ShapeWarmer.Rest? ToWarm)> match)
+                {
+                    Played = played;
+                    Match = match;
+                }
+            }
+
             public Sinking(MatchChoices choices, string dataRoot)
             {
                 Choices = choices;
@@ -131,10 +148,101 @@ namespace SinkingShip.Game
             /// goal, bonuses and watching, this very sinking, the shapes her making and her first
             /// minutes ask for built ahead before anything reads her (ShapeWarmer.Ahead), and the
             /// rest of them, her break's, for the loop to warm once her load is done, as it warms
-            /// a match it makes itself (ShapeWarmer.Rest; null for none). To be asked once Done
-            /// is true, and of one thread.
+            /// a match it makes itself (ShapeWarmer.Rest; null for none). The one made ahead on
+            /// choices that make the same match where there is one (MakeAhead), waited for where
+            /// it is still being made; else made here. To be asked once Done is true, and once.
             /// </summary>
             public (MatchConfig Config, MatchSim Sim, ShapeWarmer.Rest? ToWarm) Made(MatchChoices played)
+            {
+                Making? making;
+                lock (_gate)
+                {
+                    making = _making;
+                    _making = null;
+                }
+
+                return making != null && SameMatch(making.Played, played) ? making.Match.GetAwaiter().GetResult() : Make(played);
+            }
+
+            /// <summary>
+            /// Begins making ahead the match a Play on choices makes (Made), on a thread below the
+            /// frames' priority, once her sinking is baked: a Titanic's making and the warming of
+            /// her first minutes were near two seconds of a Play's load (#312). Nothing where one is
+            /// made, or being made, on choices that make the same match; nothing yet where one
+            /// being made on others is not done — begun anew once it is, as the menu asks every
+            /// frame. The match made ahead and not taken is let go with her sinking. Gives the
+            /// making on those choices, null where there is none.
+            /// </summary>
+            public Task<(MatchConfig Config, MatchSim Sim, ShapeWarmer.Rest? ToWarm)>? MakeAhead(MatchChoices played)
+            {
+                if (Done.Status != TaskStatus.RanToCompletion || !Done.Result)
+                {
+                    return null;
+                }
+
+                lock (_gate)
+                {
+                    if (_making != null && SameMatch(_making.Played, played))
+                    {
+                        return _making.Match;
+                    }
+
+                    if (_making != null && !_making.Match.IsCompleted)
+                    {
+                        return null;
+                    }
+
+                    MatchChoices kept = played.WithSeed(played.SeedText);
+                    _making = new Making(kept, DrawingWork.Below(() => Make(kept)));
+                    return _making.Match;
+                }
+            }
+
+            /// <summary>
+            /// Whether a match is made ahead (MakeAhead), its making done: her drawing is worked out
+            /// ahead only then (MatchLoop.DrawNextAhead), never beside her making, which it slowed.
+            /// </summary>
+            public bool MadeAhead
+            {
+                get
+                {
+                    lock (_gate)
+                    {
+                        return _making != null && _making.Match.IsCompleted;
+                    }
+                }
+            }
+
+            /// <summary>Whether a match is being made ahead (MakeAhead): for the bench's say of the menu's frames.</summary>
+            public bool MakingAhead
+            {
+                get
+                {
+                    lock (_gate)
+                    {
+                        return _making != null && !_making.Match.IsCompleted;
+                    }
+                }
+            }
+
+            /// <summary>Whether two choices make the same match of her sinking (Made): every choice alike but the seed, which is hers.</summary>
+            public static bool SameMatch(MatchChoices one, MatchChoices other)
+            {
+                List<KeyValuePair<string, object>> mine = one.Fields();
+                List<KeyValuePair<string, object>> theirs = other.Fields();
+                for (int at = 0; at < mine.Count; at++)
+                {
+                    if (mine[at].Key != "seed_text" && !Equals(mine[at].Value, theirs[at].Value))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            /// <summary>The match Made gives, made here.</summary>
+            private (MatchConfig Config, MatchSim Sim, ShapeWarmer.Rest? ToWarm) Make(MatchChoices played)
             {
                 MatchChoices choices = Own!.WithSeed(Own.SeedText);
                 foreach (KeyValuePair<string, object> field in played.Fields())

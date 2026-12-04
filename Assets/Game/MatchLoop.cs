@@ -204,6 +204,9 @@ namespace SinkingShip.Game
         /// <summary>The next match's sinking whose fittings were begun dressed ahead, while the menu or the results show (DressNextAhead); null once none is ahead.</summary>
         private static NextMatch.Sinking? _dressedNext;
 
+        /// <summary>The next match's sinking whose drawing was begun worked out ahead while the menu shows (DrawNextAhead); null for none.</summary>
+        private static NextMatch.Sinking? _drawnNext;
+
         /// <summary>The sinking the match asked for waits on, for its progress, and when it began.</summary>
         private NextMatch.Sinking? _holding;
         private float _holdingSince;
@@ -335,6 +338,13 @@ namespace SinkingShip.Game
             bool fromMenu = Arguments.Menu >= 0.0 && !_playedFromMenu && replay == null && _pending == null;
             InMenu = _toMenu || fromMenu || (replay == null && _pending == null && menuFirst && !NamesAMatch(Arguments));
             _toMenu = false;
+            if (!InMenu)
+            {
+                // A match loaded takes her drawing worked out ahead or lets it go (MatchView): the
+                // menu begins the next one's anew (DrawNextAhead).
+                _drawnNext = null;
+            }
+
             MatchChoices chosen = Chosen();
             Baked? baked = _baked != null && ReferenceEquals(_baked.Choices, chosen) && !_toMenu ? _baked : null;
             _baked = null;
@@ -519,6 +529,7 @@ namespace SinkingShip.Game
 
             online?.Poll();
             DressNextAhead();
+            DrawNextAhead();
             if (_baking != null && _baking.IsCompleted)
             {
                 if (_baking.IsFaulted)
@@ -637,19 +648,141 @@ namespace SinkingShip.Game
         /// <summary>
         /// The match the command line names played from the menu, its seconds on (--menu): the
         /// menu offers its choices, so the next match's sinking is baked ahead on them meanwhile
-        /// (MainMenu, NextMatch), and a Play takes it as it would for someone choosing them.
+        /// (MainMenu, NextMatch), and a Play takes it as it would for someone choosing them. The
+        /// menu's frames meanwhile are said as it plays (MenuFrames).
         /// </summary>
         private IEnumerator PlayFromMenu(double seconds)
         {
             float waited = 0f;
+            MenuFrames frames = new MenuFrames();
+            MatchView? view = FindAnyObjectByType<MatchView>();
             while (waited < seconds)
             {
                 yield return null;
                 waited += Time.unscaledDeltaTime;
+                frames.Add(MenuWork(view));
             }
 
+            frames.Tell();
             _playedFromMenu = true;
             Play(Choices);
+        }
+
+        /// <summary>What the menu was doing as it drew a frame: being made itself, else what was worked out ahead for the next match — her sinking baked, else her drawing, else nothing.</summary>
+        private static string MenuWork(MatchView? view)
+        {
+            if (view == null || !view.Ready)
+            {
+                return MenuFrames.Made;
+            }
+
+            if (Next.Ahead is NextMatch.Sinking ahead && !ahead.Done.IsCompleted)
+            {
+                return "her sinking was baked";
+            }
+
+            if (Next.Ahead is NextMatch.Sinking making && making.MakingAhead)
+            {
+                return "her match was made ahead";
+            }
+
+            return DrawingAhead.Working || FittingsAhead.Working ? "her drawing was worked out ahead" : "nothing was worked out ahead";
+        }
+
+        /// <summary>
+        /// The menu's frames as a bench from it waits to play (PlayFromMenu): each frame's time,
+        /// and its main thread's work (the wait for the screen left out), its render thread's and
+        /// the graphics card's (FrameTimingManager), by what was worked out ahead for the next
+        /// match meanwhile — what the menu shows while she is made ready —, and the garbage
+        /// collections among them, said in `bench:` lines as it plays: all those once the menu
+        /// stood made, then by what was worked out, then those it was made in.
+        /// </summary>
+        private sealed class MenuFrames
+        {
+            /// <summary>What the menu's frames are under while the menu itself is still made (MatchView.Ready): its own load, which no frame of it once made is counted with.</summary>
+            public const string Made = "the menu itself was made";
+
+            private const string All = "all";
+
+            private readonly List<string> _kinds = new List<string> { All };
+            private readonly Dictionary<string, List<float>[]> _by = new Dictionary<string, List<float>[]>
+            {
+                [All] = Times(),
+            };
+
+            /// <summary>Per kind, the garbage collections in its frames and how many of its frames over BenchRun.HitchMs had one.</summary>
+            private readonly Dictionary<string, int[]> _collected = new Dictionary<string, int[]>
+            {
+                [All] = new int[2],
+            };
+
+            private readonly FrameTiming[] _timing = new FrameTiming[1];
+            private int _collections = GC.CollectionCount(0);
+
+            private static List<float>[] Times()
+            {
+                return new[] { new List<float>(), new List<float>(), new List<float>(), new List<float>() };
+            }
+
+            /// <summary>The frame just drawn, under what the menu was doing as it was.</summary>
+            public void Add(string kind)
+            {
+                float frame = Time.unscaledDeltaTime * 1000f;
+                int now = GC.CollectionCount(0);
+                int collected = now - _collections;
+                _collections = now;
+                FrameTimingManager.CaptureFrameTimings();
+                bool timed = FrameTimingManager.GetLatestTimings(1, _timing) > 0;
+                if (!_by.ContainsKey(kind))
+                {
+                    _kinds.Add(kind);
+                    _by[kind] = Times();
+                    _collected[kind] = new int[2];
+                }
+
+                foreach (string under in kind == Made ? new[] { kind } : new[] { All, kind })
+                {
+                    List<float>[] times = _by[under];
+                    times[0].Add(frame);
+                    _collected[under][0] += collected;
+                    _collected[under][1] += frame > BenchRun.HitchMs && collected > 0 ? 1 : 0;
+                    if (timed)
+                    {
+                        times[1].Add((float)(_timing[0].cpuMainThreadFrameTime - _timing[0].cpuMainThreadPresentWaitTime));
+                        times[2].Add((float)_timing[0].cpuRenderThreadFrameTime);
+                        times[3].Add((float)_timing[0].gpuFrameTime);
+                    }
+                }
+            }
+
+            /// <summary>Says the frames: all once the menu stood made, then by what was worked out ahead, in the order each first came.</summary>
+            public void Tell()
+            {
+                System.Globalization.CultureInfo plain = System.Globalization.CultureInfo.InvariantCulture;
+                List<string> told = new List<string>(_kinds);
+                if (told.Remove(Made))
+                {
+                    told.Add(Made);
+                }
+
+                foreach (string kind in told)
+                {
+                    List<float>[] times = _by[kind];
+                    float seconds = 0f;
+                    int hitches = 0;
+                    foreach (float frame in times[0])
+                    {
+                        seconds += frame / 1000f;
+                        hitches += frame > BenchRun.HitchMs ? 1 : 0;
+                    }
+
+                    int[] collected = _collected[kind];
+                    Debug.Log("bench: the menu's frames " + (kind == All ? "once it stood made" : "while " + kind) + ", " + times[0].Count + " over "
+                        + seconds.ToString("F1", plain) + " s: frame " + BenchRun.Spread(times[0]) + " · over " + BenchRun.HitchMs.ToString("F1", plain)
+                        + " ms: " + hitches + ", " + collected[1] + " with a garbage collection · garbage collections " + collected[0]
+                        + " · main thread " + BenchRun.Spread(times[1]) + " · render thread " + BenchRun.Spread(times[2]) + " · card " + BenchRun.Spread(times[3]));
+                }
+            }
         }
 
         /// <summary>Plays the menu's choices: the scene is loaded anew on them, a blank seed drawn fresh.</summary>
@@ -667,13 +800,16 @@ namespace SinkingShip.Game
         /// <summary>
         /// The next blank-seed match drawn on choices, and its sinking baked on a worker thread
         /// while the screen shows (NextMatch): the menu's as they stand, the results' rematch.
-        /// Nothing is drawn online, in a replay, or while a match is asked for.
+        /// Once her sinking is baked, the match a Play on them makes is made ahead too
+        /// (NextMatch.Sinking.MakeAhead): on the command line's choices where the menu plays
+        /// those (PlayFromMenu). Nothing is drawn online, in a replay, or while a match is asked for.
         /// </summary>
         public void AimNext(MatchChoices choices)
         {
             if (Rules != null && Online == null && _baking == null && !_leaving)
             {
                 Next.Aim(choices, Rules, BakeRoot(), FreshSeed);
+                Next.Ahead?.MakeAhead(InMenu && Arguments.Menu >= 0.0 && !_playedFromMenu ? Choices : choices);
             }
         }
 
@@ -728,6 +864,41 @@ namespace SinkingShip.Game
             if (ahead.Configured.Result is MatchConfig next)
             {
                 DressAhead(next);
+            }
+        }
+
+        /// <summary>
+        /// The next match's drawing worked out ahead as soon as its sinking is baked, on threads
+        /// below the frames' priority, while the menu shows (DrawingAhead): a Play takes it, her
+        /// bodies worked out (#312). Never while the results show: the match over still holds
+        /// her own drawing, a Titanic near twelve gigabytes, and the next's would put near four
+        /// more on it. Begun once her match
+        /// is made ahead too (NextMatch.Sinking.MakeAhead), never beside her making, nor while a
+        /// Play waits on its match being made: her drawing is begun as it is made, as it always
+        /// was, and worked out beside her making, a Titanic's drawing slowed it so that a Play
+        /// waited on it three and four times as long. Kept for the sinking a Play takes; let go
+        /// once the next match changes, or there is none and no Play has one baked.
+        /// </summary>
+        private void DrawNextAhead()
+        {
+            DrawingAhead.Tell();
+            NextMatch.Sinking? next = _baking != null ? _holding : Next.Ahead;
+            bool changed = next != null ? !ReferenceEquals(next, _drawnNext) : _baked == null;
+            if (_drawnNext != null && changed)
+            {
+                DrawingAhead.Drop();
+                _drawnNext = null;
+            }
+
+            if (_baking != null || next == null || ReferenceEquals(next, _drawnNext) || !InMenu || _leaving || !next.MadeAhead || next.Config == null)
+            {
+                return;
+            }
+
+            _drawnNext = next;
+            if (FindAnyObjectByType<MatchView>() is MatchView drawn)
+            {
+                DrawingAhead.Begin(drawn.Kit, next.Config);
             }
         }
 
@@ -1000,9 +1171,19 @@ namespace SinkingShip.Game
             return false;
         }
 
-        /// <summary>A seed drawn here, where a clock may be read: never in the sim.</summary>
-        private static string FreshSeed()
+        /// <summary>
+        /// A seed drawn here, where a clock may be read: never in the sim. A bench from the menu
+        /// that names a seed (--menu, --seed) draws that one until it has played, so the match
+        /// drawn ahead that it plays is the one it names, and two builds' benches play the same.
+        /// </summary>
+        private string FreshSeed()
         {
+            string named = Arguments.Choices.SeedText.Trim();
+            if (Arguments.Menu >= 0.0 && !_playedFromMenu && Arguments.Given.Contains("--seed") && named.Length != 0)
+            {
+                return named;
+            }
+
             return UnityEngine.Random.Range(1, int.MaxValue).ToString();
         }
 

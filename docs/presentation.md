@@ -32,9 +32,16 @@ the wedges of a shove winding up out of view, the grab and climb prompts, the pl
 Display): the game opens on the menu over the data's ship held `MatchLoop.MenuSeconds` into
 her sinking — while it or the results show, the next blank-seed match's seed is drawn on
 the choices that shape her sinking and baked on a worker thread (`NextMatch`), which Play
-takes, the countdown held with a bar while a bake still runs (`BakeHold`), and her fittings
+takes, the countdown held with a bar while a bake still runs (`BakeHold`), her fittings
 dressed on another as soon as its config is made (`MatchLoop.DressNextAhead`,
-`FittingsAhead`) —, and Escape
+`FittingsAhead`), and, once her sinking is baked, the match itself a Play on the choices
+standing makes, the shapes of her first minutes warmed, made ahead on a thread below the
+frames' priority (`NextMatch.Sinking.MakeAhead`), then, the menu's only, the rest of her
+drawing worked out ahead — her pieces cut, their bodies, their fittings, their deck lights,
+lamps and lids — on others, a body's runs on a quarter of the machine's threads
+(`MatchLoop.DrawNextAhead`, `DrawingAhead`, `DrawingWork`, `ShipDrawing.BelowShare`), never
+beside her making, which it slowed, and taken only by a match on that very layout and sinking
+—, and Escape
 pauses an offline match; `SettingsMenu`, from either, keeps the
 player's `GameSettings` (volumes, mouse sensitivity, invert Y, field of view, window mode,
 VSync, a frame-rate cap, the frame rate shown on the HUD, and the graphics: a preset of
@@ -180,9 +187,15 @@ taken while no `unity` run of the repository's is in progress (`gh run list`): i
 job runs on this machine as a self-hosted runner, outside the queue, and a bench beside it
 is noise.
 `MENU=SECONDS` loads her as a Play from the menu does instead (`--menu`,
-`MatchLoop.PlayFromMenu`): the menu stands that long on her choices, her sinking baked and her
-fittings dressed ahead meanwhile on a seed of the menu's own, then plays them, and her load is
-timed from the Play — on the Titanic, the load most who play her see.
+`MatchLoop.PlayFromMenu`): the menu stands that long on her choices, her sinking baked, her
+match made and her drawing worked out ahead meanwhile on SEED, drawn as the menu draws its own,
+then plays them, and her load is timed from the Play — on the Titanic, the load most who play
+her see. The menu's frames while it stood are said first, in `bench: the menu's frames` lines:
+each frame's time, its main thread's work (the wait for the screen left out), its render
+thread's and the card's, and the garbage collections among them (and among those over twice a
+missed frame's time), all of them once the menu stood made and then by what was worked out
+ahead as each was drawn (her sinking baked, her match made, her drawing, nothing), and those the
+menu itself was made in apart.
 
 What a slow frame was spent on is said beside it. Each of the slowest frames, over twice a
 missed frame's time, has a line of its own: when it came, by the timing's seconds and the
@@ -260,7 +273,10 @@ her lamps set down, as if set down there in turn (`Fittings.Append`, held to the
 `FittingsTests` and `MeshBatchTests`). On one worker a Titanic's took twelve seconds, and her
 making waited on them. Those dressed ahead (`FittingsAhead`) are dressed while her sinking is
 baked, and only `ShipFittings.AheadAtOnce` families at once: every family at once slowed her
-bake by a quarter of a second and more. Where each piece's deck lights and lamps hang
+bake by a quarter of a second and more. Her other pieces', dressed ahead while the menu shows
+(`DrawingAhead`), are dressed each on a thread of its own below the frames' priority, a family
+after another (`ShipFittings.Dressed`): what they set down side by side, to the bit. Where
+each piece's deck lights and lamps hang
 (`DeckLightPlaces.All`, `ShipLamps.Plan`) and the tiles its open decks are lidded in
 (`DeckLids.Tiles`) are worked out on workers beside its body too, and every lid is the one square set over its tile and stretched to it
 (`DeckLids.Square`), not a mesh of its own. Her pieces are made on the main thread side by side, each
