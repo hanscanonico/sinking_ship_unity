@@ -321,7 +321,8 @@ namespace SinkingShip.Game
         /// <summary>
         /// The markers of the frame just gone, the costliest first and at least a millisecond
         /// each: a slow frame's own. Those that only wait, or hold the whole of a frame, are left
-        /// out — every slow frame has them.
+        /// out — every slow frame has them —, and those that say more than a minute, which count
+        /// rather than time though the engine says they time (the jobs' and the loading's).
         /// </summary>
         private static string Costliest(List<(string Named, ProfilerRecorder Recorder)> markers)
         {
@@ -330,7 +331,7 @@ namespace SinkingShip.Game
             foreach ((string named, ProfilerRecorder recorder) in markers)
             {
                 double ms = recorder.Valid ? recorder.LastValue / 1e6 : 0.0;
-                if (ms >= 1.0 && !Array.Exists(Waits, wait => named.Contains(wait)))
+                if (ms >= 1.0 && ms < 60000.0 && !Array.Exists(Waits, wait => named.Contains(wait)))
                 {
                     costs.Add((named, ms));
                 }
