@@ -211,15 +211,38 @@ namespace SinkingShip.Game
         private int _turns;
         private Quaternion _turn = Quaternion.identity;
 
-        public ShipLamps(ShipLayout layout, Transform ship, Material globe, Material excluder, Fittings? fittings = null)
+        /// <summary>
+        /// Where a layout's lamps hang (Plan): per room lit, in her rooms' order, its lamps and
+        /// how many bulbs they carry; per lamp, in order, where it hangs and how high her deckhead
+        /// stands over it; and her rooms indexed. Worked out from her layout alone, on a worker
+        /// beside her body (MatchView.BeginWorkers): every room of a Titanic looked over its
+        /// deckhead, its blockers and its cells for where its lamps hang, on the main thread as
+        /// they were hung (#312).
+        /// </summary>
+        public sealed class Planned
         {
-            Mesh sphere = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
+            /// <summary>Whether its lamps hang where her fittings' lights are, or Height over the floor, as with no fittings.</summary>
+            public readonly bool Fitted;
+            public readonly RoomIndex Rooms;
+            public readonly List<(int Room, List<LampPlaces.Hung> Hung, int Bulbs)> Lit = new List<(int Room, List<LampPlaces.Hung> Hung, int Bulbs)>();
+            public readonly List<(Vec3 Place, double Deckhead)> Lamps = new List<(Vec3 Place, double Deckhead)>();
+
+            public Planned(bool fitted, RoomIndex rooms)
+            {
+                Fitted = fitted;
+                Rooms = rooms;
+            }
+        }
+
+        /// <summary>Where a layout's lamps hang (Planned), for fittings or with none: her layout alone read, so on any thread.</summary>
+        public static Planned Plan(ShipLayout layout, bool fitted)
+        {
             CellMap? cells = layout.Structure != null ? new CellMap(layout.Structure) : null;
             RoomKind[] kinds = RoomKinds.Of(layout);
 
             // Her platforms and blockers indexed, so each lamp looks only at those near it (LampPlaces.Overhead).
             LampPlaces.Overhead overhead = new LampPlaces.Overhead(layout);
-            _roomIndex = new RoomIndex(layout);
+            Planned plan = new Planned(fitted, new RoomIndex(layout));
             for (int index = 0; index < layout.Rooms.Count; index++)
             {
                 ShipRoom room = layout.Rooms[index];
@@ -235,19 +258,52 @@ namespace SinkingShip.Game
                     bulbs += one.Bulbs;
                 }
 
-                for (int at = 0; at < hung.Count; at++)
+                plan.Lit.Add((index, hung, bulbs));
+                foreach (LampPlaces.Hung one in hung)
                 {
                     // With no fittings, a lamp hangs Height over the floor: over the middle where it is the room's only one.
-                    LampPlaces.Hung one = hung[at];
                     Vec2 over = hung.Count == 1 ? room.Area.GetCenter() : new Vec2(one.Light.X, one.Light.Z);
-                    Vec3 place = fittings != null ? one.Light : new Vec3(over.X, room.FloorHeight + Height, over.Y);
-                    Hang(room, one, place, ship, globe, excluder, fittings, sphere);
+                    Vec3 place = fitted ? one.Light : new Vec3(over.X, room.FloorHeight + Height, over.Y);
+                    plan.Lamps.Add((place, Deckhead(cells, room, place)));
+                }
+            }
+
+            return plan;
+        }
+
+        public ShipLamps(ShipLayout layout, Transform ship, Material globe, Material excluder, Fittings? fittings = null)
+            : this(layout, Plan(layout, fittings != null), ship, globe, excluder, fittings)
+        {
+        }
+
+        /// <summary>
+        /// Hangs a layout's lamps where they were planned (Plan, worked out ahead where it may
+        /// be) under her node, their fittings set down by the Fittings given; planned again here
+        /// if planned with fittings and given none, or the other way.
+        /// </summary>
+        public ShipLamps(ShipLayout layout, Planned plan, Transform ship, Material globe, Material excluder, Fittings? fittings)
+        {
+            if (plan.Fitted != (fittings != null))
+            {
+                plan = Plan(layout, fittings != null);
+            }
+
+            Mesh sphere = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
+            _roomIndex = plan.Rooms;
+            int planned = 0;
+            foreach ((int index, List<LampPlaces.Hung> hung, int bulbs) in plan.Lit)
+            {
+                ShipRoom room = layout.Rooms[index];
+                for (int at = 0; at < hung.Count; at++)
+                {
+                    (Vec3 place, double deckhead) = plan.Lamps[planned++];
+                    Hang(room, hung[at], place, ship, globe, excluder, fittings, sphere);
 
                     // The room's first lamp carries what its floor gives back of all of them.
                     int lamp = _lamps.Count - 1;
                     if (at == 0)
                     {
-                        GivesBack(lamp, room, place, Deckhead(cells, room, place));
+                        GivesBack(lamp, room, place, deckhead);
                         _giverOf[index] = lamp;
                     }
                     else
@@ -256,7 +312,7 @@ namespace SinkingShip.Game
                         _walls.Add(null);
                     }
 
-                    _rooms.Add((room.Area, room.FloorHeight, Deckhead(cells, room, place)));
+                    _rooms.Add((room.Area, room.FloorHeight, deckhead));
                     _roomBulbs.Add(bulbs);
                     _roomLamps.Add(hung.Count);
                     _floors.Add((float)(room.Area.Size.X * room.Area.Size.Y));

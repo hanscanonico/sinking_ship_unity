@@ -507,6 +507,50 @@ namespace SinkingShip.Tests
             }
         }
 
+        /// <summary>
+        /// Her lamps hang where they were planned (ShipLamps.Plan, #312): planned on another
+        /// thread, as her drawing's workers plan them, every lamp and every light of hers hangs
+        /// where it hangs planned as they are hung; and a plan made for fittings, given none, is
+        /// made again for none.
+        /// </summary>
+        [Test]
+        public void HerLampsHangWhereTheyWerePlannedOnAWorker()
+        {
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(UnityEngine.Application.dataPath, ".."));
+            SinkingShip.Core.ShipLayout layout = SinkingShip.Core.MatchRules.Load(System.IO.Path.Combine(root, "Data")).Ship!;
+            UnityEngine.GameObject inline = new UnityEngine.GameObject("inline");
+            UnityEngine.GameObject planned = new UnityEngine.GameObject("planned");
+            UnityEngine.GameObject replanned = new UnityEngine.GameObject("replanned");
+            try
+            {
+                ShipLamps.Planned plan = System.Threading.Tasks.Task.Run(() => ShipLamps.Plan(layout, false)).Result;
+                _ = new ShipLamps(layout, inline.transform, null!, null!, null);
+                _ = new ShipLamps(layout, plan, planned.transform, null!, null!, null);
+                _ = new ShipLamps(layout, ShipLamps.Plan(layout, true), replanned.transform, null!, null!, null);
+                UnityEngine.Light[] lights = inline.GetComponentsInChildren<UnityEngine.Light>(true);
+                Assert.That(lights.Length, Is.GreaterThan(10), "her lamps and what her rooms give back");
+                foreach (UnityEngine.GameObject other in new[] { planned, replanned })
+                {
+                    UnityEngine.Light[] hung = other.GetComponentsInChildren<UnityEngine.Light>(true);
+                    Assert.That(hung.Length, Is.EqualTo(lights.Length), other.name);
+                    for (int at = 0; at < lights.Length; at++)
+                    {
+                        Assert.That(hung[at].name, Is.EqualTo(lights[at].name), other.name);
+                        Assert.That(hung[at].type, Is.EqualTo(lights[at].type), other.name);
+                        Assert.That(hung[at].transform.localPosition, Is.EqualTo(lights[at].transform.localPosition), other.name + ": " + lights[at].name);
+                        Assert.That(hung[at].range, Is.EqualTo(lights[at].range), other.name + ": " + lights[at].name);
+                        Assert.That(hung[at].areaSize, Is.EqualTo(lights[at].areaSize), other.name + ": " + lights[at].name);
+                    }
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(inline);
+                UnityEngine.Object.DestroyImmediate(planned);
+                UnityEngine.Object.DestroyImmediate(replanned);
+            }
+        }
+
         /// <summary>A room a deck over or under the eye is as far as Storey times the height between them, and one along its deck as far as Away has it.</summary>
         [Test]
         public void ARoomOnAnotherDeckIsFartherThanItsHeight()

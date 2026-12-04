@@ -171,9 +171,14 @@ is begun on a worker once she is ready and taken in between her steps when it is
 seconds played, it times `SECONDS` (30) of the match from the watched seat's eyes with VSync
 and the cap off (`BenchRun`) and says it in `bench:` lines — frames a second; the frame's,
 the main thread's, the render thread's and the graphics card's median, 95th and 99th
-percentiles and worst; the sim's steps and the drawing of the match; garbage collections;
-the set-pass calls, draw calls, shadow casters, triangles and vertices of a frame — and
-quits. Run it on the same seed before and after a change, and put both in its PR.
+percentiles and worst, and how much of the main thread's waited on the card to show a frame
+(a frame bound by the card waits there); the sim's steps and the drawing of the match;
+garbage collections; the set-pass calls, draw calls, shadow casters, triangles and vertices
+of a frame, and in a development player the bytes of garbage it made — and quits. Run it on the same seed before and
+after a change, and put both in its PR, each
+taken while no `unity` run of the repository's is in progress (`gh run list`): its `editor`
+job runs on this machine as a self-hosted runner, outside the queue, and a bench beside it
+is noise.
 `MENU=SECONDS` loads her as a Play from the menu does instead (`--menu`,
 `MatchLoop.PlayFromMenu`): the menu stands that long on her choices, her sinking baked and her
 fittings dressed ahead meanwhile on a seed of the menu's own, then plays them, and her load is
@@ -238,9 +243,9 @@ fittings are dressed on a worker of their own from the start of her drawing, int
 of their own — every family's work is arithmetic over her layout and the kit's corners,
 read off its meshes on the main thread first (`ModelKit.Load`) —, and appended, on a worker
 too, after those her lamps set down, as if set down there in turn (`Fittings.Append`, held
-to the bit by `FittingsTests`). Where each piece's deck lights hang (`DeckLightPlaces.All`)
-and the tiles its open decks are lidded in (`DeckLids.Tiles`) are worked out on workers
-beside its body too, and every lid is the one square set over its tile and stretched to it
+to the bit by `FittingsTests`). Where each piece's deck lights and lamps hang
+(`DeckLightPlaces.All`, `ShipLamps.Plan`) and the tiles its open decks are lidded in
+(`DeckLids.Tiles`) are worked out on workers beside its body too, and every lid is the one square set over its tile and stretched to it
 (`DeckLids.Square`), not a mesh of its own. Her pieces are made on the main thread side by side, each
 begun as its body comes and stepped a frame's share at a time, so one is made while another
 waits on its fittings; once a piece is made its body's builders and its fittings' lists,
