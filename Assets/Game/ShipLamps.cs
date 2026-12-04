@@ -87,6 +87,18 @@ namespace SinkingShip.Game
         /// </summary>
         public const int TurnedAFrame = 4;
 
+        /// <summary>
+        /// How many lamps a frame newly take their kept shadow, the nearest first (Shade): each is
+        /// placed in HDRP's cached atlas and drawn whole as it is, six faces of her rooms. Walking
+        /// her, the nearest Shadowed change a few at a time; through a door into a saloon, a dozen
+        /// at once, near a tenth of a second of that frame's shadows (#312). One waiting its turn
+        /// lights a frame or two longer as every lit lamp past the Shadowed does, as it did the
+        /// frame before. Where the eye has jumped past JumpMetres since it was last shaded — a
+        /// cut, a picture's station — every one is placed at once, as it was.
+        /// </summary>
+        public const int PlacedAFrame = 4;
+        public const double JumpMetres = 2.0;
+
         /// <summary>Whether her shadowed lamps are drawn again as she turns (TurnShadows): off only while `make bench COSTS=1` weighs what it costs.</summary>
         public static bool RedrawTurned = true;
 
@@ -213,6 +225,9 @@ namespace SinkingShip.Game
         private readonly List<(double Far, int Lamp)> _roomsBy = new List<(double Far, int Lamp)>();
         private int[] _rank = System.Array.Empty<int>();
         private readonly HashSet<int> _shadowed = new HashSet<int>();
+
+        /// <summary>Where the eye was when her lamps were last shaded, in her ship space: how far it has gone since (PlacedAFrame).</summary>
+        private Vec3 _shadedFrom = Vec3.Inf;
 
         /// <summary>Per lamp, how it stood when its kept shadow was last drawn: the turn its shadow is true for (TurnShadows).</summary>
         private readonly List<Quaternion> _drawnAt = new List<Quaternion>();
@@ -840,9 +855,24 @@ namespace SinkingShip.Game
 
             _near.Sort((a, b) => a.Far != b.Far ? a.Far.CompareTo(b.Far) : a.Lamp.CompareTo(b.Lamp));
             _shadowed.Clear();
+            bool jumped = _shadedFrom == Vec3.Inf || _shadedFrom.DistanceTo(eye) > JumpMetres;
+            _shadedFrom = eye;
+            int placing = 0;
             for (int at = 0; at < _near.Count && at < ShadowedNow; at++)
             {
-                _shadowed.Add(_near[at].Lamp);
+                int lamp = _near[at].Lamp;
+                if (!jumped && _lamps[lamp].shadows == LightShadows.None)
+                {
+                    // Newly shadowed: PlacedAFrame a frame, the nearest first.
+                    if (placing >= PlacedAFrame)
+                    {
+                        continue;
+                    }
+
+                    placing++;
+                }
+
+                _shadowed.Add(lamp);
             }
 
             while (_drawnAt.Count < _lamps.Count)

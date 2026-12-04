@@ -574,6 +574,92 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>
+        /// Her lamps newly take their kept shadows a few a frame, the nearest first
+        /// (ShipLamps.PlacedAFrame, #312): with the eye where it was, PlacedAFrame a frame until
+        /// every one of the nearest is placed; and all at once where the eye has jumped.
+        /// </summary>
+        [Test]
+        public void HerLampsTakeTheirShadowsAFewAFrameUnlessTheEyeJumps()
+        {
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(UnityEngine.Application.dataPath, ".."));
+            SinkingShip.Core.ShipLayout layout = new SinkingShip.Core.Fleet(System.IO.Path.Combine(root, "Data")).Layout("titanic")!;
+            UnityEngine.GameObject holder = new UnityEngine.GameObject("lamps");
+            int shadowedNow = ShipLamps.ShadowedNow;
+            try
+            {
+                ShipLamps lamps = new ShipLamps(layout, holder.transform, null!, null!, null);
+                SinkingShip.Core.Sinking.ShipStructure structure = layout.Structure!;
+                SinkingShip.Core.ShipPose pose = new SinkingShip.Core.ShipPose(0.0, 0.0, 0.0, SinkingShip.Core.Transform3D.Identity)
+                {
+                    Levels = new double[structure.Cells.Count],
+                    Lit = new byte[structure.Cells.Count],
+                    Cells = new CellMap(structure),
+                };
+                for (int cell = 0; cell < structure.Cells.Count; cell++)
+                {
+                    pose.Levels[cell] = -100.0;
+                    pose.Lit[cell] = (byte)SinkingShip.Core.Sinking.ShipPower.Power.Main;
+                }
+
+                int Shadowed()
+                {
+                    int count = 0;
+                    foreach (UnityEngine.Light light in holder.GetComponentsInChildren<UnityEngine.Light>(true))
+                    {
+                        count += light.name.StartsWith("Lamp") && light.shadows != UnityEngine.LightShadows.None ? 1 : 0;
+                    }
+
+                    return count;
+                }
+
+                // The eye of capture 702, in her first-class smoking room: none shadowed, then all
+                // of the nearest wanted with the eye where it was.
+                SinkingShip.Core.Vec3 eye = new SinkingShip.Core.Vec3(-65.3, 7.1, -3.5);
+                lamps.Show(pose, 1.0);
+                ShipLamps.ShadowedNow = 0;
+                lamps.Shade(eye);
+                Assert.That(Shadowed(), Is.Zero);
+                ShipLamps.ShadowedNow = shadowedNow;
+                int frames = 0;
+                int was = 0;
+                while (frames < 100)
+                {
+                    lamps.Shade(eye);
+                    int now = Shadowed();
+                    Assert.That(now - was, Is.InRange(0, ShipLamps.PlacedAFrame), "a few a frame, frame " + frames);
+                    frames++;
+                    if (now == was)
+                    {
+                        break;
+                    }
+
+                    was = now;
+                }
+
+                Assert.That(was, Is.GreaterThan(ShipLamps.PlacedAFrame), "more than a frame's worth near the eye");
+                Assert.That(frames, Is.GreaterThan(2), "placed over several frames");
+
+                // Jumped: every one of the nearest placed at once.
+                ShipLamps.ShadowedNow = 0;
+                lamps.Shade(eye + new SinkingShip.Core.Vec3(0.0, 0.0, 0.5));
+                ShipLamps.ShadowedNow = shadowedNow;
+                lamps.Shade(eye + new SinkingShip.Core.Vec3(0.0, 0.0, 0.5 + ShipLamps.JumpMetres + 0.5));
+                lamps.Shade(eye + new SinkingShip.Core.Vec3(0.0, 0.0, 0.5 + ShipLamps.JumpMetres + 0.5));
+                int jumped = Shadowed();
+                ShipLamps.ShadowedNow = 0;
+                lamps.Shade(eye + new SinkingShip.Core.Vec3(0.0, 0.0, -10.0));
+                ShipLamps.ShadowedNow = shadowedNow;
+                lamps.Shade(eye + new SinkingShip.Core.Vec3(0.0, 0.0, 0.5 + ShipLamps.JumpMetres + 0.5));
+                Assert.That(Shadowed(), Is.EqualTo(jumped), "a jump places every one of the nearest in its first frame");
+            }
+            finally
+            {
+                ShipLamps.ShadowedNow = shadowedNow;
+                UnityEngine.Object.DestroyImmediate(holder);
+            }
+        }
+
+        /// <summary>
         /// Her lamps hang where they were planned (ShipLamps.Plan, #312): planned on another
         /// thread, as her drawing's workers plan them, every lamp and every light of hers hangs
         /// where it hangs planned as they are hung; and a plan made for fittings, given none, is

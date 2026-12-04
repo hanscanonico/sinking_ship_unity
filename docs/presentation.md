@@ -210,7 +210,11 @@ cached shadows, drawn on demand) but where what it keeps changed within its ligh
 (`ShipLamps.Recache`) or she has turned it past `ShipLamps.ShadowTurn`. Those she turned are
 drawn again `ShipLamps.TurnedAFrame` a frame, the furthest turned first
 (`ShipLamps.TurnShadows`): left to HDRP, every shadowed lamp turns with her and drew its six
-faces again in the one frame she passed the turn, a tenth of a second of that frame. And
+faces again in the one frame she passed the turn, a tenth of a second of that frame. A lamp
+newly among the nearest `ShipLamps.Shadowed` is placed in the atlas and drawn whole as it is,
+`ShipLamps.PlacedAFrame` a frame, the nearest first, those waiting lit a frame or two longer
+without as every lamp past the nearest is; where the eye has jumped past
+`ShipLamps.JumpMetres` (a cut, a picture's station), all of them at once. And
 a run of frames each drawing all of them again — most of a frame's triangles, the graphics
 card's time near doubled — once came of every lamp drawing its own for every group the far
 culling drew anew anywhere in her (`FarCull`). `COSTS=1` then weighs what each costly part
