@@ -191,6 +191,24 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
+        /// A layout's fittings and her rigging dressed in turn on the thread asking, into fittings
+        /// of their own, and how long that took: what OnAWorker sets down side by side, to the bit,
+        /// on one thread. Her drawing worked out ahead while the menu shows dresses each of her
+        /// pieces so, on a thread of its own below the frames' priority (DrawingWork.Ahead): the
+        /// menu has time, and her families side by side at the frames' would take its cores.
+        /// </summary>
+        public static (Fittings Dressed, LoadClock.Parts Took) Dressed(ModelKit kit, ShipLayout layout, BrawlRules rules)
+        {
+            LoadClock.Parts took = new LoadClock.Parts();
+            Fittings dressed = new Fittings(kit, layout);
+            took.Took("her cells");
+            Dress(dressed);
+            RigFittings.Dress(dressed, rules);
+            took.Took("her families in turn");
+            return (dressed, took);
+        }
+
+        /// <summary>
         /// A family set down on a worker of its own into fittings of its own, and how long it took
         /// there: once the gate lets it through where there is one, waiting without a worker.
         /// </summary>

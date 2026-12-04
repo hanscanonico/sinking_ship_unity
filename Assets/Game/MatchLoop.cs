@@ -204,6 +204,9 @@ namespace SinkingShip.Game
         /// <summary>The next match's sinking whose fittings were begun dressed ahead, while the menu or the results show (DressNextAhead); null once none is ahead.</summary>
         private static NextMatch.Sinking? _dressedNext;
 
+        /// <summary>The next match's sinking whose drawing was begun worked out ahead, while the menu or the results show (DrawNextAhead); null for none.</summary>
+        private static NextMatch.Sinking? _drawnNext;
+
         /// <summary>The sinking the match asked for waits on, for its progress, and when it began.</summary>
         private NextMatch.Sinking? _holding;
         private float _holdingSince;
@@ -335,6 +338,13 @@ namespace SinkingShip.Game
             bool fromMenu = Arguments.Menu >= 0.0 && !_playedFromMenu && replay == null && _pending == null;
             InMenu = _toMenu || fromMenu || (replay == null && _pending == null && menuFirst && !NamesAMatch(Arguments));
             _toMenu = false;
+            if (!InMenu)
+            {
+                // The next match's drawing is worked out ahead again once the results show, where
+                // this match does not take it (DrawNextAhead).
+                _drawnNext = null;
+            }
+
             MatchChoices chosen = Chosen();
             Baked? baked = _baked != null && ReferenceEquals(_baked.Choices, chosen) && !_toMenu ? _baked : null;
             _baked = null;
@@ -519,6 +529,7 @@ namespace SinkingShip.Game
 
             online?.Poll();
             DressNextAhead();
+            DrawNextAhead();
             if (_baking != null && _baking.IsCompleted)
             {
                 if (_baking.IsFaulted)
@@ -670,7 +681,7 @@ namespace SinkingShip.Game
                 return "her sinking was baked";
             }
 
-            return FittingsAhead.Working ? "her drawing was worked out ahead" : "nothing was worked out ahead";
+            return DrawingAhead.Working || FittingsAhead.Working ? "her drawing was worked out ahead" : "nothing was worked out ahead";
         }
 
         /// <summary>
@@ -845,6 +856,39 @@ namespace SinkingShip.Game
             if (ahead.Configured.Result is MatchConfig next)
             {
                 DressAhead(next);
+            }
+        }
+
+        /// <summary>
+        /// The next match's drawing worked out ahead as soon as its sinking is baked, on threads
+        /// below the frames' priority, while the menu or the results show — never under a match
+        /// played (DrawingAhead): a Play takes it, her bodies worked out (#312). Never begun while
+        /// a Play waits on its match being made: her drawing is begun as it is made, as it always
+        /// was, and worked out beside her making, it only slowed it. Kept for the sinking a Play
+        /// takes; let go once the next match changes, or there is none and no Play has one baked.
+        /// </summary>
+        private void DrawNextAhead()
+        {
+            DrawingAhead.Tell();
+            NextMatch.Sinking? next = _baking != null ? _holding : Next.Ahead;
+            bool changed = next != null ? !ReferenceEquals(next, _drawnNext) : _baked == null;
+            if (_drawnNext != null && changed)
+            {
+                DrawingAhead.Drop();
+                _drawnNext = null;
+            }
+
+            bool shown = InMenu || (Replay == null && Online == null && Runner != null && Runner.IsOver());
+            if (_baking != null || next == null || ReferenceEquals(next, _drawnNext) || !shown || _leaving
+                || next.Done.Status != System.Threading.Tasks.TaskStatus.RanToCompletion || !next.Done.Result || next.Config == null)
+            {
+                return;
+            }
+
+            _drawnNext = next;
+            if (FindAnyObjectByType<MatchView>() is MatchView drawn)
+            {
+                DrawingAhead.Begin(drawn.Kit, next.Config);
             }
         }
 

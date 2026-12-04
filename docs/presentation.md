@@ -32,9 +32,12 @@ the wedges of a shove winding up out of view, the grab and climb prompts, the pl
 Display): the game opens on the menu over the data's ship held `MatchLoop.MenuSeconds` into
 her sinking — while it or the results show, the next blank-seed match's seed is drawn on
 the choices that shape her sinking and baked on a worker thread (`NextMatch`), which Play
-takes, the countdown held with a bar while a bake still runs (`BakeHold`), and her fittings
+takes, the countdown held with a bar while a bake still runs (`BakeHold`), her fittings
 dressed on another as soon as its config is made (`MatchLoop.DressNextAhead`,
-`FittingsAhead`) —, and Escape
+`FittingsAhead`), and, once her sinking is baked, the rest of her drawing worked out ahead —
+her pieces cut, their bodies, their fittings, their deck lights and lids — on threads below the
+frames' priority (`MatchLoop.DrawNextAhead`, `DrawingAhead`, `DrawingWork`), which only a match
+on that very layout and sinking takes —, and Escape
 pauses an offline match; `SettingsMenu`, from either, keeps the
 player's `GameSettings` (volumes, mouse sensitivity, invert Y, field of view, window mode,
 VSync, a frame-rate cap, the frame rate shown on the HUD, and the graphics: a preset of
@@ -181,8 +184,12 @@ job runs on this machine as a self-hosted runner, outside the queue, and a bench
 is noise.
 `MENU=SECONDS` loads her as a Play from the menu does instead (`--menu`,
 `MatchLoop.PlayFromMenu`): the menu stands that long on her choices, her sinking baked and her
-fittings dressed ahead meanwhile on a seed of the menu's own, then plays them, and her load is
-timed from the Play — on the Titanic, the load most who play her see.
+drawing worked out ahead meanwhile on a seed of the menu's own, then plays them, and her load is
+timed from the Play — on the Titanic, the load most who play her see. The menu's frames while
+it stood are said first, in `bench: the menu's frames` lines: each frame's time, its main
+thread's work (the wait for the screen left out), its render thread's and the card's, all of
+them once the menu stood made and then by what was worked out ahead as each was drawn (her
+sinking baked, her drawing, nothing), and those the menu itself was made in apart.
 
 What a slow frame was spent on is said beside it. Each of the slowest frames, over twice a
 missed frame's time, has a line of its own: when it came, by the timing's seconds and the

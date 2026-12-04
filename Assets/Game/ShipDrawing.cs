@@ -311,11 +311,14 @@ namespace SinkingShip.Game
         /// Work of count runs shared out between as many workers at once as the machine has
         /// threads, each taking the next run to be done as it is free and each set up once
         /// (setUp): this thread one of them, so it goes on however busy the rest of the machine
-        /// is, and a helper the pool starts late finds nothing left and is not waited for.
-        /// Returns once every run is done; a run that failed is thrown again then.
+        /// is, and a helper the pool starts late finds nothing left and is not waited for. The
+        /// helpers work at this thread's priority: below the frames' where it is, as her drawing
+        /// worked out ahead while the menu shows (DrawingWork.Below). Returns once every run is
+        /// done; a run that failed is thrown again then.
         /// </summary>
         public static void Shared<T>(int count, Func<T> setUp, Action<T, int> work)
         {
+            System.Threading.ThreadPriority priority = System.Threading.Thread.CurrentThread.Priority;
             int next = -1;
             int done = 0;
             Exception? failed = null;
@@ -354,7 +357,7 @@ namespace SinkingShip.Game
             int helpers = Math.Min(count, Environment.ProcessorCount) - 1;
             for (int helper = 0; helper < helpers; helper++)
             {
-                System.Threading.Tasks.Task.Run(Work);
+                System.Threading.Tasks.Task.Run(() => AtPriority(priority, Work));
             }
 
             Work();
@@ -369,6 +372,37 @@ namespace SinkingShip.Game
             if (failed != null)
             {
                 System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failed).Throw();
+            }
+        }
+
+        /// <summary>Work done on a pool's thread at a priority, the thread handed back to the pool at its own; at its own where it cannot be set.</summary>
+        private static void AtPriority(System.Threading.ThreadPriority priority, Action work)
+        {
+            System.Threading.Thread thread = System.Threading.Thread.CurrentThread;
+            System.Threading.ThreadPriority own = thread.Priority;
+            bool set = false;
+            if (own != priority)
+            {
+                try
+                {
+                    thread.Priority = priority;
+                    set = true;
+                }
+                catch (System.Threading.ThreadStateException)
+                {
+                }
+            }
+
+            try
+            {
+                work();
+            }
+            finally
+            {
+                if (set)
+                {
+                    thread.Priority = own;
+                }
             }
         }
 
