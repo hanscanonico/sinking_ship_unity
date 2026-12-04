@@ -35,13 +35,22 @@ namespace SinkingShip.Game
         /// <summary>A deck this near her sheer covers her there: no lid.</summary>
         public const double LidSlack = 0.35;
 
-        public static void Into(MeshBuilder mesh, ShipLayout layout, HullShape shape)
+        /// <summary>
+        /// Her shell into a builder: her lofts from station to station, then her stern and her
+        /// deck plating; given shares, only the lofts from the one share of her stations, aft to
+        /// fore, and short of the other, out of so many, and the rest only if told — a run of her
+        /// body on a worker of its own (BodyRun).
+        /// </summary>
+        public static void Into(MeshBuilder mesh, ShipLayout layout, HullShape shape, int fromShare = 0, int toShare = 1, int shares = 1, bool rest = true)
         {
             ShipStructure structure = layout.Structure!;
             List<double> stations = shape.Stations;
             List<Vec2[]>[] lines = shape.Lines;
             double boot = structure.WaterlineY + BootAbove;
-            for (int station = 0; station + 1 < stations.Count; station++)
+            int lofts = Math.Max(0, stations.Count - 1);
+            int first = lofts * fromShare / shares;
+            int last = lofts * toShare / shares;
+            for (int station = first; station < last && station + 1 < stations.Count; station++)
             {
                 double aft = stations[station];
                 double fore = stations[station + 1];
@@ -75,6 +84,11 @@ namespace SinkingShip.Game
                 }
 
                 Lid(mesh, layout, (aft + fore) * 0.5, tops[1][0], tops[0][0], tops[0][1], tops[1][1]);
+            }
+
+            if (!rest)
+            {
+                return;
             }
 
             // Flat across her stern, port to starboard, where she does not round in to a point
@@ -501,8 +515,20 @@ namespace SinkingShip.Game
             }
 
             List<double> ends = new List<double>(cuts);
+            List<Rect2> level = new List<Rect2>();
             foreach (double height in heights)
             {
+                // The decks at this height, gathered once: a Titanic's every deck was asked of at
+                // every plate of every height (#312).
+                level.Clear();
+                foreach (ShipPlatform platform in layout.Platforms)
+                {
+                    if (platform.Height == height)
+                    {
+                        level.Add(platform.Area);
+                    }
+                }
+
                 double y = height - PlateDrop;
                 for (int step = 0; step + 1 < ends.Count; step++)
                 {
@@ -512,18 +538,22 @@ namespace SinkingShip.Game
                     for (int way = -1; way <= 1; way += 2)
                     {
                         double edge = double.NegativeInfinity;
-                        foreach (ShipPlatform platform in layout.Platforms)
+                        foreach (Rect2 area in level)
                         {
-                            Rect2 area = platform.Area;
-                            if (platform.Height == height && area.Position.X <= x && area.End.X >= x)
+                            if (area.Position.X <= x && area.End.X >= x)
                             {
                                 edge = Math.Max(edge, way > 0 ? area.End.Y : -area.Position.Y);
                             }
                         }
 
+                        if (double.IsNegativeInfinity(edge))
+                        {
+                            continue;
+                        }
+
                         double shellAft = shape.Breadth(from, y, way);
                         double shellFore = shape.Breadth(to, y, way);
-                        if (double.IsNegativeInfinity(edge) || double.IsNaN(shellAft) || double.IsNaN(shellFore))
+                        if (double.IsNaN(shellAft) || double.IsNaN(shellFore))
                         {
                             continue;
                         }

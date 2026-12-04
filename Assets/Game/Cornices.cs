@@ -64,12 +64,15 @@ namespace SinkingShip.Game
                 || kind == RoomKind.FirstCorridor || kind == RoomKind.Helm;
         }
 
-        /// <summary>Every run of cornice of her rooms.</summary>
-        public static List<Run> Of(ShipLayout layout, RoomLining linings, CellMap cells, Func<Vector3, bool>? indoors, DrawnApart? apart = null)
+        /// <summary>
+        /// Every run of cornice of her rooms, room by room in her layout's order; given two
+        /// numbers, only those of the rooms from the one and short of the other (BodyRun).
+        /// </summary>
+        public static List<Run> Of(ShipLayout layout, RoomLining linings, CellMap cells, Func<Vector3, bool>? indoors, DrawnApart? apart = null, int fromRoom = 0, int toRoom = int.MaxValue)
         {
             List<Run> runs = new List<Run>();
             Neighbourhood neighbourhood = new Neighbourhood(layout);
-            for (int index = 0; index < layout.Rooms.Count; index++)
+            for (int index = Math.Max(0, fromRoom); index < Math.Min(toRoom, layout.Rooms.Count); index++)
             {
                 if (!Has(linings.Kinds[index]))
                 {
