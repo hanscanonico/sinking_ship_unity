@@ -239,11 +239,20 @@ them, taking the dearest left as it is free and sorting with what it set up once
 once (her shell, her cells, her rooms' space and her seams, found on workers too:
 `ShipDrawing.BodyFrame`), and appended in turn into the faces one builder draws, to the bit
 (`Bodywork`, `BodyworkTests`). Each piece's
-fittings are dressed on a worker of their own from the start of her drawing, into fittings
-of their own — every family's work is arithmetic over her layout and the kit's corners,
-read off its meshes on the main thread first (`ModelKit.Load`) —, and appended, on a worker
-too, after those her lamps set down, as if set down there in turn (`Fittings.Append`, held
-to the bit by `FittingsTests`). Where each piece's deck lights and lamps hang
+fittings are dressed from the start of her drawing, into fittings of their own — every
+family's work is arithmetic over her layout and the kit's corners, read off its meshes on
+the main thread first (`ModelKit.Load`) —, each family on a worker of its own beside the
+others, sorting indoors or out over one frame of hers with eaves of its own
+(`ShipFittings.OnAWorker`, `ShipDrawing.BodyFrame.Bare`): her doors a run of doorways at a
+time once where every leaf lies is laid out in turn (`DoorFittings.Lay`), the families that
+keep clear of those leaves given them then, the rest begun at once. Each is appended in turn
+as it is done, what it gathered taken whole and not copied — a mesh is made of the runs laid
+one after another (`MeshBatch.Run`) —, and all of them appended, on a worker too, after those
+her lamps set down, as if set down there in turn (`Fittings.Append`, held to the bit by
+`FittingsTests` and `MeshBatchTests`). On one worker a Titanic's took twelve seconds, and her
+making waited on them. Those dressed ahead (`FittingsAhead`) are dressed while her sinking is
+baked, and only `ShipFittings.AheadAtOnce` families at once: every family at once slowed her
+bake by a quarter of a second and more. Where each piece's deck lights and lamps hang
 (`DeckLightPlaces.All`, `ShipLamps.Plan`) and the tiles its open decks are lidded in
 (`DeckLids.Tiles`) are worked out on workers beside its body too, and every lid is the one square set over its tile and stretched to it
 (`DeckLids.Square`), not a mesh of its own. Her pieces are made on the main thread side by side, each

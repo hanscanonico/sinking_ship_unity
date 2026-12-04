@@ -495,6 +495,75 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>
+        /// Her fittings dressed side by side, each family on a worker of its own and appended in
+        /// turn (ShipFittings.OnAWorker), after what was set down first, as her lamps are hung
+        /// first (MatchView), are drawn with meshes made of their families' runs laid one after
+        /// another (MeshBatch.Run), not copied into one list: each the very mesh — its corners and
+        /// indices byte for byte, its submeshes, bounds and materials — of those she was dressed
+        /// with in turn, made a slice at a time: the steamer's and the small Titanic's.
+        /// </summary>
+        [TestCase("steamer")]
+        [TestCase("small_titanic")]
+        public void HerFittingsDressedSideBySideAreDrawnAsThoseDressedInTurn(string name)
+        {
+            ModelKit kit = Kit();
+            ShipLayout layout = Ship(name);
+            BrawlRules rules = MatchRules.Load(Path.Combine(Root, "Data")).Rules!;
+            void Lamps(Fittings into)
+            {
+                for (int at = 0; at < 5; at++)
+                {
+                    into.Add(LampFittings.Caged, Matrix4x4.TRS(new Vector3(0f, 3f, at * 4f), Quaternion.identity, Vector3.one), at % 2 == 0);
+                }
+            }
+
+            Fittings inTurn = new Fittings(kit, layout);
+            Lamps(inTurn);
+            ShipFittings.Dress(inTurn);
+            RigFittings.Dress(inTurn, rules);
+            kit.Load();
+            Fittings sideBySide = new Fittings(kit, layout);
+            Lamps(sideBySide);
+            sideBySide.Append(ShipFittings.OnAWorker(kit, layout, rules).GetAwaiter().GetResult().Dressed);
+            GameObject one = new GameObject("In turn");
+            GameObject two = new GameObject("Side by side");
+            HashSet<Mesh> made = new HashSet<Mesh>();
+            try
+            {
+                MeshBatch turned = new MeshBatch(false, Thin);
+                inTurn.Begin(turned);
+                Stepped(turned);
+                inTurn.Hang(one.transform);
+                MeshBatch beside = new MeshBatch(false, Thin);
+                sideBySide.Begin(beside);
+                Stepped(beside);
+                sideBySide.Hang(two.transform);
+                MeshRenderer[] expected = one.GetComponentsInChildren<MeshRenderer>(true);
+                MeshRenderer[] drawn = two.GetComponentsInChildren<MeshRenderer>(true);
+                Assert.That(drawn.Length, Is.EqualTo(expected.Length).And.GreaterThan(50), name + "'s fittings drawn");
+                for (int at = 0; at < drawn.Length; at++)
+                {
+                    Mesh mesh = drawn[at].GetComponent<MeshFilter>().sharedMesh;
+                    Mesh same = expected[at].GetComponent<MeshFilter>().sharedMesh;
+                    made.Add(mesh);
+                    made.Add(same);
+                    Assert.That(drawn[at].name, Is.EqualTo(expected[at].name), "hung in the same order");
+                    Assert.That(drawn[at].sharedMaterials, Is.EqualTo(expected[at].sharedMaterials), drawn[at].name + ": its materials");
+                    AssertSame(same, mesh, drawn[at].name);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(one);
+                Object.DestroyImmediate(two);
+                foreach (Mesh mesh in made)
+                {
+                    Object.DestroyImmediate(mesh);
+                }
+            }
+        }
+
+        /// <summary>
         /// A piece's fittings begun while another's batch is still being made, a slice at a time,
         /// and drawn with that batch's meshes (MeshShare), wait on it, and ending theirs ends it:
         /// every renderer of theirs is hung with a mesh whole, and the other's, ended after, are

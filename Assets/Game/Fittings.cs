@@ -26,7 +26,12 @@ namespace SinkingShip.Game
         /// <summary>How far in front of a part's place the point asked whether it is indoors lies.</summary>
         public const float Probe = 0.05f;
 
-        private sealed class Gathered
+        /// <summary>
+        /// Corners set down one after another into a gathering, and its triangles over them by
+        /// finish, each numbered among the run's own corners: what one Fittings set down into it, or
+        /// what other fittings appended after it (Append) set down into theirs.
+        /// </summary>
+        private sealed class Run
         {
             public readonly List<Vector3> Points = new List<Vector3>();
             public readonly List<Vector3> Normals = new List<Vector3>();
@@ -34,51 +39,59 @@ namespace SinkingShip.Game
             public readonly List<Vector2> Places = new List<Vector2>();
             public readonly List<int>[] Corners = new List<int>[ModelKit.Finishes];
 
-            public Gathered()
+            public Run()
             {
                 for (int finish = 0; finish < Corners.Length; finish++)
                 {
                     Corners[finish] = new List<int>();
                 }
             }
+        }
+
+        private sealed class Gathered
+        {
+            /// <summary>
+            /// What is gathered, in runs laid one after another as if one list: what was set down
+            /// here, then what other fittings appended after it (Append), taken whole. What is set
+            /// down goes into the last.
+            /// </summary>
+            public readonly List<Run> Runs = new List<Run> { new Run() };
 
             /// <summary>Its share key worked out ahead (KeyAhead), or null; held to what it holds when taken (Shared).</summary>
             public MeshShare.Key? Keyed;
 
-            /// <summary>What another gathered added after all this has, its corners' numbers moved past this one's, as if gathered here in turn.</summary>
+            /// <summary>The run what is set down goes into.</summary>
+            public Run Last => Runs[Runs.Count - 1];
+
+            /// <summary>How many corners are gathered, in all its runs.</summary>
+            public int Count
+            {
+                get
+                {
+                    int count = 0;
+                    foreach (Run run in Runs)
+                    {
+                        count += run.Points.Count;
+                    }
+
+                    return count;
+                }
+            }
+
+            /// <summary>
+            /// What another gathered, laid after all this has as if gathered here in turn: its runs
+            /// taken, not copied — her fittings' families, a gigabyte of corners a Titanic's, are
+            /// appended in turn when dressed side by side (ShipFittings, #312). The other is spent.
+            /// </summary>
             public void Append(Gathered other)
             {
-                int first = Points.Count;
-                Points.AddRange(other.Points);
-                Normals.AddRange(other.Normals);
-                Tangents.AddRange(other.Tangents);
-                Places.AddRange(other.Places);
-                for (int finish = 0; finish < Corners.Length; finish++)
-                {
-                    List<int> into = Corners[finish];
-                    List<int> from = other.Corners[finish];
-                    if (first == 0)
-                    {
-                        into.AddRange(from);
-                        continue;
-                    }
-
-                    if (into.Capacity < into.Count + from.Count)
-                    {
-                        into.Capacity = into.Count + from.Count;
-                    }
-
-                    for (int at = 0; at < from.Count; at++)
-                    {
-                        into.Add(first + from[at]);
-                    }
-                }
+                Runs.AddRange(other.Runs);
             }
 
             /// <summary>Its share key: the one worked out ahead where nothing was gathered into it since, else worked out now (Key).</summary>
             public MeshShare.Key Shared()
             {
-                if (Keyed is MeshShare.Key kept && kept.Corners == Points.Count && kept.Indices == Indices())
+                if (Keyed is MeshShare.Key kept && kept.Corners == Count && kept.Indices == Indices())
                 {
                     return kept;
                 }
@@ -89,53 +102,82 @@ namespace SinkingShip.Game
             private int Indices()
             {
                 int indices = 0;
-                foreach (List<int> corners in Corners)
+                foreach (Run run in Runs)
                 {
-                    indices += corners.Count;
+                    foreach (List<int> corners in run.Corners)
+                    {
+                        indices += corners.Count;
+                    }
                 }
 
                 return indices;
             }
 
-            /// <summary>What is gathered, told apart from all else gathered (MeshShare.Key): every number of it, in order.</summary>
+            /// <summary>
+            /// What is gathered, told apart from all else gathered (MeshShare.Key): every number of
+            /// it, in order — its runs' as the one list they make, each run's triangles numbered
+            /// past the corners of the runs before it.
+            /// </summary>
             public MeshShare.Key Key()
             {
                 MeshShare.Hasher hash = MeshShare.Hasher.Start();
-                for (int at = 0; at < Points.Count; at++)
+                int count = 0;
+                foreach (Run run in Runs)
                 {
-                    Vector3 point = Points[at];
-                    Vector3 normal = Normals[at];
-                    Vector4 tangent = Tangents[at];
-                    Vector2 place = Places[at];
-                    hash.Add(point.x);
-                    hash.Add(point.y);
-                    hash.Add(point.z);
-                    hash.Add(normal.x);
-                    hash.Add(normal.y);
-                    hash.Add(normal.z);
-                    hash.Add(tangent.x);
-                    hash.Add(tangent.y);
-                    hash.Add(tangent.z);
-                    hash.Add(tangent.w);
-                    hash.Add(place.x);
-                    hash.Add(place.y);
+                    List<Vector3> points = run.Points;
+                    List<Vector3> normals = run.Normals;
+                    List<Vector4> tangents = run.Tangents;
+                    List<Vector2> places = run.Places;
+                    for (int at = 0; at < points.Count; at++)
+                    {
+                        Vector3 point = points[at];
+                        Vector3 normal = normals[at];
+                        Vector4 tangent = tangents[at];
+                        Vector2 place = places[at];
+                        hash.Add(point.x);
+                        hash.Add(point.y);
+                        hash.Add(point.z);
+                        hash.Add(normal.x);
+                        hash.Add(normal.y);
+                        hash.Add(normal.z);
+                        hash.Add(tangent.x);
+                        hash.Add(tangent.y);
+                        hash.Add(tangent.z);
+                        hash.Add(tangent.w);
+                        hash.Add(place.x);
+                        hash.Add(place.y);
+                    }
+
+                    count += points.Count;
                 }
 
                 int indices = 0;
-                for (int finish = 0; finish < Corners.Length; finish++)
+                for (int finish = 0; finish < ModelKit.Finishes; finish++)
                 {
-                    List<int> corners = Corners[finish];
-                    hash.Add(finish);
-                    hash.Add(corners.Count);
-                    for (int at = 0; at < corners.Count; at++)
+                    int held = 0;
+                    foreach (Run run in Runs)
                     {
-                        hash.Add(corners[at]);
+                        held += run.Corners[finish].Count;
                     }
 
-                    indices += corners.Count;
+                    hash.Add(finish);
+                    hash.Add(held);
+                    int past = 0;
+                    foreach (Run run in Runs)
+                    {
+                        List<int> corners = run.Corners[finish];
+                        for (int at = 0; at < corners.Count; at++)
+                        {
+                            hash.Add(past + corners[at]);
+                        }
+
+                        past += run.Points.Count;
+                    }
+
+                    indices += held;
                 }
 
-                return hash.Done(Points.Count, indices);
+                return hash.Done(count, indices);
             }
 
             /// <summary>The mesh it is drawn with, made here or shared (Fittings.Begin), and its materials.</summary>
@@ -149,20 +191,42 @@ namespace SinkingShip.Game
             /// </summary>
             public void Begin(MeshBatch batch, string name, Material[] kit)
             {
-                List<List<int>> subs = new List<List<int>>();
+                List<int> finishes = new List<int>();
                 List<Material> materials = new List<Material>();
-                for (int finish = 0; finish < Corners.Length; finish++)
+                for (int finish = 0; finish < ModelKit.Finishes; finish++)
                 {
-                    if (Corners[finish].Count != 0)
+                    foreach (Run run in Runs)
                     {
-                        subs.Add(Corners[finish]);
-                        materials.Add(kit[finish]);
+                        if (run.Corners[finish].Count != 0)
+                        {
+                            finishes.Add(finish);
+                            materials.Add(kit[finish]);
+                            break;
+                        }
                     }
+                }
+
+                // Its runs laid one after another in its mesh, a submesh to each finish any has.
+                List<MeshBatch.Run> runs = new List<MeshBatch.Run>(Runs.Count);
+                foreach (Run run in Runs)
+                {
+                    if (run.Points.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    List<int>[] subs = new List<int>[finishes.Count];
+                    for (int sub = 0; sub < subs.Length; sub++)
+                    {
+                        subs[sub] = run.Corners[finishes[sub]];
+                    }
+
+                    runs.Add(new MeshBatch.Run(run.Points, run.Normals, run.Tangents, run.Places, subs));
                 }
 
                 Mesh = new Mesh { name = name };
                 Materials = materials.ToArray();
-                batch.Add(Mesh, Points, Normals, Tangents, Places, null, subs);
+                batch.Add(Mesh, runs);
             }
         }
 
@@ -212,12 +276,66 @@ namespace SinkingShip.Game
         {
         }
 
+        /// <summary>
+        /// The fittings of a layout of hers sorting indoors or out over a frame of hers worked out
+        /// once (ShipDrawing.BodyFrame.Bare), with eaves of their own: what her families, dressed
+        /// side by side over the same frame, are appended into (ShipFittings).
+        /// </summary>
+        public Fittings(ModelKit kit, ShipLayout layout, ShipDrawing.BodyFrame? frame)
+            : this(kit, layout, ShipDrawing.Indoors(layout, frame), null)
+        {
+        }
+
         private Fittings(ModelKit kit, ShipLayout layout, Func<Vector3, bool>? indoors, MeshShare? share)
         {
             _kit = kit;
             Layout = layout;
             _indoors = indoors;
             _share = share;
+        }
+
+        /// <summary>
+        /// Fittings of the same layout, kit and share, empty, for a family of hers to be dressed into
+        /// on a worker of its own and appended here after (Append, ShipFittings): sorting indoors or
+        /// out with the sorting given — one of their own, since a sorting's eaves remember what they
+        /// are asked as they go (ShipDrawing.Indoors) —, and given the leaves set down here so far to
+        /// keep clear of (Leaves), which Append does not take again.
+        /// </summary>
+        public Fittings Beside(Func<Vector3, bool>? indoors)
+        {
+            Fittings beside = new Fittings(_kit, Layout, indoors, _share);
+            beside._leaves.AddRange(_leaves);
+            beside._leavesAt.AddRange(_leavesAt);
+            beside._leavesGiven = _leaves.Count;
+            return beside;
+        }
+
+        /// <summary>
+        /// The same, for a family that keeps clear of no leaf, begun before her doors' leaves are
+        /// laid out (DoorFittings.Lay): its leaves are not to be read, and asking for them throws,
+        /// so a family that comes to keep clear of them is not dressed blind of them (ShipFittings).
+        /// </summary>
+        public Fittings BesideUnlaid(Func<Vector3, bool>? indoors)
+        {
+            Fittings beside = Beside(indoors);
+            beside._leavesUnlaid = true;
+            return beside;
+        }
+
+        /// <summary>How many of its leaves it was given to keep clear of (Beside), not set down in it.</summary>
+        private int _leavesGiven;
+
+        /// <summary>Whether its leaves were not laid out when it was made (BesideUnlaid), and are not to be read.</summary>
+        private bool _leavesUnlaid;
+
+        private readonly List<Rect2> _leaves = new List<Rect2>();
+        private readonly List<double> _leavesAt = new List<double>();
+
+        private List<T> LeavesLaid<T>(List<T> leaves)
+        {
+            return _leavesUnlaid
+                ? throw new InvalidOperationException("her doors' leaves asked for before they were laid out: the family keeps clear of them (ShipFittings)")
+                : leaves;
         }
 
         /// <summary>What is set down apart, by name: each gathered on its own and hung hidden (Apart).</summary>
@@ -242,8 +360,10 @@ namespace SinkingShip.Game
         /// <summary>
         /// What other fittings of the same layout set down, appended after all these set down,
         /// as if set down here in turn — gathered, apart, the leaves and panes kept, the counts:
-        /// a piece's fittings dressed on a worker while its lamps were hung here (MatchView, #312).
-        /// The other is spent: what it gathered that nothing here was gathered with is taken, not copied.
+        /// a piece's fittings dressed on a worker while its lamps were hung here (MatchView), each
+        /// family of them dressed on a worker of its own (ShipFittings, #312). The other is spent:
+        /// what it gathered is taken, not copied (Gathered.Append), and of its leaves only those
+        /// set down there, not those it was given to keep clear of (Beside).
         /// </summary>
         public void Append(Fittings other)
         {
@@ -265,8 +385,12 @@ namespace SinkingShip.Game
                 Apart(apart.Key).Append(apart.Value);
             }
 
-            Leaves.AddRange(other.Leaves);
-            LeavesAt.AddRange(other.LeavesAt);
+            for (int at = other._leavesGiven; at < other._leaves.Count; at++)
+            {
+                _leaves.Add(other._leaves[at]);
+                _leavesAt.Add(other._leavesAt[at]);
+            }
+
             Daylit.AddRange(other.Daylit);
             Triangles += other.Triangles;
             foreach (KeyValuePair<string, int> count in other._counts)
@@ -332,7 +456,7 @@ namespace SinkingShip.Game
                 apart.Value.Mix(ref hash);
             }
 
-            foreach (Rect2 leaf in Leaves)
+            foreach (Rect2 leaf in _leaves)
             {
                 Double(ref hash, leaf.Position.X);
                 Double(ref hash, leaf.Position.Y);
@@ -340,7 +464,7 @@ namespace SinkingShip.Game
                 Double(ref hash, leaf.Size.Y);
             }
 
-            foreach (double at in LeavesAt)
+            foreach (double at in _leavesAt)
             {
                 Double(ref hash, at);
             }
@@ -385,9 +509,9 @@ namespace SinkingShip.Game
         /// Where a door's leaf lies open against a wall, each a rectangle of her plan and the
         /// height of its sill: what stands on a wall there is behind a door (PortFittings).
         /// </summary>
-        public List<Rect2> Leaves { get; } = new List<Rect2>();
+        public List<Rect2> Leaves => LeavesLaid(_leaves);
 
-        public List<double> LeavesAt { get; } = new List<double>();
+        public List<double> LeavesAt => LeavesLaid(_leavesAt);
 
         /// <summary>
         /// Each pane of hers that shows the day from inside her (Finish.Daylight): where its glass
@@ -518,7 +642,7 @@ namespace SinkingShip.Game
 
                 bool glass = finish == Finish.Glass || finish == Finish.Shard;
                 var key = (inside, glass, casts && !glass, stretch, level);
-                Gathered into = _gathered.TryGetValue(key, out Gathered? found) ? found : (_gathered[key] = new Gathered());
+                Run into = (_gathered.TryGetValue(key, out Gathered? found) ? found : (_gathered[key] = new Gathered())).Last;
 
                 List<int> corners = into.Corners[(int)finish];
                 Triangles += piece.Corners.Length / 3;
@@ -563,7 +687,7 @@ namespace SinkingShip.Game
             int stretch = Mathf.FloorToInt(a.z / Along);
             int level = Mathf.FloorToInt(a.y / Deck);
             var key = (inside, false, false, stretch, level);
-            Gathered into = _gathered.TryGetValue(key, out Gathered? found) ? found : (_gathered[key] = new Gathered());
+            Run into = (_gathered.TryGetValue(key, out Gathered? found) ? found : (_gathered[key] = new Gathered())).Last;
             Vector3 along = (b - a).normalized;
             Vector4 tangent = new Vector4(along.x, along.y, along.z, 1f);
             int first = into.Points.Count;
@@ -592,7 +716,7 @@ namespace SinkingShip.Game
         /// layout is at its own size (kit.py's box_uv).
         /// </summary>
         private static int Stretched(
-            Gathered into,
+            Run into,
             List<int> corners,
             ModelKit.Piece piece,
             Matrix4x4 place,
@@ -630,8 +754,10 @@ namespace SinkingShip.Game
                 Vector3 tangent = place.MultiplyVector(alongU).normalized;
                 Vector3 other = place.MultiplyVector(alongV).normalized;
                 face.Clear();
-                foreach (int corner in new[] { a, mirrored ? c : b, mirrored ? b : c })
+                for (int turn = 0; turn < 3; turn++)
                 {
+                    // a, then b and c, or c and b where mirrored: no array a triangle (#312).
+                    int corner = turn == 0 ? a : ((turn == 1) == mirrored ? c : b);
                     Vector3 point = Vector3.Scale(piece.Points[corner], scale);
                     Vector3 normal = turned.MultiplyVector(piece.Normals[corner]).normalized;
                     Vector3 across = (tangent - (normal * Vector3.Dot(normal, tangent))).normalized;
@@ -806,7 +932,7 @@ namespace SinkingShip.Game
             foreach (KeyValuePair<(bool Inside, bool Glass, bool Casts, int Along, int Up), Gathered> held in _gathered)
             {
                 Gathered gathered = held.Value;
-                if (gathered.Points.Count == 0)
+                if (gathered.Count == 0)
                 {
                     continue;
                 }

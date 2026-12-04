@@ -32,16 +32,18 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>
-        /// A piece's fittings are dressed on a worker from the start of her drawing, into fittings
-        /// of their own, and appended after her lamps' (MatchView.Make, #312): what every family
-        /// and her rigging set down there, appended after what was set down first, is what they
-        /// set down here in turn, to the bit, touching no Unity object the kit's corners were not
-        /// read off first (ModelKit.Load) — the small Titanic, every family of hers at work, and
-        /// the barque's rig.
+        /// A piece's fittings are dressed on workers from the start of her drawing, each family on
+        /// one of its own beside the others and appended in turn (ShipFittings.OnAWorker), and
+        /// appended after her lamps' (MatchView.Make, #312): what every family and her rigging set
+        /// down there, appended after what was set down first, is what they set down here in turn,
+        /// to the bit, touching no Unity object the kit's corners were not read off first
+        /// (ModelKit.Load) — the small Titanic, every family of hers at work, and the barque's rig;
+        /// and the small Titanic's as dressed ahead, so many families at once (AheadAtOnce).
         /// </summary>
-        [TestCase("small_titanic")]
-        [TestCase("barque")]
-        public void HerFittingsDressedOnAWorkerAreThoseDressedHere(string name)
+        [TestCase("small_titanic", int.MaxValue)]
+        [TestCase("small_titanic", ShipFittings.AheadAtOnce)]
+        [TestCase("barque", int.MaxValue)]
+        public void HerFittingsDressedOnAWorkerAreThoseDressedHere(string name, int atOnce)
         {
             ModelKit kit = Kit();
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
@@ -62,7 +64,7 @@ namespace SinkingShip.Tests
             ShipFittings.Dress(here);
             RigFittings.Dress(here, rules);
             kit.Load();
-            (Fittings dressed, LoadClock.Parts took) = ShipFittings.OnAWorker(kit, layout, rules).GetAwaiter().GetResult();
+            (Fittings dressed, LoadClock.Parts took) = ShipFittings.OnAWorker(kit, layout, rules, atOnce).GetAwaiter().GetResult();
             Assert.That(took.ToString(), Does.Contain(nameof(DoorFittings)).And.Contain(nameof(RigFittings)), name + ": what each family took is said");
             Fittings appended = new Fittings(kit, layout);
             Lamps(appended);

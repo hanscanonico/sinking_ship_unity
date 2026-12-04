@@ -199,20 +199,86 @@ namespace SinkingShip.Game
             return found;
         }
 
-        /// <summary>Every doorway's frame, and its leaf where it has the wall to lie open on.</summary>
-        public static void Dress(Fittings fittings)
+        /// <summary>
+        /// Her doorways and their leaves laid out before any is set down (Lay): every doorway of
+        /// her layout (Doorways), the face and the jamb each leaf lies open against where its
+        /// doorway has one (Leaf), and where every leaf lies, in that order — what Dress sets down,
+        /// a run of doorways at a time on workers side by side (ShipFittings), and what PortFittings
+        /// and her rooms' fittings keep clear of (Fittings.Leaves), given them before they are dressed.
+        /// </summary>
+        public sealed class Laid
+        {
+            public readonly List<Doorway> Doorways;
+
+            /// <summary>Each doorway's leaf: the face it lies against (0 its low face, 1 its high), and whether at its From jamb; -1 for no leaf.</summary>
+            public readonly int[] Faces;
+            public readonly bool[] AtFrom;
+
+            /// <summary>Where each leaf lies open, a rectangle of her plan, and the height of its sill, in her doorways' order.</summary>
+            public readonly List<Rect2> Leaves = new List<Rect2>();
+            public readonly List<double> LeavesAt = new List<double>();
+
+            public Laid(List<Doorway> doorways)
+            {
+                Doorways = doorways;
+                Faces = new int[doorways.Count];
+                AtFrom = new bool[doorways.Count];
+            }
+        }
+
+        /// <summary>
+        /// Her doorways laid out, each leaf on the first face and the first jamb with the wall to
+        /// carry it (Leaf) and clear of every leaf laid before it, in her doorways' order: null where
+        /// the kit has no frames, and nothing is dressed.
+        /// </summary>
+        public static Laid? Lay(Fittings fittings)
         {
             ShipLayout layout = fittings.Layout;
             ModelKit kit = fittings.Kit;
             if (!kit.Has("steel_frame_bar") || !kit.Has("wood_frame_bar"))
             {
+                return null;
+            }
+
+            Laid laid = new Laid(Doorways(layout));
+            Standing standing = new Standing(layout);
+            for (int at = 0; at < laid.Doorways.Count; at++)
+            {
+                Doorway doorway = laid.Doorways[at];
+                laid.Faces[at] = -1;
+                if (doorway.Kind != Kind.Watertight)
+                {
+                    Leaf(fittings, laid, at, standing);
+                }
+            }
+
+            return laid;
+        }
+
+        /// <summary>Every doorway's frame, and its leaf where it has the wall to lie open on; where every leaf lies kept (Fittings.Leaves).</summary>
+        public static void Dress(Fittings fittings)
+        {
+            Laid? laid = Lay(fittings);
+            if (laid == null)
+            {
                 return;
             }
 
-            List<Rect2> taken = new List<Rect2>();
-            List<double> takenAt = new List<double>();
-            foreach (Doorway doorway in Doorways(layout))
+            fittings.Leaves.AddRange(laid.Leaves);
+            fittings.LeavesAt.AddRange(laid.LeavesAt);
+            Dress(fittings, laid, 0, laid.Doorways.Count);
+        }
+
+        /// <summary>
+        /// The doorways laid out (Lay) from the first given up to the end given set down, in turn:
+        /// each one's frame, and its leaf where one was laid — set down as Dress sets them down, but
+        /// not where they lie (Fittings.Leaves), which whoever laid them out keeps.
+        /// </summary>
+        public static void Dress(Fittings fittings, Laid laid, int first, int end)
+        {
+            for (int at = first; at < end; at++)
             {
+                Doorway doorway = laid.Doorways[at];
                 Vector3 along = Axes.Point(doorway.Point(1.0, 0.0, 0.0));
                 Vector3 up = Vector3.up;
                 float width = (float)doorway.Width;
@@ -258,9 +324,9 @@ namespace SinkingShip.Game
                     }
                 }
 
-                if (doorway.Kind != Kind.Watertight)
+                if (laid.Faces[at] >= 0)
                 {
-                    Leaf(fittings, doorway, door, taken, takenAt);
+                    Leaf(fittings, doorway, door, laid.Faces[at], laid.AtFrom[at]);
                 }
             }
         }
@@ -349,20 +415,22 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
-        /// A doorway's leaf, open and back against the wall, on the first face and the first
-        /// jamb that have the wall to carry it, a floor under it and nothing where it lies:
-        /// no other wall, no stair, no window, no leaf already hung. A steel door opens onto
-        /// the weather where it has any; none of them, and the doorway has no leaf.
+        /// Where a doorway's leaf lies, open and back against the wall, laid out (Laid): on the
+        /// first face and the first jamb that have the wall to carry it, a floor under it and
+        /// nothing where it lies — no other wall, no stair, no window, no leaf laid before it. A
+        /// steel door opens onto the weather where it has any; none of them, and the doorway has
+        /// no leaf.
         /// </summary>
-        private static void Leaf(Fittings fittings, Doorway doorway, float door, List<Rect2> taken, List<double> takenAt)
+        private static void Leaf(Fittings fittings, Laid laid, int at, Standing standing)
         {
+            Doorway doorway = laid.Doorways[at];
             ShipLayout layout = fittings.Layout;
             bool wood = doorway.Kind == Kind.Wood;
             double width = doorway.Width;
             double off = wood ? 0.1 : LeafOff;
             int[] sides = { 0, 1 };
             Vector3 probe = Axes.Point(doorway.Point((doorway.From + doorway.To) * 0.5, doorway.Low - 0.3, doorway.Sill + 1.0));
-            if (fittings.Inside(probe) && !wood)
+            if (!wood && fittings.Inside(probe))
             {
                 sides = new[] { 1, 0 };
             }
@@ -385,51 +453,60 @@ namespace SinkingShip.Game
                     Vec3 a = doorway.Point(Math.Min(jamb, far), Math.Min(face + (away * 0.015), face + (away * off)), 0.0);
                     Vec3 b = doorway.Point(Math.Max(jamb, far), Math.Max(face + (away * 0.015), face + (away * off)), 0.0);
                     Rect2 lies = new Rect2(a.X, a.Z, b.X - a.X, b.Z - a.Z);
-                    if (!Clear(layout, lies, doorway.Sill, taken, takenAt, overWindows))
+                    if (!Clear(layout, standing, lies, doorway.Sill, laid.Leaves, laid.LeavesAt, overWindows))
                     {
                         continue;
                     }
 
-                    taken.Add(lies);
-                    takenAt.Add(doorway.Sill);
-                    fittings.Leaves.Add(lies);
-                    fittings.LeavesAt.Add(doorway.Sill);
-                    Vector3 along = Axes.Point(doorway.Point(atFrom ? 1.0 : -1.0, 0.0, 0.0));
-                    Vector3 outward = Axes.Point(doorway.Point(0.0, away, 0.0));
-                    Vector3 corner = Axes.Point(doorway.Point(jamb, face, doorway.Sill));
-                    Vector3 scale = new Vector3((float)width / Wide, 1f, door / High);
-                    Vector3 pin = wood
-                        ? corner + (outward * WoodPinOut)
-                        : corner - (along * (PinAside * scale.x)) + (outward * PinOut);
-                    float swung = OpenDeg * Mathf.Deg2Rad;
-                    Vector3 across = (along * Mathf.Cos(swung)) + (outward * Mathf.Sin(swung));
-                    Vector3 facing = (outward * Mathf.Cos(swung)) - (along * Mathf.Sin(swung));
-                    bool inside = fittings.Inside(corner + (outward * 0.3f) + (Vector3.up * 1f));
-                    fittings.Add(
-                        wood ? "wood_leaf" : "steel_leaf",
-                        Fittings.Stand(pin, across, facing, Vector3.up, scale),
-                        inside,
-                        null,
-                        wood || !inside ? (Finish?)null : Finish.Iron);
-                    if (!wood)
-                    {
-                        foreach (float height in new[] { 0.38f, 1.72f })
-                        {
-                            fittings.Add(
-                                "steel_hinge",
-                                Fittings.Stand(pin + (Vector3.up * (height * scale.z)), along, outward, Vector3.up),
-                                inside);
-                        }
-                    }
-
+                    laid.Leaves.Add(lies);
+                    laid.LeavesAt.Add(doorway.Sill);
+                    laid.Faces[at] = side;
+                    laid.AtFrom[at] = atFrom;
                     return;
                 }
             }
             }
         }
 
+        /// <summary>A doorway's leaf set down open where it was laid (Leaf): against the face given, at the jamb given.</summary>
+        private static void Leaf(Fittings fittings, Doorway doorway, float door, int side, bool atFrom)
+        {
+            bool wood = doorway.Kind == Kind.Wood;
+            double width = doorway.Width;
+            double face = side == 0 ? doorway.Low : doorway.High;
+            double away = side == 0 ? -1.0 : 1.0;
+            double jamb = atFrom ? doorway.From : doorway.To;
+            Vector3 along = Axes.Point(doorway.Point(atFrom ? 1.0 : -1.0, 0.0, 0.0));
+            Vector3 outward = Axes.Point(doorway.Point(0.0, away, 0.0));
+            Vector3 corner = Axes.Point(doorway.Point(jamb, face, doorway.Sill));
+            Vector3 scale = new Vector3((float)width / Wide, 1f, door / High);
+            Vector3 pin = wood
+                ? corner + (outward * WoodPinOut)
+                : corner - (along * (PinAside * scale.x)) + (outward * PinOut);
+            float swung = OpenDeg * Mathf.Deg2Rad;
+            Vector3 across = (along * Mathf.Cos(swung)) + (outward * Mathf.Sin(swung));
+            Vector3 facing = (outward * Mathf.Cos(swung)) - (along * Mathf.Sin(swung));
+            bool inside = fittings.Inside(corner + (outward * 0.3f) + (Vector3.up * 1f));
+            fittings.Add(
+                wood ? "wood_leaf" : "steel_leaf",
+                Fittings.Stand(pin, across, facing, Vector3.up, scale),
+                inside,
+                null,
+                wood || !inside ? (Finish?)null : Finish.Iron);
+            if (!wood)
+            {
+                foreach (float height in new[] { 0.38f, 1.72f })
+                {
+                    fittings.Add(
+                        "steel_hinge",
+                        Fittings.Stand(pin + (Vector3.up * (height * scale.z)), along, outward, Vector3.up),
+                        inside);
+                }
+            }
+        }
+
         /// <summary>Whether a leaf may lie over a rectangle of a floor: floor under all of it, and nothing standing in it — nor, unless told it may, a window behind it.</summary>
-        private static bool Clear(ShipLayout layout, Rect2 lies, double sill, List<Rect2> taken, List<double> takenAt, bool overWindows)
+        private static bool Clear(ShipLayout layout, Standing standing, Rect2 lies, double sill, List<Rect2> taken, List<double> takenAt, bool overWindows)
         {
             Vec2 middle = lies.GetCenter();
             if (!Floored(layout, middle, sill) || !Floored(layout, lies.Position, sill) || !Floored(layout, lies.End, sill))
@@ -437,20 +514,9 @@ namespace SinkingShip.Game
                 return false;
             }
 
-            foreach (ShipBlocker blocker in layout.Blockers)
+            if (standing.Any(lies, sill))
             {
-                if (blocker.Top <= sill + 0.1 || blocker.Bottom >= sill + 2.0)
-                {
-                    continue;
-                }
-
-                Rect2 stands = blocker.Shape == ShipBlocker.BlockerShape.Box
-                    ? blocker.Area
-                    : new Rect2(blocker.Centre.X - blocker.Radius, blocker.Centre.Y - blocker.Radius, blocker.Radius * 2.0, blocker.Radius * 2.0);
-                if (stands.Intersects(lies))
-                {
-                    return false;
-                }
+                return false;
             }
 
             foreach (ShipRamp ramp in layout.Ramps)
@@ -487,6 +553,80 @@ namespace SinkingShip.Game
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// Her blockers filed under every square of her plan their plans reach into, edges and all:
+        /// whether any stands where a leaf would lie (Clear) is asked of those filed where it lies
+        /// alone, where it went through all of a Titanic's eleven thousand for every way each of her
+        /// two thousand leaves might lie (#312). A blocker that stands in a leaf's rectangle shares a
+        /// square with it, so the answer is the one all of them gave.
+        /// </summary>
+        private sealed class Standing
+        {
+            private const double Square = 2.0;
+            private readonly Dictionary<(int, int), List<(ShipBlocker Blocker, Rect2 Stands)>> _filed
+                = new Dictionary<(int, int), List<(ShipBlocker Blocker, Rect2 Stands)>>();
+
+            public Standing(ShipLayout layout)
+            {
+                foreach (ShipBlocker blocker in layout.Blockers)
+                {
+                    Rect2 stands = blocker.Shape == ShipBlocker.BlockerShape.Box
+                        ? blocker.Area
+                        : new Rect2(blocker.Centre.X - blocker.Radius, blocker.Centre.Y - blocker.Radius, blocker.Radius * 2.0, blocker.Radius * 2.0);
+                    Vec2 end = stands.End;
+                    for (int x = Key(stands.Position.X); x <= Key(end.X); x++)
+                    {
+                        for (int z = Key(stands.Position.Y); z <= Key(end.Y); z++)
+                        {
+                            if (!_filed.TryGetValue((x, z), out List<(ShipBlocker Blocker, Rect2 Stands)>? held))
+                            {
+                                held = new List<(ShipBlocker Blocker, Rect2 Stands)>();
+                                _filed[(x, z)] = held;
+                            }
+
+                            held.Add((blocker, stands));
+                        }
+                    }
+                }
+            }
+
+            /// <summary>Whether a blocker standing from under a sill's height to over its foot stands in a rectangle of her plan.</summary>
+            public bool Any(Rect2 lies, double sill)
+            {
+                Vec2 end = lies.End;
+                for (int x = Key(lies.Position.X); x <= Key(end.X); x++)
+                {
+                    for (int z = Key(lies.Position.Y); z <= Key(end.Y); z++)
+                    {
+                        if (!_filed.TryGetValue((x, z), out List<(ShipBlocker Blocker, Rect2 Stands)>? held))
+                        {
+                            continue;
+                        }
+
+                        foreach ((ShipBlocker blocker, Rect2 stands) in held)
+                        {
+                            if (blocker.Top <= sill + 0.1 || blocker.Bottom >= sill + 2.0)
+                            {
+                                continue;
+                            }
+
+                            if (stands.Intersects(lies))
+                            {
+                                return true;
+                            }
+                        }
+                    }
+                }
+
+                return false;
+            }
+
+            private static int Key(double along)
+            {
+                return (int)Math.Floor(along / Square);
+            }
         }
 
         private static Kind KindOf(ShipLayout layout, CellMap? cells, Doorway doorway)
