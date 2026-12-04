@@ -121,6 +121,96 @@ namespace SinkingShip.Tests
         }
 
         [Test]
+        public void NoStrideOfARunCoversTheCrosshairOrTheReadouts()
+        {
+            foreach (float aspect in Aspects)
+            {
+                float across = Mathf.Tan(MatchView.HorizontalFov * 0.5f * Mathf.Deg2Rad);
+                float pixels = ArmPoses.CanvasHeight * 0.5f / (across / aspect);
+                for (int at = 0; at < 16; at++)
+                {
+                    ArmPose pose = ArmPoses.Swung(ArmPoses.Pose(ArmMove.AtRest), at / 16f, 1f);
+
+                    // The ride is about the eye, the pose squashed toward it: as the pose has it, the ride is so much larger.
+                    Vector3 ride = ArmPoses.Ride(at / 16f, 1f, 0f).Offset / ArmPoses.Squash;
+                    List<Vector3> points = Arm(true, pose.LeftHand, pose.LeftFingers);
+                    points.AddRange(Arm(false, pose.RightHand, pose.RightFingers));
+                    foreach (Vector3 point in points)
+                    {
+                        Vector2? spot = ArmPoses.OnCanvas(point + ride, MatchView.HorizontalFov, aspect);
+                        if (spot == null)
+                        {
+                            continue;
+                        }
+
+                        Assert.That(
+                            ArmPoses.Clear(spot.Value, aspect, Thick / point.z * pixels),
+                            "a stride at " + at + "/16 covers a zone at " + spot.Value + " in a window of " + aspect);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void AtARunTheHandsPumpAndTheArmsDipWithEachFootfall()
+        {
+            ArmPose rest = ArmPoses.Pose(ArmMove.AtRest);
+            ArmPose ahead = ArmPoses.Swung(rest, 0f, 1f);
+            ArmPose behind = ArmPoses.Swung(rest, 0.5f, 1f);
+            Assert.That(ahead.LeftHand.z - behind.LeftHand.z, Is.GreaterThan(0.1f), "the left hand pumps fore and aft");
+            Assert.That(ahead.RightHand.z, Is.LessThan(rest.RightHand.z), "the right goes back as the left comes forward");
+            Assert.That(ahead.LeftHand.y, Is.GreaterThan(behind.LeftHand.y), "a hand rises as it comes forward");
+
+            // Down at each footfall, twice a stride, and swayed toward the foot down.
+            Assert.That(ArmPoses.Ride(0.25f, 1f, 0f).Offset.y, Is.LessThan(-0.009f));
+            Assert.That(ArmPoses.Ride(0.75f, 1f, 0f).Offset.y, Is.LessThan(-0.009f));
+            Assert.That(ArmPoses.Ride(0f, 1f, 0f).Offset.y, Is.EqualTo(0f).Within(1e-4f));
+            Assert.That(ArmPoses.Ride(0.25f, 1f, 0f).Offset.x, Is.EqualTo(-ArmPoses.Ride(0.75f, 1f, 0f).Offset.x).Within(1e-4f));
+
+            // Standing, only a breath moves them.
+            for (int at = 0; at < 8; at++)
+            {
+                Assert.That(ArmPoses.Ride(at / 8f, 0f, at * 0.5f).Offset.magnitude, Is.LessThanOrEqualTo(ArmPoses.Breath + 1e-5f));
+            }
+
+            Assert.That(ArmPoses.Walks(ArmMove.Swim), Is.False, "no stride in the sea");
+            Assert.That(ArmPoses.Walks(ArmMove.Brace), Is.True);
+        }
+
+        [Test]
+        public void TheArmsTrailTheEyeAsItTurnsAndSettleUnderIt()
+        {
+            GameObject eye = new GameObject("eye");
+            eye.transform.SetPositionAndRotation(new Vector3(4f, 1.6f, -3f), Quaternion.Euler(0f, 70f, 0f));
+            FirstPersonArms arms = new FirstPersonArms(Kit(), eye.transform, new Material(Shader.Find("HDRP/Lit")), Rules());
+            try
+            {
+                Dictionary<string, object> entry = new PlayerState(0).ToDict();
+                arms.Show(0, entry, entry, 1f, false, 1f / 60f);
+                Transform holder = arms.Person!.parent;
+                eye.transform.rotation = Quaternion.Euler(0f, 100f, 0f);
+                arms.Show(0, entry, entry, 1f, false, 1f / 60f);
+                float trailing = Quaternion.Angle(holder.rotation, eye.transform.rotation);
+                Assert.That(trailing, Is.GreaterThan(1f), "the arms keep up with a turn at once");
+                Assert.That(trailing, Is.LessThanOrEqualTo(ArmPoses.MostLag + 0.01f), "the arms are left behind a turn");
+
+                // Turning that way, the arms are behind: at less than the eye's new heading.
+                Assert.That(holder.rotation.eulerAngles.y, Is.LessThan(100f));
+                for (int frame = 0; frame < 60; frame++)
+                {
+                    arms.Show(0, entry, entry, 1f, false, 1f / 60f);
+                }
+
+                Assert.That(Quaternion.Angle(holder.rotation, eye.transform.rotation), Is.LessThan(0.5f), "the arms settle under the eye");
+            }
+            finally
+            {
+                arms.Destroy();
+                Object.DestroyImmediate(eye);
+            }
+        }
+
+        [Test]
         public void TheFistsAtRestAreInView()
         {
             ArmPose rest = ArmPoses.Pose(ArmMove.AtRest);

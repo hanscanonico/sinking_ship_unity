@@ -62,9 +62,34 @@ namespace SinkingShip.Game
         public const float StrokeSeconds = 1.3f;
         public const float TreadSeconds = 2.2f;
 
-        /// <summary>How far a hand swings with a stride at a run's pace, metres, and the speed that is.</summary>
-        public const float SwingAtRun = 0.025f;
-        public const float RunPace = 6f;
+        /// <summary>
+        /// How far a hand pumps fore and aft with a stride at a run's pace, metres as the pose
+        /// has them, and the speed that is: a body's walk, which is a jog.
+        /// </summary>
+        public const float SwingAtRun = 0.07f;
+        public const float RunPace = 5f;
+
+        /// <summary>Metres a whole stride covers at a run's pace, a step of each foot.</summary>
+        public const float StrideLength = 3.4f;
+
+        /// <summary>
+        /// How the arms ride a run, metres from the eye and degrees: dipping at each footfall,
+        /// swaying toward the foot that lands, and rolled a little with it.
+        /// </summary>
+        public const float BobAtRun = 0.012f;
+        public const float SwayAtRun = 0.007f;
+        public const float RollAtRun = 1.6f;
+
+        /// <summary>How far the arms rise and fall with a breath standing still, metres, and the seconds a breath takes.</summary>
+        public const float Breath = 0.0035f;
+        public const float BreathSeconds = 4.2f;
+
+        /// <summary>Seconds the arms take to catch up with the eye that turns, and the most degrees they trail it by.</summary>
+        public const float LookLag = 0.07f;
+        public const float MostLag = 5f;
+
+        /// <summary>Seconds the arms take to fall into a new pace, starting or stopping.</summary>
+        public const float PaceEase = 0.18f;
 
         /// <summary>
         /// What the arms never cover, in pixels of the HUD's canvas — 1080 high, as wide as the
@@ -79,19 +104,19 @@ namespace SinkingShip.Game
         public static readonly Rect ReadoutsClear = new Rect(16f, -232f, 290f, 216f);
 
         private static readonly ArmPose Rest = ArmPose.Mirrored(
-            new Vector3(-0.17f, -0.21f, 0.42f), new Vector3(0.1f, 0.35f, 1f), new Vector3(1f, -0.4f, 0f), 1f, 0f);
+            new Vector3(-0.16f, -0.21f, 0.40f), new Vector3(0.3f, 0.8f, 0.8f), new Vector3(0.8f, -0.5f, -0.2f), 0.8f, 0f);
 
         private static readonly ArmPose Spreading = ArmPose.Mirrored(
             new Vector3(-0.15f, 0.01f, 0.42f), new Vector3(-0.3f, 1f, 0.5f), new Vector3(0f, -0.4f, 1f), 0f, 1f);
 
         private static readonly ArmPose Drawn = ArmPose.Mirrored(
-            new Vector3(-0.12f, -0.08f, 0.28f), new Vector3(0.2f, 1f, -0.2f), new Vector3(0.4f, 0f, 1f), 1f, 0f);
+            new Vector3(-0.12f, -0.08f, 0.28f), new Vector3(0.2f, 1f, -0.15f), new Vector3(0.8f, 0f, 1f), 1f, 0f);
 
         private static readonly ArmPose Charged = ArmPose.Mirrored(
-            new Vector3(-0.11f, -0.10f, 0.25f), new Vector3(0.3f, 1f, -0.4f), new Vector3(0.4f, 0f, 1f), 1f, 0f);
+            new Vector3(-0.11f, -0.10f, 0.25f), new Vector3(0.3f, 1f, -0.4f), new Vector3(0.8f, 0f, 1f), 1f, 0f);
 
         private static readonly ArmPose Thrust = ArmPose.Mirrored(
-            new Vector3(-0.15f, -0.14f, 0.49f), new Vector3(0.05f, 1f, 0.15f), new Vector3(0f, 0f, 1f), 0f, 0.3f);
+            new Vector3(-0.15f, -0.14f, 0.49f), new Vector3(0.05f, 1f, 0.15f), new Vector3(0f, 0f, 1f), 0f, 0.15f);
 
         private static readonly ArmPose Guard = ArmPose.Mirrored(
             new Vector3(-0.12f, -0.05f, 0.30f), new Vector3(0f, 1f, -0.15f), new Vector3(0.8f, 0f, 1f), 1f, 0f);
@@ -212,12 +237,51 @@ namespace SinkingShip.Game
             }
         }
 
-        /// <summary>How far each hand swings at a share of the way through a stride, at a speed across the deck: the left forward as the right goes back.</summary>
-        public static Vector3 Swing(float stride, float speed)
+        /// <summary>How much of a run's pace a speed across the deck is, 0 to 1.</summary>
+        public static float Pace(float speed)
         {
-            float reach = SwingAtRun * Mathf.Clamp01(speed / RunPace);
+            return Mathf.Clamp01(speed / RunPace);
+        }
+
+        /// <summary>
+        /// A pose with its hands pumping at a share of the way through a stride, at a share of a
+        /// run's pace: the left forward as the right goes back, each hand rising and coming in
+        /// toward the middle as it comes forward, as a runner's fists do. A hand goes back half as
+        /// far as it comes forward, and straight back: further it would sink out of view, and
+        /// through the readouts on its way.
+        /// </summary>
+        public static ArmPose Swung(ArmPose pose, float stride, float pace)
+        {
+            float swing = Mathf.Cos(stride * 2f * Mathf.PI);
+            return pose.Swung(Pumped(swing * pace), ArmPose.Mirror(Pumped(-swing * pace)));
+        }
+
+        /// <summary>Where a left hand pumps to, a share of its whole reach forward (1) or back (-1); a right hand is its mirror.</summary>
+        private static Vector3 Pumped(float share)
+        {
+            float reach = SwingAtRun * (share > 0f ? share : 0.5f * share);
+            return new Vector3(0.3f * Mathf.Max(reach, 0f), 0.45f * reach, reach);
+        }
+
+        /// <summary>
+        /// Where the arms ride from their place about the eye at a share of the way through a
+        /// stride, at a share of a run's pace, so many seconds into their breathing: dipped at
+        /// each footfall — twice a stride —, swayed toward the foot down and rolled with it; and
+        /// standing still, rising and falling with a breath. The roll is in degrees.
+        /// </summary>
+        public static (Vector3 Offset, float Roll) Ride(float stride, float pace, float breathing)
+        {
             float turn = stride * 2f * Mathf.PI;
-            return new Vector3(0f, reach * 0.6f * Mathf.Abs(Mathf.Sin(turn)), reach * Mathf.Cos(turn));
+            float dip = 0.5f - (0.5f * Mathf.Cos(2f * turn));
+            float breath = Breath * (1f - pace) * Mathf.Sin(breathing * 2f * Mathf.PI / BreathSeconds);
+            Vector3 offset = new Vector3(SwayAtRun * pace * Mathf.Sin(turn), (-BobAtRun * pace * dip) + breath, 0f);
+            return (offset, RollAtRun * pace * Mathf.Sin(turn));
+        }
+
+        /// <summary>Whether the arms walk in a move: on the deck, not in the air, the sea or a climb.</summary>
+        public static bool Walks(ArmMove move)
+        {
+            return move != ArmMove.Spread && move != ArmMove.Swim && move != ArmMove.Climb;
         }
 
         /// <summary>A shoulder: the left's or the right's, for a person of the sim's height.</summary>

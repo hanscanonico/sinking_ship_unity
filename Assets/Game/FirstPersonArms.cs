@@ -19,6 +19,10 @@ namespace SinkingShip.Game
     /// muscles, over the person's standing clip. Its head is drawn at nothing, and it casts
     /// no shadow.
     ///
+    /// It rides the body under it (Ride): its fists pump with a stride and the arms dip at each
+    /// footfall and sway with it, at the pace the seat goes across the deck, eased in and out;
+    /// standing they breathe; and as the eye turns they trail it a few degrees and catch up.
+    ///
     /// It is drawn squashed toward the eye (ArmPoses.Squash): the picture is the same, but no
     /// part of it is further off than a body's radius, so a wall the body stands against never
     /// comes between the eye and its hands. Swimming in the open sea it is drawn as large as
@@ -99,6 +103,15 @@ namespace SinkingShip.Game
         private bool _posed;
         private float _stroke;
         private float _stride;
+
+        /// <summary>The share of a run's pace the arms walk at now, eased; and seconds into their breathing.</summary>
+        private float _pace;
+        private float _breathing;
+
+        /// <summary>How far the arms trail the eye now, as it turns, and the eye's turn they last saw.</summary>
+        private Quaternion _lag = Quaternion.identity;
+        private Quaternion _eyeWas = Quaternion.identity;
+        private bool _eyeSeen;
         private uint _layers;
         private bool _shownNow;
 
@@ -134,6 +147,7 @@ namespace SinkingShip.Game
 
             _shownNow = false;
             _posed = false;
+            _eyeSeen = false;
         }
 
         public void Destroy()
@@ -162,14 +176,21 @@ namespace SinkingShip.Game
             ArmMove move = ArmPoses.Of(now);
             float stroke = speed >= FigureMoves.SwimFrom ? ArmPoses.StrokeSeconds : ArmPoses.TreadSeconds;
             _stroke = move == ArmMove.Swim ? Mathf.Repeat(_stroke + (seconds / stroke), 1f) : 0f;
-            _stride = Mathf.Repeat(_stride + (speed * seconds / SeatFigure.WalkStride), 1f);
+
+            // The pace eases in and out, so a stride starts and dies away rather than snapping;
+            // the stride runs on at the pace's own cadence, a slower step a shorter one.
+            float pace = ArmPoses.Walks(move) ? ArmPoses.Pace(speed) : 0f;
+            _pace = _posed ? Mathf.Lerp(_pace, pace, 1f - Mathf.Exp(-seconds / ArmPoses.PaceEase)) : pace;
+            float cadence = Mathf.Lerp(0.6f, 1f, _pace) * ArmPoses.RunPace / ArmPoses.StrideLength;
+            _stride = Mathf.Repeat(_stride + (_pace > 0.01f ? cadence * seconds : 0f), 1f);
+            _breathing = Mathf.Repeat(_breathing + seconds, ArmPoses.BreathSeconds);
             ArmPose wanted = ArmPoses.Pose(move, _stroke);
             if (move == ArmMove.AtRest)
             {
-                Vector3 swing = ArmPoses.Swing(_stride, speed);
-                wanted = wanted.Swung(swing, new Vector3(0f, swing.y, -swing.z));
+                wanted = ArmPoses.Swung(wanted, _stride, _pace);
             }
 
+            Ride(seconds);
             float easing = 1f - Mathf.Exp(-seconds / ArmPoses.Blend(move));
             _shown = _posed ? ArmPose.Lerp(_shown, wanted, easing) : wanted;
             _squash = _posed ? Mathf.Lerp(_squash, ArmPoses.SizeOf(move, inside, overSea), easing) : ArmPoses.SizeOf(move, inside, overSea);
@@ -182,9 +203,43 @@ namespace SinkingShip.Game
             _charge.Show(ChargeLook.Action(now), charge, fill, 0f, seconds);
         }
 
+        /// <summary>
+        /// Rides the arms on the body under them: trailing the eye as it turns — held where they
+        /// were in the world, then eased back under it, never further than MostLag —, dipped and
+        /// swayed with each footfall of a stride, and breathing standing still (ArmPoses.Ride).
+        /// </summary>
+        private void Ride(float seconds)
+        {
+            Quaternion eye = _holder.parent.rotation;
+            if (_eyeSeen && seconds > 0f)
+            {
+                _lag = Quaternion.Inverse(eye) * _eyeWas * _lag;
+                _lag = Quaternion.Slerp(_lag, Quaternion.identity, 1f - Mathf.Exp(-seconds / ArmPoses.LookLag));
+                _lag.ToAngleAxis(out float angle, out Vector3 axis);
+                angle = angle > 180f ? angle - 360f : angle;
+                if (Mathf.Abs(angle) > ArmPoses.MostLag)
+                {
+                    _lag = Quaternion.AngleAxis(Mathf.Sign(angle) * ArmPoses.MostLag, axis);
+                }
+            }
+            else
+            {
+                _lag = Quaternion.identity;
+            }
+
+            _eyeWas = eye;
+            _eyeSeen = true;
+            (Vector3 offset, float roll) = ArmPoses.Ride(_stride, _pace, _breathing);
+            _holder.localPosition = offset;
+            _holder.localRotation = _lag * Quaternion.Euler(0f, 0f, roll);
+        }
+
         /// <summary>Shows a seat's arms still in a move's pose, a stroke a share of the way round, the eye so high over the sea's face: a picture's.</summary>
         public void Stage(int seat, ArmMove move, float stroke, bool inside, float overSea = 0f)
         {
+            _holder.localPosition = Vector3.zero;
+            _holder.localRotation = Quaternion.identity;
+            _eyeSeen = false;
             _shown = ArmPoses.Pose(move, stroke);
             _squash = ArmPoses.SizeOf(move, inside, overSea);
             _soaked = _squash > ArmPoses.Squash ? 1f : 0f;
