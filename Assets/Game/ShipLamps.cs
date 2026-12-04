@@ -77,6 +77,34 @@ namespace SinkingShip.Game
         /// </summary>
         public const float ShadowTurn = 0.5f;
 
+        /// <summary>
+        /// How many of her shadowed lamps a frame draws their kept shadow again as she turns
+        /// (TurnShadows), those turned furthest past ShadowTurn first. Her lamps all turn as one,
+        /// so left to HDRP (a light's updateUponLightMovement) every shadowed lamp drew its six
+        /// faces again in the one frame she passed ShadowTurn: some two hundred faces of her
+        /// rooms, a tenth of a second of that frame, over and over as she rolled (#312). A few a
+        /// frame, every one of the Shadowed is drawn again within a handful of frames.
+        /// </summary>
+        public const int TurnedAFrame = 4;
+
+        /// <summary>
+        /// How many lamps a frame newly take their kept shadow, the nearest first (Shade): each is
+        /// placed in HDRP's cached atlas and drawn whole as it is, six faces of her rooms. Walking
+        /// her, the nearest Shadowed change a few at a time; through a door into a saloon, a dozen
+        /// at once, near a tenth of a second of that frame's shadows (#312). One waiting its turn
+        /// lights a frame or two longer as every lit lamp past the Shadowed does, as it did the
+        /// frame before. Where the eye has jumped past JumpMetres since it was last shaded — a
+        /// cut, a picture's station — every one is placed at once, as it was.
+        /// </summary>
+        public const int PlacedAFrame = 4;
+        public const double JumpMetres = 2.0;
+
+        /// <summary>Whether her shadowed lamps are drawn again as she turns (TurnShadows): off only while `make bench COSTS=1` weighs what it costs.</summary>
+        public static bool RedrawTurned = true;
+
+        /// <summary>How many lamps have drawn their kept shadow again as she turned (TurnShadows) since the game began: `make bench` says how many while it timed.</summary>
+        public static int TurnedRedraws { get; private set; }
+
         /// <summary>How wide an electrolier's shaded bulbs throw their light down, in degrees across, and how far their shadow is held off what it falls on.</summary>
         public const float Spread = 150f;
         public const float ShadedBias = 1.5f;
@@ -197,6 +225,13 @@ namespace SinkingShip.Game
         private readonly List<(double Far, int Lamp)> _roomsBy = new List<(double Far, int Lamp)>();
         private int[] _rank = System.Array.Empty<int>();
         private readonly HashSet<int> _shadowed = new HashSet<int>();
+
+        /// <summary>Where the eye was when her lamps were last shaded, in her ship space: how far it has gone since (PlacedAFrame).</summary>
+        private Vec3 _shadedFrom = Vec3.Inf;
+
+        /// <summary>Per lamp, how it stood when its kept shadow was last drawn: the turn its shadow is true for (TurnShadows).</summary>
+        private readonly List<Quaternion> _drawnAt = new List<Quaternion>();
+        private readonly List<(float Turned, int Lamp)> _turned = new List<(float Turned, int Lamp)>();
         private readonly MaterialPropertyBlock _glow = new MaterialPropertyBlock();
 
         /// <summary>
@@ -521,9 +556,9 @@ namespace SinkingShip.Game
             data.shadowUpdateMode = ShadowUpdateMode.OnDemand;
             data.onDemandShadowRenderOnPlacement = true;
             data.alwaysDrawDynamicShadows = true;
-            data.updateUponLightMovement = true;
-            data.cachedShadowTranslationUpdateThreshold = float.MaxValue;
-            data.cachedShadowAngleUpdateThreshold = ShadowTurn;
+
+            // Drawn again as she turns a few lamps a frame (TurnShadows), not by HDRP all at once.
+            data.updateUponLightMovement = false;
             data.fadeDistance = Reach;
             data.affectsVolumetric = false;
             data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)MatchView.Inside;
@@ -820,14 +855,40 @@ namespace SinkingShip.Game
 
             _near.Sort((a, b) => a.Far != b.Far ? a.Far.CompareTo(b.Far) : a.Lamp.CompareTo(b.Lamp));
             _shadowed.Clear();
+            bool jumped = _shadedFrom == Vec3.Inf || _shadedFrom.DistanceTo(eye) > JumpMetres;
+            _shadedFrom = eye;
+            int placing = 0;
             for (int at = 0; at < _near.Count && at < ShadowedNow; at++)
             {
-                _shadowed.Add(_near[at].Lamp);
+                int lamp = _near[at].Lamp;
+                if (!jumped && _lamps[lamp].shadows == LightShadows.None)
+                {
+                    // Newly shadowed: PlacedAFrame a frame, the nearest first.
+                    if (placing >= PlacedAFrame)
+                    {
+                        continue;
+                    }
+
+                    placing++;
+                }
+
+                _shadowed.Add(lamp);
+            }
+
+            while (_drawnAt.Count < _lamps.Count)
+            {
+                _drawnAt.Add(Quaternion.identity);
             }
 
             for (int index = 0; index < _lamps.Count; index++)
             {
                 bool wanted = _shadowed.Contains(index);
+                if (wanted && _lamps[index].shadows == LightShadows.None)
+                {
+                    // Drawn as it is placed: true for how it stands now.
+                    _drawnAt[index] = _lamps[index].transform.rotation;
+                }
+
                 Shadow(_lamps[index], wanted);
 
                 // An electrolier's downlight is shadowed with its globe: one face of the atlas more.
@@ -836,6 +897,41 @@ namespace SinkingShip.Game
                 {
                     Shadow(down, wanted);
                 }
+            }
+
+            TurnShadows();
+        }
+
+        /// <summary>
+        /// Draws again the kept shadows of the shadowed lamps turned past ShadowTurn since theirs
+        /// were drawn, the furthest turned first, TurnedAFrame of them a frame; the rest wait their
+        /// turn, a frame or two behind.
+        /// </summary>
+        private void TurnShadows()
+        {
+            if (!RedrawTurned)
+            {
+                return;
+            }
+
+            _turned.Clear();
+            foreach (int index in _shadowed)
+            {
+                float turned = Quaternion.Angle(_drawnAt[index], _lamps[index].transform.rotation);
+                if (turned >= ShadowTurn)
+                {
+                    _turned.Add((turned, index));
+                }
+            }
+
+            _turned.Sort((a, b) => a.Turned != b.Turned ? b.Turned.CompareTo(a.Turned) : a.Lamp.CompareTo(b.Lamp));
+            for (int at = 0; at < _turned.Count && at < TurnedAFrame; at++)
+            {
+                int index = _turned[at].Lamp;
+                Recache(_lamps[index]);
+                Recache(_downs[index]);
+                _drawnAt[index] = _lamps[index].transform.rotation;
+                TurnedRedraws++;
             }
         }
 

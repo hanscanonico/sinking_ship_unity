@@ -200,6 +200,7 @@ namespace SinkingShip.Game
             List<double> memory = new List<double> { LoadClock.PrivateGb() };
             MatchLoop.StepParts = new Dictionary<string, List<float>>();
             int redrawn = ShipLamps.Redraws;
+            int turnedBefore = ShipLamps.TurnedRedraws;
             float timed = 0f;
             FrameTiming[] timing = new FrameTiming[1];
             List<Slow> slowest = new List<Slow>();
@@ -288,7 +289,8 @@ namespace SinkingShip.Game
             told.Append("bench: ticks ").Append(startTick.ToString(plain)).Append(" to ").Append((startTick + ticks).ToString(plain)).Append(" timed · her hit at tick ")
                 .Append(_loop.Sim.Schedule.HitTick().ToString(plain)).Append(" · the eye's room mirrored anew at ")
                 .Append(mirroredAt.Count == 0 ? "none" : string.Join(", ", mirroredAt.ConvertAll(at => at.ToString(plain)))).Append((char)10);
-            told.Append("bench: her lamps' kept shadows asked drawn again ").Append((ShipLamps.Redraws - redrawn).ToString(plain)).Append(" times, ")
+            told.Append("bench: her lamps' kept shadows asked drawn again ").Append((ShipLamps.Redraws - redrawn).ToString(plain)).Append(" times (")
+                .Append((ShipLamps.TurnedRedraws - turnedBefore).ToString(plain)).Append(" lamps as she turned), ")
                 .Append(((ShipLamps.Redraws - redrawn) / Math.Max(timed, 0.001f)).ToString("F1", plain)).Append(" a second").Append((char)10);
             List<float> trianglesEach = new List<float>();
             for (int sample = 0; triangles.Valid && sample < triangles.Count; sample++)
@@ -767,24 +769,10 @@ namespace SinkingShip.Game
             int askedOff = ShipLamps.Redraws - asked;
             _view.KeepingStill = true;
             Cost(told, "keeping her props in her lamps' shadows while still (" + askedOff + " asked drawn again without)", whole, without);
-            List<HDAdditionalLightData> turned = new List<HDAdditionalLightData>();
-            foreach (HDAdditionalLightData light in FindObjectsByType<HDAdditionalLightData>(FindObjectsSortMode.None))
-            {
-                if (light.updateUponLightMovement)
-                {
-                    turned.Add(light);
-                }
-            }
-
-            List<float> thresholds = turned.ConvertAll(light => light.cachedShadowAngleUpdateThreshold);
-            turned.ForEach(light => light.cachedShadowAngleUpdateThreshold = float.MaxValue);
+            ShipLamps.RedrawTurned = false;
             yield return Median(without);
-            for (int at = 0; at < turned.Count; at++)
-            {
-                turned[at].cachedShadowAngleUpdateThreshold = thresholds[at];
-            }
-
-            Cost(told, "drawing a lamp's kept shadow again as she turns (" + turned.Count + " lamps)", whole, without);
+            ShipLamps.RedrawTurned = true;
+            Cost(told, "drawing her lamps' kept shadows again as she turns, " + ShipLamps.TurnedAFrame + " a frame", whole, without);
 
             _loop.Hold = true;
             yield return Median(whole);
