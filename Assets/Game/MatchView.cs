@@ -386,6 +386,103 @@ namespace SinkingShip.Game
             return _slice.Elapsed.TotalMilliseconds >= SliceMs;
         }
 
+        /// <summary>What her drawing has begun on workers for a match (BeginWorkers): each piece's layout, its body being worked out, its fittings being dressed, and how long each body took.</summary>
+        private sealed class Begun
+        {
+            public readonly MatchSim Sim;
+            public readonly List<ShipLayout> Layouts = new List<ShipLayout>();
+            public readonly List<Task<Bodywork>?> Bodies = new List<Task<Bodywork>?>();
+            public readonly List<Task<(Fittings Dressed, LoadClock.Parts Took)>?> Dressings = new List<Task<(Fittings Dressed, LoadClock.Parts Took)>?>();
+            public readonly double[] WorkedMs;
+
+            /// <summary>Done once every body is worked out and every piece dressed.</summary>
+            public Task All = Task.CompletedTask;
+
+            public Begun(MatchSim sim, int count)
+            {
+                Sim = sim;
+                WorkedMs = new double[count];
+            }
+        }
+
+        private Begun? _begun;
+
+        /// <summary>
+        /// Begins on workers what her drawing works out of a match apart from Unity's objects —
+        /// each piece's body, the whole of her and each piece she parts into, each on a worker of
+        /// its own, the bulk of a large ship's load; and each piece's fittings, the whole of her
+        /// taken as dressed ahead where she was (FittingsAhead) —, and gives what is done once all
+        /// of it is. Begun by MatchLoop as soon as her match's shapes are warmed, while the rest
+        /// of her match is made and the scene's other parts start: a Titanic's workers stood
+        /// idle through those two seconds and more (#312); begun before the warming, they took
+        /// the main thread's cores from it, and it took twice as long. Reads only her schedule
+        /// and her layouts, the pieces' cut anew for her drawing (Pieces.Drawn). Begun again on
+        /// the same match, nothing more is begun; Start takes it, or begins it.
+        /// </summary>
+        public Task BeginWorkers(MatchSim sim)
+        {
+            if (_begun != null && ReferenceEquals(_begun.Sim, sim))
+            {
+                return _begun.All;
+            }
+
+            int count = sim.Schedule.PieceCount();
+            Begun begun = new Begun(sim, count);
+            for (int index = 0; index < count; index++)
+            {
+                begun.Layouts.Add(index == 0 ? sim.Config.Ship : sim.Pieces.Drawn(index));
+            }
+
+            // Each piece's fittings dressed at once, each on a worker of its own and first, into
+            // fittings of their own: arithmetic over its layout and the kit's corners, read off its
+            // meshes here first (ModelKit.Load). Appended after its lamps' when it is made, as if
+            // dressed there in turn (Make, #312). The whole of her was begun as her match was
+            // made, before her sinking was baked (FittingsAhead).
+            kit?.Load();
+            BrawlRules rules = sim.Config.Rules;
+            foreach (ShipLayout part in begun.Layouts)
+            {
+                Task<(Fittings Dressed, LoadClock.Parts Took)>? ahead = kit == null ? null : FittingsAhead.Take(part);
+                if (ahead != null)
+                {
+                    LoadClock.Mark("piece " + begun.Dressings.Count + "'s fittings taken as dressed ahead, " + (ahead.IsCompleted ? "dressed" : "still dressing"));
+                }
+
+                begun.Dressings.Add(kit == null ? null : ahead ?? ShipFittings.OnAWorker(kit, part, rules));
+            }
+
+            FittingsAhead.Drop();
+            bool stairs = kit == null || !kit.Has(StairFittings.Tread);
+            bool boats = kit != null && kit.Has(BoatFittings.Boat) && kit.Has(BoatFittings.Davit);
+            bool vents = VentFittings.Has(kit);
+            bool furniture = FurnitureFittings.Has(kit);
+            bool gear = GearFittings.Has(kit);
+            bool decks = DeckFittings.Has(kit);
+            bool machinery = MachineryFittings.Has(kit) && LowerFittings.Has(kit);
+            double[] workedMs = begun.WorkedMs;
+            for (int index = 0; index < count; index++)
+            {
+                ShipLayout part = begun.Layouts[index];
+                DrawnApart? apart = DrawnApart.Of(part, sim.Schedule);
+                int at = index;
+                begun.Bodies.Add(Task.Run(() =>
+                {
+                    System.Diagnostics.Stopwatch working = System.Diagnostics.Stopwatch.StartNew();
+                    Bodywork made = Bodywork.Of(part, apart, stairs, boats, vents, Furnished(part, furniture, gear, decks, machinery));
+                    workedMs[at] = working.Elapsed.TotalMilliseconds;
+                    return made;
+                }));
+            }
+
+            List<Task> all = new List<Task>();
+            all.AddRange(begun.Bodies.FindAll(body => body != null)!);
+            all.AddRange(begun.Dressings.FindAll(dressing => dressing != null)!);
+            begun.All = Task.WhenAll(all);
+            _begun = begun;
+            LoadClock.Mark("her bodies begun on workers, " + count + (count == 1 ? " piece" : " pieces"));
+            return begun.All;
+        }
+
         private IEnumerator Start()
         {
             if (loop.Sim == null)
@@ -416,62 +513,18 @@ namespace SinkingShip.Game
                 Wash(layout.Structure);
             }
 
-            // Each piece's body is worked out at once, each on a worker of its own — the whole
-            // of her and each piece she parts into: it is the bulk of a large ship's load, and
-            // reads only its own layout. The rest of a piece, made of Unity's objects, is made
+            // Her pieces' bodies and fittings, begun on workers as soon as her sinking was made
+            // (BeginWorkers), taken here: the rest of a piece, made of Unity's objects, is made
             // here in order as its body comes.
-            int count = loop.Sim.Schedule.PieceCount();
-            bool stairs = kit == null || !kit.Has(StairFittings.Tread);
-            bool boats = kit != null && kit.Has(BoatFittings.Boat) && kit.Has(BoatFittings.Davit);
-            bool vents = VentFittings.Has(kit);
-            List<ShipLayout> layouts = new List<ShipLayout>();
-            List<Task<Bodywork>?> bodies = new List<Task<Bodywork>?>();
-            double[] workedMs = new double[count];
+            BeginWorkers(loop.Sim);
+            Begun begun = _begun!;
+            _begun = null;
+            int count = begun.Layouts.Count;
+            List<ShipLayout> layouts = begun.Layouts;
+            List<Task<Bodywork>?> bodies = begun.Bodies;
+            List<Task<(Fittings Dressed, LoadClock.Parts Took)>?> dressings = begun.Dressings;
+            double[] workedMs = begun.WorkedMs;
             LoadClock.Mark("her drawing begun, " + count + (count == 1 ? " piece" : " pieces"));
-            for (int index = 0; index < count; index++)
-            {
-                layouts.Add(index == 0 ? layout : loop.Sim.Pieces.Drawn(index));
-            }
-
-            // Each piece's fittings dressed at once, each on a worker of its own and first, into
-            // fittings of their own: arithmetic over its layout and the kit's corners, read off its
-            // meshes here first (ModelKit.Load). Appended after its lamps' when it is made, as if
-            // dressed there in turn (Make, #312). The whole of her was begun as her match was
-            // made, before her sinking was baked (FittingsAhead): from here, her pieces' bodies
-            // keep every other worker busy.
-            kit?.Load();
-            BrawlRules rules = loop.Sim.Config.Rules;
-            List<Task<(Fittings Dressed, LoadClock.Parts Took)>?> dressings = new List<Task<(Fittings Dressed, LoadClock.Parts Took)>?>();
-            foreach (ShipLayout part in layouts)
-            {
-                Task<(Fittings Dressed, LoadClock.Parts Took)>? ahead = kit == null ? null : FittingsAhead.Take(part);
-                if (ahead != null)
-                {
-                    LoadClock.Mark("piece " + dressings.Count + "'s fittings taken as dressed ahead, " + (ahead.IsCompleted ? "dressed" : "still dressing"));
-                }
-
-                dressings.Add(kit == null ? null : ahead ?? ShipFittings.OnAWorker(kit, part, rules));
-            }
-
-            FittingsAhead.Drop();
-
-            for (int index = 0; index < count; index++)
-            {
-                ShipLayout part = layouts[index];
-                DrawnApart? apart = DrawnApart.Of(part, loop.Sim.Schedule);
-                bool furniture = FurnitureFittings.Has(kit);
-                bool gear = GearFittings.Has(kit);
-                bool decks = DeckFittings.Has(kit);
-                bool machinery = MachineryFittings.Has(kit) && LowerFittings.Has(kit);
-                int at = index;
-                bodies.Add(Task.Run(() =>
-                {
-                    System.Diagnostics.Stopwatch working = System.Diagnostics.Stopwatch.StartNew();
-                    Bodywork made = Bodywork.Of(part, apart, stairs, boats, vents, Furnished(part, furniture, gear, decks, machinery));
-                    workedMs[at] = working.Elapsed.TotalMilliseconds;
-                    return made;
-                }));
-            }
 
             // Each piece begun as its body comes, whichever comes first, and the pieces being made
             // stepped in turn, a frame's share at a time, the frames going on meanwhile: the main
