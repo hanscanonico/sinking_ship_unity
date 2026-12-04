@@ -194,6 +194,30 @@ namespace SinkingShip.Core
         private int _frontsOf = -1;
         private readonly List<ShipPose> _keptPoses = new List<ShipPose>();
 
+        /// <summary>How many rows of flows Physical keeps to hand on (_sharedRows).</summary>
+        private const int SharedRows = 4;
+
+        /// <summary>
+        /// What the poses Physical made last hold that the next share while it is the same to
+        /// the bit, a pose being a value nobody changes (PoseAt): the last SharedRows rows their
+        /// flows were read from, with those flows, the slot the next row made takes; how many
+        /// failures the last pose had opened and that Opened; and each door's share shut and that
+        /// DoorsShut, with a second set of shares to work the next tick's into. Rows, for the
+        /// ticks a frame asks about read a few of them by turns. Each is made afresh when it
+        /// differs and never changed after, so a reader that keeps one past its tick keeps what
+        /// it was handed. Only PoseAt's thread touches them: PlacedAt, asked off it, makes its
+        /// own. Never match state.
+        /// </summary>
+        private readonly int[] _sharedRows = { -1, -1, -1, -1 };
+        private readonly double[][] _sharedFlows =
+            { Array.Empty<double>(), Array.Empty<double>(), Array.Empty<double>(), Array.Empty<double>() };
+        private int _nextRow;
+        private int _sharedFailures = -1;
+        private Dictionary<string, int> _sharedOpened = new Dictionary<string, int>();
+        private Dictionary<string, double>? _sharedShut;
+        private double[] _sharedShares = Array.Empty<double>();
+        private double[] _shares = Array.Empty<double>();
+
         /// <summary>
         /// The sink stream is the sinking stream, SeedStreams' (match seed, "sink"), and this
         /// is the only place it is drawn (D4): the must-sink rule draws every hit it tries from
@@ -748,9 +772,28 @@ namespace SinkingShip.Core
             {
                 pose.Passages = timeline.Passages;
 
-                // Each passage's flow as SinkTimeline.Flow reads it, its stretch of flows at once.
+                // Each passage's flow as SinkTimeline.Flow reads it, its stretch of flows at once:
+                // a pose's before it read from the same row of a timeline that only grows.
                 int row = SimMath.Max(frame, next) * timeline.Passages.Count;
-                pose.Flows = timeline.Flows.GetRange(row, timeline.Passages.Count).ToArray();
+                double[]? flows = null;
+                for (int slot = 0; slot < SharedRows && flows == null; slot++)
+                {
+                    if (_sharedRows[slot] == row && _sharedFlows[slot].Length == timeline.Passages.Count)
+                    {
+                        flows = _sharedFlows[slot];
+                    }
+                }
+
+                if (flows == null)
+                {
+                    flows = new double[timeline.Passages.Count];
+                    timeline.Flows.CopyTo(row, flows, 0, flows.Length);
+                    _sharedRows[_nextRow] = row;
+                    _sharedFlows[_nextRow] = flows;
+                    _nextRow = (_nextRow + 1) % SharedRows;
+                }
+
+                pose.Flows = flows;
                 WaterFronts? fronts = WaterFronts();
                 if (fronts != null)
                 {
@@ -758,7 +801,7 @@ namespace SinkingShip.Core
                 }
             }
 
-            DoorsOf(pose, tick, seconds);
+            DoorsShared(pose, tick, seconds);
             foreach (FunnelFall fall in _falls)
             {
                 if (fall.WarnedAt <= tick)
@@ -965,6 +1008,67 @@ namespace SinkingShip.Core
                     pose.DoorsShut[_doors[door]] = 1.0 - SinkOpenings.OpenShare(_doorTimes[door], seconds);
                 }
             }
+        }
+
+        /// <summary>
+        /// Her watertight doors on a pose Physical makes, as DoorsOf has them, but the last
+        /// pose's Opened and DoorsShut handed on while they hold the same: Opened while no more
+        /// failures have come by the tick, DoorsShut while every door's share shut is the same
+        /// to the bit — once they have all shut, to the end.
+        /// </summary>
+        private void DoorsShared(ShipPose pose, int tick, double seconds)
+        {
+            int failures = 0;
+            while (failures < _failedTicks.Count && _failedTicks[failures] <= tick)
+            {
+                failures++;
+            }
+
+            if (failures != _sharedFailures)
+            {
+                Dictionary<string, int> opened = new Dictionary<string, int>();
+                for (int failed = 0; failed < failures; failed++)
+                {
+                    opened[_failedNames[failed]] = _failedStates[failed];
+                }
+
+                _sharedOpened = opened;
+                _sharedFailures = failures;
+            }
+
+            pose.Opened = _sharedOpened;
+            if (tick < _hitTick)
+            {
+                return;
+            }
+
+            if (_shares.Length != _doors.Count)
+            {
+                _shares = new double[_doors.Count];
+            }
+
+            bool same = _sharedShut != null && _sharedShares.Length == _doors.Count;
+            for (int door = 0; door < _doors.Count; door++)
+            {
+                _shares[door] = 1.0 - SinkOpenings.OpenShare(_doorTimes[door], seconds);
+                same = same && BitConverter.DoubleToInt64Bits(_shares[door]) == BitConverter.DoubleToInt64Bits(_sharedShares[door]);
+            }
+
+            if (!same)
+            {
+                Dictionary<string, double> shut = new Dictionary<string, double>(_doors.Count);
+                for (int door = 0; door < _doors.Count; door++)
+                {
+                    shut[_doors[door]] = _shares[door];
+                }
+
+                _sharedShut = shut;
+                double[] worked = _shares;
+                _shares = _sharedShares;
+                _sharedShares = worked;
+            }
+
+            pose.DoorsShut = _sharedShut!;
         }
 
         /// <summary>
