@@ -62,19 +62,48 @@ namespace SinkingShip.Tests
             ShipFittings.Dress(here);
             RigFittings.Dress(here, rules);
             kit.Load();
-            Fittings dressed = System.Threading.Tasks.Task.Run(() =>
-            {
-                Fittings there = new Fittings(kit, layout);
-                ShipFittings.Dress(there);
-                RigFittings.Dress(there, rules);
-                return there;
-            }).GetAwaiter().GetResult();
+            (Fittings dressed, LoadClock.Parts took) = ShipFittings.OnAWorker(kit, layout, rules).GetAwaiter().GetResult();
+            Assert.That(took.ToString(), Does.Contain(nameof(DoorFittings)).And.Contain(nameof(RigFittings)), name + ": what each family took is said");
             Fittings appended = new Fittings(kit, layout);
             Lamps(appended);
             appended.Append(dressed);
             Assert.That(here.Triangles, Is.GreaterThan(1000), name + " dressed");
             Assert.That(appended.Digest(), Is.EqualTo(here.Digest()), name + "'s fittings");
             Assert.That(appended.Told(), Is.EqualTo(here.Told()), name + "'s models told");
+        }
+
+        /// <summary>
+        /// Her fittings begun ahead, as her match is made (MatchLoop), are taken by her drawing
+        /// for that very layout only, once, and are what she is dressed with here; begun again
+        /// for it, the dressing under way is kept; let go, none is taken.
+        /// </summary>
+        [Test]
+        public void HerFittingsBegunAheadAreTakenOnceForHerLayoutAlone()
+        {
+            ModelKit kit = Kit();
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            BrawlRules rules = MatchRules.Load(Path.Combine(root, "Data")).Rules!;
+            ShipLayout layout = new Fleet(Path.Combine(root, "Data")).Layout("barque")!;
+            ShipLayout alike = new Fleet(Path.Combine(root, "Data")).Layout("barque")!;
+            try
+            {
+                System.Threading.Tasks.Task<(Fittings Dressed, LoadClock.Parts Took)> begun = FittingsAhead.Begin(kit, layout, rules);
+                Assert.That(FittingsAhead.Begin(kit, layout, rules), Is.SameAs(begun), "begun again for her layout, the dressing under way is kept");
+                Assert.That(FittingsAhead.Take(alike), Is.Null, "a layout alike but another takes none");
+                Assert.That(FittingsAhead.Take(layout), Is.SameAs(begun), "her layout takes it");
+                Assert.That(FittingsAhead.Take(layout), Is.Null, "taken once");
+                Fittings here = new Fittings(kit, layout);
+                ShipFittings.Dress(here);
+                RigFittings.Dress(here, rules);
+                Assert.That(begun.GetAwaiter().GetResult().Dressed.Digest(), Is.EqualTo(here.Digest()), "what she is dressed with here");
+                FittingsAhead.Begin(kit, layout, rules);
+                FittingsAhead.Drop();
+                Assert.That(FittingsAhead.Take(layout), Is.Null, "let go, none is taken");
+            }
+            finally
+            {
+                FittingsAhead.Drop();
+            }
         }
 
         private static Bounds Of(ModelKit kit, string part)

@@ -433,31 +433,27 @@ namespace SinkingShip.Game
                 layouts.Add(index == 0 ? layout : loop.Sim.Pieces.Drawn(index));
             }
 
-            // Each piece's fittings dressed at once, each on a worker of its own and first, the
-            // longest of her load's work, into fittings of their own: arithmetic over its layout
-            // and the kit's corners, read off its meshes here first (ModelKit.Load). Appended
-            // after its lamps' when it is made, as if dressed there in turn (Make, #312).
+            // Each piece's fittings dressed at once, each on a worker of its own and first, into
+            // fittings of their own: arithmetic over its layout and the kit's corners, read off its
+            // meshes here first (ModelKit.Load). Appended after its lamps' when it is made, as if
+            // dressed there in turn (Make, #312). The whole of her was begun as her match was
+            // made, before her sinking was baked (FittingsAhead): from here, her pieces' bodies
+            // keep every other worker busy.
             kit?.Load();
             BrawlRules rules = loop.Sim.Config.Rules;
             List<Task<(Fittings Dressed, LoadClock.Parts Took)>?> dressings = new List<Task<(Fittings Dressed, LoadClock.Parts Took)>?>();
             foreach (ShipLayout part in layouts)
             {
-                ModelKit? models = kit;
-                dressings.Add(models == null ? null : Task.Run(() =>
+                Task<(Fittings Dressed, LoadClock.Parts Took)>? ahead = kit == null ? null : FittingsAhead.Take(part);
+                if (ahead != null)
                 {
-                    LoadClock.Parts families = new LoadClock.Parts();
-                    Fittings dressed = new Fittings(models, part);
-                    families.Took("her cells");
-                    foreach (string family in ShipFittings.Dressing(dressed))
-                    {
-                        families.Took(family);
-                    }
+                    LoadClock.Mark("piece " + dressings.Count + "'s fittings taken as dressed ahead, " + (ahead.IsCompleted ? "dressed" : "still dressing"));
+                }
 
-                    RigFittings.Dress(dressed, rules);
-                    families.Took("RigFittings");
-                    return (dressed, families);
-                }));
+                dressings.Add(kit == null ? null : ahead ?? ShipFittings.OnAWorker(kit, part, rules));
             }
+
+            FittingsAhead.Drop();
 
             for (int index = 0; index < count; index++)
             {
@@ -956,7 +952,7 @@ namespace SinkingShip.Game
                     yield return null;
                 }
 
-                // Her fittings, dressed on a worker since her drawing began (Start), set down after
+                // Her fittings, dressed on a worker since her drawing began or before (Start), set down after
                 // her lamps' as if dressed here in turn; the main thread makes her other pieces
                 // meanwhile (#312).
                 while (dressing != null && !dressing.IsCompleted)
