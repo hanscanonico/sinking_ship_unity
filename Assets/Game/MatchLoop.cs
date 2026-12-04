@@ -104,6 +104,16 @@ namespace SinkingShip.Game
         /// <summary>The played match's bots deciding a beat ahead; null before one is made.</summary>
         private BotsAhead? _ahead;
 
+        /// <summary>
+        /// The rest of her shapes, past those her load warmed (Warm): warmed on a worker once her
+        /// drawing is made (BeginRest) and taken into her stock between her steps (TakeRest);
+        /// null with none, and once taken in. Its worker once begun, and what stops it as the
+        /// scene goes.
+        /// </summary>
+        private ShapeWarmer.Rest? _rest;
+        private System.Threading.Tasks.Task<int>? _resting;
+        private volatile bool _restStopped;
+
         /// <summary>The replay watched, its pace and whose eyes it is seen through; null while a match is played.</summary>
         public ReplayTimeline? Replay { get; private set; }
 
@@ -532,6 +542,7 @@ namespace SinkingShip.Game
                 return;
             }
 
+            BeginRest();
             if (Replay != null)
             {
                 Watching();
@@ -726,14 +737,96 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
-        /// A match made here, on the loading frame, its shapes built ahead before anything reads
-        /// them (ShapeWarmer); one the menu shows is not played into her parting, and is left
-        /// cold. Her drawing's workers read none of them meanwhile (MatchView.BeginWorkers).
+        /// A match made here, on the loading frame, the shapes her making and her first minutes
+        /// ask for built ahead before anything reads them (ShapeWarmer.Ahead): her bots' and her
+        /// runner's, and any she breaks or turns onto by then — all at once, a match jumped
+        /// ahead. The rest is warmed on a worker once her drawing is made (BeginRest), and
+        /// taken in before it is asked for (TakeRest). A replay's (replayed) has no bots' shapes
+        /// to warm. One the menu shows is not played into her parting, and is left cold. Her
+        /// drawing's workers read none of them meanwhile (MatchView.BeginWorkers).
         /// </summary>
-        private static void Warm(MatchSim sim)
+        private void Warm(MatchSim sim, bool replayed = false)
         {
-            ShapeWarmer.Warm(sim);
-            LoadClock.Mark("her shapes warmed");
+            _rest = ShapeWarmer.Ahead(sim, replayed);
+            LoadClock.Mark("her shapes warmed for her first minutes");
+        }
+
+        /// <summary>
+        /// The rest of her shapes begun on a worker once her drawing is made (Loading over), at
+        /// a priority under the frames': it builds into a stock of its own and reads nothing her
+        /// match changes as she is played (ShapeWarmer.Rest).
+        /// </summary>
+        private void BeginRest()
+        {
+            if (_rest == null || _resting != null || Loading)
+            {
+                return;
+            }
+
+            ShapeWarmer.Rest rest = _rest;
+            System.Threading.Tasks.TaskCompletionSource<int> done = new System.Threading.Tasks.TaskCompletionSource<int>();
+            System.Threading.Thread worker = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    done.SetResult(rest.Warm(() => _restStopped));
+                }
+                catch (Exception failed)
+                {
+                    done.SetException(failed);
+                }
+            })
+            {
+                IsBackground = true,
+                Name = "her shapes",
+                Priority = System.Threading.ThreadPriority.BelowNormal,
+            };
+            worker.Start();
+            _resting = done.Task;
+            LoadClock.Mark("the rest of her shapes begun on a worker");
+        }
+
+        /// <summary>
+        /// The rest of her shapes taken into her stock before she steps a tick
+        /// (ShapeWarmer.Rest.TakeIn): as soon as its worker is done, and before the tick it may
+        /// first be asked for (By) at the latest — waited for there, or warmed here if its
+        /// worker has not begun (a match played ahead before her drawing was made). Her bots'
+        /// beat under way is waited for first: they are the only other readers of her stock
+        /// (BotsAhead). A worker that failed leaves her shapes to be built as they are asked
+        /// for, as in a match never warmed (D4).
+        /// </summary>
+        private void TakeRest(int tick)
+        {
+            if (_rest == null || (tick < _rest.By && (_resting == null || !_resting.IsCompleted)))
+            {
+                return;
+            }
+
+            ShapeWarmer.Rest rest = _rest;
+            System.Threading.Tasks.Task<int>? resting = _resting;
+            _rest = null;
+            _resting = null;
+            string how = resting == null ? "warmed here" : resting.IsCompleted ? "warmed" : "waited for";
+            try
+            {
+                if (resting == null)
+                {
+                    rest.Warm();
+                }
+                else
+                {
+                    resting.GetAwaiter().GetResult();
+                }
+            }
+            catch (Exception failed)
+            {
+                Debug.LogError("shapes: the rest of her shapes was not warmed: " + failed);
+                return;
+            }
+
+            _ahead?.Finish();
+            int kept = rest.TakeIn();
+            LoadClock.Mark("the rest of her shapes " + how + ", " + kept + " taken in before tick " + tick);
         }
 
         /// <summary>The match the worker makes for choices, as the loop takes it: for its tests.</summary>
@@ -833,6 +926,9 @@ namespace SinkingShip.Game
             InMenu = false;
             Session = null;
             _session?.Reset();
+
+            // Online, her timeline comes in by pages as she is played (RoomClient), so nothing of
+            // her is read off the main thread: her shapes are warmed whole, here.
             ShapeWarmer.Warm(Online.Client.Sim);
             Stats = new MatchStats(config.Seats, config.CountdownTicks);
             Current = Online.Client.View();
@@ -915,6 +1011,7 @@ namespace SinkingShip.Game
         {
             ReplayRules rules = ReplayRules.LoadDefault(config.DataRoot);
             Replay = new ReplayTimeline(replay, rules, config);
+            Warm(Replay.Sim(), true);
             Clock = new ReplayClock(rules.Speeds);
             LastReplay = replay;
             Choices = replay.Choices!;
@@ -1034,6 +1131,7 @@ namespace SinkingShip.Game
                 return;
             }
 
+            TakeRest(tick);
             Replay.Seek(tick);
             Clock.Reset();
             Current = Replay.Snapshot();
@@ -1047,6 +1145,7 @@ namespace SinkingShip.Game
 
         private void StepReplay()
         {
+            TakeRest(Replay!.Tick());
             Previous = Current;
             List<SimEvent> events = Replay!.Step();
             Stats!.Add(events);
@@ -1085,7 +1184,9 @@ namespace SinkingShip.Game
 
         private void OnDestroy()
         {
-            // No bot is left thinking on a worker once the match is let go.
+            // No bot is left thinking on a worker once the match is let go, and the rest of her
+            // shapes stops warming, for nothing.
+            _restStopped = true;
             _ahead?.Finish();
         }
 
@@ -1132,6 +1233,7 @@ namespace SinkingShip.Game
 
         private void Step()
         {
+            TakeRest(Runner!.Tick());
             Previous = Current;
             PartWatch.Restart();
             List<SimEvent> events = Runner!.Step();

@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using SinkingShip.Core.Ai;
 using SinkingShip.Core.Sinking;
@@ -182,6 +184,161 @@ namespace SinkingShip.Core.Tests
             }
 
             Assert.That(cold.Tick(), Is.GreaterThanOrEqualTo(until), "played past her parting");
+        }
+
+        /// <summary>
+        /// The sim's own (#312): a match warmed in two parts (ShapeWarmer.Ahead, then its Rest)
+        /// plays as a cold one and as one warmed whole, digest for digest past her parting — its
+        /// rest warmed on another thread while she is played, as the game warms it, and taken in
+        /// between her steps before Rest.By; or taken in only once she has parted, her readers
+        /// having built what they asked for meanwhile.
+        /// </summary>
+        [Test]
+        [Category("Matches")]
+        public void AMatchWarmedInTwoPartsPlaysAsAColdOneAndAWholeOne()
+        {
+            MatchRunner Runner(MatchSim sim)
+            {
+                MatchConfig config = sim.Config;
+                BotProfile profile = BotProfile.ForTier(config.DataRoot, config.BotTier)!;
+                return new MatchRunner(sim, BotInputSource.Fill(config, profile));
+            }
+
+            MatchRunner cold = Runner(MatchSim.Create(Sims.Breaking(4, null)));
+            MatchSim wholeSim = MatchSim.Create(Sims.Breaking(4, null));
+            ShapeWarmer.Warm(wholeSim);
+            MatchRunner whole = Runner(wholeSim);
+            int parted = TestData.AfterParting(cold.Sim.Schedule, 0.0);
+
+            MatchSim earlySim = MatchSim.Create(Sims.Breaking(4, null));
+            ShapeWarmer.Rest? early = ShapeWarmer.Ahead(earlySim, false, parted / 2);
+            MatchRunner earlyRunner = Runner(earlySim);
+            Task<int> warming = Task.Run(() => early!.Warm());
+
+            MatchSim lateSim = MatchSim.Create(Sims.Breaking(4, null));
+            ShapeWarmer.Rest? late = ShapeWarmer.Ahead(lateSim, false, 1);
+            MatchRunner lateRunner = Runner(lateSim);
+            Assert.That(late!.Warm(), Is.GreaterThan(0), "her parting's shapes left to the rest");
+
+            int until = TestData.AfterParting(cold.Sim.Schedule, 5.0);
+            while (cold.Tick() < until && !cold.Sim.IsOver())
+            {
+                if (early != null && (warming.IsCompleted || earlyRunner.Tick() >= early.By))
+                {
+                    Assert.That(warming.Result, Is.GreaterThan(0), "her parting's shapes left to the rest");
+                    Assert.That(early.TakeIn(), Is.GreaterThan(0));
+                    Assert.That(earlyRunner.Tick(), Is.LessThan(parted), "taken in before she parts");
+                    early = null;
+                }
+
+                if (late != null && lateRunner.Tick() >= TestData.AfterParting(cold.Sim.Schedule, 2.0))
+                {
+                    late.TakeIn();
+                    late = null;
+                }
+
+                cold.Step();
+                whole.Step();
+                earlyRunner.Step();
+                lateRunner.Step();
+                Assert.That(whole.Digest.Hex(), Is.EqualTo(cold.Digest.Hex()), "warmed whole, tick " + cold.Tick());
+                Assert.That(earlyRunner.Digest.Hex(), Is.EqualTo(cold.Digest.Hex()), "rest taken in early, tick " + cold.Tick());
+                Assert.That(lateRunner.Digest.Hex(), Is.EqualTo(cold.Digest.Hex()), "rest taken in late, tick " + cold.Tick());
+            }
+
+            Assert.That(cold.Tick(), Is.GreaterThanOrEqualTo(until), "played past her parting");
+            Assert.That(early, Is.Null, "the early rest taken in");
+            Assert.That(late, Is.Null, "the late rest taken in");
+        }
+
+        /// <summary>The kinds of shape kept under a key: its own, or each of an offered kit's.</summary>
+        private static string KindOf(ShapeStock stock, string key)
+        {
+            object kept = stock.Take<object>(key, () => throw new AssertionException("nothing kept under " + key));
+            if (kept is object[] kit)
+            {
+                List<string> kinds = new List<string>();
+                foreach (object part in kit)
+                {
+                    kinds.Add(part.GetType().Name);
+                }
+
+                return string.Join(", ", kinds);
+            }
+
+            return kept.GetType().Name;
+        }
+
+        /// <summary>
+        /// The sim's own (#312): her shapes warmed in two parts — what her making and her first
+        /// ticks of play ask for (ShapeWarmer.Ahead), then the rest built in a stock set aside,
+        /// which hers takes in (ShapeWarmer.Rest) — leave her stock as a whole warm does: the
+        /// same keys, each the same kind of shape, wherever the first part ends — before she
+        /// parts, as she parts, past her end. The rest builds nothing into her stock itself.
+        /// </summary>
+        [Test]
+        [Category("Bots")]
+        public void AWarmInTwoPartsLeavesTheStockAsAWholeWarmDoes()
+        {
+            MatchConfig wholeConfig = Sims.Breaking(4, null);
+            ShapeWarmer.Warm(MatchSim.Create(wholeConfig));
+            List<string> keys = wholeConfig.Shapes().Keys();
+            Assert.That(keys.Exists(key => key.StartsWith("frame/", StringComparison.Ordinal)), Is.True, "a frame she turns onto");
+            Assert.That(keys.Exists(key => key.StartsWith("walk/1/", StringComparison.Ordinal)), Is.True, "the bots' floors of her second piece");
+            int parted = TestData.AfterParting(wholeConfig.Schedule(), 0.0);
+            foreach (int ticks in new[] { 1, parted / 2, parted + 1, int.MaxValue })
+            {
+                MatchConfig config = Sims.Breaking(4, null);
+                ShapeWarmer.Rest rest = ShapeWarmer.Ahead(MatchSim.Create(config), false, ticks)!;
+                List<string> ahead = config.Shapes().Keys();
+                int built = rest.Warm();
+                Assert.That(config.Shapes().Keys(), Is.EqualTo(ahead), "the rest builds into a stock of its own, first part to tick " + ticks);
+                rest.TakeIn();
+                Assert.That(config.Shapes().Keys(), Is.EqualTo(keys), "first part to tick " + ticks);
+                foreach (string key in keys)
+                {
+                    Assert.That(KindOf(config.Shapes(), key), Is.EqualTo(KindOf(wholeConfig.Shapes(), key)), key);
+                }
+
+                if (ticks < parted)
+                {
+                    Assert.That(built, Is.GreaterThan(0), "her parting's shapes left to the rest, first part to tick " + ticks);
+                    Assert.That(ahead.Contains(ShapeStock.Key("walk", 1, (int)Faces.Up.Deck, new double[0])), Is.False, "first part to tick " + ticks);
+
+                    // The bots' faces of her second piece, built aside: taken in, what they build is
+                    // kept in her stock, as a whole warm's are.
+                    object[] kit = config.Shapes().Take<object[]>(
+                        ShapeStock.Key("walk", 1, (int)Faces.Up.Deck, new double[0]), () => throw new AssertionException("no floors"));
+                    Faces faces = (Faces)kit[0];
+                    double[] open = faces.ShutOf(null);
+                    int up = (int)Faces.Up.Deck + 1;
+                    while (up < Faces.UpCount && config.Shapes().Has(ShapeStock.Key("frame", 1, up, open)))
+                    {
+                        up++;
+                    }
+
+                    Assert.That(up, Is.LessThan(Faces.UpCount), "a frame of hers left unbuilt");
+                    faces.StockFrame(up, open);
+                    Assert.That(config.Shapes().Has(ShapeStock.Key("frame", 1, up, open)), Is.True, "kept in her stock");
+                }
+            }
+        }
+
+        /// <summary>
+        /// The sim's own (#312): a match jumped past her parting (MatchJump) is warmed for it
+        /// ahead — the bots' floors of her pieces waiting before a step — and the rest of her
+        /// shapes is not asked for before her first minutes from there.
+        /// </summary>
+        [Test]
+        [Category("Bots")]
+        public void AMatchJumpedPastHerPartingIsWarmedForItAhead()
+        {
+            MatchConfig config = Sims.Breaking(4, null);
+            int jumped = TestData.AfterParting(config.Schedule(), 2.0);
+            MatchSim sim = MatchSim.FromSnapshot(MatchJump.Snapshot(config, jumped), config);
+            ShapeWarmer.Rest rest = ShapeWarmer.Ahead(sim)!;
+            Assert.That(config.Shapes().Has(ShapeStock.Key("walk", 1, (int)Faces.Up.Deck, new double[0])), Is.True, "her pieces' floors, ahead");
+            Assert.That(rest.By, Is.GreaterThan(jumped + ShapeWarmer.AheadTicks - (3 * ShapeWarmer.Stride)));
         }
 
         /// <summary>
