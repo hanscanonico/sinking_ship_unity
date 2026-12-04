@@ -121,9 +121,12 @@ namespace SinkingShip.Core.Sinking
         /// <summary>
         /// Per cell, the openings that touch it, by index; and, within a step, 1 where it is a
         /// stiff cell whose head is held, as the sea's is, at the height solved for the step.
+        /// And per cell every opening with it for a side, open or shut, by index: what Touch
+        /// sorts each time an opening gives way.
         /// </summary>
         private readonly int[][] _touching;
         protected readonly byte[] _held;
+        private readonly int[][] _sided;
 
         /// <summary>Her lifeboats, in her fittings' order (§5b.1, step 10 of the physics: fittings).</summary>
         private readonly List<ShipFitting> _lifeboats = new List<ShipFitting>();
@@ -174,6 +177,19 @@ namespace SinkingShip.Core.Sinking
         private readonly int[] _rows;
 
         /// <summary>
+        /// Within a solve together (Newton), per opening, what it passes at the heads the solve
+        /// stands at, at the heads it tries, and with the one held cell whose slopes are measured
+        /// nudged — each as the surpluses found it (Surplus) — and the pass of surpluses that last
+        /// worked it out, and the pass under way: a flow both its sides ask in one pass is worked
+        /// out once, and the slopes read the flows the surpluses found rather than asking again.
+        /// </summary>
+        private readonly double[] _atStanding;
+        private readonly double[] _atTried;
+        private readonly double[] _atNudged;
+        private readonly int[] _flowPass;
+        private int _pass = 0;
+
+        /// <summary>
         /// In the step under way: each opening's share open (ShareOut) and the second it was
         /// worked out for; 1 for each cell whose water a pocket holds (SinkAir.Holding); and 1
         /// for each cell whose push hangs on its own head alone (SinkAir.Alone).
@@ -184,6 +200,15 @@ namespace SinkingShip.Core.Sinking
         private byte[] _alone = Array.Empty<byte>();
         private readonly double _g;
         private readonly double _discharge;
+
+        /// <summary>
+        /// What a step works in, kept from one to the next: the heads a held cell's openings
+        /// pass at and the order the sweep takes the openings in (Sweep), and two cells' floors
+        /// and ceilings as their common level is sought (Levelling).
+        /// </summary>
+        private readonly double[] _solved;
+        private readonly List<int> _order = new List<int>();
+        private readonly double[] _breaks = new double[4];
 
         /// <summary>The laws an opening passes water by.</summary>
         private readonly OpeningFlow _law;
@@ -271,7 +296,28 @@ namespace SinkingShip.Core.Sinking
             _flowTo = new double[count * 2];
             _flowSolve = new int[count * 2];
             _flowLast = new byte[count];
+            _atStanding = new double[count];
+            _atTried = new double[count];
+            _atNudged = new double[count];
+            _flowPass = new int[count];
             _shares = new double[count];
+            _solved = new double[cells];
+            _sided = new int[cells][];
+            List<int> sided = new List<int>();
+            for (int cell = 0; cell < cells; cell++)
+            {
+                sided.Clear();
+                for (int index = 0; index < count; index++)
+                {
+                    if (_first[index] == cell || _second[index] == cell)
+                    {
+                        sided.Add(index);
+                    }
+                }
+
+                _sided[cell] = sided.ToArray();
+            }
+
             Touch(_opened);
             _air.Close(_touching);
             _held = new byte[cells];
@@ -466,8 +512,10 @@ namespace SinkingShip.Core.Sinking
             int count = _names.Count;
 
             // A held cell's openings pass what its solve said: the sweep's heads overfill a small one.
-            double[] solved = (double[])heads.Clone();
-            List<int> order = new List<int>(count);
+            double[] solved = _solved.Length == heads.Length ? _solved : new double[heads.Length];
+            Array.Copy(heads, solved, heads.Length);
+            List<int> order = _order;
+            order.Clear();
             if (state.Steps % 2 == 0)
             {
                 for (int index = 0; index < count; index++)
@@ -592,13 +640,8 @@ namespace SinkingShip.Core.Sinking
             for (int cell = 0; cell < _boxes.Count; cell++)
             {
                 touching.Clear();
-                for (int index = 0; index < _names.Count; index++)
+                foreach (int index in _sided[cell])
                 {
-                    if (_first[index] != cell && _second[index] != cell)
-                    {
-                        continue;
-                    }
-
                     if (_shutTime[index] >= 0.0 || opened[index] > 0.0)
                     {
                         touching.Add(index);
@@ -913,7 +956,9 @@ namespace SinkingShip.Core.Sinking
                 highest = SimMath.Max(highest, at);
             }
 
-            double[] surplus = SurplusesInto(_surplus, held, state, heads, sea, seconds);
+            double[] standing = _atStanding;
+            double[] triedFlows = _atTried;
+            double[] surplus = SurplusesInto(_surplus, held, state, heads, sea, seconds, standing);
             double[] tried = _tried;
             double worst = LinearSystem.Largest(surplus, count);
             double[] slopes = _slopes;
@@ -932,8 +977,10 @@ namespace SinkingShip.Core.Sinking
                     int cell = held[column];
                     double was = heads[cell];
                     heads[cell] = was + Nudge;
+                    NextPass();
                     slopes[(column * count) + column] =
-                        (Surplus(cell, heads[cell], state.Water[cell], heads, sea, since, seconds) - surplus[column])
+                        (Surplus(cell, heads[cell], state.Water[cell], heads, sea, since, seconds, _atNudged)
+                            - surplus[column])
                         / Nudge;
                     if (_alone[cell] == 0)
                     {
@@ -965,11 +1012,10 @@ namespace SinkingShip.Core.Sinking
                             continue;
                         }
 
-                        // Only what passes between the two moves the other's surplus.
-                        double nudged = Transfer(index, heads, sea, since, seconds);
-                        heads[cell] = was;
-                        double before = Transfer(index, heads, sea, since, seconds);
-                        heads[cell] = was + Nudge;
+                        // Only what passes between the two moves the other's surplus: as the
+                        // surpluses found it, nudged and standing.
+                        double nudged = _atNudged[index];
+                        double before = standing[index];
                         double intoOther = _second[index] == other ? 1.0 : -1.0;
                         slopes[(rows[other] * count) + column] += intoOther * (nudged - before) / Nudge;
                     }
@@ -994,14 +1040,18 @@ namespace SinkingShip.Core.Sinking
                         heads[cell] = SimMath.Clamp(started[row] - (share * change[row]), _floor[cell], highest);
                     }
 
-                    SurplusesInto(tried, held, state, heads, sea, seconds);
+                    SurplusesInto(tried, held, state, heads, sea, seconds, triedFlows);
                     double triedWorst = LinearSystem.Largest(tried, count);
                     if (triedWorst < worst)
                     {
-                        // The surpluses tried are those it stands at now, and the last ones' place the next try's.
+                        // The surpluses tried, and their flows, are those it stands at now, and the
+                        // last ones' places the next try's.
                         double[] left = surplus;
                         surplus = tried;
                         tried = left;
+                        double[] flowsLeft = standing;
+                        standing = triedFlows;
+                        triedFlows = flowsLeft;
                         worst = triedWorst;
                         improved = true;
                         break;
@@ -1030,16 +1080,38 @@ namespace SinkingShip.Core.Sinking
             return SurplusesInto(new double[held.Length], held, state, heads, sea, seconds);
         }
 
-        /// <summary>Surpluses() into found, its first place per held cell: found.</summary>
-        private double[] SurplusesInto(double[] found, int[] held, FloodState state, double[] heads, double sea, double seconds)
+        /// <summary>
+        /// Surpluses() into found, its first place per held cell: found. Given flows, each
+        /// opening's flow goes into it, in a pass of its own (Surplus).
+        /// </summary>
+        private double[] SurplusesInto(
+            double[] found, int[] held, FloodState state, double[] heads, double sea, double seconds, double[]? flows = null)
         {
+            if (flows != null)
+            {
+                NextPass();
+            }
+
             for (int at = 0; at < held.Length; at++)
             {
                 int cell = held[at];
-                found[at] = Surplus(cell, heads[cell], state.Water[cell], heads, sea, state.Seconds, seconds);
+                found[at] = Surplus(cell, heads[cell], state.Water[cell], heads, sea, state.Seconds, seconds, flows);
             }
 
             return found;
+        }
+
+        /// <summary>
+        /// The next pass of surpluses (_flowPass): no flow found before it is one of it.
+        /// </summary>
+        private void NextPass()
+        {
+            _pass++;
+            if (_pass == int.MaxValue)
+            {
+                Array.Clear(_flowPass, 0, _flowPass.Length);
+                _pass = 1;
+            }
         }
 
         /// <summary>
@@ -1146,10 +1218,12 @@ namespace SinkingShip.Core.Sinking
         /// <summary>
         /// What a step of seconds would pass into a cell, its head held at
         /// at, beyond lifting its water m³ to that head: positive while more
-        /// comes in than at holds.
+        /// comes in than at holds. Given flows, each of its openings' flows goes into it — 0 where
+        /// both sides stand under its sill, as Transfer has it — and a flow the pass under way
+        /// has found already, from the opening's other side at the same heads, is that one.
         /// </summary>
         private double Surplus(
-            int cell, double at, double water, double[] heads, double sea, double since, double seconds)
+            int cell, double at, double water, double[] heads, double sea, double since, double seconds, double[]? flows = null)
         {
             double was = heads[cell];
             heads[cell] = at;
@@ -1160,10 +1234,30 @@ namespace SinkingShip.Core.Sinking
                 double bottom = _bottom[index];
                 if (at <= bottom && (other == Outside ? sea : heads[other]) <= bottom)
                 {
+                    if (flows != null)
+                    {
+                        flows[index] = 0.0;
+                    }
+
                     continue;
                 }
 
-                double amount = Transfer(index, heads, sea, since, seconds);
+                double amount;
+                if (flows == null)
+                {
+                    amount = Transfer(index, heads, sea, since, seconds);
+                }
+                else if (_flowPass[index] == _pass)
+                {
+                    amount = flows[index];
+                }
+                else
+                {
+                    amount = Transfer(index, heads, sea, since, seconds);
+                    flows[index] = amount;
+                    _flowPass[index] = _pass;
+                }
+
                 into += _second[index] == cell ? amount : -amount;
             }
 
@@ -1537,7 +1631,11 @@ namespace SinkingShip.Core.Sinking
             double level = (down == Outside ? sea : heads[down]) - lifted;
             if (!downHeld)
             {
-                double[] breaks = { _floor[up], _ceiling[up], _floor[down], _ceiling[down] };
+                double[] breaks = _breaks;
+                breaks[0] = _floor[up];
+                breaks[1] = _ceiling[up];
+                breaks[2] = _floor[down];
+                breaks[3] = _ceiling[down];
                 double total = water + _boxes[down].Volume(heads[down]);
                 level = TiltedBox.CommonLevel(_boxes[up], _boxes[down], breaks, total);
             }

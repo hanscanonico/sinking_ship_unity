@@ -68,13 +68,22 @@ namespace SinkingShip.Core.Sinking
         /// <summary>The rate the share rises at, as ShareRising last found it.</summary>
         private double _slope;
 
+        /// <summary>Where along each axis CentreInto finds the water's centre, worked in place.</summary>
+        private readonly double[] _along = { 0.5, 0.5, 0.5 };
+
         /// <summary>
         /// The up it was last turned to; and the water last asked its height of at it, and that
-        /// height: asked again, the same (Height).
+        /// height: asked again, the same (Height). And the volume under the last two heights
+        /// asked at it, each with its height (Volume): a solve asks it again of every head that
+        /// stands, the heads it tries between.
         /// </summary>
         private readonly double[] _up = { double.NaN, double.NaN, double.NaN };
         private double _asked = double.NaN;
         private double _answer = double.NaN;
+        private double _under = double.NaN;
+        private double _volume = double.NaN;
+        private double _underBefore = double.NaN;
+        private double _volumeBefore = double.NaN;
 
         /// <summary>
         /// The box from low to high holding capacity m³ of water, with fullArea of
@@ -129,6 +138,8 @@ namespace SinkingShip.Core.Sinking
             _up[1] = upY;
             _up[2] = upZ;
             _asked = double.NaN;
+            _under = double.NaN;
+            _underBefore = double.NaN;
             double reachX = upX * _size[0];
             double reachY = upY * _size[1];
             double reachZ = upZ * _size[2];
@@ -241,7 +252,26 @@ namespace SinkingShip.Core.Sinking
                 return _capacity + (_fullArea * (height - _top));
             }
 
-            return _capacity * Share(height - _bottom - _shift);
+            if (height != _under)
+            {
+                if (height == _underBefore)
+                {
+                    _underBefore = _under;
+                    _under = height;
+                    double was = _volumeBefore;
+                    _volumeBefore = _volume;
+                    _volume = was;
+                }
+                else
+                {
+                    _underBefore = _under;
+                    _volumeBefore = _volume;
+                    _under = height;
+                    _volume = _capacity * Share(height - _bottom - _shift);
+                }
+            }
+
+            return _volume;
         }
 
         /// <summary>
@@ -346,7 +376,21 @@ namespace SinkingShip.Core.Sinking
         /// </summary>
         public double[] Centre(double height)
         {
-            double[] along = { 0.5, 0.5, 0.5 };
+            double[] found = { 0.0, 0.0, 0.0 };
+            CentreInto(height, found);
+            return found;
+        }
+
+        /// <summary>
+        /// Centre() written into found, x, y, z: what her motion asks of every cell's water three
+        /// times a step (ShipMotion.Loaded), worked in a place of the box's own.
+        /// </summary>
+        public void CentreInto(double height, double[] found)
+        {
+            double[] along = _along;
+            along[0] = 0.5;
+            along[1] = 0.5;
+            along[2] = 0.5;
             double t = height - _bottom - _shift;
             if (height > _bottom && height < _top && t > 0.0)
             {
@@ -377,7 +421,6 @@ namespace SinkingShip.Core.Sinking
                 }
             }
 
-            double[] found = { 0.0, 0.0, 0.0 };
             for (int axis = 0; axis < 3; axis++)
             {
                 double share = _rising[axis] == 1 ? along[axis] : 1.0 - along[axis];
@@ -388,8 +431,6 @@ namespace SinkingShip.Core.Sinking
 
                 found[axis] = _low[axis] + (_size[axis] * share);
             }
-
-            return found;
         }
 
         /// <summary>The share of the box under t over its lowest corner, less the shift.</summary>

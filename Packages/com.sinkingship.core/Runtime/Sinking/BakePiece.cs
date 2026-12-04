@@ -230,7 +230,12 @@ namespace SinkingShip.Core.Sinking
         public double[] GapsOf(FloodState at, double[]? more = null)
         {
             more = more ?? Array.Empty<double>();
-            List<double> gaps = new List<double>(_cells + _names.Count);
+
+            // Made at its length and filled in place, the failures' too: this runs at every step,
+            // and several times over where a step lands.
+            int failing = _failures != null ? _failures.GapCount() : 0;
+            double[] gaps = new double[_cells + _names.Count + (_sea.Air ? _cells : 0) + failing + more.Length];
+            int put = 0;
 
             // Room() and the sills, the stepper's arrays read once: this runs at every step.
             double[] floors = Stepper.Floors();
@@ -242,7 +247,8 @@ namespace SinkingShip.Core.Sinking
             for (int cell = 0; cell < _cells; cell++)
             {
                 double full = capacities[cell];
-                gaps.Add((full - water[cell]) * (ceilings[cell] - floors[cell]) / full);
+                gaps[put] = (full - water[cell]) * (ceilings[cell] - floors[cell]) / full;
+                put++;
             }
 
             for (int index = 0; index < _names.Count; index++)
@@ -250,24 +256,27 @@ namespace SinkingShip.Core.Sinking
                 Vec2i sides = _sides[index];
                 double first = sides.X == SinkStepper.Outside ? at.Sea : heads[sides.X];
                 double second = sides.Y == SinkStepper.Outside ? at.Sea : heads[sides.Y];
-                gaps.Add(sills[index] - SimMath.Max(first, second));
+                gaps[put] = sills[index] - SimMath.Max(first, second);
+                put++;
             }
 
             if (_sea.Air)
             {
                 for (int cell = 0; cell < _cells; cell++)
                 {
-                    gaps.Add(Stepper.HighestTop(cell) - at.Heads[cell]);
+                    gaps[put] = Stepper.HighestTop(cell) - at.Heads[cell];
+                    put++;
                 }
             }
 
             if (_failures != null)
             {
-                gaps.AddRange(_failures.Gaps(at, Stepper));
+                _failures.GapsInto(at, Stepper, gaps, put);
+                put += failing;
             }
 
-            gaps.AddRange(more);
-            return gaps.ToArray();
+            Array.Copy(more, 0, gaps, put, more.Length);
+            return gaps;
         }
 
         /// <summary>

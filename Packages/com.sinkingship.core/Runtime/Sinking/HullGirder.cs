@@ -47,10 +47,13 @@ namespace SinkingShip.Core.Sinking
 
         /// <summary>
         /// Each section's lift, filled by ShipMotion each time she is measured; and the moment at
-        /// each station's ends then.
+        /// each station's ends then. What a measure works in — each station's load, the shear at
+        /// each end — is kept from one to the next, as these are: the bake measures every state.
         /// </summary>
         private readonly double[] _lift;
-        private double[] _moments = Array.Empty<double>();
+        private readonly double[] _moments;
+        private readonly double[] _loads;
+        private readonly double[] _shear;
 
         /// <summary>A structure's hull under the sea's constants, moving as motion moves her.</summary>
         public HullGirder(ShipStructure structure, SeaPhysics sea, ShipMotion motion)
@@ -69,6 +72,9 @@ namespace SinkingShip.Core.Sinking
 
             _own = new double[count];
             _lift = new double[count];
+            _loads = new double[count];
+            _shear = new double[count + 1];
+            _moments = new double[count + 1];
             foreach (MassItem item in structure.Mass)
             {
                 double[] shares = Spread(item.Along.X, item.Along.Y);
@@ -115,8 +121,9 @@ namespace SinkingShip.Core.Sinking
         /// </summary>
         public void Measure(FloodState state)
         {
-            _motion.LiftUnder(state.Rotation, state.Sea, _lift);
-            double[] loads = (double[])_own.Clone();
+            _motion.LiftKept(state.Rotation, state.Sea, _lift);
+            double[] loads = _loads;
+            Array.Copy(_own, loads, loads.Length);
             for (int cell = 0; cell < state.Water.Length; cell++)
             {
                 double water = state.Water[cell];
@@ -139,8 +146,7 @@ namespace SinkingShip.Core.Sinking
                 loads[station] = (loads[station] - _lift[station]) * across;
             }
 
-            double[] bending = Moments(_bounds, loads);
-            _moments = bending;
+            double[] bending = MomentsInto(_bounds, loads, _shear, _moments);
             double worst = 0.0;
             double where = 0.0;
             for (int at = 0; at < bending.Length; at++)
@@ -189,9 +195,18 @@ namespace SinkingShip.Core.Sinking
         /// </summary>
         public static double[] Moments(double[] bounds, double[] loads)
         {
+            return MomentsInto(bounds, loads, new double[loads.Length + 1], new double[loads.Length + 1]);
+        }
+
+        /// <summary>
+        /// Moments() worked in shear and into moment, one more place each than there are
+        /// loads, whatever they held before: moment.
+        /// </summary>
+        private static double[] MomentsInto(double[] bounds, double[] loads, double[] shear, double[] moment)
+        {
             int count = loads.Length;
-            double[] shear = new double[count + 1];
-            double[] moment = new double[count + 1];
+            shear[0] = 0.0;
+            moment[0] = 0.0;
             for (int station = 0; station < count; station++)
             {
                 double length = bounds[station + 1] - bounds[station];
