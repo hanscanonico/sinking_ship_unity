@@ -73,16 +73,13 @@ namespace SinkingShip.Core.Sinking
 
         /// <summary>
         /// The up it was last turned to; and the water last asked its height of at it, and that
-        /// height: asked again, the same (Height). And the water asked before it, and its height:
-        /// a step taken over from the state it left asks that state's water again (SinkStepper's
-        /// halvings, the bake's landings). The same for the volume under the last two heights
-        /// asked at it (Volume): a solve asks it again of every head that stands.
+        /// height: asked again, the same (Height). And the volume under the last two heights
+        /// asked at it, each with its height (Volume): a solve asks it again of every head that
+        /// stands, the heads it tries between.
         /// </summary>
         private readonly double[] _up = { double.NaN, double.NaN, double.NaN };
         private double _asked = double.NaN;
         private double _answer = double.NaN;
-        private double _askedBefore = double.NaN;
-        private double _answerBefore = double.NaN;
         private double _under = double.NaN;
         private double _volume = double.NaN;
         private double _underBefore = double.NaN;
@@ -141,7 +138,6 @@ namespace SinkingShip.Core.Sinking
             _up[1] = upY;
             _up[2] = upZ;
             _asked = double.NaN;
-            _askedBefore = double.NaN;
             _under = double.NaN;
             _underBefore = double.NaN;
             double reachX = upX * _size[0];
@@ -280,27 +276,14 @@ namespace SinkingShip.Core.Sinking
 
         /// <summary>
         /// The height its surface stands at holding water m³: worked out again only for
-        /// other water than the last two asked, or once it has turned.
+        /// other water, or once it has turned.
         /// </summary>
         public double Height(double water)
         {
             if (water != _asked)
             {
-                if (water == _askedBefore)
-                {
-                    _askedBefore = _asked;
-                    _asked = water;
-                    double was = _answerBefore;
-                    _answerBefore = _answer;
-                    _answer = was;
-                }
-                else
-                {
-                    _askedBefore = _asked;
-                    _answerBefore = _answer;
-                    _asked = water;
-                    _answer = HeightWorked(water);
-                }
+                _asked = water;
+                _answer = HeightWorked(water);
             }
 
             return _answer;
