@@ -17,7 +17,7 @@ CAPTURES ?= $(HERE)/captures
 HUB_UNITY := C:/Program Files/Unity/Hub/Editor/$(shell sed -n 's/^m_EditorVersion: //p' ProjectSettings/ProjectVersion.txt)/Editor/Unity.exe
 UNITY ?= $(shell test -f "$(HUB_UNITY)" && echo "$(HUB_UNITY)")
 
-.PHONY: scene test-unity build play capture bench profile need-unity textures models figures
+.PHONY: scene test-unity build desktop play capture bench profile need-unity textures models figures
 .PHONY: match serve test test-quick test-long test-bots test-matches test-brains test-stairs test-walks test-slow format format-check check verify import export-data export-fixtures goldens
 
 # One match, headless, as the Godot game's `make match` transcript, every seat a bot of the
@@ -175,6 +175,22 @@ build: need-unity
 	status=$$?; grep -E "error CS|^build: " Logs/build.log | sort -u; \
 	[ -n "$$yours" ] || git checkout -q -- $(REWRITTEN); \
 	[ $$status -eq 0 ] && test -f $(PLAYER) || { echo "build: FAIL (Logs/build.log)"; exit 1; }; 	if ! test -f $(PLAYER_SCRIPTS) || grep -q "referenced script.*is missing" Logs/build.log; then 		echo "build: FAIL: the player has no scripts (a copied Library that did not import them): delete Library/Bee and Library/ScriptAssemblies, make import, make build"; exit 1; fi; 	echo "$$stamp" > $(PLAYER).sources && echo "build: PASS"
+
+# The player put on the Desktop, to start with a double-click: built first unless Build/Windows
+# already holds one of this checkout as it is (REBUILD=1 builds it again), then its folder copied
+# to "Last One Dry" on the Desktop (DEST= another folder), the copy there before replaced. Only a
+# folder holding a player, or none, is replaced; Unity's do-not-ship folder stays behind.
+DESKTOP = $(shell powershell.exe -NoProfile -Command "[Environment]::GetFolderPath('Desktop')" 2>/dev/null | tr -d '\r')
+desktop:
+	@if [ -n "$(REBUILD)" ] || [ "$$(cat $(PLAYER).sources 2>/dev/null)" != "$$($(STAMP))" ]; then \
+		echo "desktop: building $(PLAYER), some minutes"; $(MAKE) --no-print-directory build || exit 1; fi
+	@dest="$$(cygpath -u "$(or $(DEST),$(DESKTOP)/Last One Dry)" 2>/dev/null || echo "$(or $(DEST),$(DESKTOP)/Last One Dry)")"; \
+	[ -n "$(or $(DEST),$(DESKTOP))" ] || { echo "desktop: FAIL: no Desktop folder found: DEST= one"; exit 1; }; \
+	if [ -e "$$dest" ] && [ ! -f "$$dest/SinkingShip.exe" ]; then \
+		echo "desktop: FAIL: $$dest is there and holds no player: DEST= another folder"; exit 1; fi; \
+	rm -rf "$$dest" && mkdir -p "$$dest" && \
+	for f in Build/Windows/*; do case "$$f" in *_DoNotShip*|*_ButDontShipItWithYourGame|*.sources) ;; *) cp -r "$$f" "$$dest/" || exit 1;; esac; done && \
+	echo "desktop: PASS: $$(cygpath -w "$$dest/SinkingShip.exe" 2>/dev/null || echo "$$dest/SinkingShip.exe")"
 
 # The game from a terminal: the built player on the match asked for, you at seat 0 and a bot
 # at every other. It builds the player first when there is none (REBUILD=1 builds it again)
