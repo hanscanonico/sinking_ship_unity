@@ -106,6 +106,54 @@ namespace SinkingShip.Tests
             }
         }
 
+        /// <summary>
+        /// The keys her meshes are shared between her pieces by, worked out ahead on workers
+        /// (Fittings.KeyAhead), are those worked out as each is drawn: a dressing drawn again
+        /// over the same share draws every mesh of the first, and makes none of its own.
+        /// </summary>
+        [Test]
+        public void HerMeshesKeyedAheadAreSharedAsThoseKeyedWhenDrawn()
+        {
+            ModelKit kit = Kit();
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            ShipLayout layout = new Fleet(Path.Combine(root, "Data")).Layout("small_titanic")!;
+            MeshShare share = new MeshShare();
+            Fittings first = new Fittings(kit, layout, share);
+            ShipFittings.Dress(first);
+            Fittings again = new Fittings(kit, layout, share);
+            ShipFittings.Dress(again);
+            again.KeyAhead();
+            GameObject one = new GameObject("First");
+            GameObject two = new GameObject("Again");
+            HashSet<Mesh> made = new HashSet<Mesh>();
+            try
+            {
+                first.Into(one.transform);
+                again.Into(two.transform);
+                foreach (MeshFilter drawn in one.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    made.Add(drawn.sharedMesh);
+                }
+
+                MeshFilter[] drawnAgain = two.GetComponentsInChildren<MeshFilter>(true);
+                Assert.That(drawnAgain.Length, Is.EqualTo(one.GetComponentsInChildren<MeshFilter>(true).Length).And.GreaterThan(10), "as many meshes drawn again");
+                foreach (MeshFilter drawn in drawnAgain)
+                {
+                    Assert.That(made.Contains(drawn.sharedMesh), Is.True, drawn.name + " drawn with the first's mesh");
+                }
+            }
+            finally
+            {
+                foreach (Mesh mesh in made)
+                {
+                    UnityEngine.Object.DestroyImmediate(mesh);
+                }
+
+                UnityEngine.Object.DestroyImmediate(one);
+                UnityEngine.Object.DestroyImmediate(two);
+            }
+        }
+
         private static Bounds Of(ModelKit kit, string part)
         {
             IReadOnlyList<ModelKit.Piece> pieces = kit.Part(part);

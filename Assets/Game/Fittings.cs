@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using SinkingShip.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -41,6 +42,9 @@ namespace SinkingShip.Game
                 }
             }
 
+            /// <summary>Its share key worked out ahead (KeyAhead), or null; held to what it holds when taken (Shared).</summary>
+            public MeshShare.Key? Keyed;
+
             /// <summary>What another gathered added after all this has, its corners' numbers moved past this one's, as if gathered here in turn.</summary>
             public void Append(Gathered other)
             {
@@ -52,11 +56,45 @@ namespace SinkingShip.Game
                 for (int finish = 0; finish < Corners.Length; finish++)
                 {
                     List<int> into = Corners[finish];
-                    foreach (int corner in other.Corners[finish])
+                    List<int> from = other.Corners[finish];
+                    if (first == 0)
                     {
-                        into.Add(first + corner);
+                        into.AddRange(from);
+                        continue;
+                    }
+
+                    if (into.Capacity < into.Count + from.Count)
+                    {
+                        into.Capacity = into.Count + from.Count;
+                    }
+
+                    for (int at = 0; at < from.Count; at++)
+                    {
+                        into.Add(first + from[at]);
                     }
                 }
+            }
+
+            /// <summary>Its share key: the one worked out ahead where nothing was gathered into it since, else worked out now (Key).</summary>
+            public MeshShare.Key Shared()
+            {
+                if (Keyed is MeshShare.Key kept && kept.Corners == Points.Count && kept.Indices == Indices())
+                {
+                    return kept;
+                }
+
+                return Key();
+            }
+
+            private int Indices()
+            {
+                int indices = 0;
+                foreach (List<int> corners in Corners)
+                {
+                    indices += corners.Count;
+                }
+
+                return indices;
             }
 
             /// <summary>What is gathered, told apart from all else gathered (MeshShare.Key): every number of it, in order.</summary>
@@ -218,13 +256,21 @@ namespace SinkingShip.Game
         /// What other fittings of the same layout set down, appended after all these set down,
         /// as if set down here in turn — gathered, apart, the leaves and panes kept, the counts:
         /// a piece's fittings dressed on a worker while its lamps were hung here (MatchView, #312).
+        /// The other is spent: what it gathered that nothing here was gathered with is taken, not copied.
         /// </summary>
         public void Append(Fittings other)
         {
             foreach (KeyValuePair<(bool Inside, bool Glass, bool Casts, int Along, int Up), Gathered> pair in other._gathered)
             {
-                Gathered into = _gathered.TryGetValue(pair.Key, out Gathered? found) ? found : (_gathered[pair.Key] = new Gathered());
-                into.Append(pair.Value);
+                // What nothing was gathered into here is taken whole, not copied: other is spent.
+                if (_gathered.TryGetValue(pair.Key, out Gathered? into))
+                {
+                    into.Append(pair.Value);
+                }
+                else
+                {
+                    _gathered[pair.Key] = pair.Value;
+                }
             }
 
             foreach (KeyValuePair<string, Fittings> apart in other._apart)
@@ -718,6 +764,35 @@ namespace SinkingShip.Game
         }
 
         /// <summary>What was gathered, as renderers under a node of hers: nothing is gathered after it.</summary>
+        /// <summary>
+        /// Works out ahead, on as many workers as are free, the key each mesh gathered here is
+        /// shared between her pieces by (MeshShare.Key) — every number of it hashed in order,
+        /// some twelve million points a piece of a Titanic, half a second of the main thread
+        /// a piece where Into worked them out (#312) —, for Into to take; touching no Unity
+        /// object. Nothing where her pieces share none; asked again of what is gathered into
+        /// after, Into works its key out anew.
+        /// </summary>
+        public void KeyAhead()
+        {
+            if (_share == null)
+            {
+                return;
+            }
+
+            List<Gathered> all = new List<Gathered>();
+            Gather(all);
+            Parallel.For(0, all.Count, at => all[at].Keyed = all[at].Key());
+        }
+
+        private void Gather(List<Gathered> all)
+        {
+            all.AddRange(_gathered.Values);
+            foreach (Fittings apart in _apart.Values)
+            {
+                apart.Gather(all);
+            }
+        }
+
         public void Into(Transform parent)
         {
             GameObject holder = new GameObject("Fittings");
@@ -747,7 +822,7 @@ namespace SinkingShip.Game
             }
 
             // What another layout of hers gathered alike is drawn with its mesh, not a copy.
-            MeshShare.Key key = _share != null ? gathered.Key() : default;
+            MeshShare.Key key = _share != null ? gathered.Shared() : default;
             bool fresh = false;
             if (_share == null || !_share.TryGet(key, out Mesh mesh, out Material[] materials))
             {

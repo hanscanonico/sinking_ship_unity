@@ -1015,9 +1015,11 @@ namespace SinkingShip.Game
 
                 if (dressing != null)
                 {
-                    // Appended on a worker too, the main thread making her other pieces meanwhile:
-                    // nothing here reads these fittings until they are hung (Into), and her lamps,
-                    // which set theirs down first, are hung. Let go once appended, as her body is.
+                    // Appended on a worker too, and the keys its meshes are shared between her pieces
+                    // by worked out there (Fittings.KeyAhead), the main thread making her other
+                    // pieces meanwhile: nothing here reads these fittings until they are hung (Into),
+                    // and her lamps, which set theirs down first, are hung. Let go once appended, as
+                    // her body is.
                     (Fittings dressed, LoadClock.Parts families) = dressing.GetAwaiter().GetResult();
                     dressing = null;
                     Fittings into = fittings;
@@ -1026,6 +1028,8 @@ namespace SinkingShip.Game
                         families.Resume();
                         into.Append(dressed);
                         families.Took("appended after her lamps'");
+                        into.KeyAhead();
+                        families.Took("keyed to be shared");
                     });
                     while (!appended.IsCompleted)
                     {

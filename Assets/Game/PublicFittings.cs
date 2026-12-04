@@ -223,6 +223,10 @@ namespace SinkingShip.Game
             private readonly RoomWalls _walls;
             private readonly Dictionary<ShipRoom, List<CabinFittings.Pane>> _glass = new Dictionary<ShipRoom, List<CabinFittings.Pane>>();
             private ShipRoom? _galley;
+            private LampPlaces.Overhead? _over;
+
+            /// <summary>Her platforms and blockers indexed for placing her lamps, once first asked (LampPlaces.Overhead).</summary>
+            private LampPlaces.Overhead LampIndex => _over ??= new LampPlaces.Overhead(_layout);
 
             public Dresser(ShipLayout layout, Func<Vector3, bool>? indoors, IList<Rect2>? leaves, IList<double>? leavesAt)
             {
@@ -554,7 +558,7 @@ namespace SinkingShip.Game
             private void Chandeliers(ShipRoom room, bool domed = false)
             {
                 double floor = room.FloorHeight;
-                foreach (LampPlaces.Hung hung in LampPlaces.All(_layout, room, null))
+                foreach (LampPlaces.Hung hung in LampPlaces.All(_layout, room, null, LampIndex))
                 {
                     if (!hung.Fitted || hung.Out.Y > -0.9)
                     {
@@ -604,7 +608,7 @@ namespace SinkingShip.Game
                 }
 
                 List<Vec2> lamps = new List<Vec2>();
-                foreach (LampPlaces.Hung hung in LampPlaces.All(_layout, room, null))
+                foreach (LampPlaces.Hung hung in LampPlaces.All(_layout, room, null, LampIndex))
                 {
                     lamps.Add(new Vec2(hung.Mount.X, hung.Mount.Z));
                 }

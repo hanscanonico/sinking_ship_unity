@@ -138,9 +138,10 @@ namespace SinkingShip.Game
             List<Machinery.Space> spaces = Machinery.Of(layout);
             List<Route> routes = new List<Route>();
             List<Vec3> lamps = new List<Vec3>();
+            LampPlaces.Overhead? overhead = spaces.Count > 0 ? new LampPlaces.Overhead(layout) : null;
             foreach (Machinery.Space space in spaces)
             {
-                foreach (LampPlaces.Hung hung in LampPlaces.All(layout, space.Room, null))
+                foreach (LampPlaces.Hung hung in LampPlaces.All(layout, space.Room, null, overhead))
                 {
                     lamps.Add(hung.Light);
                 }

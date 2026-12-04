@@ -223,6 +223,10 @@ namespace SinkingShip.Game
             /// <summary>No panes: the wheel stands before its forward windows, as a helmsman does (HelmDressing).</summary>
             private static readonly List<CabinFittings.Pane> NoGlass = new List<CabinFittings.Pane>();
             private readonly Dictionary<ShipRoom, List<CabinFittings.Pane>> _glass = new Dictionary<ShipRoom, List<CabinFittings.Pane>>();
+            private LampPlaces.Overhead? _over;
+
+            /// <summary>Her platforms and blockers indexed for placing her lamps, once first asked (LampPlaces.Overhead).</summary>
+            private LampPlaces.Overhead LampIndex => _over ??= new LampPlaces.Overhead(_layout);
 
             public Work(ShipLayout layout, Func<Vector3, bool>? indoors, IList<Rect2>? leaves, IList<double>? leavesAt)
             {
@@ -405,7 +409,7 @@ namespace SinkingShip.Game
                     }
                 }
 
-                foreach (LampPlaces.Hung hung in LampPlaces.All(_layout, room, null))
+                foreach (LampPlaces.Hung hung in LampPlaces.All(_layout, room, null, LampIndex))
                 {
                     Vec3 mount = hung.Mount;
                     Vec2 at = new Vec2(mount.X, mount.Z);
