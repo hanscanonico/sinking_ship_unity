@@ -26,6 +26,9 @@ namespace SinkingShip.Core.Sinking
             Main,
         }
 
+        /// <summary>How many gaps Gaps gives.</summary>
+        public const int GapCount = 5;
+
         private readonly bool _on;
         private readonly ShipFitting? _generator;
 
@@ -199,14 +202,8 @@ namespace SinkingShip.Core.Sinking
         /// </summary>
         public double[] Gaps(FloodState state)
         {
-            double[] found =
-            {
-                double.PositiveInfinity,
-                double.PositiveInfinity,
-                double.PositiveInfinity,
-                double.PositiveInfinity,
-                double.PositiveInfinity,
-            };
+            double[] found = new double[GapCount];
+            Array.Fill(found, double.PositiveInfinity);
             if (_generator != null)
             {
                 double[] gapsNow = GapsOf(state);

@@ -114,6 +114,8 @@ namespace SinkingShip.Core.Sinking
         /// it was asked of, and its answer with each section's share; and the one worked out
         /// before it, asked again where a step is taken over from the state it left, once the
         /// state it came to is measured (SinkStepper.Advance's halvings, SinkBake's landings).
+        /// The one let go has the next worked into its arrays, the bits asked are read into
+        /// _asking, and the waterplane is summed in _plane: nothing is made as she is stepped.
         /// </summary>
         private long[] _liftAsked = Array.Empty<long>();
         private double[] _liftMade = Array.Empty<double>();
@@ -121,6 +123,11 @@ namespace SinkingShip.Core.Sinking
         private long[] _liftAskedBefore = Array.Empty<long>();
         private double[] _liftMadeBefore = Array.Empty<double>();
         private double[] _liftSharesBefore = Array.Empty<double>();
+        private long[] _asking = Array.Empty<long>();
+        private readonly double[] _plane = new double[6];
+
+        /// <summary>Where a cell's water has its centre, as Loaded reads each in turn.</summary>
+        private readonly double[] _middle = new double[3];
 
         /// <summary>The bottom under her, or null where the sea is too deep for her to reach it.</summary>
         private readonly Seabed? _seabed;
@@ -275,7 +282,7 @@ namespace SinkingShip.Core.Sinking
             double[] rotation = state.Rotation;
             double rise = SeaAt(rotation, 0.0) - state.Sea;
             double[] water = next.Water;
-            double[] lift = LiftUnder(rotation, state.Sea);
+            double[] lift = LiftKept(rotation, state.Sea);
             double[] loaded = Loaded(rotation, water, boxes);
             double[] stiffness = Stiffness(rotation, lift);
             double[] held = Held(rotation, loaded);
@@ -401,6 +408,7 @@ namespace SinkingShip.Core.Sinking
         {
             double[] up = Attitude.Up(rotation);
             double[] loaded = { 0.0, 0.0, 0.0, 0.0 };
+            double[] middle = _middle;
             for (int cell = 0; cell < water.Length; cell++)
             {
                 double volume = water[cell];
@@ -417,7 +425,7 @@ namespace SinkingShip.Core.Sinking
                     box.Turn(up[0], up[1], up[2]);
                 }
 
-                double[] middle = box.Centre(box.Height(volume));
+                box.CentreInto(box.Height(volume), middle);
                 loaded[0] += volume;
                 for (int axis = 0; axis < 3; axis++)
                 {
@@ -525,7 +533,21 @@ namespace SinkingShip.Core.Sinking
         /// </summary>
         public double[] LiftUnder(double[] rotation, double sea, double[]? bySection = null)
         {
-            long[] asked = new long[rotation.Length + 1];
+            return (double[])LiftKept(rotation, sea, bySection).Clone();
+        }
+
+        /// <summary>
+        /// LiftUnder() as its memo keeps it, not copied: read at once and never written — it is
+        /// worked into again once two others have been asked (Move, HullGirder.Measure).
+        /// </summary>
+        internal double[] LiftKept(double[] rotation, double sea, double[]? bySection = null)
+        {
+            if (_asking.Length != rotation.Length + 1)
+            {
+                _asking = new long[rotation.Length + 1];
+            }
+
+            long[] asked = _asking;
             for (int index = 0; index < rotation.Length; index++)
             {
                 asked[index] = BitConverter.DoubleToInt64Bits(rotation[index]);
@@ -557,30 +579,35 @@ namespace SinkingShip.Core.Sinking
                     }
                 }
 
-                return (double[])_liftMade.Clone();
+                return _liftMade;
             }
 
-            // Each section's share, kept with the answer whether asked for or not.
-            if (!wanted)
+            // Each section's share, kept with the answer whether asked for or not: worked into the
+            // arrays of the one before the last, which is let go.
+            long[] keptAsked = _liftAskedBefore.Length == asked.Length ? _liftAskedBefore : new long[asked.Length];
+            double[] keptMade = _liftMadeBefore.Length == LiftCount ? _liftMadeBefore : new double[LiftCount];
+            double[] keptShares = _liftSharesBefore.Length == _x.Length ? _liftSharesBefore : new double[_x.Length];
+            Lifted(rotation, sea, wanted ? bySection! : keptShares, keptMade);
+            if (wanted)
             {
-                bySection = new double[_x.Length];
+                Array.Copy(bySection!, keptShares, _x.Length);
             }
 
-            double[] made = Lifted(rotation, sea, bySection!);
+            Array.Copy(asked, keptAsked, asked.Length);
             _liftAskedBefore = _liftAsked;
             _liftMadeBefore = _liftMade;
             _liftSharesBefore = _liftShares;
-            _liftAsked = asked;
-            _liftMade = (double[])made.Clone();
-            _liftShares = (double[])bySection!.Clone();
-            return made;
+            _liftAsked = keptAsked;
+            _liftMade = keptMade;
+            _liftShares = keptShares;
+            return keptMade;
         }
 
         /// <summary>
-        /// LiftUnder() worked out, past its memo: each section's share of the
-        /// volume into bySection.
+        /// LiftUnder() worked out, past its memo, into made, whatever it held: each section's
+        /// share of the volume into bySection.
         /// </summary>
-        private double[] Lifted(double[] rotation, double sea, double[] bySection)
+        private void Lifted(double[] rotation, double sea, double[] bySection, double[] made)
         {
             // Her arrays read once: this runs for every state the bake keeps, over every point
             // of every section's outline.
@@ -603,7 +630,8 @@ namespace SinkingShip.Core.Sinking
             double my = 0.0;
             double mz = 0.0;
             double highest = double.NegativeInfinity;
-            double[] plane = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 };
+            double[] plane = _plane;
+            Array.Clear(plane, 0, plane.Length);
             for (int section = 0; section < xs.Length; section++)
             {
                 double x = xs[section];
@@ -740,7 +768,7 @@ namespace SinkingShip.Core.Sinking
                 }
             }
 
-            double[] made = new double[LiftCount];
+            Array.Clear(made, 0, LiftCount);
             made[LiftHighest] = highest;
             for (int index = 0; index < 6; index++)
             {
@@ -754,8 +782,6 @@ namespace SinkingShip.Core.Sinking
                 made[LiftY] = my / volume;
                 made[LiftZ] = mz / volume;
             }
-
-            return made;
         }
 
         /// <summary>

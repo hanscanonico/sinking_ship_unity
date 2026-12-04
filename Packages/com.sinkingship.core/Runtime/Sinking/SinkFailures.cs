@@ -297,29 +297,49 @@ namespace SinkingShip.Core.Sinking
         /// </summary>
         public double[] Gaps(FloodState state, SinkStepper stepper)
         {
+            double[] found = new double[GapCount()];
+            GapsInto(state, stepper, found, 0);
+            return found;
+        }
+
+        /// <summary>How many gaps Gaps gives: two per watched opening, then her funnels' and her power's.</summary>
+        public int GapCount()
+        {
+            return (_index.Count * 2) + _funnels.Fittings().Count + ShipPower.GapCount;
+        }
+
+        /// <summary>
+        /// Gaps() written into found from its place from on, GapCount() of them: what the bake
+        /// asks at every step, after a piece's own (BakePiece.GapsOf).
+        /// </summary>
+        public void GapsInto(FloodState state, SinkStepper stepper, double[] found, int from)
+        {
             double[] heads = HeadsAcross(state, stepper);
-            List<double> found = OpeningGaps(heads);
-            found.AddRange(_funnels.Gaps(state));
-            found.AddRange(_power.Gaps(state));
-            return found.ToArray();
+            int put = OpeningGaps(heads, found, from);
+            double[] funnels = _funnels.Gaps(state);
+            Array.Copy(funnels, 0, found, put, funnels.Length);
+            put += funnels.Length;
+            double[] power = _power.Gaps(state);
+            Array.Copy(power, 0, found, put, power.Length);
         }
 
         /// <summary>
         /// Per watched opening, how far under its leak and its giving way the heads across
-        /// it stand (Gaps).
+        /// it stand (Gaps), written into found from its place from on; where they end.
         /// </summary>
-        private List<double> OpeningGaps(double[] heads)
+        private int OpeningGaps(double[] heads, double[] found, int from)
         {
-            List<double> found = new List<double>();
+            int put = from;
             for (int watched = 0; watched < _index.Count; watched++)
             {
                 double across = SimMath.Abs(heads[watched]);
                 bool leaks = _leak[watched] > 0.0 && _leakShare[watched] > 0.0;
-                found.Add(leaks ? _leak[watched] - across : double.PositiveInfinity);
-                found.Add(GivesWayGap(watched, heads[watched]));
+                found[put] = leaks ? _leak[watched] - across : double.PositiveInfinity;
+                found[put + 1] = GivesWayGap(watched, heads[watched]);
+                put += 2;
             }
 
-            return found;
+            return put;
         }
 
         /// <summary>Her funnels and her power, for the bake's events.</summary>

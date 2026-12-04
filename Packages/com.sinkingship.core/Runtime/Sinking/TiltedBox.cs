@@ -68,6 +68,9 @@ namespace SinkingShip.Core.Sinking
         /// <summary>The rate the share rises at, as ShareRising last found it.</summary>
         private double _slope;
 
+        /// <summary>Where along each axis CentreInto finds the water's centre, worked in place.</summary>
+        private readonly double[] _along = { 0.5, 0.5, 0.5 };
+
         /// <summary>
         /// The up it was last turned to; and the water last asked its height of at it, and that
         /// height: asked again, the same (Height).
@@ -346,7 +349,21 @@ namespace SinkingShip.Core.Sinking
         /// </summary>
         public double[] Centre(double height)
         {
-            double[] along = { 0.5, 0.5, 0.5 };
+            double[] found = { 0.0, 0.0, 0.0 };
+            CentreInto(height, found);
+            return found;
+        }
+
+        /// <summary>
+        /// Centre() written into found, x, y, z: what her motion asks of every cell's water three
+        /// times a step (ShipMotion.Loaded), worked in a place of the box's own.
+        /// </summary>
+        public void CentreInto(double height, double[] found)
+        {
+            double[] along = _along;
+            along[0] = 0.5;
+            along[1] = 0.5;
+            along[2] = 0.5;
             double t = height - _bottom - _shift;
             if (height > _bottom && height < _top && t > 0.0)
             {
@@ -377,7 +394,6 @@ namespace SinkingShip.Core.Sinking
                 }
             }
 
-            double[] found = { 0.0, 0.0, 0.0 };
             for (int axis = 0; axis < 3; axis++)
             {
                 double share = _rising[axis] == 1 ? along[axis] : 1.0 - along[axis];
@@ -388,8 +404,6 @@ namespace SinkingShip.Core.Sinking
 
                 found[axis] = _low[axis] + (_size[axis] * share);
             }
-
-            return found;
         }
 
         /// <summary>The share of the box under t over its lowest corner, less the shift.</summary>
