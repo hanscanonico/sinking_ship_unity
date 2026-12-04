@@ -306,9 +306,13 @@ namespace SinkingShip.Core
             new SnapshotField.Row("last_input", SnapshotField.Kind.Ints),
         };
 
+        /// <summary>
+        /// The seat's entry in a snapshot, made as long as its table at once: one is made for
+        /// every seat at every tick.
+        /// </summary>
         public Dictionary<string, object> ToDict()
         {
-            return new Dictionary<string, object>
+            return new Dictionary<string, object>(Fields.Count)
             {
                 { "seat", Seat },
                 { "piece", Piece },
