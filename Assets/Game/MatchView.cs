@@ -535,6 +535,12 @@ namespace SinkingShip.Game
             List<(Piece Piece, IEnumerator Steps, LoadClock.Parts Took)> making = new List<(Piece Piece, IEnumerator Steps, LoadClock.Parts Took)>();
             int[] frames = new int[count];
             int finished = 0;
+
+            // The frames her making took, how long the engine's frames ran between its slices,
+            // and how many of them had nothing of her to make, waiting on her bodies (#312).
+            int framesMaking = 0;
+            int framesWaiting = 0;
+            System.Diagnostics.Stopwatch between = new System.Diagnostics.Stopwatch();
             while (finished < count)
             {
                 for (int index = 0; index < count; index++)
@@ -571,10 +577,17 @@ namespace SinkingShip.Game
 
                 if (finished < count)
                 {
+                    framesMaking++;
+                    framesWaiting += making.Count == 0 ? 1 : 0;
+                    between.Start();
                     yield return null;
+                    between.Stop();
                     _slice.Restart();
                 }
             }
+
+            LoadClock.Mark("her pieces made over " + framesMaking + " frames, " + framesWaiting + " of them waiting on her bodies; the engine's frames between "
+                + between.Elapsed.TotalMilliseconds.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + " ms");
 
             _pieces.Sort((one, other) => one.Index.CompareTo(other.Index));
             Built = (float)count / (count + 1);
