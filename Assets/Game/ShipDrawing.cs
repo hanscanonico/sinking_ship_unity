@@ -1210,7 +1210,9 @@ namespace SinkingShip.Game
         /// Whether a box of hers is gear on a deck, painted her dark steel: lower than GearHeight
         /// and standing on a deck of hers. One that hangs — the wall over a doorway, from its
         /// head to the deckhead — is a wall, the house's white and lined as its room is: drawn as
-        /// gear, it was a dark unlined panel over every door, inside her and out (#223).
+        /// gear, it was a dark unlined panel over every door, inside her and out (#223). Nor is
+        /// one a deck rests on (DeckFurniture.DeckOn): a raised roof's casing, the side of a
+        /// house, which stood along the Titanic's boat deck as a near-black band a metre high.
         /// </summary>
         public static bool Gear(ShipLayout layout, ShipBlocker blocker, float bottom, float top)
         {
@@ -1223,7 +1225,7 @@ namespace SinkingShip.Game
             {
                 if (Math.Abs(platform.Height - bottom) < DeckOver && platform.Area.Intersects(blocker.Area))
                 {
-                    return true;
+                    return !DeckFurniture.DeckOn(layout, blocker);
                 }
             }
 

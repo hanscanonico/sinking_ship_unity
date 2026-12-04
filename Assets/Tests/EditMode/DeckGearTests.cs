@@ -191,6 +191,30 @@ namespace SinkingShip.Tests
             Assert.That(counts[DeckFurniture.Piece.Post], Is.EqualTo(posts), told);
         }
 
+        /// <summary>
+        /// The Titanic's raised roofs over her lounge and her smoking room stand a deck's
+        /// thickness over their casings' tops, their undersides on them: each casing is her
+        /// body's, a house's white side along her boat deck: no skylight of varnished wood and
+        /// glass 26 m long and the height of a man's chest, and no deck gear in her dark steel.
+        /// </summary>
+        [Test]
+        public void ACasingADeckRestsOnIsAHousesSide()
+        {
+            ShipLayout layout = Ship("titanic");
+            List<ShipBlocker> casings = layout.Blockers.FindAll(blocker => blocker.Shape == ShipBlocker.BlockerShape.Box && blocker.Name.Length == 0
+                && layout.Platforms.Exists(deck => System.Math.Abs(deck.Height - layout.DeckThickness - blocker.Top) < 1e-4 && deck.Area.Grow(-0.01).Intersects(blocker.Area)));
+            Assert.That(casings.Count, Is.EqualTo(3), "her raised roofs' casings");
+            foreach (ShipBlocker casing in casings)
+            {
+                Assert.That(ShipDrawing.Gear(layout, casing, (float)casing.Bottom, (float)casing.Top), Is.False, "a casing painted as gear at " + casing.Area.GetCenter());
+            }
+
+            foreach (DeckFurniture.Found found in DeckFurniture.Of(layout))
+            {
+                Assert.That(casings, Has.No.Member(found.Blocker), "a casing taken for a " + found.Piece + " at " + found.Blocker.Area.GetCenter());
+            }
+        }
+
         [TestCase("steamer")]
         [TestCase("trawler")]
         [TestCase("freighter")]

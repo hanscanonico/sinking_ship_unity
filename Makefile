@@ -175,7 +175,7 @@ build: need-unity
 	$(LOCK) "$(UNITY)" -batchmode -quit -projectPath "$(UNITY_PROJECT)" -buildTarget Win64 -executeMethod SinkingShip.Game.Editor.PlayerBuild.Windows $(if $(DEV),-developmentPlayer) -logFile Logs/build.log; \
 	status=$$?; grep -E "error CS|^build: " Logs/build.log | sort -u; \
 	[ -n "$$yours" ] || git checkout -q -- $(REWRITTEN); \
-	[ $$status -eq 0 ] && test -f $(PLAYER) || { echo "build: FAIL (Logs/build.log)"; exit 1; }; 	if ! test -f $(PLAYER_SCRIPTS) || grep -q "referenced script.*is missing" Logs/build.log; then 		echo "build: FAIL: the player has no scripts (a copied Library that did not import them): delete Library/Bee and Library/ScriptAssemblies, make import, make build"; exit 1; fi; 	echo "$$stamp" > $(PLAYER).sources && echo "build: PASS"
+	[ $$status -eq 0 ] && test -f $(PLAYER) || { echo "build: FAIL (Logs/build.log)"; exit 1; }; 	if ! test -f $(PLAYER_SCRIPTS) || grep -qE "referenced script.*is missing|Script attached to .* is missing" Logs/build.log; then 		echo "build: FAIL: the player has no scripts (a copied Library that did not import them): delete Library/Bee and Library/ScriptAssemblies, make import, make build"; exit 1; fi; 	echo "$$stamp" > $(PLAYER).sources && echo "build: PASS"
 
 # The player put on the Desktop, to start with a double-click: built first unless Build/Windows
 # already holds one of this checkout as it is (REBUILD=1 builds it again), then its folder copied
