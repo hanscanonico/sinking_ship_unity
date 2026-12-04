@@ -350,8 +350,8 @@ namespace SinkingShip.Game
             Application.Quit(0);
         }
 
-        /// <summary>The median, 95th and 99th percentiles and the worst of a run of milliseconds, in a line.</summary>
-        private static string Spread(List<float> values)
+        /// <summary>The median, 95th and 99th percentiles and the worst of a run of milliseconds, in a line: the menu's frames' too (MatchLoop.PlayFromMenu).</summary>
+        internal static string Spread(List<float> values)
         {
             CultureInfo plain = CultureInfo.InvariantCulture;
             if (values.Count == 0)

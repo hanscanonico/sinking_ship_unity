@@ -50,6 +50,9 @@ namespace SinkingShip.Game
             return dressing;
         }
 
+        /// <summary>Whether a dressing begun ahead is still under way: for the bench's say of the menu's frames (MatchLoop.PlayFromMenu).</summary>
+        public static bool Working => _dressing != null && !_dressing.IsCompleted;
+
         /// <summary>Lets go of the dressing begun ahead, untaken: her drawing took what it wanted of it (MatchView).</summary>
         public static void Drop()
         {
