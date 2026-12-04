@@ -9,7 +9,9 @@ namespace SinkingShip.Core.Ai
     /// Lazy: which zones it reaches is a walk over the open portals, done once asked; the
     /// cheapest ways a Dijkstra that settles zones only until the one asked for is — in the
     /// same order, ties to the lower zone, as one run to its end — so a zone's cost and way
-    /// are the same whenever they are asked.
+    /// are the same whenever they are asked. One that searches again and again — a bot's
+    /// think, a walk graph's own ways — starts the same search again (Reset) rather than
+    /// making one anew: on a liner its arrays are thousands of zones long.
     ///
     /// The Godot game hands every question to its extension where that is loaded (#410);
     /// this is its GDScript, the reference, and the only path here.
@@ -19,17 +21,17 @@ namespace SinkingShip.Core.Ai
         public const int None = -1;
 
         /// <summary>Per zone, the distance walked to reach it, or INF; final once the zone is settled.</summary>
-        private readonly double[] _cost;
+        private double[] _cost;
 
         /// <summary>Per zone, the portal it was reached through, or None where the search started.</summary>
-        private readonly int[] _cameBy;
+        private int[] _cameBy;
 
         /// <summary>Per zone, the zone that portal was entered from, or None.</summary>
-        private readonly int[] _cameFrom;
-        private readonly Vec3[] _arrived;
+        private int[] _cameFrom;
+        private Vec3[] _arrived;
 
         /// <summary>Per zone, 1 once settled.</summary>
-        private readonly byte[] _done;
+        private byte[] _done;
 
         /// <summary>
         /// The zones still to settle, a binary heap of (cost, zone): cheapest first, ties to the
@@ -38,10 +40,14 @@ namespace SinkingShip.Core.Ai
         private readonly List<double> _heapCosts = new List<double>();
         private readonly List<int> _heapZones = new List<int>();
 
-        /// <summary>The zones the search starts from; per zone, 1 where it reaches, once asked (Reached).</summary>
+        /// <summary>
+        /// The zones the search starts from; per zone, 1 where it reaches, once asked (Reached),
+        /// and the zones its walk over the open portals has still to go on from.
+        /// </summary>
         private readonly List<int> _seeds = new List<int>();
         private byte[] _reach = Array.Empty<byte>();
         private bool _asked = false;
+        private readonly List<int> _queue = new List<int>();
 
         /// <summary>Per portal, 1 where this search may not go through it.</summary>
         private byte[] _closed = Array.Empty<byte>();
@@ -70,6 +76,41 @@ namespace SinkingShip.Core.Ai
 
             _arrived = new Vec3[zones];
             _done = new byte[zones];
+        }
+
+        /// <summary>
+        /// Starts it again over so many zones with nothing reached, as a new search over them
+        /// stands — what it found before forgotten, its arrays kept where they are the size —
+        /// until Walk() and Reach() give it where it starts. Only for a search nobody reads any
+        /// more: whatever still holds it reads the new one.
+        /// </summary>
+        public void Reset(int zones)
+        {
+            if (_cost.Length != zones)
+            {
+                _cost = new double[zones];
+                _cameBy = new int[zones];
+                _cameFrom = new int[zones];
+                _arrived = new Vec3[zones];
+                _done = new byte[zones];
+            }
+            else
+            {
+                Array.Clear(_arrived, 0, zones);
+                Array.Clear(_done, 0, zones);
+            }
+
+            for (int zone = 0; zone < zones; zone++)
+            {
+                _cost[zone] = double.PositiveInfinity;
+                _cameBy[zone] = None;
+                _cameFrom[zone] = None;
+            }
+
+            _heapCosts.Clear();
+            _heapZones.Clear();
+            _seeds.Clear();
+            _asked = false;
         }
 
         /// <summary>
@@ -126,7 +167,7 @@ namespace SinkingShip.Core.Ai
 
         /// <summary>
         /// Per zone, 1 where it reaches: every zone a portal not closed leads on to from where it
-        /// starts — those a search run to its end gives a cost.
+        /// starts — those a search run to its end gives a cost. Its own array, until it is Reset.
         /// </summary>
         public byte[] Reached()
         {
@@ -136,8 +177,18 @@ namespace SinkingShip.Core.Ai
             }
 
             _asked = true;
-            _reach = new byte[_cost.Length];
-            List<int> queue = new List<int>(_seeds);
+            if (_reach.Length != _cost.Length)
+            {
+                _reach = new byte[_cost.Length];
+            }
+            else
+            {
+                Array.Clear(_reach, 0, _reach.Length);
+            }
+
+            List<int> queue = _queue;
+            queue.Clear();
+            queue.AddRange(_seeds);
             foreach (int zone in queue)
             {
                 _reach[zone] = 1;
@@ -195,9 +246,17 @@ namespace SinkingShip.Core.Ai
         public List<int> WayTo(int zone)
         {
             List<int> legs = new List<int>();
+            WayInto(zone, legs);
+            return legs;
+        }
+
+        /// <summary>WayTo() into a list of the caller's, emptied first.</summary>
+        public void WayInto(int zone, List<int> legs)
+        {
+            legs.Clear();
             if (double.IsPositiveInfinity(CostTo(zone)))
             {
-                return legs;
+                return;
             }
 
             while (_cameBy[zone] != None)
@@ -211,7 +270,6 @@ namespace SinkingShip.Core.Ai
             }
 
             legs.Reverse();
-            return legs;
         }
 
         /// <summary>

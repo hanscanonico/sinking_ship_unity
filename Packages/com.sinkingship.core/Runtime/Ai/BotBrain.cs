@@ -211,6 +211,12 @@ namespace SinkingShip.Core.Ai
         private int _replans = 0;
 
         /// <summary>
+        /// Its think's search of the walk graph, searched into again at the next: nothing it is
+        /// handed to keeps it past the think.
+        /// </summary>
+        private readonly WalkSearch _found = new WalkSearch();
+
+        /// <summary>
         /// rng is this seat's own stream, SeedStreams' (match seed, seat); bonusRules
         /// the match's (MatchConfig.BonusRules), null for a match without bonuses.
         /// </summary>
@@ -494,7 +500,7 @@ namespace SinkingShip.Core.Ai
                 _othersAt[(int)entry["seat"]] = (Vec3)entry["pos"];
             }
 
-            WalkSearch found = _walkGraph.Search(myPos, mySurface, pose);
+            WalkSearch found = _walkGraph.Search(myPos, mySurface, pose, false, false, _found);
             double under = _footing.FloodedShare(pose);
             int highest = _walkGraph.HighestIn(found, pose);
 

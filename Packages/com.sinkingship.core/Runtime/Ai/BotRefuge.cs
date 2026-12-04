@@ -117,10 +117,10 @@ namespace SinkingShip.Core.Ai
         {
             foreach (WalkGraph.Portal leg in legs)
             {
-                Vec3[] ends = { leg.Entry, leg.Exit };
-                foreach (Vec3 end in ends)
+                // Its entry, then its exit.
+                for (int end = 0; end < 2; end++)
                 {
-                    double height = pose.AboveWater(end);
+                    double height = pose.AboveWater(end == 0 ? leg.Entry : leg.Exit);
                     if (height < below && height < _margin)
                     {
                         return true;
@@ -159,12 +159,22 @@ namespace SinkingShip.Core.Ai
 
             if (_nowTick >= 0 && (_thenTick < 0 || tick - _thenTick >= _window))
             {
-                _then = (double[])_now.Clone();
+                // The latest look becomes the window's start: the two arrays change places, the
+                // one the start had filled again below.
+                double[] start = _then;
+                _then = _now;
+                _now = start;
                 _thenTick = _nowTick;
             }
 
             // Its own copy: the graph fills its own afresh for the next pose it is asked of.
-            _now = (double[])_graph.LowestAll(pose).Clone();
+            double[] lowest = _graph.LowestAll(pose);
+            if (_now.Length != lowest.Length)
+            {
+                _now = new double[lowest.Length];
+            }
+
+            Array.Copy(lowest, _now, lowest.Length);
             _nowTick = tick;
         }
     }

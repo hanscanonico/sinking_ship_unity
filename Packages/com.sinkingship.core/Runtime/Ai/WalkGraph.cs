@@ -278,6 +278,14 @@ namespace SinkingShip.Core.Ai
         private bool _heightsKnown = false;
         private bool _lowestKnown = false;
 
+        /// <summary>
+        /// The search its own ways search with (Route, WadeOut, WayAshore, HighestReachable),
+        /// started again for each: none of them hands it out or keeps it past its answer. And
+        /// the portals of a way, by index, as RouteIn reads them off a search.
+        /// </summary>
+        private readonly WalkSearch _ownSearch = new WalkSearch();
+        private readonly List<int> _way = new List<int>();
+
         public WalkGraph(ShipLayout layout, Surfaces surfaces, BrawlRules rules)
         {
             _surfaces = surfaces;
@@ -708,7 +716,7 @@ namespace SinkingShip.Core.Ai
         /// </summary>
         public List<Portal> Route(Vec3 fromPos, int fromSurface, int goal, ShipPose pose, bool wade = false)
         {
-            return RouteIn(Search(fromPos, fromSurface, pose, false, wade), goal);
+            return RouteIn(Search(fromPos, fromSurface, pose, false, wade, _ownSearch), goal);
         }
 
         /// <summary>
@@ -720,7 +728,7 @@ namespace SinkingShip.Core.Ai
         /// </summary>
         public List<Portal> WadeOut(Vec3 fromPos, int fromSurface, ShipPose pose, double clearBy)
         {
-            WalkSearch found = Search(fromPos, fromSurface, pose, false, true);
+            WalkSearch found = Search(fromPos, fromSurface, pose, false, true, _ownSearch);
             double[] cost = found.Costs();
             int nearest = None;
             for (int zone = 0; zone < cost.Length; zone++)
@@ -745,13 +753,14 @@ namespace SinkingShip.Core.Ai
         /// <summary>The portals to a goal in what a search found, in order: as Route().</summary>
         public List<Portal> RouteIn(WalkSearch found, int goal)
         {
-            List<Portal> legs = new List<Portal>();
             if (goal == None)
             {
-                return legs;
+                return new List<Portal>();
             }
 
-            foreach (int index in found.WayTo(goal))
+            found.WayInto(goal, _way);
+            List<Portal> legs = new List<Portal>(_way.Count);
+            foreach (int index in _way)
             {
                 legs.Add(_portals[index]);
             }
@@ -868,7 +877,7 @@ namespace SinkingShip.Core.Ai
         /// </summary>
         public int HighestReachable(Vec3 fromPos, int fromSurface, ShipPose pose)
         {
-            return HighestIn(Search(fromPos, fromSurface, pose), pose);
+            return HighestIn(Search(fromPos, fromSurface, pose, false, false, _ownSearch), pose);
         }
 
         /// <summary>The highest zone of those a search reaches, as HighestReachable().</summary>
@@ -928,7 +937,7 @@ namespace SinkingShip.Core.Ai
         /// </summary>
         public List<Portal> WayAshore(Vec3 fromPos, int bottom, ShipPose pose)
         {
-            WalkSearch found = Search(fromPos, bottom, pose, true);
+            WalkSearch found = Search(fromPos, bottom, pose, true, false, _ownSearch);
             double[] cost = found.Costs();
             int nearest = None;
             for (int zone = 0; zone < cost.Length; zone++)
@@ -1315,9 +1324,11 @@ namespace SinkingShip.Core.Ai
         /// nor, if it may wade, a flooded one or a shut door, but through a portal with an end
         /// under water; ties go to the lower zone number. Its costs are metres walked, a crawl
         /// space's at crawl speed (_pace). Empty when it stands on nothing. Lazy: it settles only
-        /// as far as it is asked (WalkSearch).
+        /// as far as it is asked (WalkSearch). Searched into again, a search a caller no longer
+        /// reads (WalkSearch.Reset) — the same answers, in place of a new one's arrays.
         /// </summary>
-        public WalkSearch Search(Vec3 fromPos, int fromSurface, ShipPose pose, bool swim = false, bool wade = false)
+        public WalkSearch Search(
+            Vec3 fromPos, int fromSurface, ShipPose pose, bool swim = false, bool wade = false, WalkSearch? again = null)
         {
             int footing = fromSurface != Core.Surfaces.None ? _surfaces.Footing(fromSurface) : None;
             if (footing == Core.Surfaces.None)
@@ -1326,7 +1337,16 @@ namespace SinkingShip.Core.Ai
             }
 
             Know(pose);
-            WalkSearch found = new WalkSearch(_zoneCount);
+            WalkSearch found;
+            if (again == null)
+            {
+                found = new WalkSearch(_zoneCount);
+            }
+            else
+            {
+                again.Reset(_zoneCount);
+                found = again;
+            }
             if (_surfaces.IsRamp(footing))
             {
                 int ramp = footing - _surfaces.PlatformCount();
