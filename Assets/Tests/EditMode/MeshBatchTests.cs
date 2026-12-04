@@ -238,15 +238,43 @@ namespace SinkingShip.Tests
             return made;
         }
 
-        /// <summary>A builder's stretches made in a batch, against those the simple calls made: worked out ahead, and here.</summary>
+        /// <summary>A slice of a few meshes: a batch of them made in many slices, as her pieces' are.</summary>
+        private const long Thin = 1L << 16;
+
+        /// <summary>A batch stepped till made, as a match steps it a frame at a time, and ended.</summary>
+        private static void Stepped(MeshBatch meshes)
+        {
+            meshes.Begin();
+            while (!meshes.Step())
+            {
+            }
+
+            meshes.End();
+        }
+
+        /// <summary>
+        /// A builder's stretches made in a batch, against those the simple calls made: worked out
+        /// ahead and made at once, and worked out here and made a slice at a time.
+        /// </summary>
         private static int AssertChunkedAsSimply(MeshBuilder built, string name, Material[] paints)
         {
             List<(Mesh Mesh, Material[] Materials)> expected = SimplyChunked(built, name, Fittings.Along, Fittings.Deck, paints);
             try
             {
-                foreach (string how in new[] { "worked out ahead", "worked out as made" })
+                foreach (string how in new[] { "worked out ahead", "worked out as made, a slice at a time" })
                 {
-                    List<(Mesh Mesh, Material[] Materials)> made = built.ToChunks(name, Fittings.Along, Fittings.Deck, paints);
+                    List<(Mesh Mesh, Material[] Materials)> made;
+                    if (how == "worked out ahead")
+                    {
+                        made = built.ToChunks(name, Fittings.Along, Fittings.Deck, paints);
+                    }
+                    else
+                    {
+                        MeshBatch sliced = new MeshBatch(false, Thin);
+                        made = built.ToChunks(name, Fittings.Along, Fittings.Deck, paints, sliced);
+                        Stepped(sliced);
+                    }
+
                     try
                     {
                         Assert.That(made.Count, Is.EqualTo(expected.Count), name + ", " + how + ": its stretches");
@@ -406,11 +434,11 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>
-        /// Her fittings' meshes, made in a batch as they are hung (Fittings.Into), are the meshes
-        /// the simple calls made of what she gathered: each holds what was gathered, to the bit —
-        /// its numbers hash to the key the share holds it by (MeshShare), worked out of what was
-        /// gathered —, laid out as the simple calls laid out the same numbers: the steamer's,
-        /// and the barque's rig.
+        /// Her fittings' meshes, made in a batch a slice at a time as in a match (Fittings.Begin,
+        /// MeshBatch.Step) and hung (Fittings.Hang), are the meshes the simple calls made of what
+        /// she gathered: each holds what was gathered, to the bit — its numbers hash to the key
+        /// the share holds it by (MeshShare), worked out of what was gathered —, laid out as the
+        /// simple calls laid out the same numbers: the steamer's, and the barque's rig.
         /// </summary>
         [TestCase("steamer")]
         [TestCase("barque")]
@@ -429,7 +457,10 @@ namespace SinkingShip.Tests
             HashSet<Mesh> made = new HashSet<Mesh>();
             try
             {
-                fittings.Into(holder.transform);
+                MeshBatch meshes = new MeshBatch(false, Thin);
+                fittings.Begin(meshes);
+                Stepped(meshes);
+                fittings.Hang(holder.transform);
                 foreach (MeshRenderer drawn in holder.GetComponentsInChildren<MeshRenderer>(true))
                 {
                     Mesh mesh = drawn.GetComponent<MeshFilter>().sharedMesh;
@@ -464,12 +495,13 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>
-        /// A piece's fittings begun while another's batch is still being written, and drawn with
-        /// that batch's meshes (MeshShare), wait on it, and ending theirs ends it: every renderer
-        /// of theirs is hung with a mesh whole, and the other's, ended after, are the same.
+        /// A piece's fittings begun while another's batch is still being made, a slice at a time,
+        /// and drawn with that batch's meshes (MeshShare), wait on it, and ending theirs ends it:
+        /// every renderer of theirs is hung with a mesh whole, and the other's, ended after, are
+        /// the same.
         /// </summary>
         [Test]
-        public void MeshesSharedWhileTheirBatchIsWrittenAreHungWhole()
+        public void MeshesSharedWhileTheirBatchIsMadeAreHungWhole()
         {
             ModelKit kit = Kit();
             ShipLayout layout = Ship("steamer");
@@ -483,16 +515,19 @@ namespace SinkingShip.Tests
             HashSet<Mesh> made = new HashSet<Mesh>();
             try
             {
-                MeshBatch firstMeshes = new MeshBatch();
+                MeshBatch firstMeshes = new MeshBatch(false, Thin);
                 first.Begin(firstMeshes);
                 firstMeshes.Begin();
+                firstMeshes.Step();
                 MeshBatch secondMeshes = new MeshBatch();
                 second.Begin(secondMeshes);
                 Assert.That(firstMeshes.Count, Is.GreaterThan(50), "the first's made");
+                Assert.That(firstMeshes.Made, Is.False, "the first's still being made");
                 Assert.That(secondMeshes.Count, Is.Zero, "the second's all shared");
                 secondMeshes.Begin();
+                Assert.That(secondMeshes.Step(), Is.False, "the second's waiting on the first's");
                 secondMeshes.End();
-                Assert.That(firstMeshes.Written, Is.True, "the first's ended with the second's");
+                Assert.That(firstMeshes.Made, Is.True, "the first's ended with the second's");
                 second.Hang(two.transform);
                 foreach (MeshFilter drawn in two.GetComponentsInChildren<MeshFilter>(true))
                 {
@@ -520,6 +555,57 @@ namespace SinkingShip.Tests
                 {
                     Object.DestroyImmediate(mesh);
                 }
+            }
+        }
+
+        /// <summary>
+        /// A batch made for a match puts each mesh on the card as its slice is made, its copy in
+        /// memory let go (Mesh.UploadMeshData), with the bounds, submeshes and counts of the
+        /// same mesh made and kept.
+        /// </summary>
+        [Test]
+        public void MeshesMadeForAMatchAreOnTheCard()
+        {
+            MeshBuilder built = new MeshBuilder(2);
+            for (int at = 0; at < 400; at++)
+            {
+                float x = (at % 20) * 0.1f;
+                float z = (at / 20) * 1.5f;
+                built.Quad(at % 2, new Vector3(x, 1f, z), new Vector3(x + 0.1f, 1f, z), new Vector3(x + 0.1f, 1.1f, z + 0.1f), new Vector3(x, 1.1f, z + 0.1f), Vector3.up);
+            }
+
+            Material[] paints = Paints();
+            List<(Mesh Mesh, Material[] Materials)> kept = new List<(Mesh Mesh, Material[] Materials)>();
+            List<(Mesh Mesh, Material[] Materials)> onCard = new List<(Mesh Mesh, Material[] Materials)>();
+            try
+            {
+                kept = built.ToChunks("chunk", Fittings.Along, Fittings.Deck, paints);
+                MeshBatch meshes = new MeshBatch(true, 1L << 10);
+                onCard = built.ToChunks("chunk", Fittings.Along, Fittings.Deck, paints, meshes);
+                Stepped(meshes);
+                Assert.That(onCard.Count, Is.EqualTo(kept.Count).And.GreaterThan(2), "her stretches, a slice each");
+                for (int at = 0; at < kept.Count; at++)
+                {
+                    Mesh mesh = onCard[at].Mesh;
+                    Mesh same = kept[at].Mesh;
+                    Assert.That(same.isReadable, Is.True, same.name + " kept");
+                    Assert.That(mesh.isReadable, Is.False, mesh.name + " on the card");
+                    Assert.That(mesh.vertexCount, Is.EqualTo(same.vertexCount), mesh.name + ": its corners");
+                    Assert.That(mesh.indexFormat, Is.EqualTo(same.indexFormat), mesh.name + ": its indices' format");
+                    Assert.That(mesh.subMeshCount, Is.EqualTo(same.subMeshCount), mesh.name + ": its submeshes");
+                    for (int sub = 0; sub < same.subMeshCount; sub++)
+                    {
+                        Assert.That(Told(mesh.GetSubMesh(sub)), Is.EqualTo(Told(same.GetSubMesh(sub))), mesh.name + ": submesh " + sub);
+                    }
+
+                    Assert.That(Told(mesh.bounds), Is.EqualTo(Told(same.bounds)), mesh.name + ": its bounds");
+                }
+            }
+            finally
+            {
+                kept.ForEach(each => Object.DestroyImmediate(each.Mesh));
+                onCard.ForEach(each => Object.DestroyImmediate(each.Mesh));
+                Array.ForEach(paints, paint => Object.DestroyImmediate(paint));
             }
         }
     }

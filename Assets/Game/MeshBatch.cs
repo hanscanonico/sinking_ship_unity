@@ -11,23 +11,33 @@ namespace SinkingShip.Game
 {
     /// <summary>
     /// Meshes made together of corners gathered in lists (MeshBuilder.ToChunks, Fittings.Begin):
-    /// every mesh's numbers — its corners, its triangles, each submesh's range and bounds and
-    /// its own bounds — written on workers straight into the engine's mesh data while the main
-    /// thread goes on (Begin), and handed to the meshes in one call once written (End,
-    /// Mesh.ApplyAndDisposeWritableMeshData). Each holds, to the bit, what the simple calls made
-    /// of the same lists — SetVertices, SetNormals, SetTangents, SetUVs, a SetTriangles to each
-    /// submesh, RecalculateBounds: its corners in one stream, each its place, normal, tangent
-    /// and place on its paint in 32-bit floats; 16-bit indices up to Narrow corners; each
-    /// submesh's bounds those of the corners its triangles use, its range from the least of
-    /// them to the greatest; the mesh's bounds those of all its corners (MeshBatchTests) —,
-    /// where on the main thread those calls laid every corner out afresh as each channel was
-    /// set and read them all again for the bounds: most of a second of each of a Titanic's
-    /// pieces (#312).
+    /// every mesh's numbers — its corners, its triangles, each submesh's range and bounds and its
+    /// own bounds — written on workers straight into the engine's mesh data while the main thread
+    /// goes on, a slice of the meshes at a time (SliceBytes), each slice handed to its meshes in
+    /// one call once written (Mesh.ApplyAndDisposeWritableMeshData) and, in a match, put on the
+    /// card the same frame (Step). The mesh data's room is made on the main thread and only written
+    /// on workers: made on a worker, the engine never took back what the meshes let go once on the
+    /// card, a gigabyte and a half of a Titanic's (#312). Each holds, to the bit, what the simple
+    /// calls made of the same lists — SetVertices, SetNormals, SetTangents, SetUVs, a SetTriangles
+    /// to each submesh, RecalculateBounds: its corners in one stream, each its place, normal,
+    /// tangent and place on its paint in 32-bit floats; 16-bit indices up to Narrow corners; each
+    /// submesh's bounds those of the corners its triangles use, its range from the least of them to
+    /// the greatest; the mesh's bounds those of all its corners (MeshBatchTests) —, where on the
+    /// main thread those calls laid every corner out afresh as each channel was set and read them
+    /// all again for the bounds: most of a second of each of a Titanic's pieces (#312).
     /// </summary>
     public sealed class MeshBatch
     {
         /// <summary>The most corners a mesh is given 16-bit indices for: past it, 32-bit.</summary>
         public const int Narrow = 65000;
+
+        /// <summary>
+        /// The most bytes of corners and indices a batch has written and not yet on the card,
+        /// unless a single mesh needs more: a slice of its meshes, made one a frame, so neither
+        /// her meshes' copies in memory nor her card's uploads pile up — a Titanic's fittings
+        /// are a gigabyte and more of corners.
+        /// </summary>
+        public const long SliceBytes = 64L << 20;
 
         /// <summary>A corner as the simple calls lay it out in its mesh's one stream.</summary>
         [StructLayout(LayoutKind.Sequential)]
@@ -38,6 +48,8 @@ namespace SinkingShip.Game
             public Vector4 Tangent;
             public Vector2 Place;
         }
+
+        private static readonly int CornerBytes = Marshal.SizeOf<Corner>();
 
         private static readonly VertexAttributeDescriptor[] Stream =
         {
@@ -64,24 +76,52 @@ namespace SinkingShip.Game
             public Bounds Bounds;
         }
 
+        /// <summary>The meshes from From up to To being written on workers, into mesh data of their own.</summary>
+        private sealed class Slice
+        {
+            public int From;
+            public int To;
+            public Mesh.MeshDataArray Data;
+            public Task Writing = null!;
+        }
+
         private readonly List<Planned> _planned = new List<Planned>();
 
         /// <summary>The batches begun before it that make meshes its own are drawn with too (Await).</summary>
         private readonly List<MeshBatch> _awaited = new List<MeshBatch>();
 
-        private Mesh.MeshDataArray _data;
-        private Task? _writing;
+        private readonly bool _onCard;
+        private readonly long _sliceBytes;
+        private bool _begun;
         private bool _ended;
+
+        /// <summary>The first mesh no slice has taken yet.</summary>
+        private int _next;
+
+        /// <summary>The slice being written, or null.</summary>
+        private Slice? _writing;
+
         private Scene _scene;
 
         /// <summary>
-        /// Every mesh of a batch begun and not yet ended, by its batch (Making); and every such
-        /// batch, let go with the scene it was begun in (LetGo). The main thread's, as Begin and
-        /// End are.
+        /// Every mesh of a batch begun and not yet made, by its batch (Making); and every batch
+        /// begun and not ended, let go with the scene it was begun in (LetGo). The main thread's,
+        /// as Begin, Step and End are.
         /// </summary>
         private static readonly Dictionary<Mesh, MeshBatch> Unmade = new Dictionary<Mesh, MeshBatch>();
         private static readonly List<MeshBatch> Begun = new List<MeshBatch>();
         private static bool _hooked;
+
+        /// <summary>
+        /// A batch whose meshes, once made, are put on the card and their copies in memory let go
+        /// (Mesh.UploadMeshData) where onCard — in a match, which never reads them again; the
+        /// edit-mode tests read what was made —, made a slice of sliceBytes at a time.
+        /// </summary>
+        public MeshBatch(bool onCard = false, long sliceBytes = SliceBytes)
+        {
+            _onCard = onCard;
+            _sliceBytes = sliceBytes;
+        }
 
         /// <summary>How many meshes are to be made.</summary>
         public int Count => _planned.Count;
@@ -96,7 +136,7 @@ namespace SinkingShip.Game
         public void Add(
             Mesh mesh, List<Vector3> points, List<Vector3> normals, List<Vector4> tangents, List<Vector2> places, int[]? from, IReadOnlyList<List<int>> subs)
         {
-            if (_writing != null || _ended)
+            if (_begun || _ended)
             {
                 throw new InvalidOperationException("a mesh added to a batch begun");
             }
@@ -113,7 +153,7 @@ namespace SinkingShip.Game
             });
         }
 
-        /// <summary>The batch a mesh is still being made in — begun, not yet ended —, or null.</summary>
+        /// <summary>The batch a mesh is still being made in — begun, its slice not yet made —, or null.</summary>
         public static MeshBatch? Making(Mesh mesh)
         {
             return Unmade.TryGetValue(mesh, out MeshBatch? batch) ? batch : null;
@@ -121,8 +161,8 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// Some of its meshes' renderers are given meshes another batch, begun before it, is
-        /// making (MeshShare): it is written once that one is too, and ending it ends that one,
-        /// so no renderer is hung with a mesh not yet whole.
+        /// making (MeshShare): it is made once that one is too, and ending it ends that one, so
+        /// no renderer is hung with a mesh not yet whole.
         /// </summary>
         public void Await(MeshBatch other)
         {
@@ -133,28 +173,23 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
-        /// Begins making every mesh added: their mesh data allocated here — the main thread's, as
-        /// the engine allocates it there only — and their numbers written into it on as many
-        /// workers as are free, while the main thread goes on with other work. Ended (End) once
-        /// Written, or let go, unended, with the scene it was begun in (LetGo).
+        /// Begins making every mesh added, its first slice written on as many workers as are free
+        /// while the main thread goes on with other work. Stepped a frame at a time (Step) till
+        /// made and then ended (End), or let go, unended, with the scene it was begun in (LetGo).
         /// </summary>
         public void Begin()
         {
-            if (_writing != null || _ended)
+            if (_begun || _ended)
             {
                 return;
             }
 
+            _begun = true;
             if (_planned.Count == 0)
             {
-                _writing = Task.CompletedTask;
                 return;
             }
 
-            Mesh.MeshDataArray data = Mesh.AllocateWritableMeshData(_planned.Count);
-            _data = data;
-            List<Planned> planned = _planned;
-            _writing = Task.Run(() => Parallel.For(0, planned.Count, at => Write(planned[at], data[at])));
             foreach (Planned each in _planned)
             {
                 Unmade[each.Mesh] = this;
@@ -168,52 +203,43 @@ namespace SinkingShip.Game
 
             _scene = SceneManager.GetActiveScene();
             Begun.Add(this);
+            WriteNext();
         }
 
-        /// <summary>Whether it can be ended without waiting: begun, its numbers all written, and those of every batch it awaits.</summary>
-        public bool Written => _ended || (_writing != null && _writing.IsCompleted && _awaited.TrueForAll(other => other.Written));
+        /// <summary>Whether every mesh of it is made, and every mesh of each batch it awaits: ended, it waits on nothing.</summary>
+        public bool Made => _ended || (_begun && _writing == null && _next == _planned.Count && _awaited.TrueForAll(other => other.Made));
 
         /// <summary>
-        /// Ends it: its numbers handed to its meshes in one call, waiting first for any its
-        /// workers are still writing, and their bounds set; then every batch it awaits ended too.
-        /// Begun first where it was not. The main thread's.
+        /// A frame's making, the main thread's: the slice being written, once it is, made — its
+        /// meshes handed their numbers in one call and put on the card — and the next begun
+        /// being written. Whether all are made (Made).
+        /// </summary>
+        public bool Step()
+        {
+            if (!_ended && _writing != null && _writing.Writing.IsCompleted)
+            {
+                MakeWritten();
+            }
+
+            return Made;
+        }
+
+        /// <summary>
+        /// Ends it: every slice not yet made made in turn, waiting on its workers as it must;
+        /// then every batch it awaits ended too. Begun first where it was not. The main thread's.
         /// </summary>
         public void End()
         {
             if (!_ended)
             {
                 Begin();
+                while (_writing != null)
+                {
+                    MakeWritten();
+                }
+
                 _ended = true;
                 Begun.Remove(this);
-                foreach (Planned planned in _planned)
-                {
-                    Unmade.Remove(planned.Mesh);
-                }
-
-                if (_planned.Count > 0)
-                {
-                    List<Mesh> meshes = new List<Mesh>(_planned.Count);
-                    try
-                    {
-                        _writing!.GetAwaiter().GetResult();
-                        foreach (Planned planned in _planned)
-                        {
-                            meshes.Add(planned.Mesh);
-                        }
-                    }
-                    catch
-                    {
-                        _data.Dispose();
-                        throw;
-                    }
-
-                    Mesh.ApplyAndDisposeWritableMeshData(_data, meshes, Given);
-                    foreach (Planned planned in _planned)
-                    {
-                        planned.Mesh.bounds = planned.Bounds;
-                    }
-                }
-
                 _planned.Clear();
             }
 
@@ -233,47 +259,169 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
-        /// What was begun in a scene and not ended let go with it — her load left part way, its
-        /// making never stepped again —: each batch's writing waited out and its mesh data,
-        /// which nothing else lets go, let go.
+        /// The next slice of its meshes begun being written on workers, into mesh data made here
+        /// with all its room (Room) — the main thread's, as the engine makes it there only, and
+        /// takes back what a worker made room for never —: as many meshes as its slice's bytes
+        /// hold, and at least one. None where all are taken.
         /// </summary>
-        private static void LetGo(Scene scene)
+        private void WriteNext()
         {
-            for (int at = Begun.Count - 1; at >= 0; at--)
+            _writing = null;
+            if (_next == _planned.Count)
             {
-                MeshBatch batch = Begun[at];
-                if (batch._scene != scene)
+                return;
+            }
+
+            int from = _next;
+            int to = from + 1;
+            long bytes = Bytes(_planned[from]);
+            while (to < _planned.Count)
+            {
+                long more = Bytes(_planned[to]);
+                if (bytes + more > _sliceBytes)
                 {
-                    continue;
+                    break;
                 }
 
-                Begun.RemoveAt(at);
-                batch._ended = true;
-                foreach (Planned planned in batch._planned)
-                {
-                    Unmade.Remove(planned.Mesh);
-                }
+                bytes += more;
+                to++;
+            }
 
+            _next = to;
+            Mesh.MeshDataArray data = Mesh.AllocateWritableMeshData(to - from);
+            List<Planned> planned = _planned;
+            for (int at = from; at < to; at++)
+            {
+                Room(planned[at], data[at - from]);
+            }
+
+            _writing = new Slice
+            {
+                From = from,
+                To = to,
+                Data = data,
+                Writing = Task.Run(() => Parallel.For(from, to, at => Write(planned[at], data[at - from]))),
+            };
+        }
+
+        /// <summary>
+        /// The slice being written made, waiting on its workers as it must: its numbers handed to
+        /// its meshes in one call and their bounds set, each put on the card where it is to be;
+        /// then the next slice begun.
+        /// </summary>
+        private void MakeWritten()
+        {
+            Slice slice = _writing!;
+            try
+            {
+                slice.Writing.GetAwaiter().GetResult();
+            }
+            catch
+            {
+                Abandon();
+                throw;
+            }
+
+            List<Mesh> meshes = new List<Mesh>(slice.To - slice.From);
+            for (int at = slice.From; at < slice.To; at++)
+            {
+                meshes.Add(_planned[at].Mesh);
+            }
+
+            Mesh.ApplyAndDisposeWritableMeshData(slice.Data, meshes, Given);
+            for (int at = slice.From; at < slice.To; at++)
+            {
+                Planned planned = _planned[at];
+                planned.Mesh.bounds = planned.Bounds;
+                Unmade.Remove(planned.Mesh);
+                if (_onCard)
+                {
+                    planned.Mesh.UploadMeshData(true);
+                }
+            }
+
+            WriteNext();
+        }
+
+        /// <summary>Let go unended: the slice being written waited out and its mesh data, which nothing else lets go, let go.</summary>
+        private void Abandon()
+        {
+            _ended = true;
+            Begun.Remove(this);
+            foreach (Planned planned in _planned)
+            {
+                Unmade.Remove(planned.Mesh);
+            }
+
+            Slice? slice = _writing;
+            _writing = null;
+            if (slice != null)
+            {
                 try
                 {
-                    batch._writing?.Wait();
+                    slice.Writing.Wait();
                 }
                 catch (AggregateException)
                 {
                     // Let go all the same: nothing will read what it wrote.
                 }
 
-                batch._data.Dispose();
-                batch._planned.Clear();
+                slice.Data.Dispose();
+            }
+
+            _planned.Clear();
+        }
+
+        /// <summary>What was begun in a scene and not ended let go with it — her load left part way, its making never stepped again.</summary>
+        private static void LetGo(Scene scene)
+        {
+            for (int at = Begun.Count - 1; at >= 0; at--)
+            {
+                if (at < Begun.Count && Begun[at]._scene == scene)
+                {
+                    Begun[at].Abandon();
+                }
             }
         }
 
+        /// <summary>The bytes a mesh's corners and indices take in its mesh data.</summary>
+        private static long Bytes(Planned planned)
+        {
+            long corners = planned.From != null ? planned.From.Length : planned.Points.Count;
+            long indices = 0;
+            for (int sub = 0; sub < planned.Subs.Count; sub++)
+            {
+                indices += planned.Subs[sub].Count;
+            }
+
+            return corners * CornerBytes + indices * (corners > Narrow ? sizeof(int) : sizeof(ushort));
+        }
+
         /// <summary>
-        /// A mesh's numbers written into its mesh data, as the simple calls lay them out and work
-        /// out its ranges and bounds: each bounds grown a corner at a time in the order the
-        /// engine reads them — a submesh's in its triangles' order, the mesh's in its corners' —,
-        /// so where two corners are as low, a zero and a zero of the other sign, the bounds keep
-        /// the one it keeps.
+        /// A mesh's mesh data given all the room its numbers take, as the simple calls lay them
+        /// out — its corners in one stream, its indices 16-bit up to Narrow corners — and a place
+        /// for each submesh: the main thread's, a worker writing them in (Write).
+        /// </summary>
+        private static void Room(Planned planned, Mesh.MeshData data)
+        {
+            int count = planned.From != null ? planned.From.Length : planned.Points.Count;
+            data.SetVertexBufferParams(count, Stream);
+            int indices = 0;
+            for (int sub = 0; sub < planned.Subs.Count; sub++)
+            {
+                indices += planned.Subs[sub].Count;
+            }
+
+            data.SetIndexBufferParams(indices, count > Narrow ? IndexFormat.UInt32 : IndexFormat.UInt16);
+            data.subMeshCount = planned.Subs.Count;
+        }
+
+        /// <summary>
+        /// A mesh's numbers written into the room made for them (Room), as the simple calls lay
+        /// them out, and its ranges and bounds worked out: each bounds grown a corner at a time
+        /// in the order the engine reads them — a submesh's in its triangles' order, the mesh's
+        /// in its corners' —, so where two corners are as low, a zero and a zero of the other
+        /// sign, the bounds keep the one it keeps.
         /// </summary>
         private static void Write(Planned planned, Mesh.MeshData data)
         {
@@ -283,7 +431,6 @@ namespace SinkingShip.Game
             List<Vector4> tangents = planned.Tangents;
             List<Vector2> places = planned.Places;
             int count = from != null ? from.Length : points.Count;
-            data.SetVertexBufferParams(count, Stream);
             NativeArray<Corner> corners = data.GetVertexData<Corner>();
             Vector3 low = Vector3.positiveInfinity;
             Vector3 high = Vector3.negativeInfinity;
@@ -298,17 +445,9 @@ namespace SinkingShip.Game
 
             planned.Bounds = count > 0 ? Box(low, high) : default;
             IReadOnlyList<List<int>> subs = planned.Subs;
-            int indices = 0;
-            for (int sub = 0; sub < subs.Count; sub++)
-            {
-                indices += subs[sub].Count;
-            }
-
             bool wide = count > Narrow;
-            data.SetIndexBufferParams(indices, wide ? IndexFormat.UInt32 : IndexFormat.UInt16);
             NativeArray<int> broad = wide ? data.GetIndexData<int>() : default;
             NativeArray<ushort> narrow = wide ? default : data.GetIndexData<ushort>();
-            data.subMeshCount = subs.Count;
             int start = 0;
             for (int sub = 0; sub < subs.Count; sub++)
             {

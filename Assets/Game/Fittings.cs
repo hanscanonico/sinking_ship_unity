@@ -138,10 +138,9 @@ namespace SinkingShip.Game
                 return hash.Done(Points.Count, indices);
             }
 
-            /// <summary>The mesh it is drawn with, made here or shared (Fittings.Begin), and its materials; whether it is made here.</summary>
+            /// <summary>The mesh it is drawn with, made here or shared (Fittings.Begin), and its materials.</summary>
             public Mesh? Mesh;
             public Material[] Materials = Array.Empty<Material>();
-            public bool Fresh;
 
             /// <summary>
             /// Its mesh begun in a batch (MeshBatch): a submesh to each finish it has and no more
@@ -163,7 +162,6 @@ namespace SinkingShip.Game
 
                 Mesh = new Mesh { name = name };
                 Materials = materials.ToArray();
-                Fresh = true;
                 batch.Add(Mesh, Points, Normals, Tangents, Places, null, subs);
             }
         }
@@ -784,11 +782,13 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// Every mesh gathered here and apart that is not shared made at once (Begin,
-        /// MeshBatch), and all of them hung in turn (Hang).
+        /// MeshBatch) — in a match, which never reads them again, put on the card and their
+        /// copies in memory let go; the edit-mode tests read what was drawn —, and all of them
+        /// hung in turn (Hang).
         /// </summary>
         public void Into(Transform parent)
         {
-            MeshBatch meshes = new MeshBatch();
+            MeshBatch meshes = new MeshBatch(Application.isPlaying);
             Begin(meshes);
             meshes.Make();
             Hang(parent);
@@ -816,7 +816,6 @@ namespace SinkingShip.Game
                 {
                     gathered.Mesh = mesh;
                     gathered.Materials = materials;
-                    gathered.Fresh = false;
                     MeshBatch? making = MeshBatch.Making(mesh);
                     if (making != null)
                     {
@@ -843,7 +842,7 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// What was gathered hung under a node of hers, its meshes begun (Begin) and their batch
-        /// ended: each mesh made here let go of in memory once on the card.
+        /// ended.
         /// </summary>
         public void Hang(Transform parent)
         {
@@ -885,13 +884,6 @@ namespace SinkingShip.Game
             if (inside)
             {
                 StructureView.Twin(drawn, _kit.Excluder).enabled = true;
-            }
-
-            // Nothing in a match reads it again: its copy in memory is let go once it is on the
-            // card. The edit-mode tests read what was drawn, so out of play it is kept.
-            if (gathered.Fresh && Application.isPlaying)
-            {
-                mesh.UploadMeshData(true);
             }
         }
     }

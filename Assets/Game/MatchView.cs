@@ -929,8 +929,8 @@ namespace SinkingShip.Game
             // Drawn in stretches, as her fittings are, so what is out of sight or out of a
             // shadow's reach is not drawn (MeshBuilder.ToChunks): the stretches worked out with
             // her body, on its workers, and their meshes' numbers written on workers while her
-            // other pieces are made (MeshBatch).
-            MeshBatch bodyMeshes = new MeshBatch();
+            // other pieces are made, a slice a frame put on the card (MeshBatch).
+            MeshBatch bodyMeshes = new MeshBatch(Application.isPlaying);
             List<(Mesh Mesh, Material[] Materials)> open = body.Open.ToChunks("body", Fittings.Along, Fittings.Deck, paints, bodyMeshes);
             List<(Mesh Mesh, Material[] Materials)> indoor = body.Indoor.ToChunks("body indoors", Fittings.Along, Fittings.Deck, paints, bodyMeshes);
             List<(Mesh Mesh, Material[] Materials)> unsea = body.Unsea.ToChunks("sea excluder", Fittings.Along, Fittings.Deck, new[] { excluder }, bodyMeshes);
@@ -940,9 +940,9 @@ namespace SinkingShip.Game
             // a Titanic's is most of a gigabyte, and the managed heap never gives back what it
             // grew to (#312).
             body = null!;
-            took.Took("body meshes");
-            while (!bodyMeshes.Written)
+            while (!bodyMeshes.Step())
             {
+                took.Took("body meshes");
                 yield return null;
             }
 
@@ -1130,13 +1130,14 @@ namespace SinkingShip.Game
                 }
 
                 // Her fittings' meshes, those no other piece of hers made written on workers while
-                // her other pieces are made, then hung (Fittings.Begin, MeshBatch).
-                MeshBatch fittingsMeshes = new MeshBatch();
+                // her other pieces are made, a slice a frame put on the card, then hung
+                // (Fittings.Begin, MeshBatch).
+                MeshBatch fittingsMeshes = new MeshBatch(Application.isPlaying);
                 fittings.Begin(fittingsMeshes);
                 fittingsMeshes.Begin();
-                took.Took("fittings' meshes");
-                while (!fittingsMeshes.Written)
+                while (!fittingsMeshes.Step())
                 {
+                    took.Took("fittings' meshes");
                     yield return null;
                 }
 
@@ -2180,7 +2181,7 @@ namespace SinkingShip.Game
             return found;
         }
 
-        /// <summary>A builder's stretches (MeshBuilder.ToChunks), made, as a renderer to each stretch of her under a node of its own.</summary>
+        /// <summary>A builder's stretches (MeshBuilder.ToChunks), made and in a match on the card already (MeshBatch), as a renderer to each stretch of her under a node of its own.</summary>
         private static List<MeshRenderer> Chunked(Transform holder, string named, List<(Mesh Mesh, Material[] Materials)> chunks, uint layers)
         {
             GameObject node = new GameObject(named);
@@ -2189,13 +2190,6 @@ namespace SinkingShip.Game
             foreach ((Mesh mesh, Material[] used) in chunks)
             {
                 drawn.Add(Draw(node.transform, mesh.name, mesh, used, layers));
-
-                // Nothing in a match reads it again: its copy in memory is let go once it is on the
-                // card. The edit-mode tests read what was drawn, so out of play it is kept.
-                if (Application.isPlaying)
-                {
-                    mesh.UploadMeshData(true);
-                }
             }
 
             return drawn;
