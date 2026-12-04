@@ -508,6 +508,72 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>
+        /// Her shadowed lamps draw their kept shadows again as she turns a few a frame
+        /// (ShipLamps.TurnShadows, #312): none while she stands as they were drawn; turned past
+        /// ShadowTurn, TurnedAFrame of them a frame until every one has, and then none again
+        /// until she turns further. Left to HDRP, all of them drew their six faces again in the
+        /// one frame she passed the turn.
+        /// </summary>
+        [Test]
+        public void HerShadowedLampsAreDrawnAgainAsSheTurnsAFewAFrame()
+        {
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(UnityEngine.Application.dataPath, ".."));
+            SinkingShip.Core.ShipLayout layout = new SinkingShip.Core.Fleet(System.IO.Path.Combine(root, "Data")).Layout("titanic")!;
+            UnityEngine.GameObject holder = new UnityEngine.GameObject("lamps");
+            try
+            {
+                ShipLamps lamps = new ShipLamps(layout, holder.transform, null!, null!, null);
+                SinkingShip.Core.Sinking.ShipStructure structure = layout.Structure!;
+                SinkingShip.Core.ShipPose pose = new SinkingShip.Core.ShipPose(0.0, 0.0, 0.0, SinkingShip.Core.Transform3D.Identity)
+                {
+                    Levels = new double[structure.Cells.Count],
+                    Lit = new byte[structure.Cells.Count],
+                    Cells = new CellMap(structure),
+                };
+                for (int cell = 0; cell < structure.Cells.Count; cell++)
+                {
+                    pose.Levels[cell] = -100.0;
+                    pose.Lit[cell] = (byte)SinkingShip.Core.Sinking.ShipPower.Power.Main;
+                }
+
+                // The eye of capture 702, in her first-class smoking room.
+                SinkingShip.Core.Vec3 eye = new SinkingShip.Core.Vec3(-65.3, 7.1, -3.5);
+                lamps.Show(pose, 1.0);
+                lamps.Shade(eye);
+                int shadowed = 0;
+                foreach (UnityEngine.Light light in holder.GetComponentsInChildren<UnityEngine.Light>(true))
+                {
+                    shadowed += light.name.StartsWith("Lamp") && light.shadows != UnityEngine.LightShadows.None ? 1 : 0;
+                }
+
+                Assert.That(shadowed, Is.GreaterThan(ShipLamps.TurnedAFrame), "more lamps shadowed near the eye than are drawn again a frame");
+                int before = ShipLamps.TurnedRedraws;
+                lamps.Shade(eye);
+                Assert.That(ShipLamps.TurnedRedraws, Is.EqualTo(before), "standing as they were drawn, none drawn again");
+
+                holder.transform.rotation = UnityEngine.Quaternion.Euler(0f, 0f, ShipLamps.ShadowTurn * 2f);
+                int frames = 0;
+                while (ShipLamps.TurnedRedraws - before < shadowed && frames < 100)
+                {
+                    int was = ShipLamps.TurnedRedraws;
+                    lamps.Shade(eye);
+                    Assert.That(ShipLamps.TurnedRedraws - was, Is.InRange(1, ShipLamps.TurnedAFrame), "a few a frame, frame " + frames);
+                    frames++;
+                }
+
+                Assert.That(ShipLamps.TurnedRedraws - before, Is.EqualTo(shadowed), "every shadowed lamp drawn again once");
+                Assert.That(frames, Is.EqualTo((shadowed + ShipLamps.TurnedAFrame - 1) / ShipLamps.TurnedAFrame));
+                int done = ShipLamps.TurnedRedraws;
+                lamps.Shade(eye);
+                Assert.That(ShipLamps.TurnedRedraws, Is.EqualTo(done), "none again until she turns further");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(holder);
+            }
+        }
+
+        /// <summary>
         /// Her lamps hang where they were planned (ShipLamps.Plan, #312): planned on another
         /// thread, as her drawing's workers plan them, every lamp and every light of hers hangs
         /// where it hangs planned as they are hung; and a plan made for fittings, given none, is

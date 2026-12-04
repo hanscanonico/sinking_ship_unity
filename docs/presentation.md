@@ -204,9 +204,13 @@ objects counted as it begins and ends (meshes and textures with their size, mate
 objects, lights, renderers, and what the engine, the graphics driver and the managed heap
 hold); the scene's renderers, lights and nodes are counted by name, and the shadow casters
 not kept in her lamps' kept shadows, which every lamp casting its shadow draws again each
-frame. It says how many times her lamps' kept shadows were asked drawn again, and the
-spread of a frame's triangles: a lamp keeps its shadow (HDRP's cached shadows, drawn on
-demand) but where what it keeps changed within its light's reach (`ShipLamps.Recache`), and
+frame. It says how many times her lamps' kept shadows were asked drawn again, and how many
+of them as she turned, and the spread of a frame's triangles: a lamp keeps its shadow (HDRP's
+cached shadows, drawn on demand) but where what it keeps changed within its light's reach
+(`ShipLamps.Recache`) or she has turned it past `ShipLamps.ShadowTurn`. Those she turned are
+drawn again `ShipLamps.TurnedAFrame` a frame, the furthest turned first
+(`ShipLamps.TurnShadows`): left to HDRP, every shadowed lamp turns with her and drew its six
+faces again in the one frame she passed the turn, a tenth of a second of that frame. And
 a run of frames each drawing all of them again — most of a frame's triangles, the graphics
 card's time near doubled — once came of every lamp drawing its own for every group the far
 culling drew anew anywhere in her (`FarCull`). `COSTS=1` then weighs what each costly part
