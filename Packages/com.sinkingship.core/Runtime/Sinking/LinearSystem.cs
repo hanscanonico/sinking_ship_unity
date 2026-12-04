@@ -18,9 +18,20 @@ namespace SinkingShip.Core.Sinking
         /// </summary>
         public static double[] Solved(double[] matrix, double[] values, int count)
         {
-            double[] m = (double[])matrix.Clone();
-            double[] v = (double[])values.Clone();
-            int[] filled = new int[count];
+            double[] x = new double[count];
+            Solve((double[])matrix.Clone(), (double[])values.Clone(), count, new int[count], x);
+            return x;
+        }
+
+        /// <summary>
+        /// Solved() worked in place, with nothing made: the matrix (its first count rows of count)
+        /// and the values eliminated where they stand — neither of any use after — and the x put
+        /// into solution, its first count places; filled a place per column to work in. What
+        /// SinkStepper's solve together asks thousands of times a bake, on matrices it fills
+        /// afresh each time.
+        /// </summary>
+        public static void Solve(double[] m, double[] v, int count, int[] filled, double[] solution)
+        {
             for (int column = 0; column < count; column++)
             {
                 int pivot = column;
@@ -99,20 +110,17 @@ namespace SinkingShip.Core.Sinking
                 }
             }
 
-            double[] x = new double[count];
             for (int row = count - 1; row > -1; row--)
             {
                 double sum = v[row];
                 for (int at = row + 1; at < count; at++)
                 {
-                    sum -= m[(row * count) + at] * x[at];
+                    sum -= m[(row * count) + at] * solution[at];
                 }
 
                 double lead = m[(row * count) + row];
-                x[row] = lead != 0.0 ? sum / lead : 0.0;
+                solution[row] = lead != 0.0 ? sum / lead : 0.0;
             }
-
-            return x;
         }
 
         /// <summary>
@@ -121,10 +129,16 @@ namespace SinkingShip.Core.Sinking
         /// </summary>
         public static double Largest(double[] values)
         {
+            return Largest(values, values.Length);
+        }
+
+        /// <summary>Largest() of the first count of the values.</summary>
+        public static double Largest(double[] values, int count)
+        {
             double most = 0.0;
-            foreach (double value in values)
+            for (int index = 0; index < count; index++)
             {
-                most = SimMath.Max(most, SimMath.Abs(value));
+                most = SimMath.Max(most, SimMath.Abs(values[index]));
             }
 
             return most;
