@@ -216,6 +216,9 @@ namespace SinkingShip.Game
             Mesh sphere = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
             CellMap? cells = layout.Structure != null ? new CellMap(layout.Structure) : null;
             RoomKind[] kinds = RoomKinds.Of(layout);
+
+            // Her platforms and blockers indexed, so each lamp looks only at those near it (LampPlaces.Overhead).
+            LampPlaces.Overhead overhead = new LampPlaces.Overhead(layout);
             _roomIndex = new RoomIndex(layout);
             for (int index = 0; index < layout.Rooms.Count; index++)
             {
@@ -225,7 +228,7 @@ namespace SinkingShip.Game
                     continue;
                 }
 
-                List<LampPlaces.Hung> hung = LampPlaces.All(layout, room, cells, kinds[index]);
+                List<LampPlaces.Hung> hung = LampPlaces.All(layout, room, cells, kinds[index], overhead);
                 int bulbs = 0;
                 foreach (LampPlaces.Hung one in hung)
                 {

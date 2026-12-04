@@ -134,9 +134,9 @@ namespace SinkingShip.Game
         }
 
         /// <summary>Every lamp of a room of a kind (All), a great room's each an electrolier lighting its square (Great).</summary>
-        public static List<Hung> All(ShipLayout layout, ShipRoom room, CellMap? cells, RoomKind kind)
+        public static List<Hung> All(ShipLayout layout, ShipRoom room, CellMap? cells, RoomKind kind, Overhead? overhead = null)
         {
-            List<Hung> lamps = All(layout, room, cells);
+            List<Hung> lamps = All(layout, room, cells, overhead);
             if (!Great(kind))
             {
                 return lamps;
@@ -164,14 +164,14 @@ namespace SinkingShip.Game
         /// reach, else under however high a deckhead it has — none where it is open to the
         /// sky —, or the one of Of where no square has a deckhead at all.
         /// </summary>
-        public static List<Hung> All(ShipLayout layout, ShipRoom room, CellMap? cells)
+        public static List<Hung> All(ShipLayout layout, ShipRoom room, CellMap? cells, Overhead? overhead = null)
         {
             int across = Along(room.Area.Size.X);
             int down = Along(room.Area.Size.Y);
             List<Hung> lamps = new List<Hung>();
             if (across * down == 1)
             {
-                lamps.Add(Of(layout, room, cells));
+                lamps.Add(Of(layout, room, cells, overhead));
                 return lamps;
             }
 
@@ -189,7 +189,7 @@ namespace SinkingShip.Game
                     foreach (Vec2 share in Within)
                     {
                         Vec2 at = room.Area.Position + new Vec2(square.X * (i + 0.5 + share.X), square.Y * (j + 0.5 + share.Y));
-                        double deckhead = Deckhead(layout, at, floor);
+                        double deckhead = Deckhead(layout, at, floor, overhead);
                         if (double.IsNaN(deckhead))
                         {
                             continue;
@@ -220,7 +220,7 @@ namespace SinkingShip.Game
 
             if (lamps.Count == 0)
             {
-                lamps.Add(Of(layout, room, cells));
+                lamps.Add(Of(layout, room, cells, overhead));
             }
 
             return lamps;
@@ -232,7 +232,7 @@ namespace SinkingShip.Game
             return cell != CellMap.None && layout.Structure!.Cells[cell].Kind == FloodCell.CellKind.Accommodation;
         }
 
-        public static Hung Of(ShipLayout layout, ShipRoom room, CellMap? cells)
+        public static Hung Of(ShipLayout layout, ShipRoom room, CellMap? cells, Overhead? overhead = null)
         {
             Vec2 middle = room.Area.GetCenter();
             double floor = room.FloorHeight;
@@ -240,13 +240,13 @@ namespace SinkingShip.Game
             int cell = cells == null ? CellMap.None : cells.CellAt(bare);
             bool lived = cell != CellMap.None
                 && layout.Structure!.Cells[cell].Kind == FloodCell.CellKind.Accommodation;
-            double deckhead = Deckhead(layout, middle, floor);
+            double deckhead = Deckhead(layout, middle, floor, overhead);
             if (!double.IsNaN(deckhead) && deckhead - floor <= Reach)
             {
                 return Under(middle, deckhead, lived);
             }
 
-            if (Wall(layout, room, floor + OnWall, out Vec3 mount, out Vec3 outward))
+            if (Wall(layout, room, floor + OnWall, out Vec3 mount, out Vec3 outward, overhead))
             {
                 return new Hung(mount + (outward * LampOut), mount, outward, false, true);
             }
@@ -264,15 +264,73 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
+        /// A layout's platforms and box blockers indexed over her plane (SpatialIndex), so that
+        /// Deckhead and Wall look only at those near a point and not at every one she has: each
+        /// handed back in the order a scan of every one meets them, so each answers as that
+        /// scan does, to the bit (LampPlacesTests). A Titanic's lamps took 1.7 s of the main
+        /// thread scanning her thousand platforms and thirty thousand blockers for each of some
+        /// twenty thousand points (#312). Made for one layout, and asked on one thread at a time.
+        /// </summary>
+        public sealed class Overhead
+        {
+            /// <summary>How many metres square a cell of the index is: a cabin or two.</summary>
+            public const double Cell = 4.0;
+
+            /// <summary>How far past a wall's reach (WallClear) the blockers about a point are asked for: well past what rounding moves a sum by.</summary>
+            public const double Slack = 0.01;
+
+            public readonly ShipLayout Layout;
+            private readonly SpatialIndex _platforms;
+            private readonly SpatialIndex _blockers;
+
+            public Overhead(ShipLayout layout)
+            {
+                Layout = layout;
+                Rect2 bounds = SpatialIndex.BoundsOf(layout);
+                _platforms = new SpatialIndex(bounds, Cell);
+                _blockers = new SpatialIndex(bounds, Cell);
+                for (int at = 0; at < layout.Platforms.Count; at++)
+                {
+                    _platforms.Insert(at, layout.Platforms[at].Area);
+                }
+
+                for (int at = 0; at < layout.Blockers.Count; at++)
+                {
+                    ShipBlocker blocker = layout.Blockers[at];
+                    if (blocker.Shape == ShipBlocker.BlockerShape.Box)
+                    {
+                        _blockers.Insert(at, blocker.Area);
+                    }
+                }
+            }
+
+            /// <summary>The platforms that may stand over a point, by number, ascending: every one whose area holds it is among them.</summary>
+            public List<int> PlatformsOver(Vec2 point)
+            {
+                return _platforms.Near(new Rect2(point, Vec2.Zero));
+            }
+
+            /// <summary>The box blockers that may reach a box, by number, ascending: every one whose area meets it is among them.</summary>
+            public List<int> BlockersNear(Rect2 box)
+            {
+                return _blockers.Near(box);
+            }
+        }
+
+        /// <summary>
         /// The underside of the lowest deck or roof over a point that leaves headroom over a
         /// floor — a platform's, DeckThickness under its height as it is drawn, or a blocker's
-        /// that stands over the point —, or NaN where the point is open to the sky.
+        /// that stands over the point —, or NaN where the point is open to the sky; asked of
+        /// those near it alone where her layout is indexed (Overhead).
         /// </summary>
-        public static double Deckhead(ShipLayout layout, Vec2 point, double floor)
+        public static double Deckhead(ShipLayout layout, Vec2 point, double floor, Overhead? overhead = null)
         {
             double lowest = double.NaN;
-            foreach (ShipPlatform platform in layout.Platforms)
+            List<int>? near = overhead?.PlatformsOver(point);
+            int count = near?.Count ?? layout.Platforms.Count;
+            for (int at = 0; at < count; at++)
             {
+                ShipPlatform platform = layout.Platforms[near != null ? near[at] : at];
                 double under = platform.Height - ShipDrawing.DeckThickness;
                 if (under >= floor + Headroom && platform.Contains(point.X, point.Y) && !(under >= lowest))
                 {
@@ -280,8 +338,11 @@ namespace SinkingShip.Game
                 }
             }
 
-            foreach (ShipBlocker blocker in layout.Blockers)
+            near = overhead?.BlockersNear(new Rect2(point, Vec2.Zero));
+            count = near?.Count ?? layout.Blockers.Count;
+            for (int at = 0; at < count; at++)
             {
+                ShipBlocker blocker = layout.Blockers[near != null ? near[at] : at];
                 if (blocker.Shape == ShipBlocker.BlockerShape.Box
                     && blocker.Bottom >= floor + Headroom
                     && blocker.Area.HasPoint(point)
@@ -300,7 +361,7 @@ namespace SinkingShip.Game
         /// fitting to each side —: the point on its face toward the room, and the way into
         /// the room.
         /// </summary>
-        public static bool Wall(ShipLayout layout, ShipRoom room, double height, out Vec3 mount, out Vec3 outward)
+        public static bool Wall(ShipLayout layout, ShipRoom room, double height, out Vec3 mount, out Vec3 outward, Overhead? overhead = null)
         {
             Vec2 middle = room.Area.GetCenter();
             Vec2 half = room.Area.Size * 0.5;
@@ -314,8 +375,12 @@ namespace SinkingShip.Game
                 foreach (double share in Shares)
                 {
                 Vec2 side = middle + (way * Away(way, half)) + (runs * (length * share));
-                foreach (ShipBlocker blocker in layout.Blockers)
+                double about = WallClear + Overhead.Slack;
+                List<int>? near = overhead?.BlockersNear(new Rect2(side.X - about, side.Y - about, about * 2.0, about * 2.0));
+                int count = near?.Count ?? layout.Blockers.Count;
+                for (int at = 0; at < count; at++)
                 {
+                    ShipBlocker blocker = layout.Blockers[near != null ? near[at] : at];
                     if (blocker.Shape != ShipBlocker.BlockerShape.Box
                         || blocker.Bottom > height - WallClear
                         || blocker.Top < height + WallClear)

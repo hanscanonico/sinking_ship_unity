@@ -27,6 +27,47 @@ namespace SinkingShip.Tests
             Assert.That(ShipLamps.Reaching(9.0), Is.GreaterThanOrEqualTo(9.0f + 3.0f), "the floor of a boiler room, and some of it about");
         }
 
+        /// <summary>
+        /// Her lamps placed over her platforms and blockers indexed (LampPlaces.Overhead) are
+        /// those placed scanning every one of them, to the bit, in every room of every kind —
+        /// where each hangs, on what, how many bulbs and how far it reaches —, and so is every
+        /// deckhead and wall asked of a room's middle.
+        /// </summary>
+        [TestCase("steamer")]
+        [TestCase("small_titanic")]
+        [TestCase("titanic")]
+        [TestCase("trawler")]
+        public void HerLampsPlacedOverTheIndexAreThoseScanned(string name)
+        {
+            ShipLayout layout = Ship(name);
+            CellMap? cells = layout.Structure != null ? new CellMap(layout.Structure) : null;
+            RoomKind[] kinds = RoomKinds.Of(layout);
+            LampPlaces.Overhead overhead = new LampPlaces.Overhead(layout);
+            int lamps = 0;
+            for (int index = 0; index < layout.Rooms.Count; index++)
+            {
+                ShipRoom room = layout.Rooms[index];
+                List<LampPlaces.Hung> scanned = LampPlaces.All(layout, room, cells, kinds[index]);
+                List<LampPlaces.Hung> indexed = LampPlaces.All(layout, room, cells, kinds[index], overhead);
+                Assert.That(indexed.Count, Is.EqualTo(scanned.Count), room.Name);
+                for (int at = 0; at < scanned.Count; at++)
+                {
+                    LampPlaces.Hung was = scanned[at];
+                    LampPlaces.Hung now = indexed[at];
+                    Assert.That((now.Light, now.Mount, now.Out, now.Globe, now.Fitted, now.Bulbs, now.Reach), Is.EqualTo((was.Light, was.Mount, was.Out, was.Globe, was.Fitted, was.Bulbs, was.Reach)), room.Name + " lamp " + at);
+                }
+
+                lamps += scanned.Count;
+                Vec2 middle = room.Area.GetCenter();
+                Assert.That(LampPlaces.Deckhead(layout, middle, room.FloorHeight, overhead), Is.EqualTo(LampPlaces.Deckhead(layout, middle, room.FloorHeight)), room.Name + "'s deckhead");
+                bool walled = LampPlaces.Wall(layout, room, room.FloorHeight + LampPlaces.OnWall, out Vec3 mount, out Vec3 outward);
+                Assert.That(LampPlaces.Wall(layout, room, room.FloorHeight + LampPlaces.OnWall, out Vec3 overMount, out Vec3 overOutward, overhead), Is.EqualTo(walled), room.Name + "'s wall");
+                Assert.That((overMount, overOutward), Is.EqualTo((mount, outward)), room.Name + "'s wall");
+            }
+
+            Assert.That(lamps, Is.GreaterThan(0), name + " has lamps");
+        }
+
         /// <summary>A small room keeps the one lamp it always had, where it always hung.</summary>
         [Test]
         public void ASmallRoomHasItsOneLamp()
