@@ -84,6 +84,26 @@ namespace SinkingShip.Core.Sinking
         private readonly double[] _corners;
 
         /// <summary>
+        /// Per point of every outline, three to a point in the run of all of them: the
+        /// shoelace's terms for its edge from the point before it round its outline — twice the
+        /// area it sweeps, and that times the two points' z and y added — as Lifted works them out
+        /// where both stand under the sea.
+        /// </summary>
+        private readonly double[] _edges;
+
+        /// <summary>How many points of an outline make a stretch (_stretches).</summary>
+        private const int Stretch = 8;
+
+        /// <summary>
+        /// Per section, its outline's points in stretches of Stretch from its first, the last
+        /// shorter: the box about each stretch's points, its least and most z then y, four to a
+        /// stretch from the first's place in the run of all of them. Lifted takes a stretch
+        /// wholly over or under the sea's line whole.
+        /// </summary>
+        private readonly int[] _stretchFirst;
+        private readonly double[] _stretches;
+
+        /// <summary>
         /// Her centre of mass, x, y, z; her own weight as a volume of sea; her inertia for
         /// pitch and roll as that volume times the radius of gyration squared, and the share of
         /// it the water moving with her adds; her damping, heave, pitch, roll: its share of
@@ -176,6 +196,63 @@ namespace SinkingShip.Core.Sinking
             _cornerFirst = cornerFirst.ToArray();
             _cornerCount = cornerCount.ToArray();
             _corners = allCorners.ToArray();
+            _edges = new double[_points.Length / 2 * 3];
+            for (int section = 0; section < _first.Length; section++)
+            {
+                int from = _first[section];
+                int outline = _count[section];
+                if (outline == 0)
+                {
+                    continue;
+                }
+
+                double z0 = _points[from + ((outline - 1) * 2)];
+                double y0 = _points[from + ((outline - 1) * 2) + 1];
+                for (int index = 0; index < outline; index++)
+                {
+                    double z1 = _points[from + (index * 2)];
+                    double y1 = _points[from + (index * 2) + 1];
+                    double cross = (z0 * y1) - (z1 * y0);
+                    int at = ((from / 2) + index) * 3;
+                    _edges[at] = cross;
+                    _edges[at + 1] = (z0 + z1) * cross;
+                    _edges[at + 2] = (y0 + y1) * cross;
+                    z0 = z1;
+                    y0 = y1;
+                }
+            }
+
+            _stretchFirst = new int[_first.Length];
+            List<double> stretches = new List<double>();
+            for (int section = 0; section < _first.Length; section++)
+            {
+                _stretchFirst[section] = stretches.Count;
+                int from = _first[section];
+                for (int start = 0; start < _count[section]; start += Stretch)
+                {
+                    double zLow = double.PositiveInfinity;
+                    double zHigh = double.NegativeInfinity;
+                    double yLow = double.PositiveInfinity;
+                    double yHigh = double.NegativeInfinity;
+                    int end = SimMath.Min(start + Stretch, _count[section]);
+                    for (int index = start; index < end; index++)
+                    {
+                        double z = _points[from + (index * 2)];
+                        double y = _points[from + (index * 2) + 1];
+                        zLow = SimMath.Min(zLow, z);
+                        zHigh = SimMath.Max(zHigh, z);
+                        yLow = SimMath.Min(yLow, y);
+                        yHigh = SimMath.Max(yHigh, y);
+                    }
+
+                    stretches.Add(zLow);
+                    stretches.Add(zHigh);
+                    stretches.Add(yLow);
+                    stretches.Add(yHigh);
+                }
+            }
+
+            _stretches = stretches.ToArray();
             int most = 0;
             foreach (int outline in _count)
             {
@@ -621,6 +698,9 @@ namespace SinkingShip.Core.Sinking
             int[] cornerCounts = _cornerCount;
             double[] corners = _corners;
             double[] crossings = _crossings;
+            double[] edges = _edges;
+            int[] stretchFirsts = _stretchFirst;
+            double[] stretches = _stretches;
             double ux = rotation[3];
             double uy = rotation[4];
             double uz = rotation[5];
@@ -642,9 +722,9 @@ namespace SinkingShip.Core.Sinking
                 double high = double.NegativeInfinity;
                 int corner = cornerFirsts[section];
                 int cornerCount = cornerCounts[section];
-                for (int index = 0; index < cornerCount; index++)
+                for (int at = 0; at < cornerCount; at++)
                 {
-                    double off = (uz * corners[corner + (index * 2)]) + (uy * corners[corner + (index * 2) + 1]);
+                    double off = (uz * corners[corner + (at * 2)]) + (uy * corners[corner + (at * 2) + 1]);
                     low = SimMath.Min(low, off);
                     high = SimMath.Max(high, off);
                 }
@@ -670,6 +750,7 @@ namespace SinkingShip.Core.Sinking
 
                 int from = firsts[section];
                 int count = counts[section];
+                int edge = from / 2 * 3;
 
                 // The outline's part under the sea's line, walked round once: its area and its
                 // moments, by the shoelace over the points kept and where the line cuts it.
@@ -685,11 +766,77 @@ namespace SinkingShip.Core.Sinking
                 double z0 = points[from + ((count - 1) * 2)];
                 double y0 = points[from + ((count - 1) * 2) + 1];
                 double f0 = (uz * z0) + (uy * y0) - level;
-                for (int index = 0; index < count; index++)
+                int stretch = stretchFirsts[section];
+                int ends = 0;
+                int lies = 0;
+                int index = 0;
+                while (index < count)
                 {
+                    if (index == ends)
+                    {
+                        // A stretch of the outline begins: wholly over the sea's line (1), wholly
+                        // under it (-1) or across it (0), by the corners of the box about its
+                        // points — each point's height over the line, worked out as below, lies
+                        // between theirs to the last bit, rounding keeping their order.
+                        ends = SimMath.Min(index + Stretch, count);
+                        double zLow = stretches[stretch];
+                        double zHigh = stretches[stretch + 1];
+                        double yLow = stretches[stretch + 2];
+                        double yHigh = stretches[stretch + 3];
+                        stretch += 4;
+                        double under = (uz * (uz >= 0.0 ? zLow : zHigh)) + (uy * (uy >= 0.0 ? yLow : yHigh)) - level;
+                        double over = (uz * (uz >= 0.0 ? zHigh : zLow)) + (uy * (uy >= 0.0 ? yHigh : yLow)) - level;
+                        lies = under > 0.0 ? 1 : (over <= 0.0 ? -1 : 0);
+                    }
+                    else if (lies != 0)
+                    {
+                        // Past its first point, taken as any: wholly over the line, no edge of it
+                        // crosses the line nor is kept; wholly under, every edge of it is kept
+                        // whole, from the point kept before it (_edges).
+                        if (lies < 0)
+                        {
+                            for (; index < ends; index++)
+                            {
+                                int whole = edge + (index * 3);
+                                twice += edges[whole];
+                                sumZ += edges[whole + 1];
+                                sumY += edges[whole + 2];
+                            }
+                        }
+
+                        index = ends;
+                        z0 = points[from + ((index - 1) * 2)];
+                        y0 = points[from + ((index - 1) * 2) + 1];
+                        f0 = (uz * z0) + (uy * y0) - level;
+                        if (lies < 0)
+                        {
+                            lastZ = z0;
+                            lastY = y0;
+                        }
+
+                        continue;
+                    }
+
                     double z1 = points[from + (index * 2)];
                     double y1 = points[from + (index * 2) + 1];
                     double f1 = (uz * z1) + (uy * y1) - level;
+                    if (f0 <= 0.0 && f1 <= 0.0 && started)
+                    {
+                        // An edge wholly under the sea from the point kept last: its own terms,
+                        // as the shoelace below works them out (_edges).
+                        int at = edge + (index * 3);
+                        twice += edges[at];
+                        sumZ += edges[at + 1];
+                        sumY += edges[at + 2];
+                        lastZ = z1;
+                        lastY = y1;
+                        z0 = z1;
+                        y0 = y1;
+                        f0 = f1;
+                        index++;
+                        continue;
+                    }
+
                     if ((f0 <= 0.0) != (f1 <= 0.0))
                     {
                         double t = f0 / (f0 - f1);
@@ -740,6 +887,7 @@ namespace SinkingShip.Core.Sinking
                     z0 = z1;
                     y0 = y1;
                     f0 = f1;
+                    index++;
                 }
 
                 if (!started)
