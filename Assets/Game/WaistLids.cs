@@ -63,7 +63,7 @@ namespace SinkingShip.Game
                     mesh.vertices = corners;
                     mesh.triangles = new[] { 0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2 };
                     mesh.RecalculateBounds();
-                    GameObject made = new GameObject("Waist lid", typeof(MeshFilter), typeof(MeshRenderer));
+                    GameObject made = MeshNode.Made("Waist lid");
                     made.transform.SetParent(holder, false);
                     made.GetComponent<MeshFilter>().sharedMesh = mesh;
                     MeshRenderer drawn = made.GetComponent<MeshRenderer>();

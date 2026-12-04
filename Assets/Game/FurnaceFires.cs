@@ -189,7 +189,7 @@ namespace SinkingShip.Game
             mesh.SetNormals(normals);
             mesh.SetTriangles(corners, 0);
             mesh.RecalculateBounds();
-            GameObject made = new GameObject(named + " glow", typeof(MeshFilter), typeof(MeshRenderer));
+            GameObject made = MeshNode.Made(named + " glow");
             made.transform.SetParent(ship, false);
             made.GetComponent<MeshFilter>().sharedMesh = mesh;
             MeshRenderer drawn = made.GetComponent<MeshRenderer>();

@@ -705,7 +705,7 @@ namespace SinkingShip.Game
                     continue;
                 }
 
-                GameObject drawn = new GameObject(piece.Mesh.name, typeof(MeshFilter), typeof(MeshRenderer));
+                GameObject drawn = MeshNode.Made(piece.Mesh.name);
                 drawn.transform.SetParent(made.transform, false);
                 drawn.GetComponent<MeshFilter>().sharedMesh = piece.Mesh;
                 MeshRenderer renderer = drawn.GetComponent<MeshRenderer>();
@@ -756,7 +756,7 @@ namespace SinkingShip.Game
                 fresh = true;
             }
 
-            GameObject made = new GameObject(named, typeof(MeshFilter), typeof(MeshRenderer));
+            GameObject made = MeshNode.Made(named);
             made.transform.SetParent(parent, false);
             made.GetComponent<MeshFilter>().sharedMesh = mesh;
             MeshRenderer drawn = made.GetComponent<MeshRenderer>();

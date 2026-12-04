@@ -665,7 +665,7 @@ namespace SinkingShip.Game
 
         private static MeshRenderer Made(string named, Transform parent, Mesh mesh, Material[] materials, uint layers)
         {
-            GameObject made = new GameObject(named, typeof(MeshFilter), typeof(MeshRenderer));
+            GameObject made = MeshNode.Made(named);
             made.transform.SetParent(parent, false);
             made.GetComponent<MeshFilter>().sharedMesh = mesh;
             MeshRenderer drawn = made.GetComponent<MeshRenderer>();

@@ -478,7 +478,7 @@ namespace SinkingShip.Game
         /// <summary>A band round the chest, the so-manyth down, under the person: Hang puts it there.</summary>
         private MeshRenderer MakeBand(int index)
         {
-            GameObject made = new GameObject("Bonus band " + index, typeof(MeshFilter), typeof(MeshRenderer));
+            GameObject made = MeshNode.Made("Bonus band " + index);
             made.transform.SetParent(_root, false);
             made.transform.localScale = Vector3.one;
             made.GetComponent<MeshFilter>().sharedMesh = Band();

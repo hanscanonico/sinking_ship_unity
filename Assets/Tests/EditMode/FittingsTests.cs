@@ -305,6 +305,37 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>
+        /// What draws her fittings blends no light probes (MeshNode, #312): her lit shader reads
+        /// HDRP's probe volumes and never a renderer's own probe, which the GPU Resident Drawer
+        /// still works out for every renderer that blends them as it is drawn anew.
+        /// </summary>
+        [Test]
+        public void HerFittingsBlendNoLightProbes()
+        {
+            ShipLayout layout = Steamer();
+            Fittings fittings = new Fittings(Kit(), layout);
+            GameObject holder = new GameObject("fittings under test");
+            GameObject node = MeshNode.Made("a node");
+            try
+            {
+                Assert.That(node.GetComponent<MeshRenderer>().lightProbeUsage, Is.EqualTo(UnityEngine.Rendering.LightProbeUsage.Off));
+                ShipFittings.Dress(fittings);
+                fittings.Into(holder.transform);
+                MeshRenderer[] drawn = holder.GetComponentsInChildren<MeshRenderer>(true);
+                Assert.That(drawn.Length, Is.GreaterThan(1), "her fittings drawn, and those hung apart");
+                foreach (MeshRenderer each in drawn)
+                {
+                    Assert.That(each.lightProbeUsage, Is.EqualTo(UnityEngine.Rendering.LightProbeUsage.Off), each.name);
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(holder);
+                UnityEngine.Object.DestroyImmediate(node);
+            }
+        }
+
+        /// <summary>
         /// A pane of hers seen from the open air with a room behind it glows as that room is lit
         /// (#195): set down apart by the cell behind it, only its glass, glowing, and shown
         /// while the pose has the cell lit and dry to it, hidden once it is dark or flooded.

@@ -91,7 +91,7 @@ namespace SinkingShip.Game
                 mesh.triangles = triangles;
                 mesh.RecalculateNormals();
                 mesh.RecalculateBounds();
-                GameObject made = new GameObject("Deck lid", typeof(MeshFilter), typeof(MeshRenderer));
+                GameObject made = MeshNode.Made("Deck lid");
                 made.transform.SetParent(holder, false);
                 made.GetComponent<MeshFilter>().sharedMesh = mesh;
                 MeshRenderer drawn = made.GetComponent<MeshRenderer>();
