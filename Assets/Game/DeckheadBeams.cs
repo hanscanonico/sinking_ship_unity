@@ -159,8 +159,9 @@ namespace SinkingShip.Game
                 }
 
                 Rect2 both = Overlap(ramp.Area, area);
-                foreach (Vec2 corner in new[] { both.Position, both.End, new Vec2(both.Position.X, both.End.Y), new Vec2(both.End.X, both.Position.Y) })
+                for (int at = 0; at < 4; at++)
                 {
+                    Vec2 corner = Corner(both, at);
                     double height = ramp.HeightAt(corner.X, corner.Y);
                     if (height < under)
                     {
@@ -170,6 +171,22 @@ namespace SinkingShip.Game
             }
 
             return highest;
+        }
+
+        /// <summary>A corner of a rectangle of her plan, in the order they are asked in: its position, its end, then the two others, x of the one and z of the other; no array made for them (#312).</summary>
+        private static Vec2 Corner(Rect2 area, int at)
+        {
+            switch (at)
+            {
+                case 0:
+                    return area.Position;
+                case 1:
+                    return area.End;
+                case 2:
+                    return new Vec2(area.Position.X, area.End.Y);
+                default:
+                    return new Vec2(area.End.X, area.Position.Y);
+            }
         }
 
         /// <summary>Where two rectangles of her plan overlap; empty-sized where they do not.</summary>
@@ -189,8 +206,23 @@ namespace SinkingShip.Game
         /// </summary>
         public static List<Beam> Of(ShipLayout layout, RoomLining linings, CellMap cells, DrawnApart? apart = null, int fromRoom = 0, int toRoom = int.MaxValue)
         {
+            return Of(layout, linings, cells, apart, fromRoom, toRoom, null);
+        }
+
+        /// <summary>
+        /// Her rooms' beams (Of), what stands near each room found in a neighbourhood given — one
+        /// thread's, as a worker drawing her body keeps one (ShipDrawing.Sorting) — or made for it.
+        /// What each room's beams are asked of is gathered afresh into lists made once, where
+        /// lists made for every room were most of what her beams made, and Mono's collector
+        /// takes one lock for every object made, which her body's workers queued on (#312).
+        /// </summary>
+        public static List<Beam> Of(ShipLayout layout, RoomLining linings, CellMap cells, DrawnApart? apart, int fromRoom, int toRoom, Neighbourhood? neighbourhood)
+        {
             List<Beam> beams = new List<Beam>();
-            Neighbourhood neighbourhood = new Neighbourhood(layout);
+            neighbourhood ??= new Neighbourhood(layout);
+            List<Vec3> lamps = new List<Vec3>();
+            List<ShipPlatform> over = new List<ShipPlatform>();
+            ShipLayout near = new ShipLayout();
             for (int index = Math.Max(0, fromRoom); index < Math.Min(toRoom, layout.Rooms.Count); index++)
             {
                 RoomKind kind = linings.Kinds[index];
@@ -204,7 +236,7 @@ namespace SinkingShip.Game
                 ShipPaint paint = Paint(linings.OfRoom(index, cells).Overhead);
                 double half = Width(make) * 0.5;
                 ShipLayout local = neighbourhood.Near(room.Area, 1.0);
-                List<Vec3> lamps = new List<Vec3>();
+                lamps.Clear();
                 foreach (LampPlaces.Hung hung in LampPlaces.All(local, room, cells))
                 {
                     if (hung.Fitted && hung.Out.Y < -0.5)
@@ -215,8 +247,9 @@ namespace SinkingShip.Game
 
                 // Only the decks over the room and the floors and stairs under it are asked of.
                 Rect2 around = room.Area.Grow(0.01);
-                List<ShipPlatform> over = new List<ShipPlatform>();
-                ShipLayout near = new ShipLayout();
+                over.Clear();
+                near.Platforms.Clear();
+                near.Ramps.Clear();
                 foreach (ShipPlatform platform in local.Platforms)
                 {
                     if (!platform.Area.Intersects(around))
@@ -329,9 +362,13 @@ namespace SinkingShip.Game
         /// </summary>
         private static double DeckOver(List<ShipPlatform> decks, DrawnApart? apart, double x, double half, double z)
         {
+            // Its two sides in turn, no array made for them: asked at every sample across every
+            // room, and Mono's collector takes one lock for every object made, which her body's
+            // workers queued on (#312).
             double found = double.NaN;
-            foreach (double at in new[] { x - half, x + half })
+            for (int end = 0; end < 2; end++)
             {
+                double at = end == 0 ? x - half : x + half;
                 ShipPlatform? lowest = null;
                 foreach (ShipPlatform platform in decks)
                 {
@@ -418,10 +455,12 @@ namespace SinkingShip.Game
         /// <summary>Whether every corner of a beam stands where her shell leaves it be.</summary>
         private static bool Inside(Func<Vector3, Vector3> fit, Beam beam)
         {
-            foreach (double y in new[] { beam.Bottom, beam.Top })
+            for (int level = 0; level < 2; level++)
             {
-                foreach (Vec2 corner in new[] { beam.Area.Position, beam.Area.End, new Vec2(beam.Area.Position.X, beam.Area.End.Y), new Vec2(beam.Area.End.X, beam.Area.Position.Y) })
+                double y = level == 0 ? beam.Bottom : beam.Top;
+                for (int at = 0; at < 4; at++)
                 {
+                    Vec2 corner = Corner(beam.Area, at);
                     Vector3 point = Axes.Point(corner.X, y, corner.Y);
                     if ((fit(point) - point).sqrMagnitude > 1e-10f)
                     {

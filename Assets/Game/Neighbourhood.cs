@@ -8,7 +8,11 @@ namespace SinkingShip.Game
     /// Her layout sorted along her into slices Slice long, so what stands within a reach of a
     /// room — its decks, stairs, boxes and rooms — is found among the few in its slices and
     /// not the thousands of a liner (DeckheadBeams, Cornices): a layout of those alone answers
-    /// a question asked of one room as hers does.
+    /// a question asked of one room as hers does. One thread's: the layout it answers with is
+    /// its own, filled afresh at every question (Near), so a worker drawing her body asks one
+    /// of its own room after room, where a layout and its lists made for every room, and the
+    /// slices copied, were most of what her beams made — and Mono's collector takes one lock
+    /// for every object made, which her body's workers queued on (#312).
     /// </summary>
     public sealed class Neighbourhood
     {
@@ -22,9 +26,14 @@ namespace SinkingShip.Game
         private readonly List<int>[] _blockers;
         private readonly List<int>[] _rooms;
 
+        /// <summary>The layout Near answers with, and the numbers it gathers from several slices: its own, kept from one question to the next.</summary>
+        private readonly ShipLayout _near;
+        private readonly List<int> _found = new List<int>();
+
         public Neighbourhood(ShipLayout layout)
         {
             _layout = layout;
+            _near = new ShipLayout { Structure = layout.Structure };
             double aft = double.PositiveInfinity;
             double fore = double.NegativeInfinity;
             foreach (ShipPlatform platform in layout.Platforms)
@@ -72,7 +81,11 @@ namespace SinkingShip.Game
             }
         }
 
-        /// <summary>A layout of what of hers stands within a reach of an area of her plan, in her own order, her structure hers.</summary>
+        /// <summary>
+        /// A layout of what of hers stands within a reach of an area of her plan, in her own order,
+        /// her structure hers: the neighbourhood's own, emptied and filled afresh at the next
+        /// question, so read before the next is asked.
+        /// </summary>
         public ShipLayout Near(Rect2 area, double reach)
         {
             double x0 = area.Position.X - reach;
@@ -80,7 +93,11 @@ namespace SinkingShip.Game
             double x1 = area.Position.X + area.Size.X + reach;
             double z1 = area.Position.Y + area.Size.Y + reach;
             (int first, int last) = Span(x0, x1);
-            ShipLayout near = new ShipLayout { Structure = _layout.Structure };
+            ShipLayout near = _near;
+            near.Platforms.Clear();
+            near.Ramps.Clear();
+            near.Blockers.Clear();
+            near.Rooms.Clear();
             foreach (int index in Found(_platforms, first, last))
             {
                 if (Meets(_layout.Platforms[index].Area, x0, z0, x1, z1))
@@ -160,30 +177,36 @@ namespace SinkingShip.Game
             }
         }
 
-        /// <summary>Each index in the slices from one to another once, in order.</summary>
-        private static List<int> Found(List<int>[] slices, int first, int last)
+        /// <summary>
+        /// Each index in the slices from one to another once, in order: the one slice itself, or
+        /// the neighbourhood's own list gathered afresh from several, read before the next is
+        /// asked for; neither changed by whoever reads it.
+        /// </summary>
+        private List<int> Found(List<int>[] slices, int first, int last)
         {
-            List<int> found = new List<int>(slices[first]);
-            if (last > first)
+            if (last <= first)
             {
-                for (int slice = first + 1; slice <= last; slice++)
-                {
-                    found.AddRange(slices[slice]);
-                }
-
-                found.Sort();
-                int kept = 0;
-                for (int index = 0; index < found.Count; index++)
-                {
-                    if (index == 0 || found[index] != found[kept - 1])
-                    {
-                        found[kept++] = found[index];
-                    }
-                }
-
-                found.RemoveRange(kept, found.Count - kept);
+                return slices[first];
             }
 
+            List<int> found = _found;
+            found.Clear();
+            for (int slice = first; slice <= last; slice++)
+            {
+                found.AddRange(slices[slice]);
+            }
+
+            found.Sort();
+            int kept = 0;
+            for (int index = 0; index < found.Count; index++)
+            {
+                if (index == 0 || found[index] != found[kept - 1])
+                {
+                    found[kept++] = found[index];
+                }
+            }
+
+            found.RemoveRange(kept, found.Count - kept);
             return found;
         }
     }
