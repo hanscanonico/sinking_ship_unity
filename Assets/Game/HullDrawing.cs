@@ -501,8 +501,20 @@ namespace SinkingShip.Game
             }
 
             List<double> ends = new List<double>(cuts);
+            List<Rect2> level = new List<Rect2>();
             foreach (double height in heights)
             {
+                // The decks at this height, gathered once: a Titanic's every deck was asked of at
+                // every plate of every height (#312).
+                level.Clear();
+                foreach (ShipPlatform platform in layout.Platforms)
+                {
+                    if (platform.Height == height)
+                    {
+                        level.Add(platform.Area);
+                    }
+                }
+
                 double y = height - PlateDrop;
                 for (int step = 0; step + 1 < ends.Count; step++)
                 {
@@ -512,18 +524,22 @@ namespace SinkingShip.Game
                     for (int way = -1; way <= 1; way += 2)
                     {
                         double edge = double.NegativeInfinity;
-                        foreach (ShipPlatform platform in layout.Platforms)
+                        foreach (Rect2 area in level)
                         {
-                            Rect2 area = platform.Area;
-                            if (platform.Height == height && area.Position.X <= x && area.End.X >= x)
+                            if (area.Position.X <= x && area.End.X >= x)
                             {
                                 edge = Math.Max(edge, way > 0 ? area.End.Y : -area.Position.Y);
                             }
                         }
 
+                        if (double.IsNegativeInfinity(edge))
+                        {
+                            continue;
+                        }
+
                         double shellAft = shape.Breadth(from, y, way);
                         double shellFore = shape.Breadth(to, y, way);
-                        if (double.IsNegativeInfinity(edge) || double.IsNaN(shellAft) || double.IsNaN(shellFore))
+                        if (double.IsNaN(shellAft) || double.IsNaN(shellFore))
                         {
                             continue;
                         }
