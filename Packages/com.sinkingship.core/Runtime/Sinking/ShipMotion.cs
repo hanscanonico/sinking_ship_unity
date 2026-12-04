@@ -104,6 +104,13 @@ namespace SinkingShip.Core.Sinking
         private readonly double[] _stretches;
 
         /// <summary>
+        /// Per section, the box about its whole outline: its least and most z then y, four to a
+        /// section. Lifted leaves a section's corners unasked where the box stands it wholly over
+        /// or under the sea's line, no higher over it than a section before it stands.
+        /// </summary>
+        private readonly double[] _outlineBoxes;
+
+        /// <summary>
         /// Her centre of mass, x, y, z; her own weight as a volume of sea; her inertia for
         /// pitch and roll as that volume times the radius of gyration squared, and the share of
         /// it the water moving with her adds; her damping, heave, pitch, roll: its share of
@@ -223,9 +230,14 @@ namespace SinkingShip.Core.Sinking
             }
 
             _stretchFirst = new int[_first.Length];
+            _outlineBoxes = new double[_first.Length * 4];
             List<double> stretches = new List<double>();
             for (int section = 0; section < _first.Length; section++)
             {
+                _outlineBoxes[section * 4] = double.PositiveInfinity;
+                _outlineBoxes[(section * 4) + 1] = double.NegativeInfinity;
+                _outlineBoxes[(section * 4) + 2] = double.PositiveInfinity;
+                _outlineBoxes[(section * 4) + 3] = double.NegativeInfinity;
                 _stretchFirst[section] = stretches.Count;
                 int from = _first[section];
                 for (int start = 0; start < _count[section]; start += Stretch)
@@ -245,6 +257,10 @@ namespace SinkingShip.Core.Sinking
                         yHigh = SimMath.Max(yHigh, y);
                     }
 
+                    _outlineBoxes[section * 4] = SimMath.Min(_outlineBoxes[section * 4], zLow);
+                    _outlineBoxes[(section * 4) + 1] = SimMath.Max(_outlineBoxes[(section * 4) + 1], zHigh);
+                    _outlineBoxes[(section * 4) + 2] = SimMath.Min(_outlineBoxes[(section * 4) + 2], yLow);
+                    _outlineBoxes[(section * 4) + 3] = SimMath.Max(_outlineBoxes[(section * 4) + 3], yHigh);
                     stretches.Add(zLow);
                     stretches.Add(zHigh);
                     stretches.Add(yLow);
@@ -701,6 +717,7 @@ namespace SinkingShip.Core.Sinking
             double[] edges = _edges;
             int[] stretchFirsts = _stretchFirst;
             double[] stretches = _stretches;
+            double[] boxes = _outlineBoxes;
             double ux = rotation[3];
             double uy = rotation[4];
             double uz = rotation[5];
@@ -717,26 +734,51 @@ namespace SinkingShip.Core.Sinking
                 double x = xs[section];
                 double level = sea - (ux * x);
 
-                // Wholly over the sea's line, or wholly under it: nothing to cut.
-                double low = double.PositiveInfinity;
-                double high = double.NegativeInfinity;
-                int corner = cornerFirsts[section];
-                int cornerCount = cornerCounts[section];
-                for (int at = 0; at < cornerCount; at++)
+                // The box about its outline stands it wholly over the sea's line, or wholly under
+                // it, and no higher over the line than a section before it stood: its corners,
+                // each standing between the box's to the last bit as rounding keeps order, would
+                // say the same and leave the highest as it is.
+                int box = section * 4;
+                double boxUnder = (uz * (uz >= 0.0 ? boxes[box] : boxes[box + 1]))
+                    + (uy * (uy >= 0.0 ? boxes[box + 2] : boxes[box + 3]));
+                double boxOver = (uz * (uz >= 0.0 ? boxes[box + 1] : boxes[box]))
+                    + (uy * (uy >= 0.0 ? boxes[box + 3] : boxes[box + 2]));
+                bool wholly;
+                if (boxOver - level < highest && (boxUnder > level || boxOver <= level))
                 {
-                    double off = (uz * corners[corner + (at * 2)]) + (uy * corners[corner + (at * 2) + 1]);
-                    low = SimMath.Min(low, off);
-                    high = SimMath.Max(high, off);
+                    bySection[section] = 0.0;
+                    if (boxUnder > level)
+                    {
+                        continue;
+                    }
+
+                    wholly = true;
+                }
+                else
+                {
+                    // Wholly over the sea's line, or wholly under it: nothing to cut.
+                    double low = double.PositiveInfinity;
+                    double high = double.NegativeInfinity;
+                    int corner = cornerFirsts[section];
+                    int cornerCount = cornerCounts[section];
+                    for (int at = 0; at < cornerCount; at++)
+                    {
+                        double off = (uz * corners[corner + (at * 2)]) + (uy * corners[corner + (at * 2) + 1]);
+                        low = SimMath.Min(low, off);
+                        high = SimMath.Max(high, off);
+                    }
+
+                    highest = SimMath.Max(highest, high - level);
+                    bySection[section] = 0.0;
+                    if (low > level)
+                    {
+                        continue;
+                    }
+
+                    wholly = high <= level;
                 }
 
-                highest = SimMath.Max(highest, high - level);
-                bySection[section] = 0.0;
-                if (low > level)
-                {
-                    continue;
-                }
-
-                if (high <= level)
+                if (wholly)
                 {
                     double whole = wholes[section * 3];
                     double piece = whole * 0.5 * lengths[section];
