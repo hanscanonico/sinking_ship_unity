@@ -24,19 +24,21 @@ namespace SinkingShip.Core.Ai
         public sealed class Facts
         {
             public List<int> Broken;
-            public List<PropState> Props = new List<PropState>();
+            public List<PropState> Props;
             private readonly double[] _railingHp;
             private readonly List<Dictionary<string, object>> _propsOf;
 
             /// <summary>
             /// A snapshot's, its crates each made from its entry — or, the very entry an
             /// earlier snapshot had, the crate the earlier made of it: a laid saloon at rest is
-            /// made once.
+            /// made once. Its list of them is made as long as they are at once: a liner has
+            /// hundreds, and a snapshot's are worked out every tick.
             /// </summary>
             public Facts(Dictionary<string, object> seen, Facts? earlier = null)
             {
                 _railingHp = (double[])seen["railing_hp"];
                 _propsOf = (List<Dictionary<string, object>>)seen["props"];
+                Props = new List<PropState>(_propsOf.Count);
                 Broken = MatchState.BrokenIn(_railingHp);
                 List<Dictionary<string, object>> before =
                     earlier == null ? new List<Dictionary<string, object>>() : earlier._propsOf;
