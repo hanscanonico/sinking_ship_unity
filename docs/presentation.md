@@ -174,7 +174,7 @@ the main thread's, the render thread's and the graphics card's median, 95th and 
 percentiles and worst, and how much of the main thread's waited on the card to show a frame
 (a frame bound by the card waits there); the sim's steps and the drawing of the match;
 garbage collections; the set-pass calls, draw calls, shadow casters, triangles and vertices
-of a frame, and the bytes of garbage it made — and quits. Run it on the same seed before and
+of a frame, and in a development player the bytes of garbage it made — and quits. Run it on the same seed before and
 after a change, and put both in its PR, each
 taken while no `unity` run of the repository's is in progress (`gh run list`): its `editor`
 job runs on this machine as a self-hosted runner, outside the queue, and a bench beside it

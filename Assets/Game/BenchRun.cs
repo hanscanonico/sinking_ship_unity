@@ -306,6 +306,14 @@ namespace SinkingShip.Game
             told.Append("bench: garbage collections ").Append((GC.CollectionCount(0) - collections).ToString(plain));
             for (int at = 0; at < Counters.Length; at++)
             {
+                // The garbage a frame makes is counted in a development player only: a release
+                // player's recorder reads none.
+                if (Counters[at].Category == ProfilerCategory.Memory && !Debug.isDebugBuild)
+                {
+                    counters[at].Dispose();
+                    continue;
+                }
+
                 List<float> values = new List<float>();
                 for (int sample = 0; counters[at].Valid && sample < counters[at].Count; sample++)
                 {
