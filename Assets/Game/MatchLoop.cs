@@ -204,7 +204,7 @@ namespace SinkingShip.Game
         /// <summary>The next match's sinking whose fittings were begun dressed ahead, while the menu or the results show (DressNextAhead); null once none is ahead.</summary>
         private static NextMatch.Sinking? _dressedNext;
 
-        /// <summary>The next match's sinking whose drawing was begun worked out ahead, while the menu or the results show (DrawNextAhead); null for none.</summary>
+        /// <summary>The next match's sinking whose drawing was begun worked out ahead while the menu shows (DrawNextAhead); null for none.</summary>
         private static NextMatch.Sinking? _drawnNext;
 
         /// <summary>The sinking the match asked for waits on, for its progress, and when it began.</summary>
@@ -340,8 +340,8 @@ namespace SinkingShip.Game
             _toMenu = false;
             if (!InMenu)
             {
-                // The next match's drawing is worked out ahead again once the results show, where
-                // this match does not take it (DrawNextAhead).
+                // A match loaded takes her drawing worked out ahead or lets it go (MatchView): the
+                // menu begins the next one's anew (DrawNextAhead).
                 _drawnNext = null;
             }
 
@@ -681,6 +681,11 @@ namespace SinkingShip.Game
                 return "her sinking was baked";
             }
 
+            if (Next.Ahead is NextMatch.Sinking making && making.MakingAhead)
+            {
+                return "her match was made ahead";
+            }
+
             return DrawingAhead.Working || FittingsAhead.Working ? "her drawing was worked out ahead" : "nothing was worked out ahead";
         }
 
@@ -795,13 +800,16 @@ namespace SinkingShip.Game
         /// <summary>
         /// The next blank-seed match drawn on choices, and its sinking baked on a worker thread
         /// while the screen shows (NextMatch): the menu's as they stand, the results' rematch.
-        /// Nothing is drawn online, in a replay, or while a match is asked for.
+        /// Once her sinking is baked, the match a Play on them makes is made ahead too
+        /// (NextMatch.Sinking.MakeAhead): on the command line's choices where the menu plays
+        /// those (PlayFromMenu). Nothing is drawn online, in a replay, or while a match is asked for.
         /// </summary>
         public void AimNext(MatchChoices choices)
         {
             if (Rules != null && Online == null && _baking == null && !_leaving)
             {
                 Next.Aim(choices, Rules, BakeRoot(), FreshSeed);
+                Next.Ahead?.MakeAhead(InMenu && Arguments.Menu >= 0.0 && !_playedFromMenu ? Choices : choices);
             }
         }
 
@@ -861,11 +869,15 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// The next match's drawing worked out ahead as soon as its sinking is baked, on threads
-        /// below the frames' priority, while the menu or the results show — never under a match
-        /// played (DrawingAhead): a Play takes it, her bodies worked out (#312). Never begun while
-        /// a Play waits on its match being made: her drawing is begun as it is made, as it always
-        /// was, and worked out beside her making, it only slowed it. Kept for the sinking a Play
-        /// takes; let go once the next match changes, or there is none and no Play has one baked.
+        /// below the frames' priority, while the menu shows (DrawingAhead): a Play takes it, her
+        /// bodies worked out (#312). Never while the results show: the match over still holds
+        /// her own drawing, a Titanic near twelve gigabytes, and the next's would put near four
+        /// more on it. Begun once her match
+        /// is made ahead too (NextMatch.Sinking.MakeAhead), never beside her making, nor while a
+        /// Play waits on its match being made: her drawing is begun as it is made, as it always
+        /// was, and worked out beside her making, a Titanic's drawing slowed it so that a Play
+        /// waited on it three and four times as long. Kept for the sinking a Play takes; let go
+        /// once the next match changes, or there is none and no Play has one baked.
         /// </summary>
         private void DrawNextAhead()
         {
@@ -878,9 +890,7 @@ namespace SinkingShip.Game
                 _drawnNext = null;
             }
 
-            bool shown = InMenu || (Replay == null && Online == null && Runner != null && Runner.IsOver());
-            if (_baking != null || next == null || ReferenceEquals(next, _drawnNext) || !shown || _leaving
-                || next.Done.Status != System.Threading.Tasks.TaskStatus.RanToCompletion || !next.Done.Result || next.Config == null)
+            if (_baking != null || next == null || ReferenceEquals(next, _drawnNext) || !InMenu || _leaving || !next.MadeAhead || next.Config == null)
             {
                 return;
             }

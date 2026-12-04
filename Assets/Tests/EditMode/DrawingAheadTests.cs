@@ -13,7 +13,7 @@ using UnityEngine;
 namespace SinkingShip.Tests
 {
     /// <summary>
-    /// Her drawing worked out ahead for the next match while the menu or the results show
+    /// Her drawing worked out ahead for the next match while the menu shows
     /// (DrawingAhead, DrawingWork.Ahead, #312): her pieces cut before her match is made as her
     /// match cuts them, the very work her view would begin, and taken only by a match on her
     /// very layout and sinking; and a body's runs shared out at the asking thread's priority.

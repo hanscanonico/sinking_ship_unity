@@ -405,8 +405,8 @@ namespace SinkingShip.Game
         /// (DrawingWork) — each piece's body, the whole of her and each piece she parts into, the
         /// bulk of a large ship's load; each piece's fittings, the whole of her taken as dressed
         /// ahead where she was (FittingsAhead); and where each piece's deck lights and lamps hang
-        /// and the tiles its open decks are lidded in —, and gives what is done once all of it is. Taken
-        /// as worked out ahead where it was, in the menu or the results, for that very match
+        /// and the tiles its open decks are lidded in —, and gives what is done once all of it is.
+        /// Taken as worked out ahead where it was, in the menu, for that very match
         /// (DrawingAhead): a Titanic's body is near five seconds on every worker, and a Play
         /// from the menu waited on it (#312). Else begun here by MatchLoop as soon as her match's
         /// shapes are warmed, while the rest of her match is made and the scene's other parts

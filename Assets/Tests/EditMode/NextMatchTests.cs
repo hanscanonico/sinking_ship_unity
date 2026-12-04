@@ -141,6 +141,42 @@ namespace SinkingShip.Tests
         }
 
         [Test]
+        public void TheMatchMadeAheadOnTheChoicesPlayedIsTheOneAPlayTakes()
+        {
+            // Made ahead once her sinking is baked, on a thread below the frames' priority, on the
+            // choices the menu stands on (NextMatch.Sinking.MakeAhead): a Play on choices that make
+            // the same match takes that very one, the match its choices make; on others, it makes
+            // one of its own.
+            NextMatch next = new NextMatch();
+            MatchChoices played = new MatchChoices { Ship = "trawler", Seats = 4 };
+            next.Aim(played, _rules, Data, Seed);
+            NextMatch.Sinking ahead = next.Ahead!;
+            Assert.That(ahead.Done.Wait(120000), Is.True, "baked within two minutes");
+            Assert.That(ahead.MadeAhead, Is.False, "none made ahead before it is asked for");
+            Task<(MatchConfig Config, MatchSim Sim, ShapeWarmer.Rest? ToWarm)> making = ahead.MakeAhead(played)!;
+            Assert.That(making, Is.Not.Null, "made ahead once baked");
+            Assert.That(ahead.MakeAhead(new MatchChoices { Ship = "trawler", Seats = 4 }), Is.SameAs(making), "asked again on choices alike, the one under way is kept");
+            Assert.That(making.Wait(120000), Is.True, "made within two minutes");
+            Assert.That(ahead.MadeAhead, Is.True, "made ahead, her drawing may be worked out");
+            NextMatch.Sinking taken = next.Take(played, _rules, Data, Seed)!;
+            Assert.That(taken, Is.SameAs(ahead));
+            MatchChoices seeded = played.WithSeed(taken.Choices.SeedText);
+            (MatchConfig _, MatchSim sim, ShapeWarmer.Rest? rest) = taken.Made(seeded);
+            Assert.That(sim, Is.SameAs(making.Result.Sim), "the very match made ahead");
+            Assert.That(rest, Is.SameAs(making.Result.ToWarm), "and the rest of her shapes it left to warm");
+            MatchSim here = MatchSim.Create(seeded.Config(MatchRules.Load(Data))!);
+            Assert.That(SnapshotDigest.Quantized(sim.Snapshot()), Is.EqualTo(SnapshotDigest.Quantized(here.Snapshot())), "the match its choices make");
+
+            NextMatch.Sinking other = new NextMatch.Sinking(new MatchChoices { Ship = "trawler" }.WithSeed("7"), Data).Start();
+            Assert.That(other.Done.Wait(120000), Is.True, "baked within two minutes");
+            Task<(MatchConfig Config, MatchSim Sim, ShapeWarmer.Rest? ToWarm)> four = other.MakeAhead(new MatchChoices { Ship = "trawler", Seats = 4 })!;
+            Assert.That(four.Wait(120000), Is.True, "made within two minutes");
+            (MatchConfig config, MatchSim six, ShapeWarmer.Rest? _) = other.Made(new MatchChoices { Ship = "trawler", Seats = 6 }.WithSeed("7"));
+            Assert.That(six, Is.Not.SameAs(four.Result.Sim), "a Play on other choices makes its own");
+            Assert.That(config.Seats, Is.EqualTo(6));
+        }
+
+        [Test]
         public void TheHoldShowsPastItsGraceItsFirstNumberAndItsBar()
         {
             Assert.That(BakeHold.Due(-1f), Is.False, "no bake");

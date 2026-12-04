@@ -13,11 +13,11 @@ namespace SinkingShip.Game
     /// piece's layout as it is drawn — the whole of her first, then each piece she parts into
     /// (Pieces.Drawn) —, its fittings dressed (ShipFittings), its body (Bodywork), the bulk of a
     /// large ship's load, and where its deck lights and lamps hang and the tiles its open decks
-    /// are lidded in. Begun by her view for the match it draws (Begin, MatchView.BeginWorkers), or ahead,
-    /// for the next match, as soon as its sinking is baked while the menu or the results show
-    /// (Ahead, DrawingAhead). Reads only her layout, her sinking's schedule, her rules, the kit's
-    /// corners, read off its meshes on the main thread first (ModelKit.Load), and what the kit
-    /// has (Says).
+    /// are lidded in. Begun by her view for the match it draws (Begin, MatchView.BeginWorkers),
+    /// or ahead, for the next match, as soon as its sinking is baked and its match made while
+    /// the menu shows (Ahead, DrawingAhead). Reads only her layout, her sinking's schedule, her
+    /// rules, the kit's corners, read off its meshes on the main thread first (ModelKit.Load),
+    /// and what the kit has (Says).
     /// </summary>
     public sealed class DrawingWork
     {

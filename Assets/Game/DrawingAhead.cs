@@ -7,15 +7,15 @@ namespace SinkingShip.Game
 {
     /// <summary>
     /// Her drawing worked out ahead for the next match (DrawingWork.Ahead), on threads below the
-    /// frames' priority while the menu or the results show: begun by MatchLoop as soon as the
-    /// next match's sinking is baked on its worker (NextMatch), and taken by her view for the
-    /// match a Play makes of it (MatchView.BeginWorkers). Begun only at the Play, a Titanic's
-    /// body took near five seconds on every worker, and her making stood waiting on it through
-    /// most of her load from the menu (#312). Only a match on that very layout and that very
-    /// sinking takes it (MatchConfig.SameSinking): a typed seed, another ship or another sinking
-    /// never gets another match's drawing. Let go when the next match changes, and by a match
-    /// loaded that does not take it; what is under way of it then runs on to its end unread.
-    /// Main thread only.
+    /// frames' priority while the menu shows: begun by MatchLoop as soon as the next match's
+    /// sinking is baked on its worker and her match made ahead (NextMatch), and taken by her
+    /// view for the match a Play makes of it (MatchView.BeginWorkers). Begun only at the Play,
+    /// a Titanic's body took near five seconds on every worker, and her making stood waiting on
+    /// it through most of her load from the menu (#312). Only a match on that very layout and
+    /// that very sinking takes it (MatchConfig.SameSinking): a typed seed, another ship or
+    /// another sinking never gets another match's drawing. Let go when the next match changes,
+    /// and by a match loaded that does not take it; what is under way of it then runs on to its
+    /// end unread. Main thread only.
     /// </summary>
     public static class DrawingAhead
     {
