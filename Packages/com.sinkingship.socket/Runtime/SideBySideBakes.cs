@@ -20,10 +20,14 @@ namespace SinkingShip.Socket
     public static class SideBySideBakes
     {
         /// <summary>
-        /// How many bakes run at once by default: every bake a Titanic's rule can make (three
-        /// drawn, a rung and the sure hit) — each holds its states till it ends.
+        /// How many bakes run at once by default: a Titanic's three drawn hits, her rung and her
+        /// sure hit starting as those end. Under the player's Mono, whose collector takes one
+        /// lock for every object made, her five bakes at once took about as long as three
+        /// (Titanic 1701: 8.5 s one after another, 4.4 s three at once, 4.0 s five), and three
+        /// waste half what five do where her first hit sinks her: the bakes past it run till it
+        /// ends, each holding its states.
         /// </summary>
-        public const int Width = 5;
+        public const int Width = 3;
 
         /// <summary>How many steps a worker takes between looks at whether its bake is still wanted.</summary>
         public const int Slice = 8;

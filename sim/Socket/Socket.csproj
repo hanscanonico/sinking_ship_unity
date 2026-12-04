@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- The wire between processes lives in its own Unity package, beside the sim and not in
-       it: a socket reads a clock and runs on threads, which the sim may not. This project
+       it: a socket reads a clock and runs on threads, which the sim may not; so do the must-sink
+       rule's bakes side by side (SideBySideBakes). This project
        builds the same files with no Unity, at the language version Unity's compiler uses. -->
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>

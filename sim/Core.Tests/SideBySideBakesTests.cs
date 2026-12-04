@@ -79,7 +79,7 @@ namespace SinkingShip.Core.Tests
             Assert.That(alone.Bakes, Is.EqualTo(bakes), "the rule bakes as many hits one after another");
             string told = Told(alone);
             byte[] bytes = alone.Timeline!.ToBytes();
-            foreach (int width in new[] { 1, 2, SideBySideBakes.Width })
+            foreach (int width in new[] { 1, 2, SideBySideBakes.Width, 5 })
             {
                 MatchConfig config = Config(ship, seed);
                 Assert.That(SideBySideBakes.Bake(config, width), Is.True, "chosen, " + width + " at once");
