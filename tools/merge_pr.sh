@@ -23,4 +23,4 @@ EOF2
   gh pr merge "$n" --squash --delete-branch --admin || { echo "merge: #$n refused"; exit 1; }
   git -C "$main" pull -q --ff-only && echo "merge: #$n in, main at $(git -C "$main" log --oneline -1)"
 done
-sh "$(dirname "$0")/prune_worktrees.sh"
+sh "$main/tools/prune_worktrees.sh"  # main's copy: gh may have removed the worktree this ran from
