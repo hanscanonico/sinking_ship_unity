@@ -261,6 +261,14 @@ judged on transcripts (who goes out, when, where), not on hashes.
   checkout, and never stashes. A Unity worktree needs its own `Library`
   import, which takes minutes and gigabytes: sim-only work needs no import at all, so
   open the editor only for work that draws.
+- A worktree is removed when its work is done, a baseline or review checkout too
+  (`git worktree remove --force`): each holds gigabytes of `Library` and `Build`, and the
+  disk has filled with them before. Logs, captures and scripts of a session go in its own
+  scratch directory, never loose in `../sinking_ship_unity-worktrees`.
+  `sh tools/prune_worktrees.sh` (which `merge_pr.sh` runs after merging; `-n` only lists)
+  removes every worktree already in `main` or on a merged or closed PR's branch, and the
+  loose files there, keeping any with work git lacks, a process running from it, or a
+  touch in the last 12 hours.
 - Issues live in GitHub Issues on `hanscanonico/sinking_ship_unity`, driven with `gh`.
 
 ## Bootstrap
