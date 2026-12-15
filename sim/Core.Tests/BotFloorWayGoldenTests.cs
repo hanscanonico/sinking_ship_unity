@@ -19,6 +19,7 @@ namespace SinkingShip.Core.Tests
     /// doubles the ways were as long and not the same squares, and a bot turned a tick sooner
     /// or later than Godot's from the fourth second of a match on (BotFloorWay.Find).
     /// </summary>
+    [Reference]
     [Category("Bots")]
     public class BotFloorWayGoldenTests
     {

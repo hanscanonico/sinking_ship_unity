@@ -30,6 +30,7 @@ namespace SinkingShip.Core.Tests
     /// points held as Godot's vectors hold them (Movement.Hold, Hazards.Hold,
     /// Hazards.Knock): without them 5, 13 and 46 strayed.
     /// </summary>
+    [Reference]
     public class MovementGoldenTests
     {
         private const int Seats = 8;
@@ -128,7 +129,7 @@ namespace SinkingShip.Core.Tests
         {
             BrawlRules rules = TestData.Rules();
             ShipLayout layout = TestData.Layout("steamer");
-            MatchConfig config = new MatchConfig(TestData.Root, 1, Seats, rules, layout, Scenario());
+            MatchConfig config = TestData.AsReference(new MatchConfig(TestData.Root, 1, Seats, rules, layout, Scenario()));
             SinkSchedule schedule = config.Schedule();
             ShapeStock stock = config.Shapes();
             Surfaces surfaces = new Surfaces(layout, config.Grid(), ShapeStock.DeckOf(stock, layout, config.Grid()));

@@ -18,8 +18,10 @@ never edit that repo from a session working here.
   it `WebSocketTransport` (`Packages/com.sinkingship.socket`: threads, so not in the sim)
   and the server, `sim/Server` (`make serve`). Not ported: the bulk of the bodies' Godot
   tests that play a `MatchSim`.
-- **The data**: `Data/` is the Godot game's `data/**/*.tres` as JSON with its `.po` files;
-  `sim/Core.Tests/Fixtures/` its tests' fixtures.
+- **The data**: `Data/` is the game's own, JSON with its `.po` files, begun as the Godot
+  game's `data/**/*.tres` and parted from it since; `sim/Core.Tests/Reference/` that export
+  frozen, the reference the tests held to the Godot game read; `sim/Core.Tests/Fixtures/`
+  its tests' fixtures.
 - **The game**: `Assets/Scenes/Match.unity`, drawn by `Assets/Game/`: any ship of
   `Data/ships` under an HDRP sky and ocean, a match in first person (you at seat 0, bots at
   the rest), with its HUD, menus, settings, replays, online rooms, sound, three languages
@@ -52,7 +54,7 @@ make test-slow                           # the Slow category: a whole bake of a 
 make test-quick HALF=1                   # test-quick or test-slow, only the classes of that half of their alphabet (QUICK_1, SLOW_2 and the like in the Makefile), as CI runs them
 make test-long TIMES=1                   # any of them with each test's time printed, as CI runs them (ANALYZERS=0 builds without the analyzers, as CI's test jobs do)
 make match SEED=1701                     # one bots-only match, headless, as a transcript in the Godot game's format; how fast it stepped goes to stderr
-make match SEED=7 SHIP=trawler FAST=1    # another ship, her sinking on the fast clock (SEATS=, SCENARIO=, HIT=, GOAL=survival, BONUSES=0, SECONDS=, STOP=mm:ss)
+make match SEED=7 SHIP=trawler FAST=1    # another ship, her sinking on the fast clock (SEATS=, SCENARIO=, HIT=, BONUSES=0, SECONDS=, STOP=mm:ss)
 make serve                              # the game's rooms served over WebSocket, headless, on Data/net/server.json's port (PORT=, BIND=0.0.0.0, MATCHES=N then quit, SEED= repeating seeds); Ctrl+C stops it
 make match SEED=1701 TRACE=out.trace     # the same, with every tick's running digest and every seat's frame written to a file, to find the tick two builds part on
 make goldens PYTHON=python               # write sim/Core.Tests/Golden/*.txt, one file for every platform, from what the golden tests print here; RUN=<verify run id> writes what CI printed in that run
@@ -66,11 +68,11 @@ make scene UNITY="/path/to/Unity"        # rewrite Assets/Scenes/Match.unity, it
 make test-unity UNITY="/path/to/Unity"   # the edit-mode tests under the editor's Mono: the golden match, the maths table and the data's numbers against the goldens of every platform (FILTER=RoomSpaceTests only those it names); ends on "test-unity: PASS"
 make build UNITY="/path/to/Unity"        # a Windows player in Build/Windows (Mono), Data copied into its StreamingAssets; fails on a player built without its scripts (DEV=1 a development player); ends on "build: PASS"
 make desktop                             # that player copied to "Last One Dry" on the Desktop, to start with a double-click, built first unless Build/Windows holds one of this checkout (REBUILD=1, DEST= another folder); ends on "desktop: PASS"
-make play SEED=7 SHIP=trawler            # the game from a terminal: that player on the match asked for, built first when there is none (SEATS=, SCENARIO=, GOAL=survival, FAST=1, BONUSES=0, WATCH=1, LANGUAGE=fr, TIME=dusk, W= H= a window, REBUILD=1, FRESH=1 rebuilt when not of this checkout; CONNECT=ws://HOST:PORT CREATE=1 or ROOM=CODE, NAME= to play online)
+make play SEED=7 SHIP=trawler            # the game from a terminal: that player on the match asked for, built first when there is none (SEATS=, SCENARIO=, FAST=1, BONUSES=0, WATCH=1, LANGUAGE=fr, TIME=dusk, W= H= a window, REBUILD=1, FRESH=1 rebuilt when not of this checkout; CONNECT=ws://HOST:PORT CREATE=1 or ROOM=CODE, NAME= to play online)
 ./play SEED=7                            # the latest game: on main, fast-forwarded to origin/main first, then make play FRESH=1 with the same arguments (from PowerShell too, by play.ps1)
 make capture                             # that player shoots itself into captures/ at a few moments of a match, with captures.txt (SEED=, SHIP=, LATE=seconds, FAST=1, TIME=dusk, LANGUAGE=fr, English unless told, W= H= the window, CAPTURES=folder, SHOTS=50,51 only the shots whose names begin so, MINUTES=60 before a player still running is stopped, MAXGB=10 before one that grows is; a player whose scripts are missing is stopped at once); ends on "capture: PASS"
 make bench                               # that player times a match's load and SECONDS (30) of its frames, VSync and the cap off, as its load: and bench: lines (SHIP=titanic, SEED=1701, W= H=, FAST=1, TIME=dusk unless told; LATE=seconds of her match played ahead first; MENU=seconds the menu stands before it plays her, her load timed from the Play; every slot of the machine's queue; COSTS=1 then weighs each costly part of the look, the match held); ends on "bench: PASS"
-make export-data GODOT="/path/to/godot"  # rewrite Data/ from the Godot game's data/**/*.tres (GODOT_REPO=../sinking_ship); ends on "export: PASS"
+make export-data GODOT="/path/to/godot"  # rewrite the reference, sim/Core.Tests/Reference/, from the Godot game's data/**/*.tres (GODOT_REPO=../sinking_ship); ends on "export: PASS"
 make export-fixtures GODOT="/path/to/godot"  # rewrite sim/Core.Tests/Fixtures/ from the Godot game's tests/fixtures the same way
 ```
 
@@ -205,6 +207,18 @@ judged on transcripts (who goes out, when, where), not on hashes.
   use the same backend and the same build, or D4 does not hold.
 - **Balance numbers and ships are JSON in `Data/`**, read by both the .NET library and
   Unity. Never constants in code, and never a `ScriptableObject` the sim cannot load.
+- **`Data/` is the game's own; the Godot game's is the reference.** The Godot export is
+  frozen in `sim/Core.Tests/Reference/` (`make export-data` writes there, never to
+  `Data/`), and `ReferenceDataTests` lists every way `Data/` parts from it. A test held to
+  the Godot game's answers — its goldens, a ported test of a ship or rule the game has
+  since changed — is marked `[Reference]` and reads the reference's data and rules
+  (`TestData.AsReference`); every other test, the game and our own goldens
+  (`sim/Core.Tests/Golden/`) read `Data/`. A rule the game changes keeps the reference's
+  behind a switch of its config those tests turn on (`docs/sim.md`, The reference).
+- **Every match is played for survival**: a lone seat left plays on until her sinking is
+  over. The Godot game's battle royale, over once one seat was left, is the reference's
+  alone (`MatchConfig.LastStanding`). The small Titanic is no ship of the game's fleet; the
+  reference keeps her for its tests.
 - **The data owns the form, the art the finish.** Everything the game measures — a
   blocker's footprint, a walkable surface, a height, an opening — is declared in the ship
   data. A model only dresses that envelope: never read gameplay from a mesh, a collider

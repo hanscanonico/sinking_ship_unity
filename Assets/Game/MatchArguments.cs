@@ -6,7 +6,7 @@ namespace SinkingShip.Game
 {
     /// <summary>
     /// The arguments the game takes on its command line, after Unity's own:
-    ///   --seed=N  --ship=NAME  --seats=N  --fast[=0]  --goal=last_standing|survival
+    ///   --seed=N  --ship=NAME  --seats=N  --fast[=0]
     ///   --bonuses[=0]  --scenario=NAME  --watch  --data=FOLDER  --capture=FOLDER  --late=SECONDS
     ///   --observer  --observer-side=starboard|port  --observer-cells  --replay=PATH  --language=en|fr|es
     ///   --settings=sound|controls|keys|graphics  --time=afternoon|dusk
@@ -112,9 +112,6 @@ namespace SinkingShip.Game
                         break;
                     case "--fast":
                         parsed.Choices.Fast = value != "0";
-                        break;
-                    case "--goal":
-                        parsed.Choices.Goal = value;
                         break;
                     case "--bonuses":
                         parsed.Choices.Bonuses = value != "0";

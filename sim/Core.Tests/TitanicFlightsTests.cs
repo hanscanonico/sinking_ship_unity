@@ -51,6 +51,9 @@ namespace SinkingShip.Core.Tests
             SinkScenario sinking = TestData.Scenario("titanic_open_sea").Copy();
             sinking.Hit = null;
             sinking.ExplicitHit = null;
+
+            // Unstruck, a lone seat would outlast her at its first tick: held level, as calm is.
+            sinking.Keyframes = TestData.Calm().Keyframes;
             MatchConfig config = TestData.Config(1, sinking, 1, _layout);
             config.CountdownTicks = 0;
             _sim = MatchSim.Create(config);

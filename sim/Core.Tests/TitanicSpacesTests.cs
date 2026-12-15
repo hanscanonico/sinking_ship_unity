@@ -133,9 +133,10 @@ namespace SinkingShip.Core.Tests
         public void TheSmallTitanicSPeaksAndBunkersArePlacesPeopleCanBe()
         {
             // The plates draw hers as tanks, stores and coal nobody enters: her estimated ones stay on
-            // the Small Titanic.
-            _layout = _fleet.Layout("small_titanic")!;
-            _sinking = _fleet.Scenario("small_titanic")!;
+            // the Small Titanic, the reference's: the game's fleet no longer carries her.
+            Fleet reference = TestData.FromReference(TestData.Fleet);
+            _layout = reference.Layout("small_titanic")!;
+            _sinking = reference.Scenario("small_titanic")!;
             KeyValuePair<string, IcebergHit>[] gashes =
             {
                 Gash("forepeak_tank", Hit(1, 116.0, 119.0, 7.0, 0.5)),

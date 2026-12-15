@@ -24,7 +24,7 @@ namespace SinkingShip.Core.Ai
     /// intent, every tick, a tier that dodges_cargo steps out of a sliding crate's path
     /// (SH10); then it keeps edge_margin_m from water and open edges, and shoves whoever a
     /// shove from where it looks would land on, charging a bracing one on its read. While
-    /// the ship is level and the match young it spars (BotPacing). It presses only once its
+    /// the ship is level it spars (BotPacing). It presses only once its
     /// view shows its last press. A bot that has stood still for two thinks while walking,
     /// with nobody at hand moving to be holding it back, steps aside — or goes round
     /// (BotHeadway, BotFloorWay). Its stream also rolls, mistake_rate times a second, a
@@ -106,9 +106,6 @@ namespace SinkingShip.Core.Ai
         private BotTargeting _targeting = null!;
         private readonly SimRng _rng;
 
-        /// <summary>What the match is played for (MatchRules.MatchGoal): its targeting fights by it.</summary>
-        private readonly MatchRules.MatchGoal _playsFor;
-
         /// <summary>The zone its intent makes for, or WalkGraph.None.</summary>
         private int _goal = WalkGraph.None;
 
@@ -125,8 +122,6 @@ namespace SinkingShip.Core.Ai
         private int _refuge = WalkGraph.None;
         private BotRefuge _refuges = null!;
 
-        /// <summary>Where it looks for the last seats when it sees none of them (#737).</summary>
-        private BotSearch _search = null!;
         private double _aimOffset = 0.0;
         private int _thinkIn = 0;
         private int _lastButtons = 0;
@@ -227,11 +222,9 @@ namespace SinkingShip.Core.Ai
             ShipLayout layout,
             BotFloors floors,
             SimRng rng,
-            MatchRules.MatchGoal playsFor = MatchRules.MatchGoal.LastStanding,
             BonusRules? bonusRules = null)
         {
             Seat = botSeat;
-            _playsFor = playsFor;
             _profile = profile;
             _rules = rules;
             _dodge = new CargoDodge(profile, rules, layout.Props);
@@ -241,7 +234,7 @@ namespace SinkingShip.Core.Ai
             _headway = new BotHeadway(rules);
             _floors = floors;
             StandOn((int)Faces.Up.Deck);
-            _pacing = new BotPacing(profile, playsFor, _targeting.Carry);
+            _pacing = new BotPacing(profile, _targeting.Carry);
             _rng = rng;
             _chargeFullTicks = Ticks.FromSeconds(rules.ChargeFull);
         }
@@ -412,10 +405,9 @@ namespace SinkingShip.Core.Ai
             _stair = new BotStair(_walkGraph, _rules, _profile);
             _floorWay = new BotFloorWay(_walkGraph, _rules, _profile.ThinkPeriod);
             _reckoning.StandOn(_footing, _surfaces);
-            _targeting = new BotTargeting(Seat, _profile, _rules, _footing, _walkGraph, _playsFor);
+            _targeting = new BotTargeting(Seat, _profile, _rules, _footing, _walkGraph);
             _swim = new BotSwim(_walkGraph, _rules, _profile);
             _refuges = new BotRefuge(_walkGraph, _profile);
-            _search = new BotSearch(_walkGraph, _profile);
             _legs.Clear();
             _goal = WalkGraph.None;
             _refuge = WalkGraph.None;
@@ -464,7 +456,6 @@ namespace SinkingShip.Core.Ai
         {
             Dictionary<string, object> seen = view.Snapshot();
             int seenTick = (int)seen["tick"];
-            int seatsLeft = view.SeatsLeft();
             Vec3 myPos = (Vec3)me["pos"];
             int mySurface = (int)me["surface"];
             double error = _profile.AimErrorDeg;
@@ -513,7 +504,6 @@ namespace SinkingShip.Core.Ai
             }
 
             int myZone = ZoneOf(me);
-            _search.StoodIn(myZone, seenTick);
             double feet = pose.AboveWater(myPos);
             double floorHeight = _walkGraph.FloorHeight(myZone, myPos, pose);
 
@@ -566,7 +556,7 @@ namespace SinkingShip.Core.Ai
             // Late in the sinking, with few dry decks left, it presses: closer to the edges, and
             // keener to go at someone than to keep its ground.
             _footing.Margin = _profile.EdgeMarginM * (1.0 - (_profile.LateMarginShare * under));
-            _pacing.Pace(seen, under, seatsLeft);
+            _pacing.Pace(under);
             if (_pacing.Spar == 0.0)
             {
                 _targeting.LetNoneBe();
@@ -592,9 +582,7 @@ namespace SinkingShip.Core.Ai
             switch (Does)
             {
                 case Intent.SeekHigh:
-                    bool looks = _pacing.Hunts && mark == null;
-                    looks = looks && !_footing.WaterNear(nowPos, pose);
-                    _goal = looks ? _search.Goal(found, pose, seenTick, highest) : highest;
+                    _goal = highest;
                     break;
                 case Intent.ClimbOut:
                 case Intent.Flee:

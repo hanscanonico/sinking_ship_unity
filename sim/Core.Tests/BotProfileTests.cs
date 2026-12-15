@@ -160,9 +160,6 @@ namespace SinkingShip.Core.Tests
             BotProfile lonely = normal.Copy();
             lonely.CrowdSeats = 0;
             Assert.That(lonely.Problems(), Is.EqualTo(new List<string> { "bot: crowd_seats must be at least 1" }));
-            BotProfile eager = normal.Copy();
-            eager.HuntAtSeats = -1;
-            Assert.That(eager.Problems(), Is.EqualTo(new List<string> { "bot: hunt_at_seats must not be negative" }));
             BotProfile nowhere = normal.Copy();
             nowhere.BonusRangeM = 0.0;
             Assert.That(nowhere.Problems(), Is.EqualTo(new List<string> { "bot: bonus_range_m must be positive" }));
@@ -288,51 +285,23 @@ namespace SinkingShip.Core.Tests
                 double full = profile.SparMarginM;
                 double until = profile.SparUntil;
                 Assert.That(until, Is.GreaterThan(0.0), tier + ": it spars until some of the ship is under");
-                Assert.That(profile.SparMargin(0.0, 0.0), Is.EqualTo(full), tier + ": dry, the whole margin");
-                Assert.That(profile.SparMargin(until * 0.5, 0.0), Is.EqualTo(full * 0.5).Within(1e-9), tier);
-                Assert.That(profile.SparMargin(until, 0.0), Is.EqualTo(0.0), tier + ": from spar_until, none");
-                Assert.That(profile.SparMargin(1.0, 0.0), Is.EqualTo(0.0), tier);
+                Assert.That(profile.SparMargin(0.0), Is.EqualTo(full), tier + ": dry, the whole margin");
+                Assert.That(profile.SparMargin(until * 0.5), Is.EqualTo(full * 0.5).Within(1e-9), tier);
+                Assert.That(profile.SparMargin(until), Is.EqualTo(0.0), tier + ": from spar_until, none");
+                Assert.That(profile.SparMargin(1.0), Is.EqualTo(0.0), tier);
             }
 
             BotProfile never = Tier("normal").Copy();
             never.SparUntil = 0.0;
-            Assert.That(never.SparMargin(0.0, 0.0), Is.EqualTo(0.0), "spar_until 0: it never spars");
-        }
-
-        /// <summary>
-        /// A bot spars only while the match is young too: its whole margin as it goes live,
-        /// half of it halfway through spar_for_s, none from spar_for_s on with nothing flooded
-        /// — and the nearer of the two fades counts.
-        /// </summary>
-        [Test]
-        public void TheSparMarginFadesAsTheMatchGoesOn()
-        {
-            foreach (string tier in BotProfile.Tiers(TestData.Root))
-            {
-                BotProfile profile = Tier(tier);
-                double full = profile.SparMarginM;
-                double sparFor = profile.SparForS;
-                Assert.That(sparFor, Is.GreaterThan(0.0), tier + ": it spars for a while from going live");
-                Assert.That(profile.SparMargin(0.0, sparFor * 0.5), Is.EqualTo(full * 0.5).Within(1e-9), tier);
-                Assert.That(profile.SparMargin(0.0, sparFor), Is.EqualTo(0.0), tier + ": from spar_for_s, none");
-                Assert.That(profile.SparMargin(0.0, sparFor * 4.0), Is.EqualTo(0.0), tier);
-                double under = profile.SparUntil * 0.25;
-                Assert.That(
-                    profile.SparMargin(under, sparFor * 0.5), Is.EqualTo(full * 0.5).Within(1e-9), tier + ": the nearer");
-                Assert.That(
-                    profile.SparMargin(profile.SparUntil * 0.75, sparFor * 0.5),
-                    Is.EqualTo(full * 0.25).Within(1e-9),
-                    tier);
-                Assert.That(profile.HuntAtSeats, Is.GreaterThanOrEqualTo(2), tier + ": the last two hunt each other");
-            }
+            Assert.That(never.SparMargin(0.0), Is.EqualTo(0.0), "spar_until 0: it never spars");
         }
 
         [Test]
-        public void BotsThinkLessOftenOnlyPastTheSmallTitanicsZones()
+        public void BotsThinkLessOftenOnlyPastTheBigShipZones()
         {
             // A think on the traced Titanic costs many times one on a small ship (#410): past
             // big_ship_zones a tier thinks every big_ship_think_period, twice its own; the
-            // steamer's and the Small Titanic's bots think as ever.
+            // steamer's bots think as ever.
             BrawlRules rules = TestData.Rules();
             foreach (string tier in BotProfile.Tiers(TestData.Root))
             {
@@ -343,7 +312,7 @@ namespace SinkingShip.Core.Tests
                 BotProfile big = profile.ForShip(profile.BigShipZones + 1);
                 Assert.That(big.ThinkPeriod, Is.EqualTo(profile.BigShipThinkPeriod), tier + " past it");
                 Assert.That(profile.ThinkPeriod, Is.Not.EqualTo(big.ThinkPeriod), tier + "'s own left as it was");
-                foreach (string ship in new[] { "steamer", "small_titanic" })
+                foreach (string ship in new[] { "steamer" })
                 {
                     ShipLayout layout = TestData.Layout(ship);
                     int zones = new WalkGraph(layout, TestData.Surfaces(layout), rules).ZoneCount();

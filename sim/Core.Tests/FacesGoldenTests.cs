@@ -21,6 +21,7 @@ namespace SinkingShip.Core.Tests
     /// to the last bit, each half's parts and the railings of hers they are by a digest; and
     /// the room at seeded points of her is the same, by RoomIndex and by her layout.
     /// </summary>
+    [Reference]
     public class FacesGoldenTests
     {
         private const double Near = 2e-7;

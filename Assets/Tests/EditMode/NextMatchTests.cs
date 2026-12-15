@@ -39,8 +39,8 @@ namespace SinkingShip.Tests
             next.Aim(new MatchChoices { Ship = "trawler", Seats = 4 }, _rules, Data, Seed);
             NextMatch.Sinking? first = next.Ahead;
             Assert.That(first, Is.Not.Null);
-            next.Aim(new MatchChoices { Ship = "trawler", Seats = 6, Goal = MatchChoices.Survival, Bonuses = false }, _rules, Data, Seed);
-            Assert.That(next.Ahead, Is.SameAs(first), "seats, goal and bonuses never touch her sinking");
+            next.Aim(new MatchChoices { Ship = "trawler", Seats = 6, Bonuses = false }, _rules, Data, Seed);
+            Assert.That(next.Ahead, Is.SameAs(first), "seats and bonuses never touch her sinking");
             next.Aim(new MatchChoices { Ship = "trawler", Fast = true }, _rules, Data, Seed);
             Assert.That(next.Ahead, Is.Not.SameAs(first), "another pace is another sinking");
             Assert.That(first!.Done.Wait(120000), Is.True);
@@ -80,7 +80,7 @@ namespace SinkingShip.Tests
         {
             NextMatch next = new NextMatch();
             next.Aim(new MatchChoices { Ship = "trawler", Seats = 4 }, _rules, Data, Seed);
-            MatchChoices played = new MatchChoices { Ship = "trawler", Seats = 6, Goal = MatchChoices.Survival };
+            MatchChoices played = new MatchChoices { Ship = "trawler", Seats = 6 };
             NextMatch.Sinking taken = next.Take(played, _rules, Data, Seed)!;
             Assert.That(taken.Done.Wait(120000), Is.True, "baked within two minutes");
             Assert.That(taken.Done.Result, Is.True);

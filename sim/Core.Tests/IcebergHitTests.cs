@@ -17,6 +17,7 @@ namespace SinkingShip.Core.Tests
     /// The drawn values are also held to what Godot 4.7.1 drew
     /// (tools/godot_goldens/ship_structure.gd).
     /// </summary>
+    [Reference]
     public class IcebergHitTests
     {
         private const long Seed = 1701;

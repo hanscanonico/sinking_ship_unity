@@ -36,7 +36,6 @@ namespace SinkingShip.Core.Ai
                 config.Ship,
                 floors,
                 SeedStreams.Derive(config.MatchSeed, seat),
-                config.Goal,
                 config.BonusRules);
         }
 

@@ -12,6 +12,7 @@ namespace SinkingShip.Core.Tests
     /// Who is hit by whom is asserted the same, in the same order; the facing a shove took,
     /// which Godot works from 32-bit vectors where the sim keeps 64 bits, within Near.
     /// </summary>
+    [Reference]
     public class ShoveResolverGoldenTests
     {
         /// <summary>How near Godot's the facing a shove took is held, in radians.</summary>

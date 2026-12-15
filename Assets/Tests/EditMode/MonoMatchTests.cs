@@ -47,7 +47,6 @@ namespace SinkingShip.Tests
             double made = watch.Elapsed.TotalSeconds;
             MatchTranscript told = new MatchTranscript();
             told.Hit(runner.Sim.Schedule);
-            told.Goal(runner.Sim.Config);
             told.Bonuses(runner.Sim.Config);
             watch.Restart();
             double worst = 0.0;

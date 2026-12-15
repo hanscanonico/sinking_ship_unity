@@ -54,8 +54,15 @@ namespace SinkingShip.Core
         /// <summary>A BotProfile under Data/bots/, by file name.</summary>
         public string BotTier = "";
 
-        /// <summary>What the seats play for (MatchRules.MatchGoal): the battle royale unless the data says.</summary>
-        public MatchRules.MatchGoal Goal = MatchRules.MatchGoal.LastStanding;
+        /// <summary>
+        /// The battle royale's end, the reference's rule, which the game never plays: one seat
+        /// left, or none, as seats go out ends the match (MatchVerdict.Place). Every match of
+        /// the game is played for survival — over once nobody is left, or one is and her
+        /// sinking is over — where the Godot game played the battle royale unless its data
+        /// chose survival. Only the tests held to the Godot game's answers turn it on
+        /// (sim/Core.Tests: TestData.AsReference); no data, choice or replay names it.
+        /// </summary>
+        public bool LastStanding;
 
         /// <summary>
         /// How bonuses come aboard (#307): the match data's bonus rules, or null for a match
@@ -132,7 +139,6 @@ namespace SinkingShip.Core
                 Ticks.FromSeconds(matchRules.Countdown));
             config.Humans = matchRules.Humans;
             config.BotTier = matchRules.BotTier;
-            config.Goal = matchRules.Goal;
             config.BonusRules = matchRules.BonusRules;
             return config;
         }
@@ -396,12 +402,20 @@ namespace SinkingShip.Core
         }
 
         /// <summary>
+        /// The goal's number as DataHash says it: survival's, from when the Godot game had two
+        /// (the battle royale's, 0, the hash never said).
+        /// </summary>
+        private const int SurvivalGoal = 1;
+
+        /// <summary>
         /// A hash of every number the match loaded: the rules, ship and scenario, the
         /// countdown, the kinds of her props (#273), the bonus rules and their kinds (#307),
-        /// and the goal — but for the battle royale's, which the hash has always left out, so
-        /// its logs and wire stay as they were; and a match without bonuses hashes as before
-        /// they came. The sim's own hash, not the Godot game's: no log or replay crosses
-        /// between the two.
+        /// and the goal every match is played for, survival's, as the hash has always said it
+        /// (SurvivalGoal) — so a replay recorded for survival before the battle royale went still
+        /// plays, and one of the battle royale's, whose hash left the goal out, is refused as
+        /// made of other data, not played wrong; a match without bonuses hashes as before they
+        /// came. The sim's own hash, not the Godot game's: no log or replay crosses between the
+        /// two.
         /// </summary>
         public string DataHash()
         {
@@ -411,9 +425,9 @@ namespace SinkingShip.Core
                 described.Add(BonusRules);
             }
 
-            if (Goal != MatchRules.MatchGoal.LastStanding)
+            if (!LastStanding)
             {
-                described.Add(Goal);
+                described.Add(SurvivalGoal);
             }
 
             using (SHA256 hashing = SHA256.Create())
@@ -461,18 +475,18 @@ namespace SinkingShip.Core
 
         /// <summary>
         /// What DataHash is a function of, kept as they are now: the rules, ship, scenario and
-        /// bonus rules as the instances themselves, the countdown and the goal (her prop kinds
+        /// bonus rules as the instances themselves, the countdown and the end (her prop kinds
         /// follow from her ship). Held with a hash, it lets Holds() skip the walk (#645).
         /// </summary>
         public object?[] DataFields()
         {
-            return new object?[] { Rules, Ship, Scenario, CountdownTicks, BonusRules, Goal };
+            return new object?[] { Rules, Ship, Scenario, CountdownTicks, BonusRules, LastStanding };
         }
 
         /// <summary>
         /// Whether this config holds the very data some fields (DataFields) kept, told without
         /// walking her ship: the same rules, ship and bonus rules — the instances —, the same
-        /// countdown and goal, and a scenario that is the same or describes the same (fast and
+        /// countdown and end, and a scenario that is the same or describes the same (fast and
         /// a chosen hit make a fresh copy each time). Where it answers true, DataHash answers
         /// as it did for the config the fields came from — unless one of those was changed in
         /// place since, which nothing does to a match's loaded data.
@@ -485,8 +499,8 @@ namespace SinkingShip.Core
                 && fields[3] is int countdown
                 && CountdownTicks == countdown
                 && ReferenceEquals(BonusRules, fields[4])
-                && fields[5] is MatchRules.MatchGoal goal
-                && Goal == goal
+                && fields[5] is bool lastStanding
+                && LastStanding == lastStanding
                 && (ReferenceEquals(Scenario, fields[2]) || Describe(Scenario) == Describe(fields[2]));
         }
 

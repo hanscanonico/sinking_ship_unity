@@ -21,6 +21,14 @@ namespace SinkingShip.Core
         public const string Magic = "SSRP";
         public const int Format = 1;
 
+        /// <summary>
+        /// The choices a file of this format may name that there are no longer any of, read and
+        /// let be: the goal, gone once every match was played for survival. A file of the
+        /// battle royale's still reads, and its data hash — without survival's goal in it —
+        /// refuses to play it (MatchConfig.DataHash).
+        /// </summary>
+        public static readonly IReadOnlyList<string> GoneChoices = new[] { "goal" };
+
         public MatchChoices? Choices;
         public InputLog? Log;
 
@@ -140,7 +148,7 @@ namespace SinkingShip.Core
             file.Ended = read.S32() != 0;
             MatchChoices chosen = new MatchChoices();
             chosen.Fixtures = fixtures;
-            int known = chosen.Fields().Count;
+            int known = chosen.Fields().Count + GoneChoices.Count;
             int count = read.S32();
             if (!read.Ok || count < 0 || count > known)
             {
@@ -151,6 +159,11 @@ namespace SinkingShip.Core
             {
                 string field = read.String();
                 object? value = read.Variant();
+                if (read.Ok && value != null && Gone(field))
+                {
+                    continue;
+                }
+
                 if (!read.Ok || value == null || !chosen.Set(field, value))
                 {
                     return null;
@@ -165,6 +178,19 @@ namespace SinkingShip.Core
             }
 
             return file;
+        }
+
+        private static bool Gone(string field)
+        {
+            foreach (string gone in GoneChoices)
+            {
+                if (gone == field)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }

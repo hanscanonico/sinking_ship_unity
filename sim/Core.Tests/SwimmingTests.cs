@@ -177,7 +177,7 @@ namespace SinkingShip.Core.Tests
             Assert.That(outs[0].Seat, Is.EqualTo(0));
             Assert.That(outs[0].Cause, Is.EqualTo(PlayerState.Cause.Cold));
             Assert.That(outs[0].Place, Is.EqualTo(2));
-            Assert.That(sim.State.Winner(), Is.EqualTo(1));
+            Assert.That(sim.IsOver(), Is.False, "the last one dry plays on to her end");
         }
 
         [Test]

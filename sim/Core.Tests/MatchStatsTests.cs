@@ -52,7 +52,7 @@ namespace SinkingShip.Core.Tests
             Assert.That(played.Seats[0].Knockouts, Is.EqualTo(1));
             Assert.That(played.Seats[0].ShovesLanded, Is.EqualTo(1));
             Assert.That(played.Seats[1].Place, Is.EqualTo(2));
-            Assert.That(played.Seats[0].Place, Is.EqualTo(1));
+            Assert.That(played.Seats[0].Place, Is.EqualTo(0), "unplaced: it plays on to her end");
         }
 
         [Test]

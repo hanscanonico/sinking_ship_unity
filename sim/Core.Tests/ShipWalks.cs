@@ -404,7 +404,6 @@ namespace SinkingShip.Core.Tests
         /// </summary>
         private static readonly (string Ship, int PastAStep, int PastAMetre)[] Falls =
         {
-            ("small_titanic", 0, 0),
             ("barque", 0, 0),
             ("ferry", 0, 0),
             ("freighter", 0, 0),

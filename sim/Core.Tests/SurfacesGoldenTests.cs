@@ -16,6 +16,7 @@ namespace SinkingShip.Core.Tests
     /// last bit. A contact's normal and depth and a clear stretch's ends Godot works in
     /// 32-bit vectors where the sim keeps 64 bits: those are held to Near.
     /// </summary>
+    [Reference]
     public class SurfacesGoldenTests
     {
         /// <summary>

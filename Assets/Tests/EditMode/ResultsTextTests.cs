@@ -4,7 +4,7 @@ using SinkingShip.Game;
 
 namespace SinkingShip.Tests
 {
-    /// <summary>What the results say (ResultsText), held to the Godot game's EndOverlay.</summary>
+    /// <summary>What the results say (ResultsText), held to the Godot game's EndOverlay under survival.</summary>
     public class ResultsTextTests
     {
         /// <summary>A match of so many seats ended: a winner, -1 for none.</summary>
@@ -22,44 +22,18 @@ namespace SinkingShip.Tests
         }
 
         [Test]
-        public void TheLastOneDryIsToldSo()
-        {
-            Assert.That(ResultsText.Title(Ended(6, 0), 0, false), Is.EqualTo("Last one dry!"));
-        }
-
-        [Test]
-        public void ASeatShovedOverIsToldWhoShovedIt()
-        {
-            MatchStats stats = Ended(6, 0);
-            stats.Seats[3].OutBy = 2;
-            Assert.That(ResultsText.Title(stats, 3, false), Is.EqualTo("Overboard — 4th of 6 — shoved by Bot 2"));
-
-            // A seat that went down inside her was shoved by nobody, whoever touched it last.
-            stats.Seats[3].OutCause = PlayerState.Cause.WithHer;
-            Assert.That(ResultsText.Title(stats, 3, false), Is.EqualTo("Sunk — 4th of 6"));
-        }
-
-        [Test]
-        public void TheSeaWinsWhenNobodyStaysDry()
-        {
-            Assert.That(ResultsText.Title(Ended(4, -1), 0, false), Is.EqualTo("The sea wins — nobody stays dry"));
-            Assert.That(ResultsText.Title(Ended(4, -1), -1, false), Is.EqualTo("The sea wins — nobody stays dry"));
-        }
-
-        [Test]
-        public void SurvivalTellsHowLongTheSeatLasted()
+        public void ASeatIsToldHowLongItLasted()
         {
             MatchStats stats = Ended(4, -1);
-            Assert.That(ResultsText.Title(stats, 1, true), Is.EqualTo("Survived 01:30.0 · 2nd"));
+            Assert.That(ResultsText.Title(stats, 1), Is.EqualTo("Survived 01:30.0 · 2nd"));
             stats.Seats[1].OutCause = PlayerState.Cause.WithHer;
-            Assert.That(ResultsText.Title(stats, 1, true), Is.EqualTo("Survived 01:30.0 · 2nd — sunk with her"));
+            Assert.That(ResultsText.Title(stats, 1), Is.EqualTo("Survived 01:30.0 · 2nd — sunk with her"));
         }
 
         [Test]
-        public void AWatcherIsToldWhoWon()
+        public void AWatcherIsToldWhoLastedLongest()
         {
-            Assert.That(ResultsText.Title(Ended(4, 2), -1, false), Is.EqualTo("Last one dry: Bot 3"));
-            Assert.That(ResultsText.Title(Ended(4, -1), -1, true), Is.EqualTo("Lasted longest: Bot 1 · 01:40.0"));
+            Assert.That(ResultsText.Title(Ended(4, -1), -1), Is.EqualTo("Lasted longest: Bot 1 · 01:40.0"));
         }
 
         [Test]
@@ -77,7 +51,7 @@ namespace SinkingShip.Tests
         public void AShipIsNamedAsAHeading()
         {
             Assert.That(ResultsText.Titled("trawler"), Is.EqualTo("Trawler"));
-            Assert.That(ResultsText.Titled("small_titanic"), Is.EqualTo("Small Titanic"));
+            Assert.That(ResultsText.Titled("titanic_britannic"), Is.EqualTo("Titanic Britannic"));
         }
 
         [Test]

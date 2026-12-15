@@ -157,24 +157,6 @@ namespace SinkingShip.Core.Ai
             return BotFloors.Footing(Piece(), Frame());
         }
 
-        /// <summary>
-        /// How many seats are still in the match in the delayed snapshot: the HUD's "Seats
-        /// left", which every player reads on screen, not a sighting.
-        /// </summary>
-        public int SeatsLeft()
-        {
-            int left = 0;
-            foreach (Dictionary<string, object> entry in (List<Dictionary<string, object>>)_snapshots[0]["seats"])
-            {
-                if (!(bool)entry["out"])
-                {
-                    left += 1;
-                }
-            }
-
-            return left;
-        }
-
         /// <summary>The piece of her the bot stood on in the delayed snapshot.</summary>
         private int Piece()
         {

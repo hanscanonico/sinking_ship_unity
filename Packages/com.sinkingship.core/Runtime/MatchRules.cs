@@ -7,26 +7,14 @@ namespace SinkingShip.Core
     /// <summary>
     /// How a match is set up (Data/match/*.json): seats, the bot fill, the countdown, and
     /// which rules, ship and sinking scenario it plays, and how bonuses come aboard — the
-    /// menu's default; the seat counts a match takes are its ship's (ShipLayout).
+    /// menu's default; the seat counts a match takes are its ship's (ShipLayout). Every match
+    /// is played for survival: the goal the Godot game let a match choose is gone, and with it
+    /// the battle royale (the reference's export still names it, DataReader.Gone).
     /// </summary>
     public sealed class MatchRules
     {
         /// <summary>The default match, under the Data folder.</summary>
         public const string DefaultPath = "match/default.json";
-
-        /// <summary>
-        /// What a seat plays for (#60): to be the last one in — the battle royale, over once one
-        /// seat is left — or to stay in as long as she lasts — survival, over once none is left,
-        /// or one is and her sinking is over (MatchVerdict.place).
-        /// </summary>
-        public enum MatchGoal
-        {
-            LastStanding,
-            Survival,
-        }
-
-        /// <summary>How many goals there are.</summary>
-        public const int GoalCount = 2;
 
         public int Seats;
 
@@ -48,9 +36,6 @@ namespace SinkingShip.Core
         /// quicker, its limits too — the same sinking played sooner.
         /// </summary>
         public double FastClock = 2.0;
-
-        /// <summary>What the match is played for: the battle royale unless the data says survival.</summary>
-        public MatchGoal Goal = MatchGoal.LastStanding;
 
         /// <summary>
         /// How bonuses come aboard (#307), the match config's to check (MatchConfig.Problems);

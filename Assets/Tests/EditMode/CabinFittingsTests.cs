@@ -112,7 +112,6 @@ namespace SinkingShip.Tests
         [TestCase("steamer")]
         [TestCase("freighter")]
         [TestCase("ferry")]
-        [TestCase("small_titanic")]
         [TestCase("titanic")]
         public void NothingUnderAHeadsHeightStandsOutOfAWall(string ship)
         {

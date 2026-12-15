@@ -124,7 +124,7 @@ eye's own sight lends a room whose lamps have failed (`EyeFill`).
 
 To play: press Play on `Match.unity` in the editor, or `make play` from a terminal, which
 runs `Build/Windows/SinkingShip.exe` (`--seed=N --ship=NAME --seats=N --fast
---goal=survival --watch`, `--language=fr|es|en` for the run's language, `make play
+--watch`, `--language=fr|es|en` for the run's language, `make play
 LANGUAGE=fr`, and `--time=afternoon|dusk` for its light, `make play TIME=dusk`; the scene's `Match` object has the same choices as fields),
 building it first when there is none and saying when it was built from other sources
 (`FRESH=1` builds it again then). `./play` (Git Bash or PowerShell) plays the latest game:

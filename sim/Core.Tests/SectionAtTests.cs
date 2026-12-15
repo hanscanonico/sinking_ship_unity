@@ -13,7 +13,7 @@ namespace SinkingShip.Core.Tests
     /// </summary>
     public class SectionAtTests
     {
-        private static readonly string[] Ships = { "titanic", "small_titanic", "steamer", "trawler", "tug", "barque" };
+        private static readonly string[] Ships = { "titanic", "steamer", "trawler", "tug", "barque" };
 
         /// <summary>How finely x is swept, in metres, and how far past her ends.</summary>
         private const double Step = 0.037;

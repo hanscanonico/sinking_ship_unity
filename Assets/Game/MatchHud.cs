@@ -262,7 +262,7 @@ namespace SinkingShip.Game
             string countdown = HudText.Countdown(tick, config.CountdownTicks);
             _countdown!.text = countdown;
             Show(_countdown, countdown.Length != 0);
-            _goal!.text = HudText.Goal(config.Goal, local >= 0);
+            _goal!.text = HudText.Goal(local >= 0);
             Show(_goal, countdown.Length != 0);
             Show(_controls!, local >= 0 && HudText.Hinting(tick, config.CountdownTicks));
 

@@ -13,6 +13,7 @@ namespace SinkingShip.Core.Tests
     /// Godot's vectors keep (DataReader) — and answers to the last bit too; read as the
     /// doubles nearest their text, the worst of these lines stood 2.5e-7 of itself off.
     /// </summary>
+    [Reference]
     public class TiltedBoxGoldenTests
     {
         [Test]

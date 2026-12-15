@@ -182,7 +182,8 @@ namespace SinkingShip.Core.Tests
     }
 
     /// <summary>
-    /// Ported from the Godot tests/unit/ai/test_bot_survival.gd: bots under survival (#61): they
+    /// Ported from the Godot tests/unit/ai/test_bot_survival.gd: bots under survival (#61),
+    /// every match's goal since the battle royale went, its comparisons with it gone: they
     /// climb and fight only over the spot they stand on — Hunt and LineUp score against a target
     /// in their refuge or on their highest ground, and elsewhere only at the profile's
     /// survival_hunt_scale.
@@ -209,22 +210,19 @@ namespace SinkingShip.Core.Tests
             return new MatchRunner(sim, sources);
         }
 
-        private static MatchSim Sim(MatchRules.MatchGoal goal, ShipLayout? layout = null)
+        private static MatchSim Sim(ShipLayout? layout = null)
         {
-            MatchConfig config = TestData.Config(2, null, Seed, layout);
-            config.Goal = goal;
-            return MatchSim.Create(config);
+            return MatchSim.Create(TestData.Config(2, null, Seed, layout));
         }
 
         /// <summary>
-        /// On a dry, level ship a bot on the main deck hears its target in the cabin under it.
-        /// The battle royale sends it down after it (test_intents); survival leaves it be and
-        /// sends it up.
+        /// On a dry, level ship a bot on the main deck hears its target in the cabin under it:
+        /// it leaves it be and goes up.
         /// </summary>
         [Test]
         public void UnderSurvivalABotLeavesATargetBelowDecksAlone()
         {
-            MatchSim sim = Sim(MatchRules.MatchGoal.Survival, TestData.Layout("steamer"));
+            MatchSim sim = Sim(TestData.Layout("steamer"));
             Sims.Place(sim, 0, new Vec3(-7.0, 0.0, 3.5));
             Sims.Place(sim, 1, new Vec3(-7.0, -2.6, 2.8));
             BotProfile profile = TestData.Bot().Copy();
@@ -258,7 +256,7 @@ namespace SinkingShip.Core.Tests
             foreach (double refugeFrom in new[] { 0.0, 0.5 })
             {
                 bool foundering = refugeFrom == 0.0;
-                MatchSim sim = Sim(MatchRules.MatchGoal.Survival);
+                MatchSim sim = Sim();
                 Sims.Place(sim, 0, new Vec3(-3.0, 0.0, 0.0));
                 Sims.Place(sim, 1, new Vec3(1.0, 0.0, 0.0));
                 BotProfile profile = TestData.Bot().Copy();
@@ -302,7 +300,7 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void UnderSurvivalAHuntOffThePerchIsLetGo()
         {
-            MatchSim sim = Sim(MatchRules.MatchGoal.Survival, TestData.Layout("steamer"));
+            MatchSim sim = Sim(TestData.Layout("steamer"));
             Sims.Place(sim, 0, new Vec3(-7.0, 0.0, 3.5));
             Sims.Place(sim, 1, new Vec3(-7.0, -2.6, 2.8));
             BotInputSource source = new BotInputSource(0, TestData.Bot(), sim.Config);
@@ -314,64 +312,62 @@ namespace SinkingShip.Core.Tests
 
         /// <summary>
         /// On the boat deck, one seat beside it and one up on the bridge, her highest deck: the
-        /// easy bot goes at whoever is nearest in the battle royale, and at the one on its perch
-        /// under survival — foundering from the start, refuge_from nothing.
+        /// easy bot goes at the one on its perch, not the nearest — foundering from the start,
+        /// refuge_from nothing.
         /// </summary>
         [Test]
         public void UnderSurvivalABotPicksItsTargetOnItsPerch()
         {
-            Dictionary<MatchRules.MatchGoal, int> targets = new Dictionary<MatchRules.MatchGoal, int>();
-            foreach (MatchRules.MatchGoal goal in new[] { MatchRules.MatchGoal.LastStanding, MatchRules.MatchGoal.Survival })
-            {
-                MatchConfig config = TestData.Config(3, null, Seed, TestData.Layout("steamer"));
-                config.Goal = goal;
-                MatchSim sim = MatchSim.Create(config);
-                Sims.Place(sim, 0, new Vec3(1.0, 2.5, 2.5));
-                Sims.Place(sim, 1, new Vec3(3.0, 2.5, 2.5));
-                Sims.Place(sim, 2, new Vec3(-2.5, 4.7, 0.0));
-                BotProfile profile = TestData.Bot("easy").Copy();
-                profile.RefugeFrom = 0.0;
-                BotInputSource source = new BotInputSource(0, profile, sim.Config);
-                source.Observe(sim.Snapshot(), sim.Pose());
-                source.NextFrame(sim.State.Tick);
-                targets[goal] = source.Brain.Target;
-            }
-
-            Assert.That(targets[MatchRules.MatchGoal.LastStanding], Is.EqualTo(1), "the nearest in the battle royale");
-            Assert.That(targets[MatchRules.MatchGoal.Survival], Is.EqualTo(2), "the one on its perch under survival");
+            MatchSim sim = MatchSim.Create(TestData.Config(3, null, Seed, TestData.Layout("steamer")));
+            Sims.Place(sim, 0, new Vec3(1.0, 2.5, 2.5));
+            Sims.Place(sim, 1, new Vec3(3.0, 2.5, 2.5));
+            Sims.Place(sim, 2, new Vec3(-2.5, 4.7, 0.0));
+            BotProfile profile = TestData.Bot("easy").Copy();
+            profile.RefugeFrom = 0.0;
+            BotInputSource source = new BotInputSource(0, profile, sim.Config);
+            source.Observe(sim.Snapshot(), sim.Pose());
+            source.NextFrame(sim.State.Tick);
+            Assert.That(source.Brain.Target, Is.EqualTo(2), "the one on its perch");
         }
 
         /// <summary>
-        /// Two seats left on a dry, level ship long after it went live: the battle royale's bot
-        /// throws the shove that sends its target over the railing a metre off; under survival
-        /// only the sinking ends the sparring, so it holds it.
+        /// Without a spar margin, the bot throws the shove that sends its target over the
+        /// railing a metre off: what the two below hold it from.
+        /// </summary>
+        [Test]
+        public void WithoutASparMarginABotShovesAtTheRail()
+        {
+            Assert.That(ShovesAtTheRail(2, 0.0, 0.0), Is.True);
+        }
+
+        /// <summary>
+        /// Two seats left on a dry, level ship long after it went live: only the sinking ends
+        /// the sparring, so it holds the shove.
         /// </summary>
         [Test]
         public void UnderSurvivalOnlyTheSinkingEndsTheSparring()
         {
-            double sparFor = TestData.Bot().SparForS;
-            Assert.That(ShovesAtTheRail(MatchRules.MatchGoal.LastStanding, 2, sparFor, 2.5), Is.True);
-            Assert.That(ShovesAtTheRail(MatchRules.MatchGoal.Survival, 2, sparFor * 10.0, 2.5), Is.False);
+            Assert.That(ShovesAtTheRail(2, 1800.0, 2.5), Is.False);
         }
 
         /// <summary>
         /// Sparring as the match goes live, with a spar margin short of the railing a metre off:
-        /// the battle royale's bot throws the shove toward it; a survival bot spars by a shove's
-        /// whole carry more, which the railing is within, so it holds it.
+        /// a survival bot spars by a shove's whole carry more, which the railing is within, so
+        /// it holds it.
         /// </summary>
         [Test]
         public void ASurvivalBotSparsByAShovesCarry()
         {
-            Assert.That(ShovesAtTheRail(MatchRules.MatchGoal.LastStanding, 3, 0.0, 0.5), Is.True);
-            Assert.That(ShovesAtTheRail(MatchRules.MatchGoal.Survival, 3, 0.0, 0.5), Is.False);
+            Assert.That(ShovesAtTheRail(3, 0.0, 0.5), Is.False);
         }
 
         /// <summary>
         /// Whether the normal bot, a gap inboard of its target a metre from the railing, throws
         /// a shove within a second, so many seats in the match — any third well off down
-        /// the deck — so many seconds after it went live, with a spar margin.
+        /// the deck — so many seconds after it went live, with a spar margin: foundering from
+        /// the start, refuge_from nothing, so it fights over the flat deck, its perch.
         /// </summary>
-        private static bool ShovesAtTheRail(MatchRules.MatchGoal goal, int seats, double liveS, double spar)
+        private static bool ShovesAtTheRail(int seats, double liveS, double spar)
         {
             double gap = (TestData.Rules().BodyRadius * 2.0) + 0.3;
             Vec3 targetAt = new Vec3(-6.0, 0.0, 3.0);
@@ -379,9 +375,8 @@ namespace SinkingShip.Core.Tests
             profile.BraceRead = 0.0;
             profile.MistakeRate = 0.0;
             profile.SparMarginM = spar;
-            MatchConfig config = TestData.Config(seats, null, Seed);
-            config.Goal = goal;
-            MatchSim sim = MatchSim.Create(config);
+            profile.RefugeFrom = 0.0;
+            MatchSim sim = MatchSim.Create(TestData.Config(seats, null, Seed));
             Sims.Place(sim, 0, targetAt - new Vec3(0.0, 0.0, gap), 90.0);
             Sims.Place(sim, 1, targetAt);
             if (seats > 2)
@@ -493,7 +488,7 @@ namespace SinkingShip.Core.Tests
             Sims.Place(sim, 0, from);
             Sims.Place(sim, 1, at);
             HeldPose.Hold(sim, Dry());
-            BotProfile profile = TestData.Bot().Copy();
+            BotProfile profile = TestData.GoesAtAnyone(TestData.Bot());
             profile.MistakeRate = 0.0;
             List<InputSource> sources = new List<InputSource>
             {

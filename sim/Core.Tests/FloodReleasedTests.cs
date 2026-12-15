@@ -9,8 +9,10 @@ namespace SinkingShip.Core.Tests
     /// pocket has slopes Newton's method cannot follow, and let go to the capped sweep its
     /// water ran up its head — 52 m of it on the small Titanic's seed 1, after_hold_fwd into
     /// electric_room at 2920 s. Solved alone in turn until they creep to their heads, then by
-    /// Newton's method from there, the group closes instead.
+    /// Newton's method from there, the group closes instead. She is the reference's: the game's
+    /// fleet no longer carries her.
     /// </summary>
+    [Reference]
     public class FloodReleasedTests
     {
         /// <summary>How far a flow through a cell let go may run against its head, in metres.</summary>

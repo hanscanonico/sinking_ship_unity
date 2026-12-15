@@ -11,7 +11,7 @@ namespace SinkingShip.Core.Tests
     /// whole bake to the physics: test_flood_released.gd, test_flood_step_sill.gd,
     /// test_flood_full_well.gd, test_flood_step_bounds.gd, test_flood_step_shipped.gd and
     /// test_boats_useless.gd — one class here, a test each, named for its file. The first
-    /// bakes the small Titanic to her end and is in the Slow category.
+    /// bakes the small Titanic, the reference's, to her end and is in the Slow category.
     /// </summary>
     public class FloodBakeTests
     {
@@ -50,10 +50,11 @@ namespace SinkingShip.Core.Tests
         /// cannot follow, and let go to the capped sweep its water ran up its head — 52 m of it
         /// on the small Titanic's seed 1, after_hold_fwd into electric_room at 2920 s. Solved
         /// alone in turn until they creep to their heads, then by Newton's method from there,
-        /// the group closes instead.
+        /// the group closes instead. She is the reference's: the game's fleet no longer carries her.
         /// </summary>
         [Test]
         [Category("Slow")]
+        [Reference]
         public void AStiffGroupLetGoRunsNoWaterUpItsHead()
         {
             ShipStructure structure = TestData.Structure("small_titanic");

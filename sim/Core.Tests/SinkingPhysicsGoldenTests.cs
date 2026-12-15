@@ -19,6 +19,7 @@ namespace SinkingShip.Core.Tests
     /// so, they stood up to 1.5e-7 of an answer off, 3e-7 over an implicit step and 1.5e-5
     /// over a step longer than her lost stability lets her take steadily.
     /// </summary>
+    [Reference]
     public class SinkingPhysicsGoldenTests
     {
         private static readonly Vec2[] House =

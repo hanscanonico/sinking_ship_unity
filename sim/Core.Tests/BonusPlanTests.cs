@@ -243,7 +243,8 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void NoBonusIsPlannedPastHerSinkingSEnd()
         {
-            MatchConfig config = TestData.Config(1, Sims.CalmUntil(10.0), 1, TestData.BelowDecks(9));
+            // Her sinking as given, over at 10 s, not held (TestData.Held): its end is what this is about.
+            MatchConfig config = TestData.ConfigOver(1, Sims.CalmUntil(10.0), 1, TestData.BelowDecks(9));
             config.BonusRules = TestData.BonusRulesOf(1.0, 2.0, 0.0, 9);
             MatchSim sim = MatchSim.Create(config);
             List<SimEvent> events = Sims.Step(sim, Ticks.FromSeconds(30.0));

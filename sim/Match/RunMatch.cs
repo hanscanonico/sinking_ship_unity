@@ -12,10 +12,9 @@ namespace SinkingShip.Match
 {
     /// <summary>
     /// `make match`: one bots-only match, headless, as fast as it runs, printed as a transcript — its
-    /// iceberg hit and how the must-sink rule came to it (after its goal, under
-    /// --goal=survival), one line per exit and per thing the physics does, then the verdict
-    /// and the digest — and, under survival, how many seats were still in at the plunge —,
-    /// and where the sinking stood at the end and how its bake ends. STOP= (--stop) stops a
+    /// iceberg hit and how the must-sink rule came to it, one line per exit and per thing the
+    /// physics does, then the verdict and the digest and how many seats were still in at the
+    /// plunge, and where the sinking stood at the end and how its bake ends. STOP= (--stop) stops a
     /// match still on then, unfinished; the bake's time and the timeline's size go to stderr,
     /// and how fast the match was stepped (ticks a second, its worst tick, how many took over
     /// a thirtieth of a second) and what a step allocated (its median, p90 and worst, in KB),
@@ -99,7 +98,6 @@ namespace SinkingShip.Match
         {
             MatchTranscript told = new MatchTranscript();
             told.Hit(runner.Sim.Schedule);
-            told.Goal(runner.Sim.Config);
             told.Bonuses(runner.Sim.Config);
             while (!runner.IsOver() && runner.Tick() < maxTicks)
             {

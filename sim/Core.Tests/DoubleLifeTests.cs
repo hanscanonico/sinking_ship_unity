@@ -121,8 +121,9 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void AnUnspentSpareCountsAsAFullMeterMoreInTheLastSwim()
         {
-            double[][] rows = { new[] { 0.0, 5.0, 0.0, 0.0 }, new[] { 600.0, 5.0, 0.0, 0.0 } };
-            MatchConfig duel = TestData.Config(2, TestData.ScenarioOf(rows), 1, TestData.BelowDecks());
+            // Her sinking over from the first tick: past her plunge, a lone seat left has outlasted her.
+            double[][] rows = { new[] { 0.0, 5.0, 0.0, 0.0 } };
+            MatchConfig duel = TestData.ConfigOver(2, TestData.ScenarioOf(rows), 1, TestData.BelowDecks());
             duel.BonusRules = TestData.BonusRulesOf(600.0);
             MatchSim sim = MatchSim.Create(duel);
             Sims.Swim(sim, 0, new Vec3(-6.0, 0.0, 0.0));
@@ -137,7 +138,7 @@ namespace SinkingShip.Core.Tests
                 new[] { sim.State.Seats[0].Place, sim.State.Seats[1].Place }, Is.EqualTo(new[] { 2, 1 }));
             Assert.That(Sims.Of(events, SimEvent.EventKind.DoubleLifeSpent), Is.Empty, "never spent");
 
-            MatchConfig three = TestData.Config(3, TestData.ScenarioOf(rows), 1, TestData.BelowDecks());
+            MatchConfig three = TestData.ConfigOver(3, TestData.ScenarioOf(rows), 1, TestData.BelowDecks());
             three.BonusRules = TestData.BonusRulesOf(600.0);
             MatchSim tied = MatchSim.Create(three);
             for (int seat = 0; seat < 3; seat++)

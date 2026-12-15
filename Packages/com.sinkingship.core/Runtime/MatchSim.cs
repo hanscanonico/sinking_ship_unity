@@ -342,7 +342,7 @@ namespace SinkingShip.Core
                     exits.Add(player);
                 }
 
-                MatchVerdict.Place(State, exits, tick, events, Config.Goal, Schedule.EndTick(), spares);
+                MatchVerdict.Place(State, exits, tick, events, Config.LastStanding, Schedule.EndTick(), spares);
             }
 
             RideWithHolders();

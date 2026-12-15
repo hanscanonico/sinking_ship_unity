@@ -40,7 +40,7 @@ namespace SinkingShip.Tests
         [TestCase(false, true, true)]
         public void ItsRunsOnWorkersDrawWhatOneBuilderDraws(bool stairs, bool boats, bool vents)
         {
-            ShipLayout layout = Ship("small_titanic");
+            ShipLayout layout = Ship("titanic");
             List<BodyRun> runs = BodyRun.Of(layout, 40, 300);
             Assert.That(runs.Count, Is.GreaterThan(6), "her body shared out in runs");
             Bodywork shared = Bodywork.Of(layout, null, stairs, boats, vents, null, runs);
@@ -62,7 +62,6 @@ namespace SinkingShip.Tests
         [TestCase("barque")]
         [TestCase("ferry")]
         [TestCase("freighter")]
-        [TestCase("small_titanic")]
         [TestCase("steamer")]
         [TestCase("trawler")]
         [TestCase("tug")]
@@ -198,7 +197,6 @@ namespace SinkingShip.Tests
         /// every face of her decks and boxes where one sorting's seams cut it (ShipDrawing.Seams).
         /// </summary>
         [TestCase("titanic")]
-        [TestCase("small_titanic")]
         [TestCase("steamer")]
         public void HerSeamsFoundOnWorkersAreThoseOneSortingFinds(string name)
         {

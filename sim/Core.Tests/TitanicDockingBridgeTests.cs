@@ -234,7 +234,7 @@ namespace SinkingShip.Core.Tests
                 Sims.Place(sim, 1, new Vec3(middle.X, Bridge, middle.Y));
                 HeldPose.Hold(sim, GraphWalks.Dry(_layout));
                 MatchRunner runner = new MatchRunner(
-                    sim, new List<InputSource> { new BotInputSource(0, TestData.Bot(), sim.Config, Floors(sim)), new InputSource() });
+                    sim, new List<InputSource> { new BotInputSource(0, TestData.GoesAtAnyone(TestData.Bot()), sim.Config, Floors(sim)), new InputSource() });
                 int ladder = -1;
                 bool up = false;
                 PlayerState bot = sim.State.Seats[0];
@@ -297,7 +297,7 @@ namespace SinkingShip.Core.Tests
                 Sims.Place(sim, 1, new Vec3(middle.X, Bridge, middle.Y));
                 HeldPose.Hold(sim, GraphWalks.Dry(_layout));
                 MatchRunner runner = new MatchRunner(
-                    sim, new List<InputSource> { new BotInputSource(0, TestData.Bot("easy"), sim.Config, Floors(sim)), new InputSource() });
+                    sim, new List<InputSource> { new BotInputSource(0, TestData.GoesAtAnyone(TestData.Bot("easy")), sim.Config, Floors(sim)), new InputSource() });
                 bool there = false;
                 for (int tick = 0; tick < Ticks.FromSeconds(30.0); tick++)
                 {

@@ -108,17 +108,12 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
-        /// What a seat plays for: to be the last one dry, or to last as long as she does —
+        /// What a seat plays for — to last as long as she does, as every match is played —
         /// asked of the player, or, not playing, told a watcher.
         /// </summary>
-        public static string Goal(MatchRules.MatchGoal goal, bool playing = true)
+        public static string Goal(bool playing = true)
         {
-            if (goal == MatchRules.MatchGoal.Survival)
-            {
-                return Language.T(playing ? "Stay aboard as long as she floats." : "They stay aboard as long as she floats.");
-            }
-
-            return Language.T(playing ? "Be the last one dry. Shove rivals into the sea." : "The last one dry wins.");
+            return Language.T(playing ? "Stay aboard as long as she floats." : "They stay aboard as long as she floats.");
         }
 
         /// <summary>

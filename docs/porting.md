@@ -520,7 +520,8 @@ the category of the CI job that has room for it (`CLAUDE.md`, Commands). What is
   `test_walk_search_native`, `test_floor_way_native`), and `test_match_config`'s
   `test_the_data_walk_describes_as_it_did_before_640`, which holds the Godot walk to its
   own history.
-- **A match's digests are one golden for every platform.** `test_battle_royale_digests`,
+- **A match's digests are one golden for every platform.** `test_battle_royale_digests`
+  (`FastHitDigestsTests`, its matches played for survival since the battle royale went),
   `test_determinism`'s `test_golden_for_this_platform` (`GoldenForEveryPlatform`) and
   `test_survival_transcript`'s golden hold a bots-only match to
   `sim/Core.Tests/Golden/NAME.txt` (`Goldens.Check`), recorded by `make goldens`. The
@@ -535,11 +536,21 @@ the category of the CI job that has room for it (`CLAUDE.md`, Commands). What is
 
 ## Data
 
-Ships and balance numbers are exported from the Godot `.tres` files to JSON under `Data/`
-by `tools/export_godot_data.gd` (`make export-data`), which runs in Godot against
-`../sinking_ship`; the JSON is committed and the Godot files stay the source until this
-game changes a number on purpose. The loader refuses a file with a missing or unknown
-field, so a renamed field fails a test and not a match.
+Ships and balance numbers were exported from the Godot `.tres` files to JSON under `Data/`
+by `tools/export_godot_data.gd`, which runs in Godot against `../sinking_ship`. `Data/` is
+the game's own since: it changes a number, drops a ship or a field on purpose, and the
+Godot files are no longer its source. `make export-data` writes the export to
+`sim/Core.Tests/Reference/` instead, the reference the tests held to the Godot game read
+(`docs/sim.md`, The reference); unchanged, it re-exports with no diff. The loader refuses
+a file with a missing or unknown field, so a renamed field fails a test and not a match;
+a field the game dropped that the reference still writes is let be by name
+(`reader.Gone`).
+
+- **A change to `Data/`** is the game's: it lists where `Data/` now parts from the
+  reference in `ReferenceDataTests` (a file dropped, a field gone), re-records
+  `data_numbers.txt` and the goldens it moves (`make goldens`), and leaves every test
+  marked `[Reference]` passing on the reference unchanged. A rule changed with it goes
+  behind a switch of `MatchConfig` that `TestData.AsReference` turns back.
 
 - **The format.** One object per resource: `"class"` (its `class_name`) first, then every
   stored script property by its Godot name in declaration order, defaults included. A

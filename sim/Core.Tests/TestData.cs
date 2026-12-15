@@ -9,26 +9,28 @@ using SinkingShip.Core.Sinking;
 namespace SinkingShip.Core.Tests
 {
     /// <summary>
-    /// The exported data the tests read: the repo's Data folder, each file parsed once.
-    /// Every call loads fresh objects, so a test may change what it is given.
+    /// The data the tests read, each file parsed once: the game's Data folder, or within a
+    /// test marked [Reference] (or FromReference) the reference's, the Godot game's data/ as
+    /// make export-data wrote it and frozen (sim/Core.Tests/Reference). Every call loads fresh objects, so a
+    /// test may change what it is given.
     /// </summary>
     public static class TestData
     {
-        /// <summary>Every ship with a structure, as tests/unit/core/test_ship_structure_lint.gd finds them.</summary>
+        /// <summary>Every ship of the game with a structure, as tests/unit/core/test_ship_structure_lint.gd finds them.</summary>
         public static readonly string[] Structured =
         {
-            "barque", "ferry", "freighter", "small_titanic", "steamer", "titanic", "trawler", "tug",
+            "barque", "ferry", "freighter", "steamer", "titanic", "trawler", "tug",
         };
 
         private static readonly Dictionary<string, JsonValue> Parsed = new Dictionary<string, JsonValue>();
-        private static string? root;
+        private static string? repoRoot;
 
-        /// <summary>The Data folder: beside Packages, up from where the tests run.</summary>
-        public static string Root
+        /// <summary>The checkout: the folder holding Data and Packages, up from where the tests run.</summary>
+        public static string RepoRoot
         {
             get
             {
-                if (root == null)
+                if (repoRoot == null)
                 {
                     DirectoryInfo? folder = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
                     while (folder != null && !(Directory.Exists(Path.Combine(folder.FullName, "Data"))
@@ -42,22 +44,62 @@ namespace SinkingShip.Core.Tests
                         throw new InvalidOperationException("no Data folder above the tests");
                     }
 
-                    root = Path.Combine(folder.FullName, "Data");
+                    repoRoot = folder.FullName;
                 }
 
-                return root;
+                return repoRoot;
             }
         }
 
-        /// <summary>A data file's JSON, by its path under Data.</summary>
+        /// <summary>The game's own data, Data: what the game plays.</summary>
+        public static string GameRoot => Path.Combine(RepoRoot, "Data");
+
+        /// <summary>
+        /// The reference's data: the Godot game's data/ as make export-data wrote it, frozen
+        /// (sim/Core.Tests/Reference). The tests that hold the sim to the Godot game's answers
+        /// read it ([Reference]); ReferenceDataTests says how the game's data parts from it.
+        /// </summary>
+        public static string ReferenceRoot => Path.Combine(RepoRoot, "sim", "Core.Tests", "Reference");
+
+        /// <summary>
+        /// Whether what runs reads the reference's data: within a [Reference] test, or within
+        /// FromReference.
+        /// </summary>
+        public static bool OnReference => Within.Value || ReferenceAttribute.Holds(TestContext.CurrentContext.Test);
+
+        private static readonly System.Threading.AsyncLocal<bool> Within = new System.Threading.AsyncLocal<bool>();
+
+        /// <summary>
+        /// What load makes of the reference's data and rules, within a test of the game's: the
+        /// small Titanic for a test of her spaces, the game's fleet no longer carrying her.
+        /// </summary>
+        public static T FromReference<T>(Func<T> load)
+        {
+            bool was = Within.Value;
+            Within.Value = true;
+            try
+            {
+                return load();
+            }
+            finally
+            {
+                Within.Value = was;
+            }
+        }
+
+        /// <summary>The data folder the test running reads: the reference's within a [Reference] test, else Data.</summary>
+        public static string Root => OnReference ? ReferenceRoot : GameRoot;
+
+        /// <summary>A data file's JSON, by its path under the data folder the test reads (Root).</summary>
         public static JsonValue File(string relative)
         {
+            string path = Path.Combine(Root, relative);
             lock (Parsed)
             {
-                if (!Parsed.TryGetValue(relative, out JsonValue? value))
+                if (!Parsed.TryGetValue(path, out JsonValue? value))
                 {
-                    value = Json.Parse(System.IO.File.ReadAllText(Path.Combine(Root, relative)));
-                    Parsed.Add(relative, value);
+                    value = Json.Parse(System.IO.File.ReadAllText(path));
+                    Parsed.Add(path, value);
                 }
 
                 return value;
@@ -68,7 +110,7 @@ namespace SinkingShip.Core.Tests
         /// The Godot tests' fixtures as make export-fixtures wrote them
         /// (tests/fixtures/**/*.tres of the Godot game): sim/Core.Tests/Fixtures.
         /// </summary>
-        public static string FixtureRoot => Path.Combine(Path.GetDirectoryName(Root)!, "sim", "Core.Tests", "Fixtures");
+        public static string FixtureRoot => Path.Combine(RepoRoot, "sim", "Core.Tests", "Fixtures");
 
         /// <summary>A fixture's JSON, by its path under Fixtures.</summary>
         public static JsonValue Fixture(string relative)
@@ -178,6 +220,21 @@ namespace SinkingShip.Core.Tests
 
         /// <summary>The bots' profile of a tier, the data's (the Godot tests' load of data/bots).</summary>
         public static BotProfile Bot(string tier = "normal") => BotProfile.ForTier(Root, tier)!;
+
+        /// <summary>
+        /// A profile made to go at any seat it can reach, wherever it stands, as the battle
+        /// royale's bots went before every match was played for survival: off its perch at full
+        /// score (survival_hunt_scale 1) and with no wander to pull it to the high ground
+        /// instead (wander_weight 0) — for the tests of how a bot gets to a seat, not whether
+        /// it would. A copy; the profile given is left as it was.
+        /// </summary>
+        public static BotProfile GoesAtAnyone(BotProfile profile)
+        {
+            BotProfile anyone = profile.Copy();
+            anyone.SurvivalHuntScale = 1.0;
+            anyone.WanderWeight = 0.0;
+            return anyone;
+        }
 
         /// <summary>One bot of a config's tier per seat (the Godot game's BotInputSource.fill).</summary>
         public static List<InputSource> Bots(MatchConfig config) =>
@@ -292,20 +349,21 @@ namespace SinkingShip.Core.Tests
         /// </summary>
         public static MustSink.Choice MatchHit(long seed)
         {
+            string key = Root + "|" + seed.ToString(System.Globalization.CultureInfo.InvariantCulture);
             lock (MatchHits)
             {
-                if (!MatchHits.TryGetValue(seed, out MustSink.Choice? choice))
+                if (!MatchHits.TryGetValue(key, out MustSink.Choice? choice))
                 {
                     choice = MustSink.Choose(
                         Structure("steamer"), Scenario("steamer_open_sea"), SeedStreams.Derive(seed, "sink"), Sea());
-                    MatchHits.Add(seed, choice);
+                    MatchHits.Add(key, choice);
                 }
 
                 return choice;
             }
         }
 
-        private static readonly Dictionary<long, MustSink.Choice> MatchHits = new Dictionary<long, MustSink.Choice>();
+        private static readonly Dictionary<string, MustSink.Choice> MatchHits = new Dictionary<string, MustSink.Choice>();
 
         private static Vec3 AsFloats(Vec3 value) => new Vec3((float)value.X, (float)value.Y, (float)value.Z);
 
@@ -439,10 +497,14 @@ namespace SinkingShip.Core.Tests
             return made;
         }
 
-        /// <summary>SimFixtures.calm: a ship that never moves.</summary>
+        /// <summary>
+        /// SimFixtures.calm: a ship that never moves — held so for HeldSeconds outside the
+        /// reference (Held), so a match on her plays on with one seat left.
+        /// </summary>
         public static SinkScenario Calm()
         {
-            return ScenarioOf(new[] { new[] { 0.0, 0.0, 0.0, 0.0 } });
+            SinkScenario calm = ScenarioOf(new[] { new[] { 0.0, 0.0, 0.0, 0.0 } });
+            return OnReference ? calm : Held(calm);
         }
 
         /// <summary>
@@ -566,16 +628,17 @@ namespace SinkingShip.Core.Tests
         /// </summary>
         public static MustSink.Choice WeakChoice(string seedName)
         {
+            string key = Root + "|" + seedName;
             lock (WeakChoices)
             {
-                if (!WeakChoices.TryGetValue(seedName, out MustSink.Choice? choice))
+                if (!WeakChoices.TryGetValue(key, out MustSink.Choice? choice))
                 {
                     choice = MustSink.Choose(
                         FixtureStructure("steamer_weak"),
                         Scenario("steamer_open_sea"),
                         SeedStreams.Derive(PinnedSeed(seedName), "sink"),
                         Sea());
-                    WeakChoices.Add(seedName, choice);
+                    WeakChoices.Add(key, choice);
                 }
 
                 return choice;
@@ -673,11 +736,73 @@ namespace SinkingShip.Core.Tests
 
         /// <summary>
         /// SimFixtures.config: a match on the flat deck, or on a layout when one is given, on a
-        /// calm sea unless a sinking is.
+        /// calm sea unless a sinking is — held at its last keyframe for HeldSeconds (Held), so
+        /// a match of one seat plays on as it did under the Godot game's battle royale: every
+        /// match here is played for survival, over once one seat is left and her sinking is,
+        /// and a fixture's sinking is over in seconds or at once. Within a [Reference] test,
+        /// the reference's match: its sinking as given, its rules the reference's (AsReference).
         /// </summary>
         public static MatchConfig Config(int seats, SinkScenario? sinking = null, long seed = 1, ShipLayout? layout = null)
         {
-            return new MatchConfig(Root, seed, seats, Rules(), layout ?? Layout("flat_deck"), sinking ?? Calm());
+            if (OnReference)
+            {
+                return AsReference(ConfigOver(seats, sinking ?? Calm(), seed, layout));
+            }
+
+            return ConfigOver(seats, Held(sinking ?? Calm()), seed, layout);
+        }
+
+        /// <summary>
+        /// A match on a sinking as it is given, not held: over at its last keyframe — a scene
+        /// after her plunge, where a lone seat left has outlasted her at once.
+        /// </summary>
+        public static MatchConfig ConfigOver(int seats, SinkScenario sinking, long seed = 1, ShipLayout? layout = null)
+        {
+            return new MatchConfig(Root, seed, seats, Rules(), layout ?? Layout("flat_deck"), sinking);
+        }
+
+        /// <summary>How long Held holds a fixture's sinking at its last keyframe: an hour, longer than any test plays.</summary>
+        public const double HeldSeconds = 3600.0;
+
+        /// <summary>
+        /// A scenario of keyframes held at its last until HeldSeconds, a copy: a match of one
+        /// seat on a fixture over in seconds would otherwise end then, before what the test plays
+        /// has happened. One the physics sinks is left as it is: her timeline says when she is over.
+        /// </summary>
+        public static SinkScenario Held(SinkScenario scenario)
+        {
+            if (scenario.IsPhysical() || scenario.Keyframes.Count == 0)
+            {
+                return scenario;
+            }
+
+            SinkKeyframe last = scenario.Keyframes[scenario.Keyframes.Count - 1];
+            if (last.At >= HeldSeconds)
+            {
+                return scenario;
+            }
+
+            SinkScenario held = scenario.Copy();
+            SinkKeyframe kept = new SinkKeyframe();
+            kept.At = HeldSeconds;
+            kept.Sink = last.Sink;
+            kept.TrimDeg = last.TrimDeg;
+            kept.HeelDeg = last.HeelDeg;
+            held.Keyframes.Add(kept);
+            return held;
+        }
+
+        /// <summary>
+        /// A config set to play the reference's rules where the game's part from them: the
+        /// battle royale's end (MatchConfig.LastStanding), which the Godot game played unless its
+        /// data chose survival. What a test held to the Godot game's answers plays; Config gives
+        /// it within a [Reference] test, and a test that makes its config otherwise asks for it.
+        /// A rule the game changes later is put back here too, behind its own switch.
+        /// </summary>
+        public static MatchConfig AsReference(MatchConfig config)
+        {
+            config.LastStanding = true;
+            return config;
         }
 
         /// <summary>SimFixtures.HOLD_AFT, HOLD_LENGTH and HOLD_FLOOR: where BelowDecks' holds start aft, how long each is, and how far under the main deck their floors stand.</summary>
@@ -735,14 +860,15 @@ namespace SinkingShip.Core.Tests
         /// </summary>
         public static BonusKind BonusKindNamed(string name)
         {
+            string key = Root + "|" + name;
             lock (BonusKinds)
             {
-                if (!BonusKinds.TryGetValue(name, out BonusKind? kind))
+                if (!BonusKinds.TryGetValue(key, out BonusKind? kind))
                 {
                     string relative = "bonuses/" + name + ".json";
                     kind = RulesLoaders.ReadBonusKind(File(relative), relative);
                     kind.ResourcePath = relative;
-                    BonusKinds.Add(name, kind);
+                    BonusKinds.Add(key, kind);
                 }
 
                 return kind;

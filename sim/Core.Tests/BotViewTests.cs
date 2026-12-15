@@ -244,24 +244,6 @@ namespace SinkingShip.Core.Tests
             Assert.That(SeatsIn(ViewOf(open)), Is.EqualTo(new List<int> { 0, 1, 2, 3 }));
         }
 
-        /// <summary>
-        /// The seats left are the HUD's count, every player's: a seat hidden behind the wall
-        /// still counts, one out does not.
-        /// </summary>
-        [Test]
-        public void ViewCountsTheSeatsLeftAsTheHudDoes()
-        {
-            MatchSim sim = Sim(4);
-            Sims.Place(sim, 0, new Vec3(-8.0, 0.0, -3.0));
-            Sims.Place(sim, 1, new Vec3(8.0, 0.0, -3.0));
-            Sims.Place(sim, 2, new Vec3(-8.0, 0.0, 5.0));
-            Sims.Place(sim, 3, new Vec3(-6.0, 0.0, -3.0));
-            sim.State.Seats[3].Body = PlayerState.PlayerBody.Out;
-            BotView view = ViewOf(sim);
-            Assert.That(SeatsIn(view), Has.No.Member(1), "seat 1 is behind the wall");
-            Assert.That(view.SeatsLeft(), Is.EqualTo(3), "and still in: three left");
-        }
-
         [Test]
         public void ViewHearsBodiesWithinSixMetresThroughWalls()
         {

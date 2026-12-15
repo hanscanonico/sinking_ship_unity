@@ -8,8 +8,8 @@ using SinkingShip.Core.Sinking;
 namespace SinkingShip.Core
 {
     /// <summary>
-    /// What a player picks before a match (GLOSSARY): ship, seats, bot tier, seed, pace, goal
-    /// and bonuses, whether they play it or only watch it, and, from the command line only,
+    /// What a player picks before a match (GLOSSARY): ship, seats, bot tier, seed, pace and
+    /// bonuses, whether they play it or only watch it, and, from the command line only,
     /// scenario and hit. A choice left unmade means the match data's, and this is the only
     /// place that fills the data's value in. The menu and the command line both start here; it
     /// answers for itself against the match rules — its Problems(), and the Config() it makes —
@@ -25,13 +25,6 @@ namespace SinkingShip.Core
     /// </summary>
     public sealed class MatchChoices
     {
-        /// <summary>The goals by name (MatchRules.MatchGoal), as --goal and the menu's Survival name them.</summary>
-        public const string LastStanding = "last_standing";
-        public const string Survival = "survival";
-
-        /// <summary>The goals' names, in the order of their numbers.</summary>
-        public static readonly IReadOnlyList<string> Goals = new[] { LastStanding, Survival };
-
         /// <summary>
         /// The explicit hits a tool can name (--hit=NAME): the test fixtures', each a ship's
         /// NAME_HIT or any ship's HIT, under the fixtures' folder.
@@ -61,13 +54,10 @@ namespace SinkingShip.Core
         /// <summary>Her sinking on the match data's fast_clock (MatchConfig.Quickened).</summary>
         public bool Fast = false;
 
-        /// <summary>What the match is played for, by name (Goals); empty for the match data's.</summary>
-        public string Goal = "";
-
         /// <summary>
         /// Whether bonuses come aboard (#307) as the match data's bonus rules bring them — the
-        /// menu's Bonuses, ticked —, or none at all, in either goal: on unless the player or the
-        /// command line turns them off, for a player and a tool alike.
+        /// menu's Bonuses, ticked —, or none at all: on unless the player or the command line
+        /// turns them off, for a player and a tool alike.
         /// </summary>
         public bool Bonuses = true;
 
@@ -119,7 +109,6 @@ namespace SinkingShip.Core
                 new KeyValuePair<string, object>("bot_tier", BotTier),
                 new KeyValuePair<string, object>("seed_text", SeedText),
                 new KeyValuePair<string, object>("fast", Fast),
-                new KeyValuePair<string, object>("goal", Goal),
                 new KeyValuePair<string, object>("bonuses", Bonuses),
                 new KeyValuePair<string, object>("scenario", Scenario),
                 new KeyValuePair<string, object>("hit", Hit),
@@ -152,9 +141,6 @@ namespace SinkingShip.Core
                     return true;
                 case "fast" when value is bool flag:
                     Fast = flag;
-                    return true;
-                case "goal" when value is string text:
-                    Goal = text;
                     return true;
                 case "bonuses" when value is bool flag:
                     Bonuses = flag;
@@ -191,8 +177,8 @@ namespace SinkingShip.Core
 
         /// <summary>
         /// Whether these choices and others shape the same sinking under the match rules: the
-        /// same ship, scenario, hit and pace — whatever their seeds, seats, tiers, goals and
-        /// bonuses: bonuses never touch her sinking (D7).
+        /// same ship, scenario, hit and pace — whatever their seeds, seats, tiers and bonuses:
+        /// bonuses never touch her sinking (D7).
         /// </summary>
         public bool SinksAlike(MatchChoices other, MatchRules matchRules)
         {
@@ -219,8 +205,8 @@ namespace SinkingShip.Core
 
         /// <summary>
         /// These choices with every unmade one but the seed made as the match rules make it:
-        /// the data's ship (or the scenario's), seats — as near the data's as she takes —, bot
-        /// tier and goal — what the menu starts from.
+        /// the data's ship (or the scenario's), seats — as near the data's as she takes —, and
+        /// bot tier — what the menu starts from.
         /// </summary>
         public MatchChoices Filled(MatchRules matchRules)
         {
@@ -239,11 +225,6 @@ namespace SinkingShip.Core
             if (BotTier.Length == 0)
             {
                 full.BotTier = matchRules.BotTier;
-            }
-
-            if (Goal.Length == 0)
-            {
-                full.Goal = Goals[(int)matchRules.Goal];
             }
 
             return full;
@@ -278,11 +259,6 @@ namespace SinkingShip.Core
             if (Hit.Length != 0 && HitOf(matchRules, named) == null)
             {
                 found.Add("hit: " + Hit + " is not an IcebergHit");
-            }
-
-            if (Goal.Length != 0 && !Contains(Goals, Goal))
-            {
-                found.Add("goal: " + Goal + " is no goal; one of " + string.Join(", ", Goals));
             }
 
             found.AddRange(SeedProblems());
@@ -379,7 +355,6 @@ namespace SinkingShip.Core
                 Ticks.FromSeconds(matchRules.Countdown));
             made.Humans = Watch ? 0 : matchRules.Humans;
             made.BotTier = full.BotTier;
-            made.Goal = (MatchRules.MatchGoal)IndexOf(Goals, full.Goal);
             made.BonusRules = Bonuses ? matchRules.BonusRules : null;
             return made;
         }
@@ -506,24 +481,6 @@ namespace SinkingShip.Core
         private static string Whole(int value)
         {
             return value.ToString(CultureInfo.InvariantCulture);
-        }
-
-        private static bool Contains(IReadOnlyList<string> names, string name)
-        {
-            return IndexOf(names, name) >= 0;
-        }
-
-        private static int IndexOf(IReadOnlyList<string> names, string name)
-        {
-            for (int index = 0; index < names.Count; index++)
-            {
-                if (names[index] == name)
-                {
-                    return index;
-                }
-            }
-
-            return -1;
         }
     }
 }

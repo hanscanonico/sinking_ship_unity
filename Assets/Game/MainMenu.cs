@@ -12,7 +12,7 @@ namespace SinkingShip.Game
     /// The menu the game opens on (the Godot game's MainMenu over its MenuBackdrop): the
     /// wordmark in her livery — cream over a boot-top red rule between brass lines — over its
     /// tagline, and a plate of choices: every ship of the fleet and every bot tier as tiles, each
-    /// one click from any other (TilePicker), the seat counts the picked ship takes, survival,
+    /// one click from any other (TilePicker), the seat counts the picked ship takes,
     /// and folded under Custom match the seed, the fast clock, the
     /// bonuses and the time of day it is seen in (SkyClock, kept in the settings); Play
     /// plays them (MatchLoop.Play), Watch plays them with a bot in every seat. The next match
@@ -59,7 +59,6 @@ namespace SinkingShip.Game
         private DropdownField? _seats;
         private TilePicker? _tier;
         private float _pickedAt = float.NegativeInfinity;
-        private Toggle? _survival;
         private TextField? _seed;
         private Toggle? _fast;
         private Toggle? _bonuses;
@@ -100,7 +99,6 @@ namespace SinkingShip.Game
             _seats = _root.Q<DropdownField>("seats");
             _tier = new TilePicker(_root.Q<VisualElement>("tiers"));
             _tier.Picked += Settle;
-            _survival = _root.Q<Toggle>("survival");
             _seed = _root.Q<TextField>("seed");
             _fast = _root.Q<Toggle>("fast");
             _bonuses = _root.Q<Toggle>("bonuses");
@@ -298,7 +296,6 @@ namespace SinkingShip.Game
             _tierNames.AddRange(BotProfile.Tiers(config.DataRoot));
             _tier!.Offer(_tierNames, Math.Max(0, _tierNames.IndexOf(full.BotTier)));
 
-            _survival!.value = full.Goal == MatchChoices.Survival;
             _seed!.value = MenuText.SeedTyped(full.SeedText);
             _fast!.value = full.Fast;
             _bonuses!.value = full.Bonuses;
@@ -391,7 +388,6 @@ namespace SinkingShip.Game
                 SeedText = _seed!.value,
                 Fast = _fast!.value,
                 Bonuses = _bonuses!.value,
-                Goal = _survival!.value ? MatchChoices.Survival : MatchChoices.LastStanding,
                 Watch = watched,
             };
         }

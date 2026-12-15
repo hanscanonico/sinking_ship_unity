@@ -1,0 +1,193 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Threading.Tasks;
+using NUnit.Framework;
+
+namespace SinkingShip.Core.Tests
+{
+    /// <summary>
+    /// The game's Data is its own; the reference's (sim/Core.Tests/Reference) is the Godot
+    /// game's data/ as make export-data wrote it, frozen, which the tests held to the Godot
+    /// game's answers read ([Reference]). The two part only where this game chose to, each
+    /// listed here: a file the game dropped, and a field the game's files no longer hold. Any
+    /// other change to one is a change to both, or the reference's tests no longer hold it.
+    /// </summary>
+    public class ReferenceDataTests
+    {
+        /// <summary>Files of the reference's the game no longer has.</summary>
+        private static readonly string[] Dropped =
+        {
+            // The small Titanic, gone from the fleet; the reference keeps her for its goldens.
+            "ships/small_titanic.json",
+            "sinking/small_titanic_open_sea.json",
+            // The survival match: every match is played for survival, so it is the default one.
+            "match/survival.json",
+        };
+
+        /// <summary>
+        /// Fields of the reference's files the game's no longer hold, by file: the rest of the
+        /// file is the reference's, line for line. The loaders let each be where a file holds
+        /// it (DataReader.Gone), so the reference still loads.
+        /// </summary>
+        private static readonly (string File, string[] Fields)[] Gone =
+        {
+            // The goal: every match is played for survival.
+            ("match/default.json", new[] { "goal" }),
+            // What only the battle royale's bots read: their clock, their hunt of the last seats and their search.
+            ("bots/easy.json", new[] { "spar_for_s", "hunt_at_seats", "search_forget_s" }),
+            ("bots/normal.json", new[] { "spar_for_s", "hunt_at_seats", "search_forget_s" }),
+            ("bots/hard.json", new[] { "spar_for_s", "hunt_at_seats", "search_forget_s" }),
+        };
+
+        [Test]
+        public void TheGamesDataIsTheReferencesButWhereItChoseToPart()
+        {
+            List<string> held = Files(TestData.ReferenceRoot);
+            Assert.That(held.Count, Is.GreaterThan(40), "the reference's files");
+            List<string> told = new List<string>();
+            foreach (string file in held)
+            {
+                string game = Path.Combine(TestData.GameRoot, file);
+                if (Array.IndexOf(Dropped, file) >= 0)
+                {
+                    if (System.IO.File.Exists(game))
+                    {
+                        told.Add(file + ": listed as dropped, yet the game's");
+                    }
+
+                    continue;
+                }
+
+                if (!System.IO.File.Exists(game))
+                {
+                    told.Add(file + ": the game has no such file, and it is not listed as dropped");
+                    continue;
+                }
+
+                string reference = Without(Read(Path.Combine(TestData.ReferenceRoot, file)), GoneFrom(file));
+                if (Read(game) != reference)
+                {
+                    told.Add(file + ": the game's differs from the reference's but for its gone fields");
+                }
+            }
+
+            foreach ((string file, string[] _) in Gone)
+            {
+                if (!held.Contains(file))
+                {
+                    told.Add(file + ": listed with gone fields, yet no file of the reference's");
+                }
+            }
+
+            Assert.That(told, Is.Empty, string.Join("\n", told));
+        }
+
+        [Test]
+        public void ATestReadsTheGamesData()
+        {
+            Assert.That(TestData.OnReference, Is.False);
+            Assert.That(TestData.Root, Is.EqualTo(TestData.GameRoot));
+        }
+
+        [Test]
+        [Reference]
+        public void AReferenceTestReadsTheReferencesOnEveryThreadItStarts()
+        {
+            Assert.That(TestData.Root, Is.EqualTo(TestData.ReferenceRoot));
+            string elsewhere = Task.Run(() => TestData.Root).Result;
+            Assert.That(elsewhere, Is.EqualTo(TestData.ReferenceRoot), "a task it starts");
+            Assert.That(TestData.Layout("small_titanic").ResourceName, Is.EqualTo("small_titanic"), "a ship only the reference has");
+        }
+
+        [Test]
+        public void AGameTestLoadsFromTheReferenceOnlyWithinFromReference()
+        {
+            ShipLayout small = TestData.FromReference(() => TestData.Layout("small_titanic"));
+            Assert.That(small.ResourceName, Is.EqualTo("small_titanic"));
+            Assert.That(TestData.Root, Is.EqualTo(TestData.GameRoot), "and the game's again after");
+            Assert.That(System.IO.File.Exists(Path.Combine(TestData.Root, "ships", "small_titanic.json")), Is.False);
+        }
+
+        /// <summary>
+        /// Outside the reference every match is played for survival, and a fixture's sinking is
+        /// held so that a match of one plays on; within it, the battle royale's end, on the
+        /// fixture as it is.
+        /// </summary>
+        [Test]
+        public void AGameTestPlaysSurvivalOnAHeldFixture()
+        {
+            MatchConfig config = TestData.Config(1);
+            Assert.That(config.LastStanding, Is.False);
+            Assert.That(config.Scenario.Keyframes[config.Scenario.Keyframes.Count - 1].At, Is.EqualTo(TestData.HeldSeconds));
+            MatchSim sim = MatchSim.Create(config);
+            Sims.Step(sim, Ticks.Rate);
+            Assert.That(sim.IsOver(), Is.False, "a lone seat plays on");
+            Assert.That(MatchSim.Create(TestData.ConfigOver(1, TestData.Calm())).Schedule.EndTick(), Is.EqualTo(Ticks.FromSeconds(TestData.HeldSeconds)));
+        }
+
+        [Test]
+        [Reference]
+        public void AReferenceTestPlaysTheReferencesRules()
+        {
+            MatchConfig config = TestData.Config(1);
+            Assert.That(config.LastStanding, Is.True, "the battle royale's end");
+            Assert.That(config.Scenario.Keyframes.Count, Is.EqualTo(1), "calm as the Godot game's fixture is");
+            Assert.That(TestData.AsReference(MatchConfig.FromRules(TestData.MatchRules(), 1)).LastStanding, Is.True);
+        }
+
+        private static string[] GoneFrom(string file)
+        {
+            foreach ((string named, string[] fields) in Gone)
+            {
+                if (named == file)
+                {
+                    return fields;
+                }
+            }
+
+            return Array.Empty<string>();
+        }
+
+        /// <summary>A file's text less the lines of some fields of its root object, as the export writes them: one a line, indented once.</summary>
+        private static string Without(string text, string[] fields)
+        {
+            if (fields.Length == 0)
+            {
+                return text;
+            }
+
+            StringBuilder kept = new StringBuilder();
+            foreach (string line in text.Split('\n'))
+            {
+                bool gone = false;
+                foreach (string field in fields)
+                {
+                    gone = gone || line.StartsWith("  \"" + field + "\": ", StringComparison.Ordinal);
+                }
+
+                if (!gone)
+                {
+                    kept.Append(line).Append('\n');
+                }
+            }
+
+            return kept.ToString(0, kept.Length - 1);
+        }
+
+        private static string Read(string path) => System.IO.File.ReadAllText(path, Encoding.UTF8).Replace("\r\n", "\n");
+
+        private static List<string> Files(string root)
+        {
+            List<string> found = new List<string>();
+            foreach (string path in Directory.GetFiles(root, "*.json", SearchOption.AllDirectories))
+            {
+                found.Add(path.Substring(root.Length).Replace('\\', '/').TrimStart('/'));
+            }
+
+            found.Sort(StringComparer.Ordinal);
+            return found;
+        }
+    }
+}

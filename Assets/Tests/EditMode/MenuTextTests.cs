@@ -11,7 +11,7 @@ namespace SinkingShip.Tests
         [Test]
         public void ANameIsShownInWords()
         {
-            Assert.That(MenuText.Shown("small_titanic"), Is.EqualTo("Small Titanic"));
+            Assert.That(MenuText.Shown("flat_deck"), Is.EqualTo("Flat Deck"));
             Assert.That(MenuText.Shown("normal"), Is.EqualTo("Normal"));
         }
 

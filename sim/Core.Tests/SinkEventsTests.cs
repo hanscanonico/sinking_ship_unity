@@ -483,7 +483,7 @@ namespace SinkingShip.Core.Tests
             // Three swimmers over a deck sunk far under: the lone warmest wins, and the others
             // place by the cold they have left, all on the one tick the cold settles it.
             double[][] under = { new[] { 0.0, 20.0, 0.0, 0.0 } };
-            MatchSim sim = Sims.Sim(3, TestData.ScenarioOf(under));
+            MatchSim sim = Sims.SimOver(3, TestData.ScenarioOf(under));
             for (int seat = 0; seat < 3; seat++)
             {
                 Sims.Swim(sim, seat, new Vec3(-6.0 + (6.0 * seat), 0.0, 0.0));

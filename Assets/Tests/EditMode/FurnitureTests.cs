@@ -14,8 +14,8 @@ namespace SinkingShip.Tests
     /// piece is drawn to its box — its sides the box's sides, its foot the box's foot, its top
     /// the box's top, but a seat's back and arms under a step over it —, a wall or a piece of
     /// her gear is never furniture, a box named for a kind of furniture is that kind, facing
-    /// out of its wall, a partition between WCs is drawn to its box, and the small Titanic's
-    /// rooms hold what they should.
+    /// out of its wall, a partition between WCs is drawn to its box, and the Titanic's rooms
+    /// hold what they should.
     /// </summary>
     public class FurnitureTests
     {
@@ -38,7 +38,7 @@ namespace SinkingShip.Tests
         }
 
         [TestCase("steamer")]
-        [TestCase("small_titanic")]
+        [TestCase("titanic")]
         public void EveryPieceFillsItsBox(string ship)
         {
             Fills(Ship(ship), ship);
@@ -135,7 +135,7 @@ namespace SinkingShip.Tests
         }
 
         [Test]
-        public void TheSmallTitanicsRoomsAreFurnished()
+        public void TheTitanicsRoomsAreFurnished()
         {
             Dictionary<FurnitureKind, int> counts = new Dictionary<FurnitureKind, int>();
             foreach (FurnitureKind kind in Enum.GetValues(typeof(FurnitureKind)))
@@ -143,7 +143,7 @@ namespace SinkingShip.Tests
                 counts[kind] = 0;
             }
 
-            foreach (RoomFurniture.Piece piece in RoomFurniture.Of(Ship("small_titanic")))
+            foreach (RoomFurniture.Piece piece in RoomFurniture.Of(Ship("titanic")))
             {
                 counts[piece.Kind]++;
             }
@@ -154,27 +154,28 @@ namespace SinkingShip.Tests
                 told += count.Key + " " + count.Value + ", ";
             }
 
-            Debug.Log("small_titanic: " + told);
+            Debug.Log("titanic: " + told);
 
+            // Her furniture kind by kind, as her data has it today: a change to her rooms moves these on purpose.
             // Her third-class dining saloons' long tables and her crew's are mess tables.
-            Assert.That(counts[FurnitureKind.MessTable], Is.EqualTo(40), told);
+            Assert.That(counts[FurnitureKind.MessTable], Is.EqualTo(56), told);
 
-            // Her smoking room's tables are card tables, four seats to each; her reading room's writing desks.
-            Assert.That(counts[FurnitureKind.CardTable], Is.EqualTo(8), told);
-            Assert.That(counts[FurnitureKind.WritingDesk], Is.EqualTo(4), told);
-            Assert.That(counts[FurnitureKind.Table], Is.EqualTo(24), told);
-            Assert.That(counts[FurnitureKind.Armchair], Is.EqualTo(92), told);
-            Assert.That(counts[FurnitureKind.Settee], Is.EqualTo(10), told);
-            Assert.That(counts[FurnitureKind.Bench], Is.EqualTo(8), told);
+            // Her smoking rooms' tables are card tables; her reading and writing rooms' writing desks.
+            Assert.That(counts[FurnitureKind.CardTable], Is.EqualTo(15), told);
+            Assert.That(counts[FurnitureKind.WritingDesk], Is.EqualTo(16), told);
+            Assert.That(counts[FurnitureKind.Table], Is.EqualTo(78), told);
+            Assert.That(counts[FurnitureKind.Armchair], Is.EqualTo(245), told);
+            Assert.That(counts[FurnitureKind.Settee], Is.EqualTo(101), told);
+            Assert.That(counts[FurnitureKind.Bench], Is.EqualTo(0), told);
 
-            // The purser's and post office's counters, the galley's two ranges (the swimming bath's pool is no range).
-            Assert.That(counts[FurnitureKind.Counter], Is.EqualTo(4), told);
-            Assert.That(counts[FurnitureKind.Range], Is.EqualTo(2), told);
+            // The purser's counter, the galleys' ranges.
+            Assert.That(counts[FurnitureKind.Counter], Is.EqualTo(1), told);
+            Assert.That(counts[FurnitureKind.Range], Is.EqualTo(7), told);
 
-            // The gymnasium's two pieces, and her working passage's stores.
+            // The gymnasium's two pieces; her cabins' berths are boxes of hers.
             Assert.That(counts[FurnitureKind.Apparatus], Is.EqualTo(2), told);
-            Assert.That(counts[FurnitureKind.Stores], Is.EqualTo(48), told);
-            Assert.That(counts[FurnitureKind.Berth], Is.EqualTo(0), "her staterooms' berths are no boxes of hers: " + told);
+            Assert.That(counts[FurnitureKind.Stores], Is.EqualTo(0), told);
+            Assert.That(counts[FurnitureKind.Berth], Is.EqualTo(1121), told);
         }
 
         /// <summary>

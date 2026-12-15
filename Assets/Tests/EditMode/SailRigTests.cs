@@ -41,7 +41,6 @@ namespace SinkingShip.Tests
         [TestCase("ferry", false)]
         [TestCase("freighter", false)]
         [TestCase("titanic", false)]
-        [TestCase("small_titanic", false)]
         public void OnlyTheBarqueGoesUnderSail(string ship, bool sail)
         {
             Assert.That(SailRig.UnderSail(Ships().Layout(ship)!), Is.EqualTo(sail));
