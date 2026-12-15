@@ -810,6 +810,33 @@ namespace SinkingShip.Game
             return cells != null && cells.CellAt(waist) != CellMap.None && pose.WorldHeight(feet) < UnseaOver;
         }
 
+        /// <summary>
+        /// The way a body is drawn facing: a seat hanging by a railing or a deck edge (the Rust
+        /// game's ADR 0106) faces its hold — off her the ship, its hands on the hold over its
+        /// head; on her deck the rail it reaches for — whatever its look, which the sim keeps
+        /// turning; else the way it faces. Only on her deck's own frame, where a hold's way is
+        /// the ship's.
+        /// </summary>
+        private double HoldFacing(Dictionary<string, object> entry, int piece, int up, double facing)
+        {
+            int hang = (int)entry["hang"];
+            if (hang == 0 || up != (int)Faces.Up.Deck)
+            {
+                return facing;
+            }
+
+            MatchSim sim = loop.Sim!;
+            Surfaces surfaces = (piece == 0 ? sim.Faces : sim.Pieces.Faces(piece)).Surfaces(up);
+            HangHolds.Hold? hold = HangHolds.Of(surfaces, sim.Config.Rules, hang);
+            if (hold == null)
+            {
+                return facing;
+            }
+
+            bool off = (PlayerState.PlayerBody)(int)entry["state"] == PlayerState.PlayerBody.Airborne;
+            return (off ? hold.Onto : -hold.Onto).Angle();
+        }
+
         /// <summary>The highest and lowest the drawn sea's face is taken to stand, in metres: past it, an answer is no answer.</summary>
         public const float SeaReach = 6f;
 
@@ -1925,6 +1952,8 @@ namespace SinkingShip.Game
                     double from = (double)entryThen["facing"];
                     facing = from + (SimMath.AngleDifference(from, facing) * alpha);
                 }
+
+                facing = HoldFacing(entryNow, piece, up, facing);
 
                 if (index == eyeSeat)
                 {

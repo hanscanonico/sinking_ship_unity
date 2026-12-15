@@ -48,6 +48,17 @@ msgstr "EMBARDÉE SUR TRIBORD"
 msgid "LURCH TO PORT"
 msgstr "EMBARDÉE SUR BÂBORD"
 
+# The hands on her decks (Rust ADR 0106, its words as it says them)
+
+msgid "Hold %s to scramble"
+msgstr "Maintenez %s pour escalader"
+
+msgid "%s — catch hold"
+msgstr "%s — s'agripper"
+
+msgid "%s — let go"
+msgstr "%s — lâcher prise"
+
 # Results
 
 msgid "Play again"

@@ -210,7 +210,10 @@ namespace SinkingShip.Game
             }
         }
 
-        /// <summary>What a Grab press would do on deck, or that pressing on would climb out in the sea.</summary>
+        /// <summary>
+        /// What a Grab press would do on deck — let go of a hold, catch one, scramble with it held
+        /// (Hands), else what GrabReach says — or that pressing on would climb out in the sea.
+        /// </summary>
         private string Prompt(MatchSim sim, Dictionary<string, object> snapshot, Dictionary<string, object> me, ShipPose pose, double yaw)
         {
             MatchConfig config = sim.Config;
@@ -231,8 +234,60 @@ namespace SinkingShip.Game
                 return sim.Surfaces.ClimbOut((Vec3)me["pos"], toward, pose, config.Rules, climbReach) != null ? HudText.Climb() : string.Empty;
             }
 
+            string hands = Hands(sim, snapshot, me, pose);
+            if (hands.Length != 0)
+            {
+                return hands;
+            }
+
             _reach ??= new GrabReach(config.Ship, config.Rules, config.BonusRules);
             return HudText.Grab(_reach.WouldPress(snapshot, (int)me["seat"], sim.Surfaces), snapshot, config.Ship, config.BonusRules);
+        }
+
+        /// <summary>
+        /// What the local seat's hands do on her decks (the Rust game's ADR 0106), as the sim has
+        /// it: let go of the hold it hangs by; catch one in reach, falling or sliding; scramble on a
+        /// face past its stand limit and within the brace's hold, both as wet as its floor. Empty
+        /// for none of them, and where the rules play none.
+        /// </summary>
+        private static string Hands(MatchSim sim, Dictionary<string, object> snapshot, Dictionary<string, object> me, ShipPose pose)
+        {
+            MatchConfig config = sim.Config;
+            BrawlRules rules = config.Rules;
+            if (!rules.ScrambleAndHang || MatchState.UpOf(snapshot, me) != (int)Faces.Up.Deck)
+            {
+                return string.Empty;
+            }
+
+            if ((int)me["hang"] != 0)
+            {
+                return HudText.LetGoHold();
+            }
+
+            if ((bool)me["exhausted"])
+            {
+                return string.Empty;
+            }
+
+            SeatRules mine = SeatRules.InSnapshot(snapshot, (int)me["seat"], config.Ship, rules, config.BonusRules);
+            Vec3 pos = (Vec3)me["pos"];
+            Vec3 vel = (Vec3)me["vel"];
+            PlayerState.PlayerBody body = (PlayerState.PlayerBody)(int)me["state"];
+            int surface = (int)me["surface"];
+            Surfaces surfaces = sim.Surfaces;
+            double depth = surface != Surfaces.None && surfaces.Wet(pos, pose) ? pose.WaterHeight(pos) - surfaces.HeightAt(surface, pos) : 0.0;
+            double slope = pose.SlopeDeg();
+            bool band = body == PlayerState.PlayerBody.Grounded
+                && slope > rules.WetAngle(mine.StandLimitDeg, depth)
+                && slope <= rules.WetAngle(rules.BraceHoldsTo, depth);
+            bool aloft = body == PlayerState.PlayerBody.Airborne && !((bool)me["jumped"] && vel.Y > 0.0);
+            bool sliding = band && new Vec2(vel.X, vel.Z).Length() >= rules.HangSlide;
+            if ((aloft || sliding) && HangHolds.Find(surfaces, rules, pos, rules.HeightAt(surfaces, pos), aloft) != 0)
+            {
+                return HudText.CatchHold();
+            }
+
+            return band ? HudText.Scramble() : string.Empty;
         }
 
         private void Draw(MeshGenerationContext context)

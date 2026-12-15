@@ -19,10 +19,17 @@ namespace SinkingShip.Game
         /// <summary>
         /// The move for a seat's snapshot entry, moving at a speed across the deck — in a crawl
         /// space a crawl whatever it does there. On its feet it is Idle whatever its speed:
-        /// SeatFigure makes a walk or a run of that by how fast it goes.
+        /// SeatFigure makes a walk or a run of that by how fast it goes. Hanging by a railing or a
+        /// deck edge, or pulling itself up it, it climbs; scrambling up a face too steep to stand
+        /// on, it crawls, on hands and feet (the Rust game's ADR 0106).
         /// </summary>
         public static FigureMove Of(Dictionary<string, object> entry, double speed, bool crawling)
         {
+            if ((int)entry["hang"] != 0)
+            {
+                return FigureMove.Climb;
+            }
+
             PlayerState.PlayerBody body = (PlayerState.PlayerBody)(int)entry["state"];
             if (body == PlayerState.PlayerBody.Airborne)
             {
@@ -64,7 +71,7 @@ namespace SinkingShip.Game
                 return FigureMove.Brace;
             }
 
-            return FigureMove.Idle;
+            return (bool)entry["scrambling"] ? FigureMove.Crawl : FigureMove.Idle;
         }
 
         /// <summary>

@@ -153,12 +153,19 @@ namespace SinkingShip.Game
         public static readonly ArmMove[] Moves = (ArmMove[])System.Enum.GetValues(typeof(ArmMove));
 
         /// <summary>
-        /// The move of a seat's arms for its snapshot entry: in the air spread, in the sea a
-        /// stroke or, hauled out of it, a climb; knocked aside in a stagger whatever its hands
-        /// were doing; a wind-up, a charge or a shove by its action; a guard while it braces.
+        /// The move of a seat's arms for its snapshot entry: hanging by a railing or a deck edge,
+        /// or pulling itself up it, a climb, a hand up on the hold (the Rust game's ADR 0106); in
+        /// the air spread, in the sea a stroke or, hauled out of it, a climb; knocked aside in a
+        /// stagger whatever its hands were doing; a wind-up, a charge or a shove by its action; a
+        /// guard while it braces; a climb again scrambling up a face too steep to stand on.
         /// </summary>
         public static ArmMove Of(Dictionary<string, object> entry)
         {
+            if ((int)entry["hang"] != 0)
+            {
+                return ArmMove.Climb;
+            }
+
             PlayerState.PlayerBody body = (PlayerState.PlayerBody)(int)entry["state"];
             if (body == PlayerState.PlayerBody.Airborne)
             {
@@ -185,7 +192,12 @@ namespace SinkingShip.Game
                     return ArmMove.Shove;
             }
 
-            return (bool)entry["bracing"] ? ArmMove.Brace : ArmMove.AtRest;
+            if ((bool)entry["bracing"])
+            {
+                return ArmMove.Brace;
+            }
+
+            return (bool)entry["scrambling"] ? ArmMove.Climb : ArmMove.AtRest;
         }
 
         /// <summary>The pose of a move; a stroke's at a share of the way round it (0 the hands out together, a half apart).</summary>

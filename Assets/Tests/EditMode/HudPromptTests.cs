@@ -59,6 +59,15 @@ namespace SinkingShip.Tests
             Assert.That(HudText.Climb(), Is.EqualTo("Hold W to climb"), "a swimmer climbs out by pressing on, as the Godot game says it");
         }
 
+        /// <summary>The hands' prompts on a steep face and by a hold, as the Rust game says them (its ADR 0106).</summary>
+        [Test]
+        public void TheHandsPromptsNameGrab()
+        {
+            Assert.That(HudText.Scramble(), Is.EqualTo("Hold G to scramble"));
+            Assert.That(HudText.CatchHold(), Is.EqualTo("G — catch hold"));
+            Assert.That(HudText.LetGoHold(), Is.EqualTo("G — let go"));
+        }
+
         [Test]
         public void HeldBonusesCountARunOfOneKindAsOne()
         {

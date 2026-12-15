@@ -336,6 +336,15 @@ namespace SinkingShip.Game
         /// <summary>The prompt while pressing on would climb out of the water: forward held, as the Godot game names it.</summary>
         public static string Climb() => Language.F("Hold %s to climb", InputPrompts.Word("move_up"));
 
+        /// <summary>The prompt on a face too steep to stand on, where Grab held scrambles (the Rust game's ADR 0106).</summary>
+        public static string Scramble() => Language.F("Hold %s to scramble", InputPrompts.Word("grab"));
+
+        /// <summary>The prompt while a Grab press would catch a railing or a deck edge (ADR 0106).</summary>
+        public static string CatchHold() => Language.F("%s — catch hold", InputPrompts.Word("grab"));
+
+        /// <summary>The prompt while hanging by a railing or a deck edge (ADR 0106).</summary>
+        public static string LetGoHold() => Language.F("%s — let go", InputPrompts.Word("grab"));
+
         /// <summary>A prop's name in words: its kind's ("lifebuoy", "deck chair"), in English — the key its translation is found by.</summary>
         public static string PropName(ShipLayout layout, int prop)
         {

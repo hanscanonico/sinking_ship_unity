@@ -446,5 +446,25 @@ namespace SinkingShip.Tests
             seat.ClimbLeft = 4;
             Assert.That(FigureMoves.Of(seat.ToDict(), 2.0, false), Is.EqualTo(FigureMove.Climb));
         }
+
+        /// <summary>
+        /// Scrambling up a face too steep to stand on, a figure crawls on hands and feet; hanging
+        /// by a railing or a deck edge, on her deck or off her, it climbs (the Rust game's ADR 0106).
+        /// </summary>
+        [Test]
+        public void AScramblerCrawlsAndAHangerClimbs()
+        {
+            PlayerState seat = new PlayerState(1);
+            seat.Scrambling = true;
+            Assert.That(FigureMoves.Of(seat.ToDict(), 0.5, false), Is.EqualTo(FigureMove.Crawl));
+            seat.Scrambling = false;
+            seat.Hang = HangHolds.Railing(2);
+            Assert.That(FigureMoves.Of(seat.ToDict(), 0.0, false), Is.EqualTo(FigureMove.Climb), "held from her deck");
+            seat.Body = PlayerState.PlayerBody.Airborne;
+            Assert.That(FigureMoves.Of(seat.ToDict(), 0.0, false), Is.EqualTo(FigureMove.Climb), "off her");
+            seat.Hang = HangHolds.Edge(0, 2);
+            seat.ClimbLeft = 3;
+            Assert.That(FigureMoves.Of(seat.ToDict(), 0.0, false), Is.EqualTo(FigureMove.Climb), "pulling itself up");
+        }
     }
 }
