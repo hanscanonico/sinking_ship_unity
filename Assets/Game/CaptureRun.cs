@@ -2422,8 +2422,9 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// Shots of her plain rooms' walls dressed (RoomDressing), on a ship whose looks ask for
-        /// it: the first mess's notices, washroom's mirror and store's shelf, each from the clear
-        /// spot of its room farthest from it, looking at it.
+        /// it: the first mess's notices, the biggest washroom's mirror (a small one's may stand
+        /// behind its door's leaf, which these placements are not given) and the first store's
+        /// shelf, each from the clear spot of its room farthest from it, looking at it.
         /// </summary>
         private static void Dressed(ShipLayout layout, List<Shot> placed)
         {
@@ -2435,7 +2436,15 @@ namespace SinkingShip.Game
             List<RoomDressing.Placed> dressed = RoomDressing.Placements(layout);
             foreach ((string part, string name) in new[] { (PublicFittings.Notices, "230_a_mess_dressed"), (PublicFittings.Mirror, "231_a_washroom_dressed"), (RoomDressing.WallShelf, "232_a_store_dressed") })
             {
-                RoomDressing.Placed? first = dressed.Find(one => one.Part == part);
+                RoomDressing.Placed? first = null;
+                foreach (RoomDressing.Placed one in dressed)
+                {
+                    if (one.Part == part && (first == null || (part == PublicFittings.Mirror && Area(one.Room) > Area(first.Room))))
+                    {
+                        first = one;
+                    }
+                }
+
                 if (first == null)
                 {
                     continue;
@@ -2451,6 +2460,11 @@ namespace SinkingShip.Game
                     placed.Add(new Shot(name, false, feet.Value, Yaw(way), pitch));
                 }
             }
+        }
+
+        private static double Area(ShipRoom room)
+        {
+            return room.Area.Size.X * room.Area.Size.Y;
         }
 
         /// <summary>The spot of a room, on a grid half a metre in from its sides, clear of every box by a body's width, farthest from a point.</summary>
