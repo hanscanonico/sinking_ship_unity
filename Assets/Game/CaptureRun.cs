@@ -2194,7 +2194,8 @@ namespace SinkingShip.Game
         /// Shots of her rooms' furniture (RoomFurniture), where she has any: the room with the
         /// most pieces in it, her first dining saloon, her first room with upholstered seats,
         /// and a seat close; each from the clear spot of the room farthest from its middle,
-        /// looking at its middle.
+        /// looking at its middle; and the first WC, bath, basin, linen shelves and baker's oven
+        /// her data names, each from before it, and the first partition between WCs.
         /// </summary>
         private static void Furnished(ShipLayout layout, List<Shot> placed)
         {
@@ -2248,6 +2249,51 @@ namespace SinkingShip.Game
                 Vec2 front = middle + (seat.Facing * 1.6) + (new Vec2(seat.Facing.Y, -seat.Facing.X) * 0.7);
                 Vec3 feet = new Vec3(front.X, seat.Blocker.Bottom, front.Y);
                 placed.Add(new Shot("223_a_settee", false, feet, Yaw(new Vec3(middle.X, feet.Y, middle.Y) - feet), -30.0));
+            }
+
+            // The first of each kind her data names a box for, from before it as far as its room
+            // lets, and the first partition between two WCs from beside it.
+            (FurnitureKind Kind, string Name)[] named =
+            {
+                (FurnitureKind.WaterCloset, "224_a_water_closet"), (FurnitureKind.Bathtub, "225_a_bathtub"),
+                (FurnitureKind.WashBasin, "226_a_wash_basin"), (FurnitureKind.LinenShelves, "227_linen_shelves"),
+                (FurnitureKind.BakeOven, "228_a_bake_oven"),
+            };
+            foreach ((FurnitureKind kind, string name) in named)
+            {
+                RoomFurniture.Piece? first = pieces.Find(piece => piece.Kind == kind);
+                if (first != null)
+                {
+                    Before(name, first.Blocker, first.Room, first.Facing);
+                }
+            }
+
+            FurnitureFittings.Partitioned? partition = FurnitureFittings.Partitions(layout).Find(_ => true);
+            ShipRoom? lavatory = partition == null ? null : layout.Rooms.Find(room => room.Area.HasPoint(partition.Blocker.Area.GetCenter())
+                && Math.Abs(room.FloorHeight - partition.Blocker.Bottom) < RoomFurniture.OnFloor);
+            if (partition != null && lavatory != null)
+            {
+                Vec2 size = partition.Blocker.Area.Size;
+                Vec2 across = size.X >= size.Y ? new Vec2(0.0, 1.0) : new Vec2(1.0, 0.0);
+                Vec2 middle = partition.Blocker.Area.GetCenter();
+                Vec2 roomMiddle = lavatory.Area.GetCenter();
+                Before("229_wc_partitions", partition.Blocker, lavatory, across.Dot(roomMiddle - middle) >= 0.0 ? across : -across);
+            }
+
+            void Before(string name, ShipBlocker blocker, ShipRoom room, Vec2 facing)
+            {
+                Vec2 middle = blocker.Area.GetCenter();
+                Rect2 sides = room.Area.Grow(-0.3);
+                double back = (Math.Abs(facing.Dot(blocker.Area.Size)) * 0.5) + 0.3;
+                while (back < 2.2 && sides.HasPoint(middle + (facing * (back + 0.1))))
+                {
+                    back += 0.1;
+                }
+
+                Vec2 front = middle + (facing * back) + (new Vec2(facing.Y, -facing.X) * 0.25);
+                Vec3 feet = new Vec3(front.X, room.FloorHeight, front.Y);
+                Vec3 at = new Vec3(middle.X, room.FloorHeight + ((blocker.Top - blocker.Bottom) * 0.5), middle.Y);
+                placed.Add(new Shot(name, false, feet, Yaw(at - feet), -28.0));
             }
         }
 

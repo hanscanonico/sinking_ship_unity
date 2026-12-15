@@ -19,8 +19,12 @@ namespace SinkingShip.Game
     /// top on turned legs: laid, its cloth falls Drop from its top and its legs show under
     /// it, in a room passengers dine or sit in (Laid); anywhere else — a mess, a crew's room —
     /// it is a bare board of scrubbed deal, Board thick (the Godot game hangs
-    /// every cloth to HEM over the floor, a block). The box is what a body is held off; the
-    /// model only dresses it.
+    /// every cloth to HEM over the floor, a block). A box her data names for a WC, a bath, a
+    /// basin, linen shelves or a baker's oven is that model (tools/models/furnishings.py, the
+    /// Rust game's ADR 0123), its back to its wall, linen shelves in bays; and a partition her
+    /// data stands between two WCs (Partition, its ADR 0150) a panelled mahogany partition, its
+    /// box's length, thickness and height. A kit without those models leaves those boxes bare
+    /// and still draws the rest. The box is what a body is held off; the model only dresses it.
     /// </summary>
     public static class FurnitureFittings
     {
@@ -39,7 +43,16 @@ namespace SinkingShip.Game
         public const string Crate = "stores_crate";
         public const string Apparatus = "apparatus";
         public const string Berth = "berth";
+        public const string WaterCloset = "water_closet";
+        public const string Bathtub = "bathtub";
+        public const string WashBasin = "wash_basin";
+        public const string LinenShelves = "linen_shelves";
+        public const string BakeOven = "bake_oven";
 
+        /// <summary>The name of a partition her data stands between two WCs, and the part it is drawn as.</summary>
+        public const string Partition = "wc_partition";
+
+        /// <summary>Needed at all; the washroom's, linen room's and bakery's parts and the partition (tools/models/furnishings.py) optional.</summary>
         private static readonly string[] Parts =
         {
             Cloth, Bare, Leg, CardTable, Desk, Mess, Seat, BenchEnd, Settee, Armchair, Counter, Range, Crate, Apparatus, Berth,
@@ -58,6 +71,56 @@ namespace SinkingShip.Game
         public static readonly Vector3 CrateBox = new Vector3(0.7f, 0.7f, 0.6f);
         public static readonly Vector3 ApparatusBox = new Vector3(1.5f, 0.7f, 1.0f);
         public static readonly Vector3 BerthBox = new Vector3(1.9f, 0.7f, 0.44f);
+        public static readonly Vector3 WaterClosetBox = new Vector3(0.5f, 0.7f, 1.0f);
+        public static readonly Vector3 BathtubBox = new Vector3(1.7f, 0.75f, 0.6f);
+        public static readonly Vector3 WashBasinBox = new Vector3(0.6f, 0.5f, 1.0f);
+        public static readonly Vector3 LinenShelvesBox = new Vector3(1.0f, 0.5f, 1.15f);
+        public static readonly Vector3 BakeOvenBox = new Vector3(1.6f, 1.2f, 1.2f);
+
+        /// <summary>A partition as made: long (its X), thick (its Y) and high.</summary>
+        public static readonly Vector3 PartitionBox = new Vector3(1.2f, 0.06f, 1.8f);
+
+        /// <summary>One piece's (or one bay's) box as its model is made.</summary>
+        public static Vector3 Made(FurnitureKind kind)
+        {
+            switch (kind)
+            {
+                case FurnitureKind.Table:
+                    return ClothBox;
+                case FurnitureKind.CardTable:
+                    return CardTableBox;
+                case FurnitureKind.WritingDesk:
+                    return DeskBox;
+                case FurnitureKind.MessTable:
+                    return MessBox;
+                case FurnitureKind.Bench:
+                    return SeatBox;
+                case FurnitureKind.Settee:
+                    return SetteeBox;
+                case FurnitureKind.Armchair:
+                    return ArmchairBox;
+                case FurnitureKind.Counter:
+                    return CounterBox;
+                case FurnitureKind.Range:
+                    return RangeBox;
+                case FurnitureKind.Apparatus:
+                    return ApparatusBox;
+                case FurnitureKind.Stores:
+                    return CrateBox;
+                case FurnitureKind.Berth:
+                    return BerthBox;
+                case FurnitureKind.WaterCloset:
+                    return WaterClosetBox;
+                case FurnitureKind.Bathtub:
+                    return BathtubBox;
+                case FurnitureKind.WashBasin:
+                    return WashBasinBox;
+                case FurnitureKind.LinenShelves:
+                    return LinenShelvesBox;
+                default:
+                    return BakeOvenBox;
+            }
+        }
 
         /// <summary>The cloth's top and its hem over the floor as made, and a leg's height as made (furniture.py's HEM).</summary>
         public const float ClothHem = 0.15f;
@@ -99,6 +162,13 @@ namespace SinkingShip.Game
             public RoomFurniture.Piece Piece = null!;
         }
 
+        /// <summary>A partition set down: its box, and the place of its part.</summary>
+        public sealed class Partitioned
+        {
+            public ShipBlocker Blocker = null!;
+            public Matrix4x4 Place;
+        }
+
         /// <summary>A laid table's cloth in white damask (Finish.Damask), where the model has plain linen.</summary>
         public static readonly (Finish From, Finish To)[] Damasked = { (Finish.Linen, Finish.Damask) };
 
@@ -129,10 +199,52 @@ namespace SinkingShip.Game
 
             foreach (Placed placed in Placements(fittings.Layout))
             {
+                if (!fittings.Kit.Has(placed.Part))
+                {
+                    continue;
+                }
+
                 Vec2 middle = placed.Piece.Blocker.Area.GetCenter();
                 Vector3 probe = Axes.Point(middle.X, placed.Piece.Blocker.Bottom + 0.3, middle.Y);
                 fittings.Add(placed.Part, placed.Place, fittings.Inside(probe), covered: placed.Covered, recoated: placed.Recoated);
             }
+
+            if (!fittings.Kit.Has(Partition))
+            {
+                return;
+            }
+
+            foreach (Partitioned partition in Partitions(fittings.Layout))
+            {
+                Vec2 middle = partition.Blocker.Area.GetCenter();
+                Vector3 probe = Axes.Point(middle.X, partition.Blocker.Bottom + 0.3, middle.Y);
+                fittings.Add(Partition, partition.Place, fittings.Inside(probe));
+            }
+        }
+
+        /// <summary>
+        /// Every partition her data stands between two WCs (a box named Partition), its part
+        /// along the box's longer side, scaled to its length, thickness and height.
+        /// </summary>
+        public static List<Partitioned> Partitions(ShipLayout layout)
+        {
+            List<Partitioned> found = new List<Partitioned>();
+            foreach (ShipBlocker blocker in layout.Blockers)
+            {
+                if (blocker.Shape != ShipBlocker.BlockerShape.Box || blocker.Name != Partition)
+                {
+                    continue;
+                }
+
+                Rect2 area = blocker.Area;
+                Vec2 along = area.Size.X >= area.Size.Y ? new Vec2(1.0, 0.0) : new Vec2(0.0, 1.0);
+                Vec2 outward = new Vec2(along.Y, along.X);
+                Vector3 size = new Vector3((float)Math.Abs(along.Dot(area.Size)), (float)Math.Abs(outward.Dot(area.Size)), (float)(blocker.Top - blocker.Bottom));
+                Vector3 scale = new Vector3(size.x / PartitionBox.x, size.y / PartitionBox.y, size.z / PartitionBox.z);
+                found.Add(new Partitioned { Blocker = blocker, Place = At(area.GetCenter(), blocker.Bottom, along, outward, scale) });
+            }
+
+            return found;
         }
 
         /// <summary>The boxes drawn as furniture: those ShipDrawing leaves to these models.</summary>
@@ -142,6 +254,11 @@ namespace SinkingShip.Game
             foreach (RoomFurniture.Piece piece in RoomFurniture.Of(layout))
             {
                 found.Add(piece.Blocker);
+            }
+
+            foreach (Partitioned partition in Partitions(layout))
+            {
+                found.Add(partition.Blocker);
             }
 
             return found;
@@ -240,6 +357,21 @@ namespace SinkingShip.Game
                     break;
                 case FurnitureKind.Berth:
                     Put(Berth, middle, foot, whole, BerthBox);
+                    break;
+                case FurnitureKind.WaterCloset:
+                    Put(WaterCloset, middle, foot, whole, WaterClosetBox);
+                    break;
+                case FurnitureKind.Bathtub:
+                    Put(Bathtub, middle, foot, whole, BathtubBox);
+                    break;
+                case FurnitureKind.WashBasin:
+                    Put(WashBasin, middle, foot, whole, WashBasinBox);
+                    break;
+                case FurnitureKind.BakeOven:
+                    Put(BakeOven, middle, foot, whole, BakeOvenBox);
+                    break;
+                case FurnitureKind.LinenShelves:
+                    Bays(LinenShelves, Math.Max(1, (int)Math.Round(length / LinenShelvesBox.x)), LinenShelvesBox);
                     break;
                 case FurnitureKind.Stores:
                     int acrossAlong = Math.Max(1, (int)Math.Round(length / CrateBox.x));
