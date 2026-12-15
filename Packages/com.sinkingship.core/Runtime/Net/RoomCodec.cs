@@ -12,8 +12,9 @@ namespace SinkingShip.Core.Net
     /// ROSTER whenever it changes and, as a match begins, BEGIN with its seed, its seat count,
     /// the client's seat — none for a watcher —, its pace — fast or paced, the server's to say
     /// (ServerRules.Fast) —, whether it has bonuses — the server's too (ServerRules.Bonuses) —
-    /// and the digest of the sinking's timeline the server baked — then that timeline, a
-    /// TIMELINE packet a section, its header first (SinkTimeline, D11). PING and PONG time the
+    /// and the digest of the sinking's timeline the server baked, which each client bakes
+    /// again and holds to it. No TIMELINE goes (the Rust port's ADR 0118, amended): its kind's
+    /// number stays reserved, and a packet of it is read as no message. PING and PONG time the
     /// round trip. Every packet is read as hostile, the server's too: Decode() answers null for
     /// anything that is not exactly one message of this protocol and match, text travels as
     /// printable ASCII only, and every seat or place a message names is one it has.
@@ -43,8 +44,8 @@ namespace SinkingShip.Core.Net
         /// Why the server refused a client something. Version to Timeline end the connection
         /// (EndsConnection); the rest leave the client where it was, but for one that comes
         /// before WELCOME: ServerFull, a server holding all the connections it may. Timeline is
-        /// the client's own: the server's timeline was not what its digest said, or not a hit
-        /// this end can draw, so the client hangs up rather than play it. Busy: the server
+        /// the client's own: its bake of her sinking was not the one BEGIN's digest names, or
+        /// failed, so the client hangs up rather than play another sinking. Busy: the server
         /// makes no more rooms or matches just now; CREATE or START again later. NoPlayers:
         /// everyone in the room watches, and a match needs a player.
         /// </summary>
@@ -89,14 +90,8 @@ namespace SinkingShip.Core.Net
             /// <summary>HELLO's display name; JOIN's code as typed; BEGIN's timeline digest, hex, "" for none.</summary>
             public string Text = "";
 
-            /// <summary>
-            /// REFUSED's reason, BEGIN's seed, PING's and PONG's stamp, TIMELINE's section, and
-            /// WATCH's word: 1 to watch, 0 to play.
-            /// </summary>
+            /// <summary>REFUSED's reason, BEGIN's seed, PING's and PONG's stamp, and WATCH's word: 1 to watch, 0 to play.</summary>
             public long Value;
-
-            /// <summary>TIMELINE's section's bytes.</summary>
-            public byte[] Bytes = Array.Empty<byte>();
 
             /// <summary>BEGIN's seat count, and the seat it gives the client: -1 for none, a watcher's.</summary>
             public int Seats;
@@ -221,16 +216,6 @@ namespace SinkingShip.Core.Net
             return output.Data();
         }
 
-        /// <summary>A section of the sinking's timeline — 0 its header — and its bytes.</summary>
-        public byte[] EncodeTimeline(int section, byte[] bytes)
-        {
-            WireCodec.Writer output = Wire.Header(WireCodec.Kind.Timeline);
-            output.PutU32(section);
-            output.PutU32(bytes.Length);
-            output.PutData(bytes);
-            return output.Data();
-        }
-
         public byte[] EncodeRoster(RoomRoster roster)
         {
             WireCodec.Writer output = Wire.Header(WireCodec.Kind.Roster);
@@ -325,9 +310,7 @@ namespace SinkingShip.Core.Net
                     }
 
                 case WireCodec.Kind.Timeline:
-                    message.Value = reader.U32();
-                    message.Bytes = reader.Bytes(reader.U32());
-                    break;
+                    return null;
                 case WireCodec.Kind.Roster:
                     message.Roster = ReadRoster(reader);
                     break;

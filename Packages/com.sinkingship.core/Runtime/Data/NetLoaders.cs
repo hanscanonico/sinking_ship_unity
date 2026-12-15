@@ -51,8 +51,14 @@ namespace SinkingShip.Core.Data
             made.RefusalLinger = reader.ReadDouble("refusal_linger");
             made.PingInterval = reader.ReadDouble("ping_interval");
             made.LogInterval = reader.ReadDouble("log_interval");
-            made.TimelineLead = reader.ReadDouble("timeline_lead");
-            made.TimelineBytesPerBeat = reader.ReadInt("timeline_bytes_per_beat");
+            if (reader.Has("max_bakes"))
+            {
+                made.MaxBakes = reader.ReadInt("max_bakes");
+            }
+
+            // The reference's timeline sent a page at a time: none is, each player baking her sinking.
+            reader.Gone("timeline_lead");
+            reader.Gone("timeline_bytes_per_beat");
             made.Fast = reader.ReadBool("fast");
             made.Bonuses = reader.ReadBool("bonuses");
             reader.End();

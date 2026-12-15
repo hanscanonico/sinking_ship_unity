@@ -385,6 +385,9 @@ namespace SinkingShip.Core.Tests
             fixture.Beat(loading - 1);
             Assert.That(room.IsBot(1), Is.False, "a whole load_timeout from the start, past silence_timeout");
             Assert.That(room.IsBot(0), Is.False, "nor the one only answering pings while it loads");
+
+            // Loaded now: one still loading at load_timeout is let go.
+            fixture.Load(players[0]);
             fixture.Beat();
             Assert.That(room.IsBot(1), Is.True, "and no longer");
             Assert.That(fixture.Logged("went silent loading its match"), Is.True);
@@ -556,6 +559,7 @@ namespace SinkingShip.Core.Tests
             fixture.Hello(outsider);
             players[0].StartMatch();
             fixture.Beat();
+            fixture.Load(players[0]);
             Room room = fixture.Room(players[0]);
             WireCodec wire = fixture.Codec.Wire;
             for (int beat = 0; beat < Ticks.Rate; beat++)

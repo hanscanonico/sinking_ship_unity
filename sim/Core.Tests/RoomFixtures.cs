@@ -53,14 +53,16 @@ namespace SinkingShip.Core.Tests
         /// A server held to server rules — the shipped ones when null — serving a match rules'
         /// matches — the default match's when null — over a server end a maker makes, a plain
         /// LoopbackTransport when none, drawing room codes from codes and match seeds from
-        /// match seeds — Letters and Seeds when null.
+        /// match seeds — Letters and Seeds when null —, its matches made ready where work says:
+        /// on the beat when null.
         /// </summary>
         public RoomFixtures(
             ServerRules? serverRules = null,
             MatchRules? served = null,
             EndMaker? serverEndKind = null,
             Draws? codes = null,
-            Draws? matchSeeds = null)
+            Draws? matchSeeds = null,
+            MatchWork? work = null)
         {
             Rules = serverRules ?? ServerRules.LoadDefault(TestData.Root);
             MatchRules = served ?? TestData.MatchRules();
@@ -74,7 +76,9 @@ namespace SinkingShip.Core.Tests
                 Net(),
                 MatchRules,
                 matchSeeds ?? new SeededDraws(Seeds),
-                codes ?? new SeededDraws(Letters));
+                codes ?? new SeededDraws(Letters),
+                null,
+                work);
             Server.Logged += line => Said.Add(line);
             Codec = new RoomCodec(RoomServer.DataHash(MatchRules, Net()));
         }
@@ -112,12 +116,13 @@ namespace SinkingShip.Core.Tests
 
         /// <summary>
         /// A client known by a display name connected to the server — of a data's matches played
-        /// to net rules, the server's when null. It says hello on the next beat.
+        /// to net rules, the server's when null, its sinkings baked where work says, in its
+        /// poll when null. It says hello on the next beat.
         /// </summary>
-        public RoomClient ConnectClient(string displayName, MatchRules? data = null, NetRules? net = null)
+        public RoomClient ConnectClient(string displayName, MatchRules? data = null, NetRules? net = null, MatchWork? work = null)
         {
             LoopbackTransport end = RawEnd();
-            RoomClient client = new RoomClient(end, data ?? MatchRules, net ?? Net(), displayName);
+            RoomClient client = new RoomClient(end, data ?? MatchRules, net ?? Net(), displayName, work);
             _clients.Add(client);
             _ends[client] = end;
             return client;
@@ -133,6 +138,19 @@ namespace SinkingShip.Core.Tests
         public void Cut(RoomClient client)
         {
             LoopbackTransport.Unlink(ServerEnd, EndOf(client));
+        }
+
+        /// <summary>
+        /// Has clients say they have loaded their match: an idle frame each, as a scene playing
+        /// it sends, so the server steps it (RoomServer: a match steps once its players have).
+        /// </summary>
+        public void Load(params RoomClient[] players)
+        {
+            byte[] idle = Codec.Wire.EncodeInputs(new List<InputFrame> { new InputFrame(0, 0, new Vec2i(0, 0)) });
+            foreach (RoomClient player in players)
+            {
+                EndOf(player).Send(ServerPeer, idle);
+            }
         }
 
         /// <summary>

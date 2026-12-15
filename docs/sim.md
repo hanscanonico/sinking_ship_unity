@@ -76,16 +76,20 @@ but its WebSocket: a `Transport` (`LoopbackTransport` with its `NetClock` and
 `NetConditions`, `SharedTransport`), the `WireCodec` with its `SnapshotPacket`, the host
 (`MatchHost` over `SeatBuffer`s) and the client (`MatchClient` with its `SnapshotHistory`
 and `ContactWatch`), `LoopbackMatch` (a `PlayedMatch`), the `NetRules` and `ServerRules`
-of `Data/net` and the `TimelineStream` a server sends the sinking by; and the rooms over
+of `Data/net`; and the rooms over
 it (`RoomServer` with its `Room`s, `RoomCodec` and `RoomRoster`, `RoomClient` with the
 `RemoteMatch` it hands a scene and its `ClientSeat`, and the `Draws` codes and seeds come
-from, `SeededDraws`). Every Godot test of `net/` is ported. And the wire between
+from, `SeededDraws`), each match made ready where a `MatchWork` runs it (a `Making`, a
+server's a `ReadyMatch`). Every Godot test of `net/` is ported, and where online play
+parts from the Godot game's — as the Rust port of this game parted, `docs/porting.md`
+says how — its tests are the Rust port's (`BakedSinkingTests`). And the wire between
 processes beside the sim, not in it: `WebSocketTransport`, in its own package
 `Packages/com.sinkingship.socket` (asmdef `SinkingShip.Socket`, engine-free, built as
 `sim/Socket/Socket.csproj`), since a socket runs on threads and the sim may not, with the
 `SecureDraws` a server's room codes come from, and `SideBySideBakes`, which runs the
 must-sink rule's bakes on workers, so many at once (`SideBySideBakesTests` holds it to one
-after another); its tests play over this machine's loopback,
+after another), and `ThreadWork`, the `MatchWork` that makes a match ready on a thread of
+its own, the server's and the game's; its tests play over this machine's loopback,
 RoomServer's rooms among them. And the server, `sim/Server` (`make serve`, the Godot game's
 `--server`): `ServerLoop` steps RoomServer's rooms at 30 Hz over that socket, headless,
 with no Unity, as told by `ServerArgs`. And the game plays over it: the menu's Online

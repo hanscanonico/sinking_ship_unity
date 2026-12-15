@@ -69,6 +69,15 @@ namespace SinkingShip.Core.Data
             return value;
         }
 
+        /// <summary>
+        /// Whether the file holds a field: one the game's own data added, which the reference's
+        /// data (the Godot game's) does not hold, read where it is and its default kept where not.
+        /// </summary>
+        public bool Has(string name)
+        {
+            return _value.Field(name) != null;
+        }
+
         /// <summary>Leaves a field unread on purpose: one whose class a later loader reads.</summary>
         public void Skip(string name)
         {

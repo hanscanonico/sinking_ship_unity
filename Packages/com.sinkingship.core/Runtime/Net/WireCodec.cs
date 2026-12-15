@@ -10,8 +10,7 @@ namespace SinkingShip.Core.Net
     /// The wire format (D11), one codec per match: every packet opens with the protocol
     /// version, the first HashBytes of the match's hash (MatchHash) and its kind, and a
     /// packet of another version or another match's hash is refused. The room protocol's
-    /// kinds (SH12) ride the same opening — the sinking's timeline among them (SH28) —;
-    /// RoomCodec reads what follows it.
+    /// kinds (SH12) ride the same opening; RoomCodec reads what follows it.
     ///
     /// An input packet carries a seat's last few frames, the newest last, so a lost packet
     /// costs nothing while a later one arrives (D3's redundancy). A snapshot carries the
@@ -82,6 +81,8 @@ namespace SinkingShip.Core.Net
             Begin,
             Ping,
             Pong,
+
+            /// <summary>The reference's sinking timeline, a page at a time (SH28): none goes, each player baking her sinking; its number reserved.</summary>
             Timeline,
             Watch,
             Quick,

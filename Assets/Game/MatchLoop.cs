@@ -1168,8 +1168,8 @@ namespace SinkingShip.Game
             Session = null;
             _session?.Reset();
 
-            // Online, her timeline comes in by pages as she is played (RoomClient), so nothing of
-            // her is read off the main thread: her shapes are warmed whole, here.
+            // Online, her sinking was baked on the session's thread before the match began
+            // (RoomClient, ThreadWork): her shapes are warmed whole, here.
             ShapeWarmer.Warm(Online.Client.Sim);
             Stats = new MatchStats(config.Seats, config.CountdownTicks);
             Current = Online.Client.View();

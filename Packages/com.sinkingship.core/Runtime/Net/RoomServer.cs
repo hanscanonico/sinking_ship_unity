@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using SinkingShip.Core.Ai;
+using SinkingShip.Core.Sinking;
 
 namespace SinkingShip.Core.Net
 {
@@ -27,6 +28,17 @@ namespace SinkingShip.Core.Net
     /// after it was made, or as soon as it is full — with every player waiting in it and bots
     /// on the rest, and waits QuickWait again after each match. Its host may still start it
     /// sooner, and its code still lets a friend in.
+    ///
+    /// A match whose sinking is baked is made ready by the server's MatchWork (ADR 0118's
+    /// amendment in the Rust port): apart from the beat where it runs work so, the room
+    /// Starting meanwhile and BEGIN sent once her sinking is baked, her sim made and her bots
+    /// seated, so no room's beat waits on another's bake. At most MaxBakes at once, those of
+    /// rooms closed mid-bake among them; a START past them, or with no thread to be had, is
+    /// BUSY. Each player bakes the sinking too and holds it to the digest BEGIN carries: no
+    /// timeline travels. A match steps once every player in it has sent a frame, or
+    /// LoadTimeout after BEGIN, so a player whose bake is slow plays from the countdown's
+    /// first tick; one still loading then is let go. A room whose making or step throws is
+    /// closed, its members told, and the server's other rooms play on.
     ///
     /// A room code is all that keeps a room to those it is given to, and every player is
     /// shown the match seeds: codes and seeds come from separate Draws, so no seed seen says
@@ -133,7 +145,14 @@ namespace SinkingShip.Core.Net
         private readonly Draws _seeds;
         private readonly Draws _codes;
         private readonly Func<long> _microseconds;
+        private readonly MatchWork _work;
         private int _beat;
+
+        /// <summary>The makings under way: the starting rooms' and those of rooms closed mid-bake.</summary>
+        private int _bakes;
+
+        /// <summary>The makings of rooms closed mid-bake, counted against MaxBakes until each ends.</summary>
+        private readonly List<Making<ReadyMatch>> _orphans = new List<Making<ReadyMatch>>();
 
         /// <summary>
         /// The stamp of the last ping sent, counted as a u32: settable so a test can bring it
@@ -160,7 +179,8 @@ namespace SinkingShip.Core.Net
         /// <summary>
         /// A server of a match rules' matches over a wire, drawing match seeds from seeds and
         /// room codes' letters from codes, its ticks and round trips timed by a clock in
-        /// microseconds — none, all zero.
+        /// microseconds — none, all zero —, its matches made ready where work says: on the
+        /// beat when none is given.
         /// </summary>
         public RoomServer(
             Transport wire,
@@ -169,8 +189,10 @@ namespace SinkingShip.Core.Net
             MatchRules matchRules,
             Draws seeds,
             Draws codes,
-            Func<long>? microseconds = null)
+            Func<long>? microseconds = null,
+            MatchWork? work = null)
         {
+            _work = work ?? new MatchWork();
             _wire = wire;
             _rules = serverRules;
             _net = netRules;
@@ -268,6 +290,12 @@ namespace SinkingShip.Core.Net
             return _connections.Count;
         }
 
+        /// <summary>The makings under way: the starting rooms' and those of rooms closed mid-bake.</summary>
+        public int BakeCount()
+        {
+            return _bakes;
+        }
+
         /// <summary>
         /// One beat: what has come taken in, every room's match a tick on, then the clocks —
         /// timeouts, pings, idle rooms, the log.
@@ -276,11 +304,12 @@ namespace SinkingShip.Core.Net
         {
             _beat += 1;
             TakeIn();
+            Reap();
             foreach (string code in _rooms.Keys())
             {
                 if (_rooms.TryGetValue(code, out Room room))
                 {
-                    StepRoom(room);
+                    StepOrClose(room);
                 }
             }
 
@@ -682,14 +711,16 @@ namespace SinkingShip.Core.Net
 
             if (!waiting.HasPlayers() || !BeginMatch(waiting, null))
             {
-                waiting.StartsAt = _beat + ServerRules.Beats(_rules.QuickWait);
+                WaitAgain(waiting);
                 SendRosters(waiting);
             }
         }
 
         /// <summary>
-        /// Builds a room's match and tells its players — for a connection, or for the server
-        /// itself, a quick game's, when null; false, nothing built, when no seed is drawn.
+        /// Builds a room's match — for a connection, or for the server itself, a quick game's,
+        /// when null —, its players told once it is made ready: at once for a match with no
+        /// sinking to bake, else once its making is done (Baked); false, nothing built, when no
+        /// seed is drawn, MaxBakes are under way or no making can begin.
         /// </summary>
         private bool BeginMatch(Room at, Connection? by)
         {
@@ -700,37 +731,146 @@ namespace SinkingShip.Core.Net
                 return false;
             }
 
-            CountBuild(by);
-            at.StartsAt = -1;
-            MatchConfig config = ConfigFor(_matchRules, matchSeed, _rules.Fast, _rules.Bonuses);
-            List<InputSource> bots = BotInputSource.Fill(config, BotProfile.ForTier(config.DataRoot, config.BotTier)!);
-            at.Start(config, _net, bots, _beat, _codec.Wire);
-
-            // The server bakes the sinking; its players receive it, checked against its digest.
-            SinkSchedule schedule = at.Host!.Runner.Sim.Schedule;
-            string digest = "";
-            if (schedule.Timeline() != null)
+            bool fast = _rules.Fast;
+            bool bonuses = _rules.Bonuses;
+            MatchConfig config = ConfigFor(_matchRules, matchSeed, fast, bonuses);
+            if (config.Choosing() == null)
             {
-                at.Stream = new TimelineStream(schedule, _rules);
-                digest = schedule.Timeline()!.Digest();
+                CountBuild(by);
+                at.StartsAt = -1;
+                Go(at, Ready(config, false));
+                return true;
             }
 
+            if (_bakes >= _rules.MaxBakes)
+            {
+                Say("room " + at.Code + ": " + Num(_bakes) + " bakes on already");
+                return false;
+            }
+
+            // Made apart, on rules of its own: nothing of the server's loaded ships is shared
+            // with a thread (MatchWork).
+            string dataRoot = _matchRules.DataRoot;
+            Making<ReadyMatch>? making = _work.Begin(
+                "bake " + at.Code,
+                apart => Ready(apart ? ConfigFor(MatchRules.Load(dataRoot), matchSeed, fast, bonuses) : config, apart));
+            if (making == null)
+            {
+                Say("room " + at.Code + ": no thread to bake on");
+                return false;
+            }
+
+            _bakes += 1;
+            CountBuild(by);
+            at.StartsAt = -1;
+            at.Making = making;
+            at.Phase = Room.RoomPhase.Starting;
+            at.Since = _beat;
+            Say("room " + at.Code + ": baking her sinking · seed " + matchSeed.ToString(CultureInfo.InvariantCulture));
+            return true;
+        }
+
+        /// <summary>
+        /// A config's match made ready: her sinking baked where the server's work bakes, her
+        /// sim made — her shapes warmed whole when made apart, so no tick of hers builds them —
+        /// and a bot of her tier for every seat. Run by MatchWork, on the beat or apart.
+        /// </summary>
+        private ReadyMatch Ready(MatchConfig config, bool apart)
+        {
+            _work.Bake(config);
+            MatchSim sim = MatchSim.Create(config);
+            if (apart)
+            {
+                ShapeWarmer.Warm(sim);
+            }
+
+            BotProfile profile = BotProfile.ForTier(config.DataRoot, config.BotTier)
+                ?? throw new InvalidOperationException("no bot profile for the tier " + config.BotTier);
+            return new ReadyMatch(config, sim, BotInputSource.Fill(config, profile));
+        }
+
+        /// <summary>
+        /// A starting room's making, once done: its match begun, or — nobody left to play it —
+        /// the room waiting again. True when the making failed, and the room is to be closed.
+        /// </summary>
+        private bool Baked(Room starting)
+        {
+            Making<ReadyMatch>? making = starting.Making;
+            if (making == null || !making.IsDone())
+            {
+                return false;
+            }
+
+            ReadyMatch? ready = making.Wait();
+            starting.Making = null;
+            _bakes -= 1;
+            if (ready == null)
+            {
+                return true;
+            }
+
+            if (starting.HasPlayers())
+            {
+                Go(starting, ready);
+                return false;
+            }
+
+            starting.Reopen(_beat);
+            WaitAgain(starting);
+            Say("room " + starting.Code + ": nobody left to play");
+            SendRosters(starting);
+            return false;
+        }
+
+        /// <summary>Lets go the ended makings of rooms closed mid-bake.</summary>
+        private void Reap()
+        {
+            int before = _orphans.Count;
+            _orphans.RemoveAll(orphan =>
+            {
+                if (!orphan.IsDone())
+                {
+                    return false;
+                }
+
+                orphan.Wait();
+                return true;
+            });
+            _bakes -= before - _orphans.Count;
+        }
+
+        /// <summary>A quick game's wait begun again; nothing for a room of a host's.</summary>
+        private void WaitAgain(Room waiting)
+        {
+            if (waiting.Quick)
+            {
+                waiting.StartsAt = _beat + ServerRules.Beats(_rules.QuickWait);
+            }
+        }
+
+        /// <summary>
+        /// Starts a match made ready and tells its players — BEGIN, with the digest of her
+        /// sinking's timeline, which each player bakes again and holds to it.
+        /// </summary>
+        private void Go(Room at, ReadyMatch ready)
+        {
+            MatchConfig config = ready.Config;
+            at.Start(ready, _net, _beat, _codec.Wire);
+            SinkTimeline? timeline = at.Host!.Runner.Sim.Schedule.Timeline();
+            string digest = timeline != null ? timeline.Digest() : "";
+            int loading = ServerRules.Beats(_rules.LoadTimeout);
             List<string> players = new List<string>();
             List<string> watchers = new List<string>();
             foreach (Room.Member player in at.Members)
             {
                 // Its silence counts from here, held to LoadTimeout until its first input — a
-                // watcher's, sending none, for LoadTimeout: its client builds the match in one
-                // frame that may outlast SilenceTimeout.
+                // watcher's, sending none, for LoadTimeout: its client bakes her sinking and
+                // builds the match, which may outlast SilenceTimeout.
                 if (_connections.TryGetValue(player.Peer, out Connection member))
                 {
                     member.Heard = _beat;
                     member.Loading = true;
-                    member.LoadEnds = -1;
-                    if (player.Watching)
-                    {
-                        member.LoadEnds = _beat + ServerRules.Beats(_rules.LoadTimeout);
-                    }
+                    member.LoadEnds = _beat + loading;
                 }
 
                 if (player.Watching)
@@ -754,7 +894,32 @@ namespace SinkingShip.Core.Net
                 + (players.Count < config.Seats ? " · bots on the rest" : "")
                 + (watchers.Count > 0 ? " · " + string.Join(", ", watchers) + " watching" : ""));
             SendRosters(at);
-            return true;
+        }
+
+        /// <summary>
+        /// Whether a playing room's match steps: once every player still in it has sent a
+        /// frame, or LoadTimeout is over since it began.
+        /// </summary>
+        private bool Loaded(Room playing)
+        {
+            if (playing.Loaded)
+            {
+                return true;
+            }
+
+            bool waited = _beat - playing.Begun >= ServerRules.Beats(_rules.LoadTimeout);
+            bool all = true;
+            foreach (Room.Member member in playing.Members)
+            {
+                if (!member.Gone && !member.Watching
+                    && _connections.TryGetValue(member.Peer, out Connection connection) && connection.Loading)
+                {
+                    all = false;
+                }
+            }
+
+            playing.Loaded = waited || all;
+            return playing.Loaded;
         }
 
         /// <summary>
@@ -878,7 +1043,32 @@ namespace SinkingShip.Core.Net
             }
         }
 
-        private void StepRoom(Room stepped)
+        /// <summary>
+        /// A room stepped (StepRoom), or closed — its members told ROOM_CLOSED — where its
+        /// making failed or its step threw: the server's other rooms play on.
+        /// </summary>
+        private void StepOrClose(Room stepped)
+        {
+            string why;
+            try
+            {
+                if (!StepRoom(stepped))
+                {
+                    return;
+                }
+
+                why = "her sinking's bake failed";
+            }
+            catch (Exception thrown)
+            {
+                why = "it threw stepping: " + thrown.Message;
+            }
+
+            CloseRoom(stepped, why);
+        }
+
+        /// <summary>A room's beat; true when its making failed, and it is to be closed.</summary>
+        private bool StepRoom(Room stepped)
         {
             // A quick game started here plays its first tick on this beat, as a START's does.
             if (stepped.Quick && stepped.Phase == Room.RoomPhase.Waiting)
@@ -886,11 +1076,20 @@ namespace SinkingShip.Core.Net
                 StartQuick(stepped);
             }
 
+            if (stepped.Phase == Room.RoomPhase.Starting && Baked(stepped))
+            {
+                return true;
+            }
+
             switch (stepped.Phase)
             {
                 case Room.RoomPhase.Playing:
+                    if (!Loaded(stepped))
+                    {
+                        break;
+                    }
+
                     stepped.Step(_beat);
-                    SendTimeline(stepped);
                     if (stepped.Phase == Room.RoomPhase.Finished)
                     {
                         Say("room " + stepped.Code + ": match over at tick " + Num(stepped.Host!.Tick()));
@@ -908,10 +1107,7 @@ namespace SinkingShip.Core.Net
                     if (_beat - stepped.Since >= ServerRules.Beats(_rules.FinishedLinger))
                     {
                         stepped.Reopen(_beat);
-                        if (stepped.Quick)
-                        {
-                            stepped.StartsAt = _beat + ServerRules.Beats(_rules.QuickWait);
-                        }
+                        WaitAgain(stepped);
 
                         Say("room " + stepped.Code + ": waiting for its host again");
                         SendRosters(stepped);
@@ -920,29 +1116,8 @@ namespace SinkingShip.Core.Net
 
                     break;
             }
-        }
 
-        /// <summary>The sections of a playing room's timeline due on its match's tick, to every player still there (TimelineStream).</summary>
-        private void SendTimeline(Room playing)
-        {
-            if (playing.Stream == null || playing.Stream.IsDone())
-            {
-                return;
-            }
-
-            foreach (int section in playing.Stream.Due(playing.Host!.Tick()))
-            {
-                byte[] bytes = _codec.EncodeTimeline(section, playing.Stream.Section(section));
-                foreach (Room.Member player in playing.Present())
-                {
-                    _wire.Send(player.Peer, bytes);
-                }
-            }
-
-            if (playing.Stream.IsDone())
-            {
-                Say("room " + playing.Code + ": the sinking's timeline sent");
-            }
+            return false;
         }
 
         /// <summary>Timeouts, backlogs, pings, idle rooms and the periodic log.</summary>
@@ -965,10 +1140,16 @@ namespace SinkingShip.Core.Net
             foreach (Connection connection in _connections.Values())
             {
                 int waited = _beat - connection.Since;
+                bool stalled = false;
                 if (connection.Loading && connection.LoadEnds >= 0 && _beat >= connection.LoadEnds)
                 {
                     connection.Loading = false;
+                    connection.LoadEnds = -1;
+                    stalled = Seated(connection);
                 }
+
+                // A silent player stalled goes as silent while loading.
+                bool stillLoading = connection.Loading || stalled;
 
                 if (connection.Stage == Stage.Leaving)
                 {
@@ -989,10 +1170,16 @@ namespace SinkingShip.Core.Net
                 {
                     TurnAway(connection, RoomCodec.Refusal.Timeout);
                 }
-                else if (connection.Stage == Stage.Room && _beat - connection.Heard >= (connection.Loading ? loading : silence))
+                else if (connection.Stage == Stage.Room && _beat - connection.Heard >= (stillLoading ? loading : silence))
                 {
-                    string why = connection.Loading ? " loading its match" : "";
+                    string why = stillLoading ? " loading its match" : "";
                     Say(Who(connection) + " went silent" + why);
+                    TurnAway(connection, RoomCodec.Refusal.Timeout);
+                }
+                else if (connection.Stage == Stage.Room && stalled)
+                {
+                    // It held the match that long: let go, so it cannot hold the next one too.
+                    Say(Who(connection) + " never loaded its match");
                     TurnAway(connection, RoomCodec.Refusal.Timeout);
                 }
                 else if (_wire.Backlog(connection.Peer) > _rules.OutboundBacklog)
@@ -1030,9 +1217,22 @@ namespace SinkingShip.Core.Net
             }
         }
 
+        /// <summary>Whether a connection plays a seat of its room's match: in one, neither watching nor gone.</summary>
+        private static bool Seated(Connection connection)
+        {
+            Room.Member? member = connection.Room?.MemberOf(connection.Peer);
+            return member != null && !member.Watching && !member.Gone;
+        }
+
         private void CloseRoom(Room closing, string why)
         {
             _rooms.Remove(closing.Code);
+            if (closing.Making != null)
+            {
+                _orphans.Add(closing.Making);
+                closing.Making = null;
+            }
+
             if (closing.Phase == Room.RoomPhase.Finished)
             {
                 MatchFinished?.Invoke(closing.Code);

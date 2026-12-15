@@ -141,7 +141,7 @@ namespace SinkingShip.Game
             {
                 _socket = new WebSocketTransport();
                 _socket.Dial(link.ServerUrl);
-                room = new RoomClient(_socket, matchRules, netRules, link.PlayerName);
+                room = new RoomClient(_socket, matchRules, netRules, link.PlayerName, new ThreadWork());
             }
 
             _room = room;
@@ -170,7 +170,11 @@ namespace SinkingShip.Game
         /// <summary>The room as its roster last came; null outside one.</summary>
         public RoomRoster? Roster => _room.Roster;
 
-        /// <summary>Whether this player's next match has begun and is still being made: the room says it is coming.</summary>
+        /// <summary>
+        /// Whether this player's next match has begun and is still being made — her sinking
+        /// baked here on a thread of its own (ThreadWork), or her scene loaded —: the room says
+        /// it is coming.
+        /// </summary>
         public bool Beginning => _begun != null || (_room.State == RoomClient.ClientState.Playing && !Playing);
 
         /// <summary>Whether a match begun waits to be taken up.</summary>
