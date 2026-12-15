@@ -57,6 +57,24 @@ namespace SinkingShip.Tests
         }
 
         [Test]
+        public void TheFinderSeeksOnTheFloorUnderfootOnly()
+        {
+            Vec3 feet = new Vec3(10.0, 4.0, 1.0);
+            Assert.That(BonusSeeker.OnItsFloor(feet, Vec3.Up, new Vec3(14.0, 4.0, -2.0)), Is.True, "beside it");
+            Assert.That(BonusSeeker.OnItsFloor(feet, Vec3.Up, new Vec3(10.5, 4.9, 1.0)), Is.True, "a jump up");
+            Assert.That(BonusSeeker.OnItsFloor(feet, Vec3.Up, new Vec3(10.0, 4.5, 1.0)), Is.True, "a step up in the same room");
+            Assert.That(BonusSeeker.OnItsFloor(feet, Vec3.Up, new Vec3(10.0, 6.6, 1.0)), Is.False, "the deck over it");
+            Assert.That(BonusSeeker.OnItsFloor(feet, Vec3.Up, new Vec3(10.0, 1.4, 1.0)), Is.False, "the deck under it");
+
+            // On her side, her starboard wall is the floor: up is across her.
+            Vec3 across = Faces.ToShip((int)Faces.Up.Starboard) * Vec3.Up;
+            Assert.That(System.Math.Abs(across.Y), Is.LessThan(1e-9), "on her side her up lies across her");
+            Vec3 wall = feet + (across * 0.2) + new Vec3(0.0, 3.0, 0.0);
+            Assert.That(BonusSeeker.OnItsFloor(feet, across, wall), Is.True, "on the wall she lies on, however far up her deck");
+            Assert.That(BonusSeeker.OnItsFloor(feet, across, feet + (across * 2.6)), Is.False, "on the wall over it");
+        }
+
+        [Test]
         public void EverySoundTheBankNamesIsAFileOfTheGame()
         {
             string audio = Path.Combine(UnityEngine.Application.dataPath, "Audio");

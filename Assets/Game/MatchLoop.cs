@@ -274,6 +274,12 @@ namespace SinkingShip.Game
         private bool _leaving;
         private int _localUp;
 
+        /// <summary>Whether the look had the pointer the last frame the window had the focus (OnApplicationFocus).</summary>
+        private bool _pointerAtFocus;
+
+        /// <summary>Whether the seat waits for the click that brought the window back to be let go (HeldForClickBack).</summary>
+        private bool _clickBack;
+
         /// <summary>The Data folder: the checkout's in the editor, the copy beside a built player (StreamingAssets).</summary>
         public static string DataRoot()
         {
@@ -299,6 +305,9 @@ namespace SinkingShip.Game
             LoadClock.Mark("the scene loaded");
             Arguments = MatchArguments.Parse(Environment.GetCommandLineArgs());
             PlayDriver.Begin(Arguments.Play);
+            // The match plays on, and the menu's next match bakes and an online room is kept,
+            // while the window has lost its focus (OnApplicationFocus).
+            Application.runInBackground = true;
             // The saved window once a run, unless a command line set one: the player otherwise
             // starts in whatever mode its last run left (a capture's small window).
             bool window = !_windowApplied && !Application.isEditor && !Application.isBatchMode
@@ -1489,15 +1498,58 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
+        /// The window's focus lost or come back (the Rust game's ADR 0074). The match plays on
+        /// (Application.runInBackground, set as the scene wakes): an Alt-Tab neither stops it
+        /// nor asks for the pause menu coming back, and nothing pauses for the focus, so no
+        /// match begins paused by it. While the focus is away the seat lets go of its keys and
+        /// its buttons, its look kept (Away, Look); come back, the pointer is taken again if the
+        /// look had it as the focus went, and the seat stays held until the click that brought
+        /// the window back is let go, so it is not heard as a shove.
+        /// </summary>
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused || !_pointerAtFocus || InMenu || Over || Paused || SettingsMenu.Up || MatchResults.OutHasKeys)
+            {
+                return;
+            }
+
+            Cursor.lockState = CursorLockMode.Locked;
+            _clickBack = true;
+        }
+
+        /// <summary>
+        /// Whether the window is away — the focus gone — for the seat at the keys; never for a
+        /// play driver's, whose keys are its own and whose window runs unfocused.
+        /// </summary>
+        private static bool Away => !Application.isFocused && PlayDriver.Active == null;
+
+        /// <summary>
+        /// Whether a mouse button is still down from the click that brought the window back:
+        /// the seat is held until it is let go.
+        /// </summary>
+        private bool HeldForClickBack()
+        {
+            Mouse mouse = Mouse.current;
+            _clickBack = _clickBack && mouse != null && (mouse.leftButton.isPressed || mouse.rightButton.isPressed);
+            return _clickBack;
+        }
+
+        /// <summary>
         /// The pointer is the look's while it is locked: a click takes it, Escape or Start
         /// pauses the match and gives it back (PauseMenu), and the seat stands still without
-        /// it; once the match is over it is free.
+        /// it, or while the window is away (OnApplicationFocus); once the match is over it is free.
         /// </summary>
         private void Look()
         {
             if (InMenu || Arguments.Capture.Length != 0)
             {
                 return;
+            }
+
+            // What the pointer was, kept while the window has the focus: taken again as it comes back.
+            if (Application.isFocused)
+            {
+                _pointerAtFocus = Cursor.lockState == CursorLockMode.Locked;
             }
 
             // Once the match is over the pointer is the results': free, and no click takes it.
@@ -1532,7 +1584,7 @@ namespace SinkingShip.Game
                 return;
             }
 
-            Local.Held = Paused || Cursor.lockState != CursorLockMode.Locked;
+            Local.Held = Paused || Cursor.lockState != CursorLockMode.Locked || Away || HeldForClickBack();
             if (!Local.Held)
             {
                 Local.Look(Time.unscaledDeltaTime);

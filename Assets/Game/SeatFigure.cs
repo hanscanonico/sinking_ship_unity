@@ -78,6 +78,11 @@ namespace SinkingShip.Game
         private bool _shown = true;
         private Quaternion _turn;
         private bool _turned;
+        private readonly Transform? _head;
+        private readonly Transform? _neck;
+
+        /// <summary>How far past its head's joint, along its neck to its head, its crown stands, in metres of a figure of the sim's height.</summary>
+        public const float CrownAbove = 0.2f;
 
         public Transform Root => _root.transform;
 
@@ -207,6 +212,8 @@ namespace SinkingShip.Game
 
             // Where its collar is over its origin as it treads water and as it swims, the clip's middle.
             Transform? neck = animator.GetBoneTransform(HumanBodyBones.Neck);
+            _neck = neck;
+            _head = animator.GetBoneTransform(HumanBodyBones.Head);
             foreach (FigureMove afloat in new[] { FigureMove.Tread, FigureMove.Swim })
             {
                 if (neck != null && _has[(int)afloat])
@@ -324,6 +331,24 @@ namespace SinkingShip.Game
             {
                 UnityEngine.Object.DestroyImmediate(made);
             }
+        }
+
+        /// <summary>Where its crown is in the world as it stands posed now: CrownAbove past its head's joint, along its neck to its head; its origin where it has no head.</summary>
+        public Vector3 Crown()
+        {
+            if (_head == null || _neck == null)
+            {
+                return _root.transform.position;
+            }
+
+            Vector3 head = _head.position;
+            return head + ((head - _neck.position).normalized * (CrownAbove * _root.transform.localScale.y));
+        }
+
+        /// <summary>Moves it, as it stands posed, by so far in the world: a figure stood back from a wall its head would pass.</summary>
+        public void Shift(Vector3 by)
+        {
+            _root.transform.position += by;
         }
 
         /// <summary>Whether it is drawn at all: a seat that is out, or the one looked out of, is not.</summary>
