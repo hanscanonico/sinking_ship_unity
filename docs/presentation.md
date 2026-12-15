@@ -510,7 +510,7 @@ Runtime), so a player carries none of its code. When the editor adds packages on
   `Celadon` finishes), and `RoomDressing` (the Rust game's: the walls of her plain rooms no
   other family dresses, on a ship whose looks ask for it — the Titanic's —: a mess's notice
   board, two pictures and a coat; a washroom's mirror, the public rooms' at half their size,
-  and a coat; a store's or a pantry's two shelves of tins and jars over a head; a crew's or an
+  and a coat; a store's or a pantry's two shelves of tins and jars high on the wall; a crew's or an
   officer's cabin's picture and coat; each on the longest wall with room for it, flat on a
   stretch nothing stands before; `CaptureRun`'s shots 230 to 232). A model is never
   read for the match, and nothing is placed where her data has nothing to carry it.

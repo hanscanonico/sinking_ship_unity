@@ -13,7 +13,7 @@ namespace SinkingShip.Game
     /// a bathroom (Bath, but the Turkish and the swimming baths) or a room of her service named
     /// for washing (a lavatory, a W.C., a wash place) a mirror — the public rooms', at half
     /// their size — and a coat; any other room of her service but a galley, a gymnasium or an
-    /// office two shelves of tins and jars over a head's height (WallShelf); a cabin that is no
+    /// office two shelves of tins and jars high on the wall (WallShelf); a cabin that is no
     /// stateroom (a crew's or an officer's) a picture and a coat.
     ///
     /// Each piece goes on the longest wall that has room for it, one of a part to a wall, so a
@@ -45,7 +45,7 @@ namespace SinkingShip.Game
         public const double EndClear = 0.2;
         public const double Apart = 0.3;
 
-        /// <summary>Needed; the shelf is hung only where the kit has it.</summary>
+        /// <summary>The parts it needs; the shelf it hangs only where the kit has it.</summary>
         private static readonly string[] Parts = { PublicFittings.Mirror, CabinFittings.Picture, CabinFittings.Coat, PublicFittings.Notices };
 
         /// <summary>The words of a room of her service's name that say it is for washing in.</summary>

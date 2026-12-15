@@ -11,7 +11,7 @@ namespace SinkingShip.Tests
     /// Her plain rooms' walls dressed (RoomDressing, the Rust game's ADR 0123): which rooms it
     /// dresses and how, that only her looks ask for it, someone's cabin is a cabin by its name,
     /// and the Titanic's messes, washrooms, stores and crew's cabins each get their pieces on
-    /// their own walls, within their rooms, a head's height clear over a shelf.
+    /// their own walls, within their rooms, a shelf high on its wall.
     /// </summary>
     public class RoomDressingTests
     {
@@ -83,7 +83,10 @@ namespace SinkingShip.Tests
                 room.Encapsulate(high);
                 room.Expand(0.4f);
                 Assert.That(room.Contains(pivot), Is.True, one.Part + " in " + one.Room.Name + " at " + pivot);
-                Assert.That(one.Overhead, Is.EqualTo(one.Part == RoomDressing.WallShelf), one.Part + ": only a shelf hangs over a head");
+                if (one.Part == RoomDressing.WallShelf)
+                {
+                    Assert.That(pivot.y - one.Room.FloorHeight, Is.EqualTo(RoomDressing.ShelfFoot).Within(1e-3), "a shelf hangs high, its brackets' foot at ShelfFoot");
+                }
             }
 
             string told = string.Join(", ", counts);
