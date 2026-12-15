@@ -1228,6 +1228,7 @@ namespace SinkingShip.Game
             Rigged(layout, placed);
             Ended(layout, placed);
             Furnished(layout, placed);
+            Dressed(layout, placed);
             Decked(layout, placed);
             Machined(layout, placed);
             Piped(layout, placed);
@@ -2416,6 +2417,39 @@ namespace SinkingShip.Game
                 }
 
                 break;
+            }
+        }
+
+        /// <summary>
+        /// Shots of her plain rooms' walls dressed (RoomDressing), on a ship whose looks ask for
+        /// it: the first mess's notices, washroom's mirror and store's shelf, each from the clear
+        /// spot of its room farthest from it, looking at it.
+        /// </summary>
+        private static void Dressed(ShipLayout layout, List<Shot> placed)
+        {
+            if (!RoomDressing.Dresses(layout))
+            {
+                return;
+            }
+
+            List<RoomDressing.Placed> dressed = RoomDressing.Placements(layout);
+            foreach ((string part, string name) in new[] { (PublicFittings.Notices, "230_a_mess_dressed"), (PublicFittings.Mirror, "231_a_washroom_dressed"), (RoomDressing.WallShelf, "232_a_store_dressed") })
+            {
+                RoomDressing.Placed? first = dressed.Find(one => one.Part == part);
+                if (first == null)
+                {
+                    continue;
+                }
+
+                Vec3 pivot = Axes.ToSim(first.Place.GetColumn(3));
+                Vec3? feet = ClearSpot(layout, first.Room, new Vec2(pivot.X, pivot.Z));
+                if (feet != null)
+                {
+                    Vec3 way = pivot - feet.Value;
+                    double level = new Vec2(way.X, way.Z).Length();
+                    double pitch = Math.Atan2(pivot.Y - (feet.Value.Y + 1.6), Math.Max(level, 0.1)) * 180.0 / Math.PI;
+                    placed.Add(new Shot(name, false, feet.Value, Yaw(way), pitch));
+                }
             }
         }
 
