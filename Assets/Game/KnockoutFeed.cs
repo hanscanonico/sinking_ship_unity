@@ -66,7 +66,11 @@ namespace SinkingShip.Game
 
         private bool _set;
 
-        /// <summary>Posts a line for each seat going out in a tick's events, each bonus come aboard and each taken.</summary>
+        /// <summary>
+        /// Posts a line for each seat going out in a tick's events, each bonus come or dropped,
+        /// and each bonus taken or knocked loose that the own seat is in, so two bots passing one
+        /// bonus back and forth never fill the feed (the Rust game's ADR 0113).
+        /// </summary>
         public void Add(Dictionary<string, object> snapshot, List<SimEvent> events)
         {
             if (!_set)
@@ -86,12 +90,26 @@ namespace SinkingShip.Game
                     case SimEvent.EventKind.BonusCame when config?.BonusRules != null:
                         BonusKind came = config.BonusRules.Kinds[sim.Bonus];
                         ShipLayout layout = config.Ship;
+                        if (sim.Spot < 0 || sim.Spot >= layout.BonusSpots.Count)
+                        {
+                            InColour(Post(FeedText.CameLoose(came)), came);
+                            break;
+                        }
+
                         int room = layout.BonusSpots[sim.Spot].Room;
                         InColour(Post(FeedText.Came(came, room >= 0 && room < layout.Rooms.Count ? layout.Rooms[room].Name : string.Empty)), came);
                         break;
-                    case SimEvent.EventKind.BonusTaken when config?.BonusRules != null:
+                    case SimEvent.EventKind.BonusTaken when config?.BonusRules != null && _ownSeat >= 0 && sim.Seat == _ownSeat:
                         BonusKind taken = config.BonusRules.Kinds[sim.Bonus];
                         InColour(Post(FeedText.Taken(_names, sim.Seat, _ownSeat, taken)), taken);
+                        break;
+                    case SimEvent.EventKind.BonusKnockedLoose when config?.BonusRules != null && _ownSeat >= 0 && (sim.Seat == _ownSeat || sim.Credit == _ownSeat):
+                        BonusKind knocked = config.BonusRules.Kinds[sim.Bonus];
+                        InColour(Post(FeedText.KnockedLoose(_names, sim.Seat, sim.Credit, _ownSeat, knocked)), knocked);
+                        break;
+                    case SimEvent.EventKind.BonusDropped when config?.BonusRules != null:
+                        BonusKind dropped = config.BonusRules.Kinds[sim.Bonus];
+                        InColour(Post(FeedText.Dropped(_names, sim.Seat, _ownSeat, dropped)), dropped);
                         break;
                 }
             }

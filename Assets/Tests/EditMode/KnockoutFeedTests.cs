@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using NUnit.Framework;
 using SinkingShip.Core;
 using SinkingShip.Game;
@@ -71,6 +72,50 @@ namespace SinkingShip.Tests
             Color ink = KnockoutFeed.Ink(kind);
             Assert.That(ink.b, Is.EqualTo(1f).Within(1e-6));
             Assert.That(ink.r, Is.EqualTo(0.2f + (0.8f * KnockoutFeed.InkLighter)).Within(1e-6), "its mark, lightened");
+        }
+
+        [Test]
+        public void ALooseBonusIsKnockedLooseOrDroppedByWhomever()
+        {
+            BonusKind kind = new BonusKind { Title = "Double life" };
+            Assert.That(FeedText.CameLoose(kind), Is.EqualTo("Double life is up for grabs"));
+            Assert.That(FeedText.KnockedLoose(Names, 0, 3, 0, kind), Is.EqualTo("Bot 3 knocked Double life loose from you"));
+            Assert.That(FeedText.KnockedLoose(Names, 2, 0, 0, kind), Is.EqualTo("You knocked Double life loose from Bot 2"));
+            Assert.That(FeedText.KnockedLoose(Named, 2, 3, 0, kind), Is.EqualTo("Di knocked Double life loose from Bea"));
+            Assert.That(FeedText.Dropped(Names, 0, 0, kind), Is.EqualTo("You dropped Double life"));
+            Assert.That(FeedText.Dropped(Named, 1, 0, kind), Is.EqualTo("Bob dropped Double life"));
+        }
+
+        /// <summary>
+        /// Lines about a bonus taken or knocked loose are posted only where the own seat is in them
+        /// (the Rust game's ADR 0113): the same bonus passing between two bots says nothing; one
+        /// come loose, and one dropped, is said.
+        /// </summary>
+        [Test]
+        public void BonusLinesTakenOrKnockedLooseAreTheOwnSeatsAlone()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            MatchRules rules = MatchRules.Load(Path.Combine(root, "Data"));
+            MatchSim sim = MatchSim.Create(new MatchChoices().WithSeed("1701").Config(rules)!);
+            string title = sim.Config.BonusRules!.Kinds[0].Title;
+            VisualElement box = new VisualElement();
+            KnockoutFeed feed = new KnockoutFeed(box);
+            feed.Setup(Names, 0, sim);
+            Dictionary<string, object> snapshot = sim.Snapshot();
+            feed.Add(snapshot, new List<SimEvent> { SimEvent.BonusKnockedLoose(100, 2, 0, 3), SimEvent.BonusTaken(100, 3, 0, -1), SimEvent.BonusKnockedLoose(100, 3, 0, 2), SimEvent.BonusTaken(100, 2, 0, -1) });
+            Assert.That(Lines(box), Is.Empty, "between bots, nothing");
+            feed.Add(snapshot, new List<SimEvent> { SimEvent.BonusTaken(100, 0, 0, -1), SimEvent.BonusKnockedLoose(100, 0, 0, 3), SimEvent.BonusKnockedLoose(100, 2, 0, 0), SimEvent.BonusCame(100, 0, -1) });
+            Assert.That(
+                Lines(box),
+                Is.EqualTo(new[]
+                {
+                    "You took " + title,
+                    "Bot 3 knocked " + title + " loose from you",
+                    "You knocked " + title + " loose from Bot 2",
+                    title + " is up for grabs",
+                }));
+            feed.Add(snapshot, new List<SimEvent> { SimEvent.BonusDropped(100, 3, 0) });
+            Assert.That(Lines(box)[3], Is.EqualTo("Bot 3 dropped " + title), "a drop is said whoever drops it");
         }
 
         [Test]

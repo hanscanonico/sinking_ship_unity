@@ -62,7 +62,13 @@ namespace SinkingShip.Game
             List<Dictionary<string, object>> bonuses = (List<Dictionary<string, object>>)snapshot["bonuses"];
             for (int index = 0; index < bonuses.Count; index++)
             {
-                Vec3 spot = layout.BonusSpots[(int)bonuses[index]["spot"]].Point;
+                Vec3? lies = BonusState.PointOf(bonuses[index], layout);
+                if (lies == null)
+                {
+                    continue;
+                }
+
+                Vec3 spot = lies.Value;
                 if (!OnItsFloor(feet, up, spot))
                 {
                     continue;

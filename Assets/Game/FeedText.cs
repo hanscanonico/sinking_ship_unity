@@ -6,8 +6,9 @@ namespace SinkingShip.Game
     /// <summary>
     /// What the knockout feed says (KnockoutFeed): a line for a seat going out — who shoved it
     /// into the sea, or that it went in, drowned, was got by the cold aboard or went down with
-    /// her —, one for a bonus coming aboard and one for a bonus taken; "You" for the local seat.
-    /// The Godot game's KnockoutFeed.feed_line and its bonus lines, in the language in use.
+    /// her —, one for a bonus coming aboard or loose, taken, knocked loose or dropped (the Rust
+    /// game's ADR 0105); "You" for the local seat. The Godot game's KnockoutFeed.feed_line and
+    /// its bonus lines, in the language in use.
     /// </summary>
     public static class FeedText
     {
@@ -61,6 +62,33 @@ namespace SinkingShip.Game
         {
             string title = Language.T(kind.Title);
             return seat == ownSeat ? Language.F("You took %s", title) : Language.F("%s took %s", names[seat], title);
+        }
+
+        /// <summary>A bonus come loose — on her open decks, spilled, afloat —, with no room to name.</summary>
+        public static string CameLoose(BonusKind kind)
+        {
+            return Language.F("%s is up for grabs", Language.T(kind.Title));
+        }
+
+        /// <summary>A bonus a seat's shove knocked out of another's hands; "You" for the own seat.</summary>
+        public static string KnockedLoose(IReadOnlyList<string> names, int seat, int by, int ownSeat, BonusKind kind)
+        {
+            string title = Language.T(kind.Title);
+            if (seat == ownSeat)
+            {
+                return Language.F("%s knocked %s loose from you", names[by], title);
+            }
+
+            return by == ownSeat
+                ? Language.F("You knocked %s loose from %s", title, names[seat])
+                : Language.F("%s knocked %s loose from %s", names[by], title, names[seat]);
+        }
+
+        /// <summary>A bonus a seat going out dropped; "You" for the own seat.</summary>
+        public static string Dropped(IReadOnlyList<string> names, int seat, int ownSeat, BonusKind kind)
+        {
+            string title = Language.T(kind.Title);
+            return seat == ownSeat ? Language.F("You dropped %s", title) : Language.F("%s dropped %s", names[seat], title);
         }
     }
 }

@@ -96,6 +96,16 @@ namespace SinkingShip.Game
         /// </summary>
         public IReadOnlyList<(int Kind, int Spot)>? Staged { get; set; }
 
+        /// <summary>
+        /// Bonuses drawn loose as well, each a kind at a point of her space, on her deck or afloat
+        /// on the sea there, or null: a picture's (CaptureRun), as one comes loose only where the
+        /// match knocks, drops or spills it.
+        /// </summary>
+        public IReadOnlyList<(int Kind, Vec3 At, bool Afloat)>? StagedLoose { get; set; }
+
+        /// <summary>How deep a bonus afloat rides in the drawn sea, a share of its height.</summary>
+        public const double AfloatDraught = 0.3;
+
         private readonly List<(int Prop, MeshRenderer Drawn)> _rings = new List<(int, MeshRenderer)>();
         private readonly List<MeshRenderer> _bonuses = new List<MeshRenderer>();
 
@@ -115,7 +125,7 @@ namespace SinkingShip.Game
         private bool _made;
 
         /// <summary>Place's piece for a thing that hangs under whichever piece of her its point is over.</summary>
-        private const int Along = -2;
+        public const int Along = -2;
 
         private void LateUpdate()
         {
@@ -256,23 +266,16 @@ namespace SinkingShip.Game
             }
         }
 
-        /// <summary>Every bonus aboard the snapshot has — and any staged —, at its spot, its badge over it; every other shape hidden.</summary>
+        /// <summary>
+        /// Every bonus the snapshot has — at its spot, loose on a deck or afloat (the Rust game's
+        /// ADR 0105) — and any staged, where it lies, its badge over it; every other shape hidden.
+        /// One at a spot hangs under the piece of her the spot lies along, one loose or afloat
+        /// under the piece it says.
+        /// </summary>
         private void ShowBonuses(MatchConfig config, Dictionary<string, object> current)
         {
-            List<Dictionary<string, object>> aboard = current.TryGetValue("bonuses", out object? listed)
-                ? (List<Dictionary<string, object>>)listed
-                : new List<Dictionary<string, object>>();
-            if (Staged != null && Staged.Count != 0)
-            {
-                aboard = new List<Dictionary<string, object>>(aboard);
-                foreach ((int kind, int spot) in Staged)
-                {
-                    aboard.Add(new Dictionary<string, object> { { "kind", kind }, { "spot", spot } });
-                }
-            }
-
+            List<(int Kind, Vec3? At, int Piece, bool Afloat)> aboard = Lying(current, Staged, StagedLoose, config.Ship);
             List<BonusKind> kinds = config.BonusRules?.Kinds ?? new List<BonusKind>();
-            List<ShipBonusSpot> spots = config.Ship.BonusSpots;
             while (_bonuses.Count < aboard.Count)
             {
                 _badges.Add(Made("Badge " + _bonuses.Count, _quad, new[] { badge }));
@@ -288,10 +291,10 @@ namespace SinkingShip.Game
             for (int index = 0; index < _bonuses.Count; index++)
             {
                 MeshRenderer drawn = _bonuses[index];
-                int kindAt = index < aboard.Count ? (int)aboard[index]["kind"] : -1;
-                int spotAt = index < aboard.Count ? (int)aboard[index]["spot"] : -1;
+                int kindAt = index < aboard.Count ? aboard[index].Kind : -1;
+                Vec3? lies = index < aboard.Count ? aboard[index].At : null;
                 MeshRenderer sign = _badges[index];
-                drawn.enabled = kindAt >= 0 && kindAt < kinds.Count && spotAt >= 0 && spotAt < spots.Count;
+                drawn.enabled = kindAt >= 0 && kindAt < kinds.Count && lies != null;
                 sign.enabled = drawn.enabled;
                 if (!drawn.enabled)
                 {
@@ -313,7 +316,9 @@ namespace SinkingShip.Game
                     drawn = Reshaped(index, kit!, shape);
                 }
 
-                Vec3 middle = spots[spotAt].Point + new Vec3(0.0, kind.Height * 0.5, 0.0);
+                Vec3 foot = lies!.Value;
+                int piece = aboard[index].Piece;
+                Vec3 middle = foot + new Vec3(0.0, kind.Height * 0.5, 0.0);
                 Transform placed = drawn.transform;
                 Color mark = new Color((float)kind.Mark.X, (float)kind.Mark.Y, (float)kind.Mark.Z);
                 MaterialPropertyBlock coat = new MaterialPropertyBlock();
@@ -331,15 +336,15 @@ namespace SinkingShip.Game
                 else
                 {
                     (float scale, Vector3 shift) = BonusModels.Fit(PropModels.Size(kit!, shape), kind.Radius, kind.Height);
-                    placed.SetLocalPositionAndRotation(Axes.Point(spots[spotAt].Point) + shift, Quaternion.identity);
+                    placed.SetLocalPositionAndRotation(Axes.Point(foot) + shift, Quaternion.identity);
                     placed.localScale = Vector3.one * scale;
                     drawn.SetPropertyBlock(coat, BonusModels.PaintedSubmesh);
                 }
 
-                Place(drawn, middle, Along);
+                Place(drawn, middle, piece);
 
                 // Its badge floats over it, square to the eye, as big wherever it is seen from.
-                Vec3 over = spots[spotAt].Point + new Vec3(0.0, kind.Height + BadgeLift, 0.0);
+                Vec3 over = foot + new Vec3(0.0, kind.Height + BadgeLift, 0.0);
                 sign.transform.SetLocalPositionAndRotation(Axes.Point(over), Quaternion.identity);
                 sign.transform.localScale = Vector3.one * BadgeSize;
                 MaterialPropertyBlock face = new MaterialPropertyBlock();
@@ -348,7 +353,18 @@ namespace SinkingShip.Game
                 face.SetTexture(EmissiveColorMap, picture);
                 face.SetColor(EmissiveColor, Color.white * BadgeBright);
                 sign.SetPropertyBlock(face);
-                Place(sign, over, Along);
+                Place(sign, over, piece);
+                if (aboard[index].Afloat)
+                {
+                    // Afloat, it rides the drawn sea's face where it lies, as white water does, not
+                    // the sea's mean level the match floats it on.
+                    Transform? hung = placed.parent;
+                    Vector3 lying = hung != null ? hung.TransformPoint(Axes.Point(foot)) : Axes.Point(foot);
+                    float rise = view.SeaAt(lying) - (float)(kind.Height * AfloatDraught) - lying.y;
+                    placed.position += Vector3.up * rise;
+                    sign.transform.position += Vector3.up * rise;
+                }
+
                 if (eye != null)
                 {
                     Vector3 at = sign.transform.position;
@@ -359,6 +375,49 @@ namespace SinkingShip.Game
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Every bonus of a snapshot and every staged one (a picture's: a kind at a spot of hers,
+        /// or loose at a point): its kind, where it lies in her space — its spot's point, or its
+        /// own for one loose or afloat; null for a spot she has not —, the piece it hangs under —
+        /// Along for one at a spot or staged, its own for one loose or afloat — and whether it
+        /// floats.
+        /// </summary>
+        public static List<(int Kind, Vec3? At, int Piece, bool Afloat)> Lying(
+            Dictionary<string, object> current,
+            IReadOnlyList<(int Kind, int Spot)>? staged,
+            IReadOnlyList<(int Kind, Vec3 At, bool Afloat)>? stagedLoose,
+            ShipLayout layout)
+        {
+            List<(int Kind, Vec3? At, int Piece, bool Afloat)> lying = new List<(int Kind, Vec3? At, int Piece, bool Afloat)>();
+            if (current.TryGetValue("bonuses", out object? listed))
+            {
+                foreach (Dictionary<string, object> entry in (List<Dictionary<string, object>>)listed)
+                {
+                    int piece = (int)entry["spot"] >= 0 ? Along : (int)entry["piece"];
+                    lying.Add(((int)entry["kind"], BonusState.PointOf(entry, layout), piece, (bool)entry["afloat"]));
+                }
+            }
+
+            if (staged != null)
+            {
+                foreach ((int kind, int spot) in staged)
+                {
+                    Vec3? at = spot >= 0 && spot < layout.BonusSpots.Count ? layout.BonusSpots[spot].Point : (Vec3?)null;
+                    lying.Add((kind, at, Along, false));
+                }
+            }
+
+            if (stagedLoose != null)
+            {
+                foreach ((int kind, Vec3 at, bool afloat) in stagedLoose)
+                {
+                    lying.Add((kind, at, Along, afloat));
+                }
+            }
+
+            return lying;
         }
 
         /// <summary>

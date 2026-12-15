@@ -1144,7 +1144,9 @@ namespace SinkingShip.Core
         /// wait for it to end; a crate takes its share of the knockback at once (Hazards.Shove), and
         /// its shover rocks and stops as for a body; one Guarded is pushed but not staggered. A
         /// charged shove landing on a body holding a prop its kind lets a charge knock loose knocks
-        /// it out of its hands at its feet (#273).
+        /// it out of its hands at its feet (#273); a shove landing unbraced, or through a brace it
+        /// broke, knocks the rules' knocked_loose of the bonuses its target holds out of its
+        /// hands, less one for each it keeps (KnockLoose; the Rust game's ADRs 0105, 0116, 0139).
         /// </summary>
         private void Shoves(List<PlayerState> live, int tick, List<SimEvent> events)
         {
@@ -1572,7 +1574,8 @@ namespace SinkingShip.Core
 
         /// <summary>
         /// Out of the match by a cause, and whatever it held into the sea with it; its bonuses
-        /// go with it (#307).
+        /// dropped where it went out with drop_on_out (DropAll, the Rust game's ADR 0105), else
+        /// gone with it (#307).
         /// </summary>
         private void Out(
             PlayerState player, int tick, List<SimEvent> events, PlayerState.Cause cause = PlayerState.Cause.Cold)

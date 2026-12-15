@@ -563,6 +563,12 @@ namespace SinkingShip.Game
             // A bonus aboard, its badge over it (LooseView.Staged): Strong arms in the cabin aft to
             // starboard, Steady by the door of the one forward of it.
             new Shot("163_a_bonus_in_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -4.0),
+
+            // Bonuses loose (LooseView.StagedLoose; the Rust game's ADR 0105): two lying on her
+            // open deck aft, where a shove knocked them, and two afloat off her starboard side
+            // as a swimmer sees them, riding the swell.
+            new Shot("164_bonuses_loose_on_her_deck", false, new Vec3(-8.7, 0.0, -2.0), 90.0, -14.0),
+            new Shot("165_bonuses_afloat_alongside", false, new Vec3(-2.0, -4.7, 13.0), 0.0, -2.0),
             new Shot("90_own_arms_at_rest", false, 7, 0.0, 0.0),
             new Shot("91_own_arms_in_a_windup", false, 7, 0.0, 0.0),
             new Shot("92_own_arms_shoving", false, 7, 0.0, 0.0),
@@ -867,6 +873,26 @@ namespace SinkingShip.Game
         private const string BonusShot = "163_";
 
         private static readonly (int Kind, int Spot)[] StagedBonuses = { (3, 6), (2, 7) };
+
+        /// <summary>The shots of bonuses staged loose (LooseView.StagedLoose), and them: a kind at a point of the steamer's space, afloat or not.</summary>
+        private static readonly (string Shot, (int Kind, Vec3 At, bool Afloat)[] Bonuses)[] LooseShots =
+        {
+            ("164_", new[] { (3, new Vec3(-9.2, 0.0, 0.6), false), (1, new Vec3(-7.6, 0.0, 1.5), false) }),
+            ("165_", new[] { (0, new Vec3(2.5, -4.5, 12.2), true), (2, new Vec3(5.5, -4.5, 14.0), true) }),
+        };
+
+        private static (int Kind, Vec3 At, bool Afloat)[]? LooseOf(string shot)
+        {
+            foreach ((string begins, (int Kind, Vec3 At, bool Afloat)[] bonuses) in LooseShots)
+            {
+                if (shot.StartsWith(begins, StringComparison.Ordinal))
+                {
+                    return bonuses;
+                }
+            }
+
+            return null;
+        }
 
         private static ArmMove? ArmsOf(string shot)
         {
@@ -2644,6 +2670,7 @@ namespace SinkingShip.Game
                 if (loose != null)
                 {
                     loose.Staged = shot.Name.StartsWith(BonusShot, StringComparison.Ordinal) ? StagedBonuses : null;
+                    loose.StagedLoose = LooseOf(shot.Name);
                 }
                 if (shot.Name.StartsWith(WetLensShot, StringComparison.Ordinal))
                 {
@@ -2719,6 +2746,7 @@ namespace SinkingShip.Game
                 if (loose != null)
                 {
                     loose.Staged = null;
+                    loose.StagedLoose = null;
                 }
                 view.Cameras?.Ghost.Leave();
 

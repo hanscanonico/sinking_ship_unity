@@ -86,7 +86,8 @@ shove coming shows on people and arms alike — hands glowing through a wind-up,
 lines off a charge —, a bonus held as a band round the chest (`SeatCharge`, `ChargeLook`). The iceberg she strikes
 looms off her struck side, grinds along her gash and falls astern (`Iceberg`,
 `IcebergPlanner`, the Godot game's bergs as models). Her crates of cargo and her saloons' tables and chairs are their models where the match has them, turned as they drift (`PropModels`). Her lifebuoys and the
-bonuses aboard are drawn (`LooseView`), each bonus its kind's model — the part named for its kind's file,
+bonuses aboard are drawn (`LooseView`) where each lies — its spot, loose on a deck, afloat
+on the sea alongside her —, each bonus its kind's model — the part named for its kind's file,
 else for its icon (`BonusModels`, `tools/models/bonuses.py`), fitted into its size, its painted pieces in
 its kind's colour; a kind with neither the cylinder of that colour — with its kind's badge floating over it, turned
 to the eye — the HUD's badge drawn into a picture (`BonusIcons` through a `BadgePen`,
