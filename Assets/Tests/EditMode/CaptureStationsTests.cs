@@ -41,8 +41,15 @@ namespace SinkingShip.Tests
                     continue;
                 }
 
-                foreach ((string name, Vec3 _, bool _, List<(Vec3 Feet, FigureMove Move)> people) in CaptureRun.Stations(layout))
+                foreach ((string name, Vec3 _, bool aboard, List<(Vec3 Feet, FigureMove Move)> people) in CaptureRun.Stations(layout))
                 {
+                    // A shot from off her carries its people over as they were set (a body
+                    // hanging off the steamer's railing), stood on no deck of hers.
+                    if (!aboard)
+                    {
+                        continue;
+                    }
+
                     foreach ((Vec3 feet, FigureMove move) in people)
                     {
                         if (move == FigureMove.Swim || move == FigureMove.Tread || move == FigureMove.Fall)
