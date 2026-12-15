@@ -15,7 +15,8 @@ namespace SinkingShip.Core
     /// </summary>
     public sealed class MatchSim
     {
-        public const int SnapshotVersion = 12;
+        /// <summary>13: what a seat hangs by, and whether it scrambles (the Rust game's ADR 0106).</summary>
+        public const int SnapshotVersion = 13;
 
         public MatchConfig Config;
         public SinkSchedule Schedule;
@@ -305,9 +306,11 @@ namespace SinkingShip.Core
                 else
                 {
                     Intent(here, framed);
-                    Grabs(tick, events);
+                    Grabs(tick, events, framed);
                     BraceAndStamina(here);
                     _movement.Forces(here, framed, _rulesBySeat);
+                    ScrambleStamina(here);
+                    _movement.Hang(here, framed, tick, events);
                     double[] feetBefore = _movement.Move(State, here, framed, tick, events);
                     _movement.Ground(here, tick, events, feetBefore);
                     Thaw(here);
@@ -466,6 +469,7 @@ namespace SinkingShip.Core
                 }
 
                 player.ClimbLeft = 0;
+                player.Hang = 0;
                 if (player.Body != PlayerState.PlayerBody.Grounded)
                 {
                     continue;
@@ -629,7 +633,7 @@ namespace SinkingShip.Core
             {
                 bool loose = player.Body == PlayerState.PlayerBody.Airborne
                     || player.Body == PlayerState.PlayerBody.Swimming;
-                if (!loose || player.IsClimbing() || Pieces.PieceAt(standing, player.Pos.X) == player.Piece)
+                if (!loose || player.IsClimbing() || player.IsHanging() || Pieces.PieceAt(standing, player.Pos.X) == player.Piece)
                 {
                     continue;
                 }
@@ -749,7 +753,8 @@ namespace SinkingShip.Core
 
                 if ((pressed & InputFrame.Shove) != 0
                     && player.Action == PlayerState.PlayerAction.Idle
-                    && player.Body == PlayerState.PlayerBody.Grounded)
+                    && player.Body == PlayerState.PlayerBody.Grounded
+                    && !player.IsHanging())
                 {
                     player.Action = PlayerState.PlayerAction.Windup;
                     player.ActionTicks = 0;
@@ -758,7 +763,15 @@ namespace SinkingShip.Core
 
                 if ((pressed & InputFrame.Jump) != 0)
                 {
-                    Jump(player, poseNow);
+                    if (player.IsHanging())
+                    {
+                        // Hanging, a jump is a pull up onto the deck over the hold (ADR 0106).
+                        _movement.PullUp(player, poseNow);
+                    }
+                    else
+                    {
+                        Jump(player, poseNow);
+                    }
                 }
             }
         }
@@ -884,17 +897,30 @@ namespace SinkingShip.Core
         }
 
         /// <summary>
-        /// The tick's Grab presses (#273), as Intent read them, each doing what GrabReach says a
-        /// press does: taking the bonus in reach, whatever the hands hold (#307); else letting go of
-        /// the prop in the hands; else taking the prop in reach. Of two seats taking one bonus or
-        /// one prop, the nearer takes it — of two as near, the lower — and the other takes nothing.
+        /// The tick's Grab presses (#273), as Intent read them: a seat hanging by a hold lets go
+        /// of it, and one sliding or falling catches a hold in reach (Movement.Catch, the Rust
+        /// game's ADR 0106); any other press does what GrabReach says a press does: taking the
+        /// bonus in reach, whatever the hands hold (#307); else letting go of the prop in the
+        /// hands; else taking the prop in reach. Of two seats taking one bonus or one prop, the
+        /// nearer takes it — of two as near, the lower — and the other takes nothing.
         /// </summary>
-        private void Grabs(int tick, List<SimEvent> events)
+        private void Grabs(int tick, List<SimEvent> events, ShipPose poseNow)
         {
             Dictionary<int, PlayerState> claims = new Dictionary<int, PlayerState>();
             Dictionary<int, PlayerState> bonusClaims = new Dictionary<int, PlayerState>();
             foreach (PlayerState player in _grabbing)
             {
+                if (player.IsHanging())
+                {
+                    Movement.LetGo(player);
+                    continue;
+                }
+
+                if (_movement.Catch(player, poseNow, SeatRulesOf(player)))
+                {
+                    continue;
+                }
+
                 GrabReach.Pressed press = _reach.Press(
                     player,
                     State.Up[player.Piece],
@@ -1102,7 +1128,8 @@ namespace SinkingShip.Core
         /// Who is braced this tick, and stamina: a brace holds while its button is, on the
         /// ground, idle, unstaggered and not exhausted, and spends as it holds; after
         /// stamina_regen_delay without spending, stamina comes back. A hit-stop holds a
-        /// seat's brace and stamina as they are.
+        /// seat's brace and stamina as they are. A hold is kept by the arms (the Rust game's ADR
+        /// 0106): a seat hanging by one braces not, spends hang_drain a second, and run dry lets go.
         /// </summary>
         private void BraceAndStamina(List<PlayerState> live)
         {
@@ -1110,6 +1137,18 @@ namespace SinkingShip.Core
             {
                 if (player.IsFrozen())
                 {
+                    continue;
+                }
+
+                if (player.IsHanging())
+                {
+                    player.Bracing = false;
+                    Spend(player, _rules.HangDrain * Ticks.SecondsPerTick);
+                    if (player.Exhausted)
+                    {
+                        Movement.LetGo(player);
+                    }
+
                     continue;
                 }
 
@@ -1136,6 +1175,22 @@ namespace SinkingShip.Core
                     {
                         player.Exhausted = false;
                     }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Every seat that scrambled up a face this tick (Movement.Forces, the Rust game's ADR
+        /// 0106) spends scramble_drain a second of it.
+        /// </summary>
+        private void ScrambleStamina(List<PlayerState> live)
+        {
+            double drain = _rules.ScrambleDrain * Ticks.SecondsPerTick;
+            foreach (PlayerState player in live)
+            {
+                if (player.Scrambling)
+                {
+                    Spend(player, drain);
                 }
             }
         }
@@ -1309,7 +1364,12 @@ namespace SinkingShip.Core
                         LetGo(player, tick, events);
                     }
 
-                    if (player.IsClimbing())
+                    if (player.IsHanging())
+                    {
+                        // Knocked off what it hangs by, pulling up or not (ADR 0106).
+                        Movement.LetGo(player);
+                    }
+                    else if (player.IsClimbing())
                     {
                         KnockBackIn(player, tick, events);
                     }
@@ -1563,6 +1623,12 @@ namespace SinkingShip.Core
             player.Surface = Surfaces.None;
             player.Jumped = false;
             player.Bracing = false;
+            if (player.IsHanging())
+            {
+                player.Hang = 0;
+                player.ClimbLeft = 0;
+            }
+
             Enter(player, PlayerState.PlayerAction.Idle);
             if (tick - player.LastHitAt >= _creditWindowTicks)
             {
@@ -1604,6 +1670,7 @@ namespace SinkingShip.Core
             player.HeldVel = Vec3.Zero;
             player.Bracing = false;
             player.ClimbLeft = 0;
+            player.Hang = 0;
             Enter(player, PlayerState.PlayerAction.Idle);
         }
 

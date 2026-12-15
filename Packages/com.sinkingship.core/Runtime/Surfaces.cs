@@ -1484,7 +1484,7 @@ namespace SinkingShip.Core
         /// height; null when it cannot. Off any railing first, where it holds the body (#790):
         /// never stood in a slot narrower than itself, by a railing beside a stair, wedged there.
         /// </summary>
-        private Climb? Standing(Vec3 feet, Vec2 stand, double top, ShipPose pose, BrawlRules rules)
+        internal Climb? Standing(Vec3 feet, Vec2 stand, double top, ShipPose pose, BrawlRules rules)
         {
             double step = rules.StepHeight;
             Vec3 at = OffRailings(new Vec3(stand.X, top, stand.Y), rules);

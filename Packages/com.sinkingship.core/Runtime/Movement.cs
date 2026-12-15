@@ -309,6 +309,7 @@ namespace SinkingShip.Core
 
             player.Surface = Core.Surfaces.None;
             player.ClimbLeft = 0;
+            player.Hang = 0;
             if (player.Body == PlayerState.PlayerBody.Grounded)
             {
                 player.Body = PlayerState.PlayerBody.Airborne;
@@ -336,7 +337,9 @@ namespace SinkingShip.Core
         /// shallower (Currents). A pour landing on a grounded body pour_topple or harder
         /// staggers it fall_stagger_per_m for every metre it fell, and knocks it into water
         /// deep enough to swim (Swept). Swimming is Swim's. A body frozen in a hit-stop feels
-        /// none of it, and its stagger waits.
+        /// none of it, and its stagger waits; one hanging by a hold neither (Hang). Holding Grab
+        /// in the band, up to the brace's hold, a body scrambles rather than slides
+        /// (ScramblePace, the Rust game's ADR 0106).
         /// </summary>
         public void Forces(List<PlayerState> live, ShipPose poseNow, List<SeatRules> rulesBySeat)
         {
@@ -355,7 +358,8 @@ namespace SinkingShip.Core
 
                 _flowing[player.Seat] = Vec2.Zero;
                 _knocked[player.Seat] = 0;
-                if (player.IsFrozen())
+                player.Scrambling = false;
+                if (player.IsFrozen() || player.IsHanging())
                 {
                     continue;
                 }
@@ -438,7 +442,20 @@ namespace SinkingShip.Core
                 }
                 else if (slope > _rules.WetAngle(mine.StandLimitDeg, depth) && pulled)
                 {
-                    planar = Slid(planar, wish, downhill);
+                    double stand = _rules.WetAngle(mine.StandLimitDeg, depth);
+                    double pace = ScramblePace(player, slope, stand, depth);
+                    if (pace >= 0.0)
+                    {
+                        // On hands and feet the way it walks, held from sliding (ADR 0106).
+                        Vec2 pressed = player.LastMove.ToVec2() / InputFrame.AxisMax;
+                        Vec2 toward = wish.Normalized() * (pace * SimMath.Min(pressed.Length(), 1.0));
+                        planar = planar.MoveToward(toward, _rules.GroundAccel * dt);
+                        player.Scrambling = true;
+                    }
+                    else
+                    {
+                        planar = Slid(planar, wish, downhill);
+                    }
                 }
                 else
                 {
@@ -459,6 +476,28 @@ namespace SinkingShip.Core
 
                 player.Vel = new Vec3(planar.X, player.Vel.Y, planar.Y);
             }
+        }
+
+        /// <summary>
+        /// The pace a player holding Grab scrambles at on a face tilted slope past its stand limit
+        /// stand (the Rust game's ADR 0106): scramble_pace_low there to scramble_pace_high at the
+        /// brace's hold, both as wet as the floor; -1 past the hold, with no stamina, without
+        /// Grab held, and where the rules play no scrambling.
+        /// </summary>
+        private double ScramblePace(PlayerState player, double slope, double stand, double depth)
+        {
+            double hold = _rules.WetAngle(_rules.BraceHoldsTo, depth);
+            if (!_rules.ScrambleAndHang
+                || (player.LastButtons & InputFrame.Grab) == 0
+                || player.Exhausted
+                || player.Stamina <= 0.0
+                || slope > hold)
+            {
+                return -1.0;
+            }
+
+            double steep = hold > stand ? SimMath.Clamp((slope - stand) / (hold - stand), 0.0, 1.0) : 1.0;
+            return SimMath.Lerp(_rules.ScramblePaceLow, _rules.ScramblePaceHigh, steep);
         }
 
         /// <summary>
@@ -535,13 +574,13 @@ namespace SinkingShip.Core
             player.Vel = new Vec3(planar.X, player.Vel.Y, planar.Y);
         }
 
-        /// <summary>The seats of live that move as bodies do: all but the climbers.</summary>
+        /// <summary>The seats of live that move as bodies do: all but the climbers and those hanging by a hold.</summary>
         private List<PlayerState> MovingSeats(List<PlayerState> live)
         {
             List<PlayerState> moving = new List<PlayerState>();
             foreach (PlayerState player in live)
             {
-                if (!player.IsClimbing())
+                if (!player.IsClimbing() && !player.IsHanging())
                 {
                     moving.Add(player);
                 }
@@ -1113,7 +1152,7 @@ namespace SinkingShip.Core
         {
             foreach (PlayerState player in live)
             {
-                if (player.Body == PlayerState.PlayerBody.Swimming)
+                if (player.Body == PlayerState.PlayerBody.Swimming || player.IsHanging())
                 {
                     continue;
                 }
@@ -1575,6 +1614,245 @@ namespace SinkingShip.Core
             {
                 Stand(player, ground, tick, events);
             }
+        }
+
+        /// <summary>
+        /// Whether a player slides or falls so that a Grab press catches a hold in reach (the Rust
+        /// game's ADR 0106): in the air but for a jump still rising; on its feet, unbraced, past
+        /// its stand limit, sliding hang_slide or faster.
+        /// </summary>
+        public bool Loose(PlayerState player, ShipPose poseNow, SeatRules mine)
+        {
+            if (player.Body == PlayerState.PlayerBody.Airborne)
+            {
+                return !(player.Jumped && player.Vel.Y > 0.0);
+            }
+
+            if (player.Body != PlayerState.PlayerBody.Grounded || Ghost || player.Bracing)
+            {
+                return false;
+            }
+
+            if (new Vec2(player.Vel.X, player.Vel.Z).Length() < _rules.HangSlide)
+            {
+                return false;
+            }
+
+            double depth = 0.0;
+            if (_surfaces.Wet(player.Pos, poseNow))
+            {
+                depth = SeaOver(player.Surface, player.Pos, poseNow);
+            }
+
+            return poseNow.SlopeDeg() > _rules.WetAngle(mine.StandLimitDeg, depth);
+        }
+
+        /// <summary>
+        /// A Grab press by a player sliding or falling (Loose) catches the hold nearest in reach
+        /// (HangHolds.Find): in the air it hangs off it, its hands on it; on its feet it holds on
+        /// from where it stands. Whatever it was doing stops. True when it caught one; never where
+        /// the rules play no holds, nor with its arms run dry.
+        /// </summary>
+        public bool Catch(PlayerState player, ShipPose poseNow, SeatRules mine)
+        {
+            if (!_rules.ScrambleAndHang
+                || player.IsHanging()
+                || player.IsClimbing()
+                || player.Exhausted
+                || !Loose(player, poseNow, mine))
+            {
+                return false;
+            }
+
+            bool aloft = player.Body == PlayerState.PlayerBody.Airborne;
+            int hang = HangHolds.Find(_surfaces, _rules, player.Pos, HeightOf(player), aloft);
+            HangHolds.Hold? hold = HangHolds.Of(_surfaces, _rules, hang);
+            if (hold == null)
+            {
+                return false;
+            }
+
+            player.Hang = hang;
+            if (aloft)
+            {
+                Vec2 spot = HangHolds.Beside(hold, hold.Nearest(new Vec2(player.Pos.X, player.Pos.Z)), -1.0, _rules.BodyRadius);
+                player.Pos = new Vec3(spot.X, hold.Hands - _rules.BodyHeight, spot.Y);
+            }
+
+            player.Vel = Vec3.Zero;
+            player.ClimbLeft = 0;
+            player.Bracing = false;
+            player.Scrambling = false;
+            player.Action = PlayerState.PlayerAction.Idle;
+            player.ActionTicks = 0;
+            player.Charge = 0;
+            if (aloft)
+            {
+                player.Surface = Core.Surfaces.None;
+                player.Jumped = false;
+                player.FallFrom = player.Pos.Y;
+            }
+
+            return true;
+        }
+
+        /// <summary>A player lets go of what it hangs by: in the air, it falls from where it hung.</summary>
+        public static void LetGo(PlayerState player)
+        {
+            player.Hang = 0;
+            player.ClimbLeft = 0;
+            if (player.Body == PlayerState.PlayerBody.Airborne)
+            {
+                player.Jumped = false;
+                player.FallFrom = player.Pos.Y;
+            }
+        }
+
+        /// <summary>
+        /// A player hanging off a hold starts to pull itself up onto its platform, where a
+        /// swimmer's climb could stand it past the hold (Surfaces.Standing): climb_time. True when
+        /// it starts.
+        /// </summary>
+        public bool PullUp(PlayerState player, ShipPose poseNow)
+        {
+            if (!player.IsHanging() || player.IsClimbing() || player.Body != PlayerState.PlayerBody.Airborne)
+            {
+                return false;
+            }
+
+            HangHolds.Hold? hold = HangHolds.Of(_surfaces, _rules, player.Hang);
+            if (hold == null)
+            {
+                return false;
+            }
+
+            Vec2 over = hold.Nearest(new Vec2(player.Pos.X, player.Pos.Z)) + (hold.Onto * _rules.BodyRadius * 2.0);
+            double deck = _surfaces.Platforms[hold.Platform].Height;
+            Surfaces.Climb? climb = _surfaces.Standing(player.Pos, over, deck, poseNow, _rules);
+            if (climb == null)
+            {
+                return false;
+            }
+
+            player.ClimbLeft = _climbTicks;
+            player.ClimbTo = climb.Stand;
+            player.Vel = Vec3.Zero;
+            return true;
+        }
+
+        /// <summary>
+        /// Every hanger of live by its hold (the Rust game's ADR 0106): letting go where its hold is
+        /// gone, pulling itself up while it does or as it presses onto the platform, else hand
+        /// over hand along the hold as its walk runs along it, at hang_speed — off her beside its
+        /// hands, on her deck where it stands, its arm reaching, no further than her deck runs.
+        /// </summary>
+        public void Hang(List<PlayerState> live, ShipPose poseNow, int tick, List<SimEvent> events)
+        {
+            double dt = Ticks.SecondsPerTick;
+            foreach (PlayerState player in live)
+            {
+                if (!player.IsHanging() || player.IsFrozen())
+                {
+                    continue;
+                }
+
+                HangHolds.Hold? hold = HangHolds.Of(_surfaces, _rules, player.Hang);
+                if (hold == null)
+                {
+                    LetGo(player);
+                    continue;
+                }
+
+                if (player.IsClimbing())
+                {
+                    Pulled(player, tick, events);
+                    continue;
+                }
+
+                Vec2 pressed = (player.LastMove.ToVec2() / InputFrame.AxisMax).LimitLength(1.0);
+                bool aloft = player.Body == PlayerState.PlayerBody.Airborne;
+                if (aloft
+                    && pressed.Length() >= _rules.PullUpPress
+                    && pressed.Normalized().Dot(hold.Onto) >= _rules.PullUpOnto
+                    && PullUp(player, poseNow))
+                {
+                    continue;
+                }
+
+                Vec2 point = new Vec2(player.Pos.X, player.Pos.Z);
+                double by = pressed.Dot(hold.Along()) * _rules.HangSpeed * dt;
+                Vec2 at = HangHolds.MovedAlong(hold, point, by);
+
+                // Off her it hangs beside its hands; on her deck it stands where it is, its arm reaching.
+                Vec2 spot = aloft ? HangHolds.Beside(hold, at, -1.0, _rules.BodyRadius) : point + (at - hold.Nearest(point));
+                Vec3 next = new Vec3(spot.X, hold.Hands - _rules.BodyHeight, spot.Y);
+                if (!aloft)
+                {
+                    double step = _rules.StepHeight;
+                    double height = _rules.HeightAt(_surfaces, player.Pos);
+                    Vec3 feet = next.WithY(player.Pos.Y);
+                    int under = _surfaces.Under(feet, step);
+
+                    // Its leading foot on her deck too: hand over hand takes it to her edge, not over.
+                    Vec2 lead = hold.Along() * (SimMath.Sign(by) * _rules.BodyRadius);
+                    Vec3 ahead = feet + new Vec3(lead.X, 0.0, lead.Y);
+                    if (under == Core.Surfaces.None
+                        || _surfaces.Under(ahead, step) == Core.Surfaces.None
+                        || _surfaces.Blocked(player.Pos, next, height, step))
+                    {
+                        next = player.Pos;
+                        if (_surfaces.Under(next, step) == Core.Surfaces.None)
+                        {
+                            LetGo(player);
+                            continue;
+                        }
+                    }
+                    else
+                    {
+                        next = next.WithY(_surfaces.HeightAt(under, next));
+                        player.Surface = under;
+                    }
+                }
+
+                Vec3 moved = next - player.Pos;
+                player.Vel = new Vec3(moved.X / dt, 0.0, moved.Z / dt);
+                player.Pos = next;
+            }
+        }
+
+        /// <summary>
+        /// A pull up a hold rises an equal share of the rest of the way each tick and steps over at
+        /// walk_speed, as a climb out of the sea does; it lands on the deck where it ends, and lets
+        /// go where that deck is gone.
+        /// </summary>
+        private void Pulled(PlayerState player, int tick, List<SimEvent> events)
+        {
+            int ground = _surfaces.Under(player.ClimbTo, _rules.StepHeight);
+            if (ground == Core.Surfaces.None)
+            {
+                player.ClimbLeft = 0;
+                return;
+            }
+
+            player.Pos = player.Pos.WithY(player.Pos.Y + ((player.ClimbTo.Y - player.Pos.Y) / player.ClimbLeft));
+            Vec2 across = new Vec2(player.ClimbTo.X - player.Pos.X, player.ClimbTo.Z - player.Pos.Z);
+            double later = _rules.WalkSpeed * Ticks.SecondsPerTick * (player.ClimbLeft - 1);
+            Vec2 stride = across.LimitLength(SimMath.Max(across.Length() - later, 0.0));
+            player.Pos += new Vec3(stride.X, 0.0, stride.Y);
+            player.ClimbLeft -= 1;
+            if (player.ClimbLeft > 0)
+            {
+                return;
+            }
+
+            player.Hang = 0;
+            player.Body = PlayerState.PlayerBody.Grounded;
+            player.Surface = ground;
+            player.Pos = player.Pos.WithY(_surfaces.HeightAt(ground, player.Pos));
+            player.Vel = Vec3.Zero;
+            player.Jumped = false;
+            player.ForgetHit();
+            events.Add(SimEvent.Landed(tick, player.Seat, ground, 0));
         }
 
         /// <summary>

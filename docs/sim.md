@@ -39,7 +39,8 @@ authority, with `ShipPose`, `WaterFronts`, `Currents` and `AirVents`; `SimEvent`
 `Fleet`. `Surfaces` and `SinkSchedule` are held to the Godot game's answers at seeded
 points and sampled ticks (`SurfacesGoldenTests`, `SinkScheduleGoldenTests`): what is
 counted or chosen the same, what Godot works in 32-bit vectors to a float's precision.
-And the bodies and the brawl: `Movement` (with `BodyHeadroom`, `BodyHold`, `BodyWater`),
+And the bodies and the brawl: `Movement` (with `BodyHeadroom`, `BodyHold`, `BodyWater`,
+and `HangHolds`, the railings and open deck edges a seat catches and hangs by),
 `Hazards`, `Falls`, `ShoveResolver`, `SeatRules`, `BonusKind` and `BonusRules`, the whole
 of `BrawlRules`, `PlayerState` and `PropState`, and the match's data and state —
 `MatchRules`, `MatchConfig` (which owns the data root and hands the sea, the grid and the
@@ -133,7 +134,14 @@ two or more is left in, placed first and told then, and played on until it is ou
 sinking is over, nothing in it changing the result (`MatchVerdict.Place`,
 `MatchState.Decided`, the Rust game's ADR 0107; the data hash says the rule, so a log of
 before it is refused). A rule the game changes
-later adds its switch there. A fixture's sinking of keyframes, over in seconds or at once,
+later adds its switch there. A rule its data turns on needs none: `ScrambleAndHang`
+(`scramble_and_hang` in `rules/brawl.json`, the Rust game's ADR 0106) — Grab held on a face
+too steep to stand on scrambles up it, a Grab press falling or sliding catches a railing or
+an open deck edge and hangs by it, and the bots do both — is read with its numbers by
+`DataReader.Added`, so the reference's `brawl.json`, which has none of them, plays without;
+`TestData.AsReference` switches it off all the same for a reference config built on the
+game's rules. A field the game adds to a file the reference shares is listed in
+`ReferenceDataTests`' `Added`, as a field it drops is in its `Gone`. A fixture's sinking of keyframes, over in seconds or at once,
 is held at its last for an hour (`TestData.Held`) outside the reference, so a match of one
 seat plays on as under the battle royale; `TestData.ConfigOver` plays one as given, a
 scene after her plunge.

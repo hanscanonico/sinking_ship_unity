@@ -47,14 +47,13 @@ must 2 thrown · 1 bakes · drawn
 06:01.7 funnel creaking
 06:05.2 hatch_hold leaking
 06:10.9 deckhouse_hall flooding
-06:36.9 seat 6 out · cold · place 7
 06:39.5 funnel falling
-06:44.5 seat 5 out · cold · place 6
 06:46.4 railing 10 broke
 06:46.4 railing 75 broke
 06:46.4 railing 77 broke
+06:48.8 seat 3 out · cold · place 7
 06:52.0 deckhouse_cabins flooding
-06:52.2 seat 2 out · cold · place 5
+06:57.4 seat 6 out · cold · place 6
 06:58.9 panel_collision_hold_forepeak gave way
 06:59.2 hatch_hold gave way
 06:59.2 door_hold_fwd_top_p leaking
@@ -83,20 +82,30 @@ must 2 thrown · 1 bakes · drawn
 07:21.0 water through over_bulkhead_hold_to_hold_wing_p
 07:22.7 port_hold_wing_p_p2 leaking
 07:22.8 panel_bulkhead_hold_engine_bilge_p_hold_bilge gave way
-07:23.1 seat 4 out · cold · place 4
 07:24.0 lurch coming · heel -26°
-07:26.0 seat 0 out · cold · place 3
+07:26.8 seat 5 out · cold · place 5
 07:27.0 port_hold_wing_p_p1 leaking
 07:27.5 saloon lamps drowned
 07:28.7 engine_bilge_p lamps drowned
 07:29.9 hold_wing_p lamps drowned
-07:30.5 seat 3 out · cold · place 2
+07:30.4 seat 2 out · cold · place 4
 07:30.7 lurched · heel -26°
 07:35.2 hold_wing_p full
 07:37.0 panel_bulkhead_hold_engine_bilge_p_hold_wing_p gave way
-07:37.3 seat 7 out · cold · place 1
-winner seat 7 at 07:30.5 · played on to 07:37.3 · digest 60b64e8ef1044939
-4 of 8 seats in at the plunge 07:02.2
-sinking at the end of the match: physics 0:14:04 (on the paced clock, Q20) · seen 96% · sea 5.08 m up her · trim +31.2° · list +30.2° · engine_bilge_p 3.57 m · engine_bilge_s full · engine_room 7.66 m · hold_bilge full · hold full · hold_wing_p 7.05 m · hold_wing_s full · hold_fwd_top full · forepeak full · deckhouse_cabins 0.63 m · deckhouse_hall 2.39 m · saloon 4.14 m
+07:39.9 seat 7 out · cold · place 3
+07:40.7 seat 4 out · cold · place 2
+07:41.4 wheelhouse flooding
+07:43.1 aft_cabins flooding
+07:43.7 engine_bilge_p full
+07:43.7 saloon full
+07:47.7 wtd_engine leaking
+07:48.3 engine_room full
+07:50.9 deckhouse_hall lamps drowned
+07:52.0 air trapped in deckhouse_cabins
+07:52.0 air trapped in deckhouse_hall
+07:52.4 seat 0 out · cold · place 1
+winner seat 0 at 07:40.7 · played on to 07:52.4 · digest 25e45947c8ec34a9
+5 of 8 seats in at the plunge 07:02.2
+sinking at the end of the match: physics 0:14:05 (on the paced clock, Q20) · seen 96% · sea 5.92 m up her · trim +36.9° · list +23.6° · engine_bilge_p 5.02 m · engine_bilge_s full · engine_room 8.29 m · hold_bilge full · hold full · hold_wing_p full · hold_wing_s full · hold_fwd_top full · forepeak full · deckhouse_cabins 0.65 m · deckhouse_hall 2.67 m · saloon 5.23 m
 not played: gone at 0:14:38 · trim +87.6° · list -17.7° · founders by the head · fast · port boats useless · starboard boats useless · lights out · funnel fell
 bending peak 0.05 of strength, x -5.5 m, hogging

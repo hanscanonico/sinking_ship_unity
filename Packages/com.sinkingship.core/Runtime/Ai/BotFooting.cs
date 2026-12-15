@@ -103,6 +103,18 @@ namespace SinkingShip.Core.Ai
         }
 
         /// <summary>
+        /// Whether the deck under a pose is past the bot's stand limit and within the brace's
+        /// hold, both as wet as its floor (BrawlRules.WetAngle): where it scrambles with Grab held
+        /// (the Rust game's ADR 0106).
+        /// </summary>
+        public bool Scrambles(ShipPose pose)
+        {
+            double slope = pose.SlopeDeg();
+            return slope > _rules.WetAngle(SeatRules.StandLimitDeg, _wading)
+                && slope <= _rules.WetAngle(_rules.BraceHoldsTo, _wading);
+        }
+
+        /// <summary>
         /// How far down the deck under a pose the bot, going at a velocity, would be
         /// carried before it could find itself slipping: on at its speed downhill, and an idle
         /// slide (BrawlRules.IdleSlide) on top, over its lag. None under its grip angle, where it
