@@ -94,11 +94,13 @@ namespace SinkingShip.Game
             return true;
         }
 
-        /// <summary>Whether a ship's looks ask for her plain rooms dressed: the Titanic's, and any variant of hers (titanic_…), as the Rust game's looks have it.</summary>
+        /// <summary>The ships whose looks ask for their plain rooms dressed, by their files' names: the Rust game's looks (its ships.json, room_dressing) ask it of the Titanic alone.</summary>
+        private static readonly string[] Dressing = { "titanic" };
+
+        /// <summary>Whether a ship's looks ask for her plain rooms dressed.</summary>
         public static bool Dresses(ShipLayout layout)
         {
-            string name = layout.ResourceName;
-            return name == "titanic" || name.StartsWith("titanic_", StringComparison.Ordinal);
+            return Array.IndexOf(Dressing, layout.ResourceName) >= 0;
         }
 
         public static void Dress(Fittings fittings)

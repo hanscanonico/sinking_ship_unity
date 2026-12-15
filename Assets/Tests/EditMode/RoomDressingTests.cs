@@ -58,7 +58,6 @@ namespace SinkingShip.Tests
         public void OnlyHerLooksAskForIt()
         {
             Assert.That(RoomDressing.Dresses(Ship("titanic")), Is.True);
-            Assert.That(RoomDressing.Dresses(new ShipLayout { ResourceName = "titanic_late" }), Is.True);
             foreach (string other in new[] { "small_titanic", "steamer", "ferry" })
             {
                 Assert.That(RoomDressing.Dresses(Ship(other)), Is.False, other);
