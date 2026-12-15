@@ -64,7 +64,7 @@ namespace SinkingShip.Game
             {
                 _socket = new WebSocketTransport();
                 _socket.Dial(link.ServerUrl);
-                room = new RoomClient(_socket, matchRules, netRules, link.PlayerName);
+                room = new RoomClient(_socket, matchRules, netRules, link.PlayerName, new ThreadWork());
             }
 
             _room = room;

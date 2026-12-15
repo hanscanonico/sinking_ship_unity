@@ -14,11 +14,13 @@ namespace SinkingShip.Core.Net
     /// client's seat, and Play() the RemoteMatch a scene steps, the server's snapshots routed
     /// to it from here. Poll() reads the wire: call it every frame, a match on or not.
     ///
-    /// A match the physics sinks begins only once the server's timeline has come as far as
-    /// its first page, its header checked against the digest BEGIN carried and each page
-    /// against the digest its header claims: this end plays the server's sinking and never
-    /// bakes one (D11). A timeline that does not check out, or whose hit this end cannot draw
-    /// again, is refused — TIMELINE — and the connection let go.
+    /// A match the physics sinks begins only once this end has baked her sinking itself, as
+    /// the offline game does, and found its timeline's digest the one BEGIN carried — where
+    /// its MatchWork runs work: on the caller's poll (the tests', a tool's) or on a thread of
+    /// its own (the game's), Poll only looking in. No timeline travels (the Rust port's ADR
+    /// 0118, amended: the reference's stream of a liner's timeline could not be whole by the
+    /// countdown's end, its pages past the socket's limits). A bake of another digest, or one
+    /// that fails, is refused — TIMELINE — and the connection let go.
     ///
     /// A packet of another protocol version or another match's data is the server's refusal
     /// of this client, and closes it with VERSION or DATA; so is any refusal before the
@@ -66,6 +68,7 @@ namespace SinkingShip.Core.Net
         private readonly MatchRules _matchRules;
         private readonly NetRules _net;
         private readonly string _name;
+        private readonly MatchWork _work;
         private int _server = -1;
 
         /// <summary>The match begun, until Play() takes it.</summary>
@@ -75,13 +78,11 @@ namespace SinkingShip.Core.Net
         /// <summary>The playing match's share of the wire; null while none is played.</summary>
         private SharedTransport? _share;
 
-        /// <summary>
-        /// The digest BEGIN gave the match's timeline, "" for none; the timeline as far as it has
-        /// come; and whether Began has gone out.
-        /// </summary>
+        /// <summary>The digest BEGIN gave the match's timeline, "" for none.</summary>
         private string _digest = "";
-        private SinkTimeline? _timeline;
-        private bool _begun;
+
+        /// <summary>The match BEGIN announced, its sinking baking; null when none is.</summary>
+        private Making<MatchConfig>? _making;
 
         /// <summary>
         /// Whether this client left its room and has asked for no other since: what the room
@@ -94,16 +95,21 @@ namespace SinkingShip.Core.Net
 
         /// <summary>
         /// A client over a wire of a match rules' matches, played to the net rules — the data
-        /// the server must have too — known by a display name.
+        /// the server must have too — known by a display name, its matches' sinkings baked where
+        /// work says: in its poll when none is given.
         /// </summary>
-        public RoomClient(Transport wire, MatchRules matchRules, NetRules netRules, string displayName)
+        public RoomClient(Transport wire, MatchRules matchRules, NetRules netRules, string displayName, MatchWork? work = null)
         {
             _wire = wire;
+            _work = work ?? new MatchWork();
             _matchRules = matchRules;
             _net = netRules;
             _name = displayName;
             _codec = new RoomCodec(RoomServer.DataHash(matchRules, netRules));
         }
+
+        /// <summary>Whether the match BEGIN announced is having her sinking baked here: the room says it is coming.</summary>
+        public bool Baking => _making != null;
 
         public void CreateRoom()
         {
@@ -151,6 +157,7 @@ namespace SinkingShip.Core.Net
             _left = true;
             _joiningCode = "";
             _share = null;
+            _making = null;
             State = ClientState.Lobby;
             Roster = null;
             RosterChanged?.Invoke(Roster);
@@ -179,9 +186,19 @@ namespace SinkingShip.Core.Net
 
         /// <summary>
         /// Reads what has come: the connection opening or closing, the server's answers, its
-        /// pings — answered at once — and the playing match's snapshots, handed on to it.
+        /// pings — answered at once — and the playing match's snapshots, handed on to it; and
+        /// looks in on a sinking baking apart.
         /// </summary>
         public void Poll()
+        {
+            ReadWire();
+            if (_making != null && _making.IsDone())
+            {
+                Baked();
+            }
+        }
+
+        private void ReadWire()
         {
             if (State == ClientState.Closed)
             {
@@ -277,13 +294,6 @@ namespace SinkingShip.Core.Net
                     }
 
                     break;
-                case WireCodec.Kind.Timeline:
-                    if (!_left && _joiningCode.Length == 0)
-                    {
-                        TakeTimeline(message);
-                    }
-
-                    break;
                 case WireCodec.Kind.Snapshot:
                     _share?.Deliver(packet);
                     break;
@@ -307,6 +317,7 @@ namespace SinkingShip.Core.Net
             if (reason == (int)RoomCodec.Refusal.RoomClosed)
             {
                 _share = null;
+                _making = null;
                 State = ClientState.Lobby;
                 Roster = null;
                 RosterChanged?.Invoke(Roster);
@@ -316,9 +327,9 @@ namespace SinkingShip.Core.Net
         }
 
         /// <summary>
-        /// Takes up the match BEGIN announces, when it is one this client's data can play; one
-        /// it cannot is refused — DATA — and the connection let go, so the server waits on no
-        /// load that will never come.
+        /// Takes up the match BEGIN announces, when it is one this client's data can play, and
+        /// bakes her sinking; one it cannot is refused — DATA — and the connection let go, so
+        /// the server waits on no load that will never come.
         /// </summary>
         private void Begin(RoomCodec.Message message)
         {
@@ -329,66 +340,56 @@ namespace SinkingShip.Core.Net
                 return;
             }
 
-            _config = RoomServer.ConfigFor(_matchRules, message.Value, message.Fast, message.Bonuses, seats);
-
-            // No seat is a bot here: the server plays its bots (D11). Counted so, the client's
-            // match has none of their shapes built ahead (ShapeWarmer) that nothing here claims.
-            _config.Humans = seats;
+            long matchSeed = message.Value;
+            bool fast = message.Fast;
+            bool bonuses = message.Bonuses;
+            MatchConfig config = RoomServer.ConfigFor(_matchRules, matchSeed, fast, bonuses, seats);
             _seat = message.Seat;
             State = ClientState.Playing;
             _digest = message.Text;
-            _timeline = null;
-            _begun = _digest.Length == 0;
-            if (_begun)
+            _config = null;
+
+            // Made apart, on rules of its own, as a server's room is (MatchWork); no thread to be
+            // had, baked here.
+            string dataRoot = _matchRules.DataRoot;
+            Func<bool, MatchConfig> bake = apart =>
+                Baked(apart ? RoomServer.ConfigFor(MatchRules.Load(dataRoot), matchSeed, fast, bonuses, seats) : config);
+            _making = _work.Begin("bake", bake) ?? new MatchWork().Begin("bake", bake);
+            if (_making!.IsDone())
             {
-                Began?.Invoke(_config, _seat);
+                Baked();
             }
         }
 
         /// <summary>
-        /// Takes a section of the match's timeline: its header, checked against BEGIN's digest,
-        /// or its next page, checked against the header's claim; the match begins once the first
-        /// page is in and its hit drawn again here. Anything else is refused.
+        /// A config's sinking baked where this client's work bakes, and her schedule made of it.
+        /// No seat is a bot here: the server plays its bots (D11). Counted so, the client's match
+        /// has none of their shapes built ahead (ShapeWarmer) that nothing here claims.
         /// </summary>
-        private void TakeTimeline(RoomCodec.Message message)
+        private MatchConfig Baked(MatchConfig config)
         {
-            if (State != ClientState.Playing || _digest.Length == 0)
-            {
-                return;
-            }
+            config.Humans = config.Seats;
+            _work.Bake(config);
+            config.Schedule();
+            return config;
+        }
 
-            if (_timeline == null)
-            {
-                byte[] header = message.Bytes;
-                SinkTimeline? opened = message.Value == 0 && SinkTimeline.DigestClaimed(header) == _digest
-                    ? SinkTimeline.Opened(header)
-                    : null;
-                if (opened == null)
-                {
-                    OnRefused((int)RoomCodec.Refusal.Timeline);
-                    return;
-                }
-
-                _timeline = opened;
-            }
-            else if (message.Value != _timeline.Sections().Count || !_timeline.AddPage(message.Bytes))
+        /// <summary>
+        /// The match begun once her sinking is baked to the digest BEGIN carried; refused —
+        /// TIMELINE — where it is another, or the bake failed.
+        /// </summary>
+        private void Baked()
+        {
+            MatchConfig? config = _making!.Wait();
+            _making = null;
+            SinkTimeline? timeline = config?.Schedule().Timeline();
+            if (config == null || (timeline != null ? timeline.Digest() : "") != _digest)
             {
                 OnRefused((int)RoomCodec.Refusal.Timeline);
                 return;
             }
 
-            if (_begun || (_timeline.Count() == 0 && _timeline.Total() > 0))
-            {
-                return;
-            }
-
-            if (!_config!.ReceiveSinking(_timeline))
-            {
-                OnRefused((int)RoomCodec.Refusal.Timeline);
-                return;
-            }
-
-            _begun = true;
+            _config = config;
             Began?.Invoke(_config, _seat);
         }
 
@@ -410,6 +411,7 @@ namespace SinkingShip.Core.Net
             State = ClientState.Closed;
             CloseReason = reason;
             _share = null;
+            _making = null;
             Closed?.Invoke(reason);
         }
     }

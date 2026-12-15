@@ -15,6 +15,9 @@ namespace SinkingShip.Core.Net
     {
         public const string RulesPath = "net/server.json";
 
+        /// <summary>The makings at once of rules that do not say (the reference's: its server bakes on the beat).</summary>
+        public const int DefaultMaxBakes = 2;
+
         /// <summary>The characters a display name may hold besides letters and digits.</summary>
         public const string NamePunctuation = " -_.'";
 
@@ -117,13 +120,13 @@ namespace SinkingShip.Core.Net
         public double LogInterval;
 
         /// <summary>
-        /// The sinking's timeline on its way to a room's players (TimelineStream, D11): each
-        /// page out this far in match time before the match first reads it, and beyond that
-        /// no more than this many bytes a beat, so the first minutes are there before the
-        /// countdown ends and a long timeline never floods a connection.
+        /// How many rooms' matches may be made ready at once apart from the beat — her sinking
+        /// baked, her sim made (RoomServer, MatchWork) —, those of rooms closed mid-bake among
+        /// them: a START past it is refused BUSY. Each holds a thread and her states while it
+        /// runs. The reference's server bakes on the beat and streams her timeline; none is
+        /// streamed here, each player baking her sinking itself.
         /// </summary>
-        public double TimelineLead;
-        public int TimelineBytesPerBeat;
+        public int MaxBakes = DefaultMaxBakes;
 
         /// <summary>
         /// Whether its rooms' matches sink on the match data's fast_clock, or on her paced
@@ -226,7 +229,7 @@ namespace SinkingShip.Core.Net
                 new KeyValuePair<string, int>("packet_bytes", PacketBytes),
                 new KeyValuePair<string, int>("packets_per_second", PacketsPerSecond),
                 new KeyValuePair<string, int>("outbound_backlog", OutboundBacklog),
-                new KeyValuePair<string, int>("timeline_bytes_per_beat", TimelineBytesPerBeat),
+                new KeyValuePair<string, int>("max_bakes", MaxBakes),
             };
             foreach (KeyValuePair<string, int> field in counts)
             {
@@ -251,7 +254,6 @@ namespace SinkingShip.Core.Net
                 new KeyValuePair<string, double>("refusal_linger", RefusalLinger),
                 new KeyValuePair<string, double>("ping_interval", PingInterval),
                 new KeyValuePair<string, double>("log_interval", LogInterval),
-                new KeyValuePair<string, double>("timeline_lead", TimelineLead),
             };
             foreach (KeyValuePair<string, double> field in times)
             {

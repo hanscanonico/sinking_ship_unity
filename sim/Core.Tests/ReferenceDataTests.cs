@@ -39,6 +39,18 @@ namespace SinkingShip.Core.Tests
             ("bots/easy.json", new[] { "spar_for_s", "hunt_at_seats", "search_forget_s" }),
             ("bots/normal.json", new[] { "spar_for_s", "hunt_at_seats", "search_forget_s" }),
             ("bots/hard.json", new[] { "spar_for_s", "hunt_at_seats", "search_forget_s" }),
+            // The sinking's timeline sent a page at a time: each player bakes her sinking (the Rust port's ADR 0118).
+            ("net/server.json", new[] { "timeline_lead", "timeline_bytes_per_beat" }),
+        };
+
+        /// <summary>
+        /// Fields the game's files hold that the reference's do not, by file: each read where a
+        /// file holds it, its default kept where not (DataReader.Has), so the reference still loads.
+        /// </summary>
+        private static readonly (string File, string[] Fields)[] Added =
+        {
+            // The makings at once of a server that bakes apart from its beat.
+            ("net/server.json", new[] { "max_bakes" }),
         };
 
         [Test]
@@ -66,8 +78,8 @@ namespace SinkingShip.Core.Tests
                     continue;
                 }
 
-                string reference = Without(Read(Path.Combine(TestData.ReferenceRoot, file)), GoneFrom(file));
-                if (Read(game) != reference)
+                string reference = Without(Read(Path.Combine(TestData.ReferenceRoot, file)), Of(Gone, file));
+                if (Without(Read(game), Of(Added, file)) != reference)
                 {
                     told.Add(file + ": the game's differs from the reference's but for its gone fields");
                 }
@@ -78,6 +90,14 @@ namespace SinkingShip.Core.Tests
                 if (!held.Contains(file))
                 {
                     told.Add(file + ": listed with gone fields, yet no file of the reference's");
+                }
+            }
+
+            foreach ((string file, string[] _) in Added)
+            {
+                if (!held.Contains(file))
+                {
+                    told.Add(file + ": listed with added fields, yet no file of the reference's");
                 }
             }
 
@@ -137,9 +157,9 @@ namespace SinkingShip.Core.Tests
             Assert.That(TestData.AsReference(MatchConfig.FromRules(TestData.MatchRules(), 1)).LastStanding, Is.True);
         }
 
-        private static string[] GoneFrom(string file)
+        private static string[] Of((string File, string[] Fields)[] listed, string file)
         {
-            foreach ((string named, string[] fields) in Gone)
+            foreach ((string named, string[] fields) in listed)
             {
                 if (named == file)
                 {

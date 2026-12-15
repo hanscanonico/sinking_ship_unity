@@ -107,6 +107,19 @@ follows. `CLAUDE.md` holds the decisions, `docs/sim.md` what has been ported and
   log's tick times and round trips are 0 in the tests where Godot's are the engine's; a
   Godot signal is a C# event, and an enum a field of the same name would hide is renamed
   (`RoomClient.ClientState`, `Room.RoomPhase`).
+- **Online play parts from the Godot game's where the Rust port of this game
+  (`../sinking_ship_engine`, its ADRs 0118 to 0131) parted from it**, its wire kept to the
+  Rust port's protocol numbers and layout:
+  - *Each player bakes her sinking* (its ADR 0118, amended): no `TIMELINE` travels — the
+    Godot game's stream of a liner's timeline could not be whole by the countdown's end, its
+    pages past the socket's limits —, its kind's number reserved. `BEGIN` still carries her
+    timeline's digest, and a client holds its own bake to it (`TIMELINE` refused
+    otherwise). A server makes each room's match ready apart from its beat (`MatchWork`;
+    the socket package's `ThreadWork`, on threads, in `make serve`): the room `Starting`
+    meanwhile, at most `max_bakes` at once, a `START` past them `BUSY`; a room whose making
+    or step throws is closed alone. A match steps once its players have each sent a frame,
+    or `load_timeout` after `BEGIN`, so a slow baker plays from the first tick; one still
+    loading then is let go. The game's client bakes on a thread too.
 - **A snapshot is a `Dictionary<string, object>`** with the keys of its record's `Fields`
   in their order: a whole number an `int` (the match's seed and its rng's state a
   `long`), an enum its `int`, a point or a speed a `Vec3`, amounts a `double[]`, ints a

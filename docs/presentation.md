@@ -596,7 +596,8 @@ Runtime), so a player carries none of its code. When the editor adds packages on
   machine's own at first, a name, Create a room, Join by its code — typed, or a letter at a time pressed and turned on a pad (`CodePicker`) —, Quick game), whose
   choice is checked as an `OnlineLink` before a session dials it; while the session holds
   a room the menu shows it (`RoomScreen`, its words `RoomText`), and the host's Start has
-  the server begin the match, which `MatchLoop` plays on a scene loaded for it — the
+  the server begin the match, whose sinking the session bakes on a thread of its own
+  (`ThreadWork`) while the room says it is coming, then `MatchLoop` plays on a scene loaded for it — the
   session's `RemoteMatch` stepped at 30 Hz in place of the runner, nothing pausing it.
   Every presenter asks the loop for the match's sim, tick and end (`MatchLoop.Sim`,
   `Tick`, `Over`), never the runner, so both play the same. The results' Play again goes
