@@ -126,7 +126,10 @@ To play: press Play on `Match.unity` in the editor, or `make play` from a termin
 runs `Build/Windows/SinkingShip.exe` (`--seed=N --ship=NAME --seats=N --fast
 --goal=survival --watch`, `--language=fr|es|en` for the run's language, `make play
 LANGUAGE=fr`, and `--time=afternoon|dusk` for its light, `make play TIME=dusk`; the scene's `Match` object has the same choices as fields),
-building it first when there is none and saying when it was built from other sources. With
+building it first when there is none and saying when it was built from other sources
+(`FRESH=1` builds it again then). `./play` (Git Bash or PowerShell) plays the latest game:
+on `main` it fast-forwards the checkout to `origin/main` first, never over work of yours,
+then runs `make play FRESH=1` with its arguments (`./play SEED=7 SHIP=trawler`). With
 none of those choices given it opens on the menu (`MatchLoop.Naming`); with any, or with
 `--capture`, straight on that match. Every match played (not a capture's or a bench's) is kept as a replay,
 the newest 20, under the player's data folder (`ReplayStore`): watched from the menu's
