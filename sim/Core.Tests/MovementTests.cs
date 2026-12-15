@@ -103,8 +103,9 @@ namespace SinkingShip.Core.Tests
                         SimEvent.EventKind.Fell,
                         SimEvent.EventKind.EnteredWater,
                         SimEvent.EventKind.SeatOut,
+                        SimEvent.EventKind.MatchEnded,
                     }),
-                "it fell, swam and went out; the last one dry plays on to her end");
+                "it fell, swam and went out; the last one dry has won then (Rust ADR 0107)");
             Assert.That(new[] { events[0].Tick, events[0].Seat }, Is.EqualTo(new[] { fellAt, 0 }));
             Assert.That(events[1].Seat, Is.EqualTo(0));
         }

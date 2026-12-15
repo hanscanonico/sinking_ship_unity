@@ -343,6 +343,33 @@ namespace SinkingShip.Core.Tests
         }
 
         /// <summary>
+        /// A seat that is out, or is in no snapshot, is told so without its view perceiving
+        /// anyone (Rust #97); its brain then asks nothing more of the view, and plays nothing.
+        /// </summary>
+        [Test]
+        public void ASeatThatIsOutIsKnownWithoutPerceiving()
+        {
+            MatchSim sim = Sim(2);
+            Assert.That(ViewOf(sim).Out(), Is.False, "seat 0 plays");
+            Dictionary<string, object> outSnapshot = Snapshots.Deep(sim.Snapshot());
+            Snapshots.Seats(outSnapshot)[0]["out"] = true;
+            BotView outView = new BotView(0, Profile(), BotInputSource.FloorsOf(sim.Config));
+            outView.Push(outSnapshot, sim.Pose());
+            Assert.That(outView.Out(), Is.True, "seat 0 is out");
+            Dictionary<string, object> gone = Snapshots.Deep(sim.Snapshot());
+            Snapshots.Seats(gone).RemoveAt(0);
+            BotView goneView = new BotView(0, Profile(), BotInputSource.FloorsOf(sim.Config));
+            goneView.Push(gone, sim.Pose());
+            Assert.That(goneView.Out(), Is.True, "seat 0 is in no snapshot");
+
+            BotInputSource source = new BotInputSource(0, Profile(), sim.Config);
+            source.Observe(outSnapshot, sim.Pose());
+            InputFrame? frame = source.NextFrame(1);
+            Assert.That(frame, Is.Not.Null);
+            Assert.That(SameFrame(frame!.Value, new InputFrame(0, 1, Vec2i.Zero)), Is.True, "it plays nothing");
+        }
+
+        /// <summary>
         /// The cached entry by seat is the one a scan of the perceived snapshot finds, push
         /// after push — never the previous snapshot's.
         /// </summary>

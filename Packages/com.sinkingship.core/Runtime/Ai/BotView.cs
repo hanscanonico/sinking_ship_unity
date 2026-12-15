@@ -135,6 +135,17 @@ namespace SinkingShip.Core.Ai
             return _perceived;
         }
 
+        /// <summary>
+        /// Whether its own seat is out, or gone, in the snapshot it would perceive: read from it
+        /// as it stands, without perceiving anyone (a seat always perceives itself, and out is
+        /// for good) — so a seat that is out costs its bot nothing a tick (Rust #97).
+        /// </summary>
+        public bool Out()
+        {
+            Dictionary<string, object>? me = Me(_snapshots[0]);
+            return me == null || (bool)me["out"];
+        }
+
         /// <summary>The entry of a seat in Snapshot(), or none.</summary>
         public Dictionary<string, object>? Entry(int wanted)
         {

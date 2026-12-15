@@ -142,6 +142,40 @@ namespace SinkingShip.Tests
             Assert.That(MatchResults.OutDue(stats, 0), Is.False, "the match over: the results' turn");
         }
 
+        /// <summary>
+        /// The win's plate (MatchResults.WinDue) and where a match stops here
+        /// (MatchLoop.StopsAtItsResult): the tick one seat is left, the winner's seat gets the
+        /// plate and plays on; any other seat, or a watcher, stops at the result (the Rust game's
+        /// ADR 0107).
+        /// </summary>
+        [Test]
+        public void TheWinnerPlaysOnAndEveryOtherSeatStopsAtTheResult()
+        {
+            MatchStats stats = new MatchStats(3, 0);
+            stats.Add(new List<SimEvent> { SimEvent.SeatOut(90, 0, 3, PlayerState.Cause.Cold, -1) });
+            foreach (int seat in new[] { -1, 0, 1, 2 })
+            {
+                Assert.That(MatchResults.WinDue(stats, seat), Is.False, "no result yet, seat " + seat);
+                Assert.That(MatchLoop.StopsAtItsResult(stats, seat), Is.False, "nothing stops before the result, seat " + seat);
+            }
+
+            stats.Add(new List<SimEvent> { SimEvent.SeatOut(120, 2, 2, PlayerState.Cause.Cold, -1), SimEvent.MatchEnded(120, 1) });
+            Assert.That(MatchResults.WinDue(stats, 1), Is.True, "the last one in has won");
+            Assert.That(MatchLoop.StopsAtItsResult(stats, 1), Is.False, "and plays on");
+            Assert.That(MatchResults.OutDue(stats, 0), Is.False, "the out plate gives way to the results");
+            foreach (int seat in new[] { -1, 0, 2 })
+            {
+                Assert.That(MatchResults.WinDue(stats, seat), Is.False, "seat " + seat + " has not won");
+                Assert.That(MatchLoop.StopsAtItsResult(stats, seat), Is.True, "seat " + seat + " stops at the result");
+            }
+
+            stats.Add(new List<SimEvent> { SimEvent.SeatOut(150, 1, 1, PlayerState.Cause.Cold, -1) });
+            Assert.That(stats.Winner, Is.EqualTo(1), "the epilogue changes nothing");
+            Assert.That(stats.Seats[1].Place, Is.EqualTo(1));
+            Assert.That(stats.Seats[1].OutCause, Is.EqualTo(PlayerState.Cause.None), "still in at the result");
+            Assert.That(MatchResults.WinDue(null, 1), Is.False);
+        }
+
         private static int[] Row(SessionPoints points, int seats)
         {
             int[] row = new int[seats];

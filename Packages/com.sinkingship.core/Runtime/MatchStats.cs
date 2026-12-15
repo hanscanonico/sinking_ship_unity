@@ -58,7 +58,7 @@ namespace SinkingShip.Core
         public List<SeatStats> Seats = new List<SeatStats>();
         public bool Ended;
 
-        /// <summary>The tick the match ended on; -1 before then.</summary>
+        /// <summary>The tick the match ended on — was won, though play may go on — -1 before then.</summary>
         public int EndedTick = -1;
 
         /// <summary>The last seat dry once the match has ended; -1 before then, or for a draw.</summary>
@@ -88,10 +88,21 @@ namespace SinkingShip.Core
             }
         }
 
+        /// <summary>
+        /// Counts a tick's events, up to the one that ends the match: once it is won, play may
+        /// go on (the epilogue), but nothing in it changes the result (Rust ADR 0107).
+        /// </summary>
         public void Add(List<SimEvent> events)
         {
             foreach (SimEvent simEvent in events)
             {
+                if (Ended)
+                {
+                    // Won, play may go on (the epilogue), but nothing in it changes the result
+                    // (Rust ADR 0107).
+                    return;
+                }
+
                 switch (simEvent.Kind)
                 {
                     case SimEvent.EventKind.ShoveLanded:

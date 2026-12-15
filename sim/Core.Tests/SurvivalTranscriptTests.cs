@@ -23,6 +23,9 @@ namespace SinkingShip.Core.Tests
         /// <summary>`make match`'s STOP (MatchArgs).</summary>
         private const int MaxTicks = 900 * Ticks.Rate;
 
+        /// <summary>The win as told, watched over the match the transcript tells (WinWatch).</summary>
+        private static readonly WinWatch Watched = new WinWatch();
+
         private static readonly Lazy<string> Told = new Lazy<string>(
             () =>
             {
@@ -30,8 +33,24 @@ namespace SinkingShip.Core.Tests
                 args.Choices.Fixtures = TestData.FixtureRoot;
                 MatchChoices chosen = RunMatch.Choices(args);
                 MatchConfig config = chosen.Config(TestData.MatchRules())!;
-                return RunMatch.Transcript(RunMatch.BotsOnly(config), MaxTicks);
+                MatchRunner runner = RunMatch.BotsOnly(config);
+                string told = RunMatch.Transcript(runner, MaxTicks, beforeStep: Watched.Watch);
+                Watched.Watch(runner);
+                return told;
             });
+
+        /// <summary>
+        /// The match is won the tick one seat is left, and the result told then is the result at
+        /// its end: play goes on past the win and changes nothing (the Rust game's ADR 0107).
+        /// </summary>
+        [Test]
+        public void TheResultToldAtTheWinIsTheResultAtTheEnd()
+        {
+            Assert.That(Told.Value, Does.Contain(" · played on to "));
+            Assert.That(Watched.WonAt, Is.GreaterThan(0), "it is won");
+            Assert.That(Watched.PlayedOn, Is.True, "and played on");
+            Assert.That(Watched.Findings, Is.Empty);
+        }
 
         [Test]
         public void TheSurvivalTranscriptSaysWhoWasInAtThePlunge()

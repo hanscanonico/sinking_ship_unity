@@ -123,7 +123,11 @@ of the small Titanic. Every other test, the game and the goldens of
 The game's rules part from the reference's behind switches of `MatchConfig`, each off for
 the game and turned on by `TestData.AsReference`, so the tests held to the Godot game play
 its rules on its data: `LastStanding`, the battle royale's end (a match over once one seat
-is left), where every match of the game is played for survival. A rule the game changes
+is left), where every match of the game is played for survival — won the tick one seat of
+two or more is left in, placed first and told then, and played on until it is out or her
+sinking is over, nothing in it changing the result (`MatchVerdict.Place`,
+`MatchState.Decided`, the Rust game's ADR 0107; the data hash says the rule, so a log of
+before it is refused). A rule the game changes
 later adds its switch there. A fixture's sinking of keyframes, over in seconds or at once,
 is held at its last for an hour (`TestData.Held`) outside the reference, so a match of one
 seat plays on as under the battle royale; `TestData.ConfigOver` plays one as given, a

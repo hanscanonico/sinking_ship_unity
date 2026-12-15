@@ -40,6 +40,12 @@ namespace SinkingShip.Core
             return Sim.IsOver();
         }
 
+        /// <summary>Whether the match has its result (MatchSim.IsDecided); it may play on (Rust ADR 0107).</summary>
+        public bool IsDecided()
+        {
+            return Sim.IsDecided();
+        }
+
         public int Tick()
         {
             return Sim.State.Tick;

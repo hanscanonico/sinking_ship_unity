@@ -52,7 +52,10 @@ namespace SinkingShip.Core.Tests
             Assert.That(played.Seats[0].Knockouts, Is.EqualTo(1));
             Assert.That(played.Seats[0].ShovesLanded, Is.EqualTo(1));
             Assert.That(played.Seats[1].Place, Is.EqualTo(2));
-            Assert.That(played.Seats[0].Place, Is.EqualTo(0), "unplaced: it plays on to her end");
+            Assert.That(
+                new[] { played.Seats[0].Place, played.Winner },
+                Is.EqualTo(new[] { 1, 0 }),
+                "the last one in has won (Rust ADR 0107)");
         }
 
         [Test]
@@ -161,7 +164,13 @@ namespace SinkingShip.Core.Tests
             {
                 MatchStats.SeatStats line = live.Seats[(int)entry["seat"]];
                 Assert.That(line.Place, Is.EqualTo((int)entry["place"]), "seat " + line.Seat + "'s place");
-                if ((bool)entry["out"])
+                if (line.Seat == live.Winner)
+                {
+                    // Out or not after its win, it lasted to the win (Rust ADR 0107).
+                    int dry = live.EndedTick - runner.Sim.Config.CountdownTicks;
+                    Assert.That(line.DryTicks, Is.EqualTo(dry), "the winner's time dry");
+                }
+                else if ((bool)entry["out"])
                 {
                     int dry = (int)entry["out_tick"] - runner.Sim.Config.CountdownTicks;
                     Assert.That(line.DryTicks, Is.EqualTo(dry), "seat " + line.Seat + "'s time dry");

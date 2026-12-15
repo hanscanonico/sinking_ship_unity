@@ -250,14 +250,15 @@ namespace SinkingShip.Core.Ai
 
         public InputFrame Decide(BotView view, int tick)
         {
-            if (view.IsEmpty())
+            // Out, it has nothing left to decide: it does not look at the others either.
+            if (view.IsEmpty() || view.Out())
             {
                 return new InputFrame(Seat, tick, Vec2i.Zero);
             }
 
             Dictionary<string, object> seen = view.Snapshot();
             Dictionary<string, object>? me = view.Entry(Seat);
-            if (me == null || (bool)me["out"])
+            if (me == null)
             {
                 return new InputFrame(Seat, tick, Vec2i.Zero);
             }

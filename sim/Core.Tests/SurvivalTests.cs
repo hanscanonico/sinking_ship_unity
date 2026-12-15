@@ -6,21 +6,27 @@ namespace SinkingShip.Core.Tests
     /// <summary>
     /// Ported from the Godot tests/unit/core/test_survival.gd, test for test. Survival (#60),
     /// the goal every match is played for since the battle royale went: everyone tries to stay
-    /// in as long as possible while she sinks, so a lone seat left plays on until her sinking
-    /// is over — EndTick() — or until it goes out; the places are still the order seats go out
-    /// in. The battle royale's end is the reference's alone (MatchConfig.LastStanding), and is
-    /// held here against survival's as the Godot test held the two goals.
+    /// in as long as possible while she sinks, and the last seat in wins the tick it is left
+    /// alone, placed first then, play going on for nothing until it is out or her sinking is
+    /// over (Rust ADR 0107, where the Godot game's lone seat played on to EndTick() for its
+    /// win); the places are still the order seats go out in. The battle royale's end is the
+    /// reference's alone (MatchConfig.LastStanding), and is held here against survival's as
+    /// the Godot test held the two goals.
     /// The data hash is the sim's own (MatchConfig.DataHash): the text it hashes is not the
     /// Godot walk's, so the hashes pinned here are the sim's, taken again whenever the default
-    /// match's data moves, as the Godot suite takes its own again.
+    /// match's data moves, as the Godot suite takes its own again. They are the Rust game's
+    /// hashes of the same data without her sea (its DEFAULT_HASH), which hashes alike.
     /// </summary>
     public class SurvivalTests
     {
         /// <summary>
-        /// The default match's data hash, as the sim describes her data: survival's, as it was
-        /// before the battle royale went, so a replay recorded for survival then still plays.
+        /// The default match's data hash, as the sim describes her data: survival's, and since
+        /// Rust ADR 0107 its ending's, so no older log plays.
         /// </summary>
-        private const string DefaultHash = "6b76e169f50bd2197d99fdc4f1011f531c25003dac43970b03f0bca795a6180e";
+        private const string DefaultHash = "e7938360865c59237e6515303bf75f2e9676283f99e3622a890370d73a775991";
+
+        /// <summary>The default match's hash before a match was won at one seat left: survival's, without the rule.</summary>
+        private const string HashBeforeTheWin = "6b76e169f50bd2197d99fdc4f1011f531c25003dac43970b03f0bca795a6180e";
 
         /// <summary>The battle royale's hash of the same data, before it went.</summary>
         private const string BattleRoyaleHash = "384faf457647cb0e63750f20e1392ee224fd50109101c90f5124a499a5c5a26d";
@@ -43,6 +49,24 @@ namespace SinkingShip.Core.Tests
             Assert.That(reference.DataHash(), Is.EqualTo(BattleRoyaleHash), "the reference's end hashes as the battle royale did");
         }
 
+        /// <summary>
+        /// A log recorded while a lone seat played on to her end for its win is refused, not
+        /// played to another result (Rust ADR 0107).
+        /// </summary>
+        [Test]
+        public void AReplayRefusesALogRecordedBeforeTheWinAtOneLeft()
+        {
+            MatchConfig config = MatchConfig.FromRules(TestData.MatchRules(), 1701);
+            InputLog before = new InputLog(config);
+            before.DataHash = HashBeforeTheWin;
+            Assert.That(before.Matches(config), Is.False);
+            Assert.That(config.DataHash(), Is.Not.EqualTo(HashBeforeTheWin));
+        }
+
+        /// <summary>
+        /// The battle royale and survival play alike until one seat is left, and both place it
+        /// first then; the battle royale is over, survival plays on (Rust ADR 0107).
+        /// </summary>
         [Test]
         public void TheSameSeedPlaysTheSameUntilTheBattleRoyaleEnds()
         {
@@ -54,13 +78,11 @@ namespace SinkingShip.Core.Tests
                 Sims.Step(survival);
                 if (royale.IsOver())
                 {
-                    // On its last tick, alike but for the place the battle royale gives its winner.
-                    List<Dictionary<string, object>> won = Snapshots.Seats(royale.Snapshot());
-                    won[1]["place"] = System.Convert.ChangeType(0, won[1]["place"].GetType());
+                    // On its last tick, the seats alike, the winner's place too.
                     Assert.That(
                         Snapshots.Same(
                             new Dictionary<string, object> { ["seats"] = Snapshots.Seats(survival.Snapshot()) },
-                            new Dictionary<string, object> { ["seats"] = won }),
+                            new Dictionary<string, object> { ["seats"] = Snapshots.Seats(royale.Snapshot()) }),
                         Is.True,
                         "on its last tick");
                 }
@@ -74,37 +96,64 @@ namespace SinkingShip.Core.Tests
             int ended = royale.State.Tick - 1;
             Assert.That(royale.State.Seats[0].OutTick, Is.EqualTo(ended), "the battle royale ends as seat 0 goes out");
             Assert.That(royale.State.Winner(), Is.EqualTo(1));
-            Assert.That(survival.IsOver(), Is.False, "survival plays on with one seat left");
+            Assert.That(survival.State.Winner(), Is.EqualTo(1), "survival is won then too");
+            Assert.That(survival.IsDecided(), Is.True);
+            Assert.That(survival.IsOver(), Is.False, "and plays on with one seat left");
             Assert.That(survival.State.Seats[0].Place, Is.EqualTo(2));
         }
 
+        /// <summary>
+        /// The match is won the tick one seat is left in (Rust ADR 0107): placed first then, and
+        /// play goes on to her end, the result as it was.
+        /// </summary>
         [Test]
-        public void ALoneSeatPlaysOnUntilHerSinkingIsOver()
+        public void TheLastSeatInWinsThenAndPlaysOnToHerEnd()
         {
             MatchSim sim = Duel(false);
             int end = sim.Schedule.EndTick();
             List<SimEvent> events = new List<SimEvent>();
-            while (!sim.IsOver() && sim.State.Tick <= end + 1)
+            while (!sim.IsDecided())
             {
                 events.AddRange(Sims.Step(sim));
             }
 
-            Assert.That(sim.IsOver(), Is.True);
+            int won = sim.State.Seats[0].OutTick;
+            Assert.That(won, Is.LessThan(end), "seat 0 goes out to the cold before her end");
             List<SimEvent> ended = Sims.Of(events, SimEvent.EventKind.MatchEnded);
-            Assert.That(ended.Count, Is.EqualTo(1), "the match ends once");
+            Assert.That(ended.Count, Is.EqualTo(1), "the match is won once");
             if (ended.Count == 1)
             {
-                Assert.That(ended[0].Tick, Is.EqualTo(end), "on the tick her sinking is over");
-                Assert.That(ended[0].Seat, Is.EqualTo(1), "won by the seat still in");
+                Assert.That(ended[0].Tick, Is.EqualTo(won), "on the tick only one seat is left in");
+                Assert.That(ended[0].Seat, Is.EqualTo(1), "by the seat still in");
             }
 
             Assert.That(sim.State.Winner(), Is.EqualTo(1));
-            Assert.That(sim.State.Seats[1].Place, Is.EqualTo(1), "the last one in places first");
+            Assert.That(sim.State.Seats[1].Place, Is.EqualTo(1), "placed first then");
             Assert.That(sim.State.Seats[0].Place, Is.EqualTo(2));
+            Assert.That(sim.IsOver(), Is.False, "and play goes on");
+            MatchStats stats = new MatchStats(2, sim.Config.CountdownTicks);
+            stats.Add(events);
+            while (!sim.IsOver() && sim.State.Tick <= end + 1)
+            {
+                List<SimEvent> after = Sims.Step(sim);
+                Assert.That(Sims.Of(after, SimEvent.EventKind.MatchEnded), Is.Empty, "the win is told once");
+                stats.Add(after);
+            }
+
+            Assert.That(sim.IsOver(), Is.True, "over once her sinking is");
+            Assert.That(sim.State.Tick, Is.EqualTo(end + 1), "on her end tick");
+            Assert.That(sim.State.Winner(), Is.EqualTo(1));
+            Assert.That(stats.Winner, Is.EqualTo(1));
+            Assert.That(stats.EndedTick, Is.EqualTo(won), "the results are the win's");
+            Assert.That(stats.Seats[1].DryTicks, Is.EqualTo(won - sim.Config.CountdownTicks));
         }
 
+        /// <summary>
+        /// The winner going out after the win costs it nothing: it ends the epilogue, its place
+        /// kept, and the transcript tells how far play went on.
+        /// </summary>
         [Test]
-        public void ALoneSeatGoingOutSoonerEndsItThen()
+        public void TheWinnerGoingOutAfterwardsCostsNothing()
         {
             MatchSim sim = Duel(false);
             Sims.Swim(sim, 1, new Vec3(0.0, 0.0, -10.0));
@@ -115,18 +164,61 @@ namespace SinkingShip.Core.Tests
                 events.AddRange(Sims.Step(sim));
             }
 
+            Assert.That(sim.IsOver(), Is.True);
             List<SimEvent> ended = Sims.Of(events, SimEvent.EventKind.MatchEnded);
             Assert.That(ended.Count, Is.EqualTo(1));
-            Assert.That(
-                sim.State.Seats[1].OutTick, Is.LessThan(sim.Schedule.EndTick()), "the cold takes it first");
+            int won = sim.State.Seats[0].OutTick;
             if (ended.Count == 1)
             {
-                Assert.That(ended[0].Tick, Is.EqualTo(sim.State.Seats[1].OutTick), "as the last seat goes out");
-                Assert.That(ended[0].Seat, Is.EqualTo(-1), "with nobody left in");
+                Assert.That(ended[0].Tick, Is.EqualTo(won), "won as seat 0 goes out");
+                Assert.That(ended[0].Seat, Is.EqualTo(1));
             }
 
-            Assert.That(sim.State.Seats[1].Place, Is.EqualTo(1), "the last one out places first");
-            Assert.That(sim.State.Seats[0].Place, Is.EqualTo(2));
+            int outTick = sim.State.Seats[1].OutTick;
+            Assert.That(won < outTick && outTick < sim.Schedule.EndTick(), Is.True, "the cold takes the winner later, before her end");
+            Assert.That(sim.State.Tick, Is.EqualTo(outTick + 1), "which ends the epilogue");
+            List<int[]> outs = new List<int[]>();
+            foreach (SimEvent simEvent in Sims.Of(events, SimEvent.EventKind.SeatOut))
+            {
+                outs.Add(new[] { simEvent.Seat, simEvent.Place });
+            }
+
+            Assert.That(outs, Is.EqualTo(new List<int[]> { new[] { 0, 2 }, new[] { 1, 1 } }), "the winner's place kept as it goes out");
+            Assert.That(sim.State.Winner(), Is.EqualTo(1), "the win stands");
+            Assert.That(sim.State.Seats[1].Place, Is.EqualTo(1));
+            MatchStats stats = new MatchStats(2, sim.Config.CountdownTicks);
+            stats.Add(events);
+            Assert.That(stats.Winner, Is.EqualTo(1));
+            Assert.That(stats.Seats[1].Place, Is.EqualTo(1));
+            Assert.That(stats.Seats[1].OutCause, Is.EqualTo(PlayerState.Cause.None), "still in, as the results say");
+            Assert.That(stats.Seats[1].DryTicks, Is.EqualTo(won - sim.Config.CountdownTicks));
+            MatchTranscript told = new MatchTranscript();
+            told.Add(events);
+            MatchSim again = MatchSim.FromSnapshot(sim.Snapshot(), sim.Config);
+            told.Finish(new MatchRunner(again, new List<InputSource> { new InputSource(), new InputSource() }));
+            Assert.That(told.Text(), Does.Contain("winner seat 1 at " + MatchTranscript.Clock(won) + " · played on to "));
+        }
+
+        /// <summary>A match of one seat has nobody to outlast: it plays to her end, or the seat goes out.</summary>
+        [Test]
+        public void AMatchOfOneSeatIsNotWonAtOnce()
+        {
+            double over = TestData.Rules().ColdMeter + 2.0;
+            MatchConfig config = TestData.ConfigOver(
+                1, TestData.ScenarioOf(new[] { new[] { 0.0, 0.0, 0.0, 0.0 }, new[] { over, 0.0, 0.0, 0.0 } }));
+            MatchSim sim = MatchSim.Create(config);
+            Sims.Place(sim, 0, Vec3.Zero);
+            Sims.Step(sim, 3);
+            Assert.That(sim.IsDecided(), Is.False, "alone is not won");
+            Assert.That(sim.State.Winner(), Is.EqualTo(-1));
+            int end = sim.Schedule.EndTick();
+            while (!sim.IsOver() && sim.State.Tick <= end + 1)
+            {
+                Sims.Step(sim);
+            }
+
+            Assert.That(sim.State.Tick, Is.EqualTo(end + 1), "over at her end");
+            Assert.That(sim.State.Winner(), Is.EqualTo(0), "won by lasting her out");
         }
 
         [Test]

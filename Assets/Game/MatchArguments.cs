@@ -7,13 +7,15 @@ namespace SinkingShip.Game
     /// <summary>
     /// The arguments the game takes on its command line, after Unity's own:
     ///   --seed=N  --ship=NAME  --seats=N  --fast[=0]
-    ///   --bonuses[=0]  --scenario=NAME  --watch  --data=FOLDER  --capture=FOLDER  --late=SECONDS
+    ///   --bonuses[=0]  --scenario=NAME  --watch  --autopilot  --data=FOLDER  --capture=FOLDER  --late=SECONDS
     ///   --observer  --observer-side=starboard|port  --observer-cells  --replay=PATH  --language=en|fr|es
     ///   --settings=sound|controls|keys|graphics  --time=afternoon|dusk
     ///   --connect=ws://HOST:PORT  --create | --room=CODE  --name=NAME  --autoplay  --start-at=N
     ///   --bench=SECONDS
     /// The match choices are `make match`'s (sim/Match/MatchArgs), each one not given left to
-    /// who asks; --watch seats a bot where the player would sit; --data is the Data folder the
+    /// who asks; --watch seats a bot where the player would sit; --autopilot has a bot play the
+    /// player's seat, the seat still the player's to see and be told of — its out plate, its
+    /// win's plate — so a script reaches them (the Rust game's --autopilot); --data is the Data folder the
     /// match plays from; --capture runs the capture sweep into a folder and quits (CaptureRun),
     /// its later shots at --late seconds of match time; --observer opens the observer camera for
     /// QA in place of the eyes (ObserverCamera, D14), watching from her starboard side, or from
@@ -79,6 +81,9 @@ namespace SinkingShip.Game
         public bool Autoplay;
         public int StartAt = 1;
 
+        /// <summary>A bot plays the player's seat, which stays the player's to see and be told of (--autopilot): the match is `make match`'s on the same choices.</summary>
+        public bool Autopilot;
+
         /// <summary>Whether every seat is drawn as the capsule of its body and no person: to time what the people cost.</summary>
         public bool Capsules;
 
@@ -130,6 +135,9 @@ namespace SinkingShip.Game
                         break;
                     case "--capture":
                         parsed.Capture = value;
+                        break;
+                    case "--autopilot":
+                        parsed.Autopilot = value != "0";
                         break;
                     case "--capsules":
                         parsed.Capsules = value != "0";
