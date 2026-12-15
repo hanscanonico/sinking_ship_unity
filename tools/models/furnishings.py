@@ -15,6 +15,11 @@ wash_basin    - 0.6 x 0.5 x 1.0: a glazed basin on its pedestal, a tiled splashb
 linen_shelves - 1.0 x 0.5 x 1.15: an open press of deal, its shelves stacked with folded linen
 bake_oven     - 1.6 x 1.2 x 1.2: a baker's oven, its iron front, two doors and their handles
 
+A wall piece has the wall's face as Y = 0 and stands out of it toward -Y, its pivot at the foot
+of its brackets (RoomDressing hangs it on the walls of her stores and pantries):
+
+wall_shelf    - 1.0 long, 0.25 out, 0.4 high: a deal shelf on two iron brackets, tins and jars on it
+
 and one made here, for the partitions her data stands between WCs (the Rust game's ADR 0150):
 
 wc_partition  - 1.2 x 0.06 x 1.8: a mahogany partition, its two bays of fielded panels on both
@@ -171,6 +176,19 @@ def bake_oven(at):
     return owner
 
 
+def wall_shelf(at):
+    """A deal shelf on two iron brackets, tins and jars standing on it (the Rust game's)."""
+    owner = part("wall_shelf", at)
+    board = slab(-0.5, 0.5, -0.25, 0.0, 0.2, 0.225, 0.004)
+    mesh(owner, "Tread", board, 40.0)
+    brackets = [tube([(x, -0.005, 0.0), (x, -0.005, 0.2), (x, -0.2, 0.2), (x, -0.005, 0.0)], 0.008, 6, closed=True) for x in (-0.38, 0.38)]
+    tins = [move(cylinder(r, h, 14, bevel=0.003), (x, -0.12, 0.225)) for x, r, h in ((-0.4, 0.05, 0.14), (-0.27, 0.05, 0.14), (-0.12, 0.045, 0.1), (0.25, 0.055, 0.16))]
+    mesh(owner, "Iron", join(*brackets, *tins), 40.0)
+    jars = [move(cylinder(0.04, 0.17, 14, bevel=0.01), (x, -0.11, 0.225)) for x in (0.03, 0.13, 0.4)]
+    mesh(owner, "White", join(*jars), 40.0)
+    return owner
+
+
 # The partition as made: along X, thick along Y, high along Z; its stiles', rails' and plinth's measures.
 PARTITION = (1.2, 0.06, 1.8)
 STILE, RAIL, PLINTH, CAP = 0.07, 0.08, 0.12, 0.035
@@ -205,6 +223,6 @@ def wc_partition(at):
 
 clear()
 stage()
-for index, make in enumerate((water_closet, bathtub, wash_basin, linen_shelves, bake_oven, wc_partition)):
+for index, make in enumerate((water_closet, bathtub, wash_basin, linen_shelves, bake_oven, wall_shelf, wc_partition)):
     make((index * SPACING, 0.0, 0.0))
 print("furnishings: triangles", triangles())

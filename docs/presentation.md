@@ -511,7 +511,12 @@ Runtime), so a player carries none of its code. When the editor adds packages on
   galley's racks of pans, a dresser and fire buckets; a gymnasium's wall bars, mirror and
   plaque; an office's pigeonholes and a post office's mail sacks; a wheelhouse's wheel
   between binnacle and telegraph, voice pipes and a chart case; tiled in the `Faience` and
-  `Celadon` finishes). A model is never
+  `Celadon` finishes), and `RoomDressing` (the Rust game's: the walls of her plain rooms no
+  other family dresses, on a ship whose looks ask for it — the Titanic's —: a mess's notice
+  board, two pictures and a coat; a washroom's mirror, the public rooms' at half their size,
+  and a coat; a store's or a pantry's two shelves of tins and jars high on the wall; a crew's or an
+  officer's cabin's picture and coat; each on the longest wall with room for it, flat on a
+  stretch nothing stands before; `CaptureRun`'s shots 230 to 232). A model is never
   read for the match, and nothing is placed where her data has nothing to carry it.
   Her hung lifeboats are the one fitting that moves (`HungBoats`, the Godot game's
   lifeboat runs): a run of boats beside each open, unrailed long edge of a deck standing a

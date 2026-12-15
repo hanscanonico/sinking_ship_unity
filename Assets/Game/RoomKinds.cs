@@ -37,7 +37,7 @@ namespace SinkingShip.Game
             ("dining", RoomKind.Dining), ("staircase", RoomKind.Staircase), ("deck corridor", RoomKind.FirstCorridor),
             ("berths", RoomKind.Berths), ("quarters", RoomKind.Berths), ("cabins", RoomKind.Berths),
             ("stateroom", RoomKind.Cabin), ("printer's room", RoomKind.Service), ("'s room", RoomKind.Cabin),
-            ("s' room", RoomKind.Cabin), ("third-class room", RoomKind.Cabin), ("hospital", RoomKind.Berths),
+            ("s' room", RoomKind.Cabin), ("'s cabin", RoomKind.Cabin), ("s' cabin", RoomKind.Cabin), ("third-class room", RoomKind.Cabin), ("hospital", RoomKind.Berths),
             ("'s mess", RoomKind.Saloon), ("s' mess", RoomKind.Saloon), ("sitting room", RoomKind.Saloon),
             ("lavatory", RoomKind.Service), ("pantry", RoomKind.Service), ("servery", RoomKind.Service),
             ("cloak room", RoomKind.Service), ("darkroom", RoomKind.Service), ("marconi room", RoomKind.Service),

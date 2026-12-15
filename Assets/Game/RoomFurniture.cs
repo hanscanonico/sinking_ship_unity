@@ -107,7 +107,7 @@ namespace SinkingShip.Game
             ("dining", Use.Dining), ("staircase", Use.Furnished), ("deck corridor", Use.Furnished),
             ("berths", Use.Furnished), ("quarters", Use.Furnished), ("cabins", Use.Furnished),
             ("stateroom", Use.Furnished), ("printer's room", Use.Furnished), ("'s room", Use.Furnished),
-            ("s' room", Use.Furnished), ("third-class room", Use.Furnished), ("hospital", Use.Furnished),
+            ("s' room", Use.Furnished), ("'s cabin", Use.Furnished), ("s' cabin", Use.Furnished), ("third-class room", Use.Furnished), ("hospital", Use.Furnished),
             ("'s mess", Use.Furnished), ("s' mess", Use.Furnished), ("sitting room", Use.Furnished),
             ("lavatory", Use.Furnished), ("pantry", Use.Furnished), ("servery", Use.Furnished),
             ("cloak room", Use.Furnished), ("darkroom", Use.Furnished), ("marconi room", Use.Furnished),

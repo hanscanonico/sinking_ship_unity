@@ -50,6 +50,7 @@ namespace SinkingShip.Game
             new Family(nameof(CorridorFittings), CorridorFittings.Dress, true),
             new Family(nameof(PublicFittings), PublicFittings.Dress, true),
             new Family(nameof(ServiceFittings), ServiceFittings.Dress, true),
+            new Family(nameof(RoomDressing), RoomDressing.Dress, true),
             new Family(nameof(GearFittings), GearFittings.Dress, false),
             new Family(nameof(DeckFittings), DeckFittings.Dress, false),
             new Family(nameof(MooringFittings), MooringFittings.Dress, false),
