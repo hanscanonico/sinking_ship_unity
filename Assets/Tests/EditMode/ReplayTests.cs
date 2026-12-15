@@ -141,6 +141,26 @@ namespace SinkingShip.Tests
             Assert.That(ReplaysMenu.When(0), Does.Contain("1970"));
         }
 
+        [Test]
+        public void ThePlatesPaceButtonStepsFasterThenBackToItsOwnPace()
+        {
+            ReplayClock clock = new ReplayClock(new[] { 0.25, 0.5, 1.0, 2.0, 4.0 });
+            List<double> paces = new List<double>();
+            for (int press = 0; press < 4; press++)
+            {
+                ReplayPlate.StepPace(clock);
+                paces.Add(clock.Speed());
+            }
+
+            Assert.That(paces, Is.EqualTo(new[] { 2.0, 4.0, 1.0, 2.0 }));
+            clock.SpeedDown();
+            clock.SpeedDown();
+            Assert.That(clock.Speed(), Is.EqualTo(0.5));
+            ReplayPlate.StepPace(clock);
+            Assert.That(clock.Speed(), Is.EqualTo(1.0), "slowed by the keys, the button goes on up from there");
+            ReplayPlate.StepPace(null);
+        }
+
         private static Dictionary<string, object> Seats(params bool[] outs)
         {
             List<Dictionary<string, object>> seats = new List<Dictionary<string, object>>();

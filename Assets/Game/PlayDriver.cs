@@ -37,7 +37,7 @@ namespace SinkingShip.Game
     ///   turn DEG [UP]           the mouse moved as far as turns the look DEG to the right and UP up
     ///   mouse DX DY             the mouse moved by that many pixels
     ///   click ["TEXT"]          a left click on the view; with TEXT, on the button showing it
-    ///   pick LIST "CHOICE"      the list LIST (its label, else its name: ship) set to its choice CHOICE
+    ///   pick LIST "CHOICE"      the list LIST (its label, else its name: seats) set to its choice CHOICE; a ship or a bot tier is a tile, clicked
     ///   until text "TEXT" [N]   frames run until TEXT shows on the screen, N at most (600)
     ///   until gone "TEXT" [N]   … until it no longer shows
     ///   until live|over|out [N] … until the match is live, has ended, the local seat is out
@@ -638,7 +638,7 @@ namespace SinkingShip.Game
             return false;
         }
 
-        /// <summary>What a list is picked by: its label, else its name in the document (the menu's "ship").</summary>
+        /// <summary>What a list is picked by: its label, else its name in the document (the menu's "seats").</summary>
         private static string Named(DropdownField list)
         {
             string label = (list.label ?? string.Empty).Trim();

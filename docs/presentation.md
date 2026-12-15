@@ -22,7 +22,9 @@ turbine and boilers, the main steam pipes between them (`SteamLines`) and her ga
 else is still a box, a cylinder or her lofted shell. The HUD is the Godot game's `Hud` so
 far (`MatchHud` over `HudText`, `Assets/UI`: seats left, the clock, the countdown, the
 goal and the keys, the line once you are out) and its results (`MatchResults` over
-`ResultsText`: the verdict, a row a seat, her fate, a rematch on a fresh seed) and the
+`ResultsText`: the verdict, a row a seat, her fate, a rematch on a fresh seed; it and the
+plate a seat that is out is shown wear the menus' look, `MatchResults.uss`, the tables in the
+HUD's sans) and the
 first of its `FirstPersonHud` (`DialText`: her heel and trim, the phase, the chips of a
 lurch or a deck going, the crosshair lit as a shove would land, the height over the sea,
 stamina and warmth; and `SeatMarks`: a chevron, a ring and a name over each brawler in sight,
@@ -30,7 +32,8 @@ the wedges of a shove winding up out of view, the grab and climb prompts, the pl
 `SwimVeil`'s frost as the cold comes and dark as the breath goes, with the breath's bar); and its
 `MainMenu` and `PauseMenu` (`MenuText`, `Assets/UI/Menu.uss` in her livery, Playfair
 Display): the game opens on the menu over the data's ship held `MatchLoop.MenuSeconds` into
-her sinking — while it or the results show, the next blank-seed match's seed is drawn on
+her sinking, its tagline "Sink or shove.", the whole fleet and the bot tiers on it as tiles
+(`TilePicker`) — while it or the results show, the next blank-seed match's seed is drawn on
 the choices that shape her sinking and baked on a worker thread (`NextMatch`), its hits side
 by side on workers of their own (`SideBySideBakes`, as a match from the command line bakes
 them too), which Play
@@ -128,7 +131,8 @@ none of those choices given it opens on the menu (`MatchLoop.Naming`); with any,
 `--capture`, straight on that match. Every match played (not a capture's or a bench's) is kept as a replay,
 the newest 20, under the player's data folder (`ReplayStore`): watched from the menu's
 Replays, the results' Watch replay or `--replay=PATH`, with a plate of controls
-(`ReplayPlate`; Space, the arrows, − +, Home End, Q E, Escape). A click takes the pointer and Escape or Start pauses
+(`ReplayPlate`; Space, the arrows, − +, Home End, Q E, Escape; its pace a button too, stepping
+it faster and from the fastest back to 1×). A click takes the pointer and Escape or Start pauses
 and gives it back; the match plays on when the window loses its focus, its seat letting go of
 its keys until the focus comes back and the pointer taken again then, if the look had it
 (`MatchLoop.OnApplicationFocus`); WASD or the arrows walk, Space jumps, F or the left button shoves, Shift or the right
