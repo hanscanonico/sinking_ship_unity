@@ -120,7 +120,7 @@ namespace SinkingShip.Core.Tests
         private static BonusRules TwoKinds()
         {
             List<BonusKind> kinds = new List<BonusKind> { TestData.DoubleLife(), TestData.PlainKind() };
-            return TestData.BonusRulesOf(600.0, 45.0, 0.0, 2, kinds);
+            return TestData.BonusRulesOf(600.0, 45.0, 0.0, kinds);
         }
 
         /// <summary>A ship's shipped sinking with no hit: as she floats before any, and so for good.</summary>

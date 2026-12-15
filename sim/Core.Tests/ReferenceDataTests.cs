@@ -12,8 +12,8 @@ namespace SinkingShip.Core.Tests
     /// game's data/ as make export-data wrote it, frozen, which the tests held to the Godot
     /// game's answers read ([Reference]). The two part only where this game chose to, each
     /// listed here: a file the game dropped, a field the game's files no longer hold, and a
-    /// field only the game's files hold. Any other change to one is a change to both, or the
-    /// reference's tests no longer hold it.
+    /// field only the game's files hold, and a field whose value the game set its own. Any
+    /// other change to one is a change to both, or the reference's tests no longer hold it.
     /// </summary>
     public class ReferenceDataTests
     {
@@ -42,6 +42,13 @@ namespace SinkingShip.Core.Tests
             ("bots/hard.json", new[] { "spar_for_s", "hunt_at_seats", "search_forget_s" }),
             // The sinking's timeline sent a page at a time: each player bakes her sinking (the Rust port's ADR 0118).
             ("net/server.json", new[] { "timeline_lead", "timeline_bytes_per_beat" }),
+            // No ceiling on the bonuses aboard, and every one held adds the whole of what one gives (Rust ADR 0104).
+            ("rules/bonuses.json", new[] { "most_aboard" }),
+            ("bonuses/double_life.json", new[] { "stack_share" }),
+            ("bonuses/high_jump.json", new[] { "stack_share" }),
+            ("bonuses/steady.json", new[] { "stack_share" }),
+            ("bonuses/strong_arms.json", new[] { "stack_share" }),
+            ("bonuses/sure_footing.json", new[] { "stack_share" }),
         };
 
         /// <summary>
@@ -71,6 +78,16 @@ namespace SinkingShip.Core.Tests
             ("bots/hard.json", new[] { "climb_across" }),
         };
 
+        /// <summary>
+        /// Fields both hold whose value is the game's own, by file: the reference keeps the
+        /// Godot game's, which its tests are held to.
+        /// </summary>
+        private static readonly (string File, string[] Fields)[] Own =
+        {
+            // A steady supply of bonuses: the first 8 s in, then every 15 s give or take 5 (Rust ADR 0104).
+            ("rules/bonuses.json", new[] { "first", "interval", "jitter" }),
+        };
+
         [Test]
         public void TheGamesDataIsTheReferencesButWhereItChoseToPart()
         {
@@ -98,7 +115,23 @@ namespace SinkingShip.Core.Tests
 
                 string referenceText = Read(Path.Combine(TestData.ReferenceRoot, file));
                 string gameText = Read(game);
-                foreach (string field in Of(Gone, file))
+                foreach (string field in FieldsOf(Added, file))
+                {
+                    if (Holds(referenceText, field) || !Holds(gameText, field))
+                    {
+                        told.Add(file + ": " + field + " is listed as added, yet the reference's holds it or the game's does not");
+                    }
+                }
+
+                foreach (string field in FieldsOf(Own, file))
+                {
+                    if (!Holds(referenceText, field) || !Holds(gameText, field))
+                    {
+                        told.Add(file + ": " + field + " is listed as the game's own, yet not in both");
+                    }
+                }
+
+                foreach (string field in FieldsOf(Gone, file))
                 {
                     if (Holds(gameText, field))
                     {
@@ -106,18 +139,10 @@ namespace SinkingShip.Core.Tests
                     }
                 }
 
-                foreach (string field in Of(Added, file))
+                string reference = Without(Without(referenceText, FieldsOf(Gone, file)), FieldsOf(Own, file));
+                if (Commaless(Without(Without(gameText, FieldsOf(Own, file)), FieldsOf(Added, file))) != Commaless(reference))
                 {
-                    if (Holds(referenceText, field) || !Holds(gameText, field))
-                    {
-                        told.Add(file + ": " + field + " is listed as added, yet not the game's alone");
-                    }
-                }
-
-                string reference = Without(referenceText, Of(Gone, file));
-                if (Without(gameText, Of(Added, file)) != reference)
-                {
-                    told.Add(file + ": the game's differs from the reference's but for its gone fields");
+                    told.Add(file + ": the game's differs from the reference's but for its gone, added and own fields");
                 }
             }
 
@@ -126,6 +151,14 @@ namespace SinkingShip.Core.Tests
                 if (!held.Contains(file))
                 {
                     told.Add(file + ": listed with gone fields, yet no file of the reference's");
+                }
+            }
+
+            foreach ((string file, string[] _) in Own)
+            {
+                if (!held.Contains(file))
+                {
+                    told.Add(file + ": listed with fields of the game's own, yet no file of the reference's");
                 }
             }
 
@@ -193,7 +226,7 @@ namespace SinkingShip.Core.Tests
             Assert.That(TestData.AsReference(MatchConfig.FromRules(TestData.MatchRules(), 1)).LastStanding, Is.True);
         }
 
-        private static string[] Of((string File, string[] Fields)[] listed, string file)
+        private static string[] FieldsOf((string File, string[] Fields)[] listed, string file)
         {
             foreach ((string named, string[] fields) in listed)
             {
@@ -204,6 +237,21 @@ namespace SinkingShip.Core.Tests
             }
 
             return Array.Empty<string>();
+        }
+
+        /// <summary>
+        /// A file's text with no comma ending a line: the field before one taken out of the end of
+        /// an object loses its own, which tells nothing of the two files' numbers.
+        /// </summary>
+        private static string Commaless(string text)
+        {
+            string[] lines = text.Split('\n');
+            for (int at = 0; at < lines.Length; at++)
+            {
+                lines[at] = lines[at].TrimEnd(',');
+            }
+
+            return string.Join("\n", lines);
         }
 
         /// <summary>Whether a file's root object holds a field, as the export writes one: a line, indented once.</summary>

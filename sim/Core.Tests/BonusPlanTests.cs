@@ -7,8 +7,8 @@ namespace SinkingShip.Core.Tests
     /// Ported from the Godot tests/unit/core/test_bonus_plan.gd, test for test. The bonus plan
     /// (#307, #310): bonuses come aboard on a plan drawn once at the start from a stream of
     /// their own — the first at its time, each next an interval on, give or take its jitter,
-    /// until her sinking's end — each at the open bonus spot its pick lands on, never more
-    /// than the bonus rules' most aboard at once, and on the fast clock quickened with her
+    /// until her sinking's end — each at the open bonus spot its pick lands on, with no ceiling
+    /// on how many lie aboard (Rust ADR 0104), and on the fast clock quickened with her
     /// sinking. Here every hold is dry, so a spot is open whenever no bonus lies there; what
     /// the sea decides (#311) is test_bonus_sea's.
     /// </summary>
@@ -74,12 +74,12 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void EachNextComesAnIntervalOnGiveOrTakeItsJitter()
         {
-            List<int> even = Came(TestData.BonusRulesOf(1.0, 10.0, 0.0, 9), 9, 45.0);
+            List<int> even = Came(TestData.BonusRulesOf(1.0, 10.0, 0.0), 9, 45.0);
             Assert.That(
                 even,
                 Is.EqualTo(new[] { 30, 330, 630, 930, 1230 }),
                 "without jitter: the first at its time, then every interval");
-            List<int> jittered = Came(TestData.BonusRulesOf(1.0, 10.0, 3.0, 9), 9, 60.0);
+            List<int> jittered = Came(TestData.BonusRulesOf(1.0, 10.0, 3.0), 9, 60.0);
             Assert.That(jittered.Count, Is.GreaterThan(4), "as many, near enough");
             Assert.That(jittered[0], Is.EqualTo(30), "the first at its time all the same");
             HashSet<int> gaps = new HashSet<int>();
@@ -92,30 +92,32 @@ namespace SinkingShip.Core.Tests
             }
 
             Assert.That(gaps.Count, Is.GreaterThan(1), "the jitter moves them apart unevenly");
-            Assert.That(Came(TestData.BonusRulesOf(1.0, 10.0, 3.0, 9), 9, 60.0), Is.EqualTo(jittered), "seeded");
+            Assert.That(Came(TestData.BonusRulesOf(1.0, 10.0, 3.0), 9, 60.0), Is.EqualTo(jittered), "seeded");
             Assert.That(
-                Came(TestData.BonusRulesOf(1.0, 10.0, 3.0, 9), 9, 60.0, 2), Is.Not.EqualTo(jittered), "by seed");
+                Came(TestData.BonusRulesOf(1.0, 10.0, 3.0), 9, 60.0, 2), Is.Not.EqualTo(jittered), "by seed");
         }
 
         /// <summary>
-        /// At most the rules' most are aboard at once: a planned bonus that comes while as many
-        /// lie aboard never comes, and the plan goes on from the next.
+        /// No ceiling on how many lie aboard (Rust ADR 0104): every planned bonus comes while a
+        /// spot is open.
         /// </summary>
         [Test]
-        public void ABonusPlannedWithTheMostAboardNeverComes()
+        public void EveryBonusPlannedComesWhileASpotIsOpen()
         {
-            MatchSim sim = Sims.BonusSim(TestData.BonusRulesOf(1.0, 2.0, 0.0, 2), 1, TestData.BelowDecks(3));
+            MatchSim sim = Sims.BonusSim(TestData.BonusRulesOf(1.0, 2.0, 0.0), 1, TestData.BelowDecks(3));
             List<SimEvent> events = Sims.Step(sim, Ticks.FromSeconds(5.5));
             Assert.That(
-                Sims.Of(events, SimEvent.EventKind.BonusCame).Count, Is.EqualTo(2), "two of the three planned so far");
-            Assert.That(sim.State.Bonuses.Count, Is.EqualTo(2));
+                Sims.Of(events, SimEvent.EventKind.BonusCame).Count,
+                Is.EqualTo(3),
+                "the three planned so far, each at a spot of its own");
+            Assert.That(sim.State.Bonuses.Count, Is.EqualTo(3));
             sim.State.Bonuses.RemoveAt(0);
             events = Sims.Step(sim, Ticks.FromSeconds(2.0));
             List<SimEvent> came = Sims.Of(events, SimEvent.EventKind.BonusCame);
-            Assert.That(came.Count, Is.EqualTo(1), "with room again, the next planned comes");
+            Assert.That(came.Count, Is.EqualTo(1), "a spot open again, the next planned comes");
             if (came.Count == 1)
             {
-                Assert.That(came[0].Tick, Is.EqualTo(Ticks.FromSeconds(7.0)), "on its own time, not the skipped one's");
+                Assert.That(came[0].Tick, Is.EqualTo(Ticks.FromSeconds(7.0)), "on its own time");
             }
         }
 
@@ -123,7 +125,7 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void ABonusPlannedWithNoSpotOpenNeverComes()
         {
-            MatchSim sim = Sims.BonusSim(TestData.BonusRulesOf(1.0, 2.0, 0.0, 5));
+            MatchSim sim = Sims.BonusSim(TestData.BonusRulesOf(1.0, 2.0, 0.0));
             List<SimEvent> events = Sims.Step(sim, Ticks.FromSeconds(5.5));
             Assert.That(Sims.Of(events, SimEvent.EventKind.BonusCame).Count, Is.EqualTo(1), "the one hold's spot taken");
             Assert.That(sim.State.Bonuses.Count, Is.EqualTo(1));
@@ -175,7 +177,7 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void TheFastClockQuickensThePlan()
         {
-            BonusRules rules = TestData.BonusRulesOf(4.0, 10.0, 3.0, 9);
+            BonusRules rules = TestData.BonusRulesOf(4.0, 10.0, 3.0);
             MatchConfig paced = TestData.Config(1, Sims.CalmUntil(600.0), 1, TestData.BelowDecks(9));
             paced.BonusRules = rules;
             MatchConfig fast = TestData.Config(
@@ -213,7 +215,7 @@ namespace SinkingShip.Core.Tests
 
                 // (Her layout is this config's own, loaded anew, where the Godot test copies the one it shares.)
                 config.Ship.BonusSpots = new List<ShipBonusSpot>();
-                config.BonusRules = on ? TestData.BonusRulesOf(0.0, 1.0, 0.5, 9) : null;
+                config.BonusRules = on ? TestData.BonusRulesOf(0.0, 1.0, 0.5) : null;
                 MatchTranscript told = new MatchTranscript();
                 told.Hit(config.Schedule());
                 hits.Add(told.Text());
@@ -245,7 +247,7 @@ namespace SinkingShip.Core.Tests
         {
             // Her sinking as given, over at 10 s, not held (TestData.Held): its end is what this is about.
             MatchConfig config = TestData.ConfigOver(1, Sims.CalmUntil(10.0), 1, TestData.BelowDecks(9));
-            config.BonusRules = TestData.BonusRulesOf(1.0, 2.0, 0.0, 9);
+            config.BonusRules = TestData.BonusRulesOf(1.0, 2.0, 0.0);
             MatchSim sim = MatchSim.Create(config);
             List<SimEvent> events = Sims.Step(sim, Ticks.FromSeconds(30.0));
             List<SimEvent> came = Sims.Of(events, SimEvent.EventKind.BonusCame);

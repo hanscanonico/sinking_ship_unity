@@ -119,58 +119,64 @@ namespace SinkingShip.Core.Tests
             Assert.That(seat.SeaColdRate, Is.LessThan(1.0), "slower than the open water");
         }
 
+        /// <summary>
+        /// Every bonus a seat holds gives the whole of what one gives, added (Rust ADR 0104):
+        /// two jumps of 0.6 m over the rules' are 1.2 m over them, whatever kinds they come in.
+        /// </summary>
         [Test]
-        public void EachFurtherOneOfAKindGivesAShareOfTheOneBefore()
+        public void EachFurtherOneOfAKindGivesTheWholeOfItAgain()
         {
             BrawlRules rules = Rules();
             BonusKind gives = Gives(1.4, 0.6, 1.1, 2.5);
-            Assert.That(gives.StackShare, Is.EqualTo(0.5), "half, unless its data says otherwise");
             SeatRules two = SeatRules.Of(rules, null, Held(gives, gives));
-            Assert.That(two.JumpHeight, Is.EqualTo(1.7).Within(1e-9), "0.8 m and 0.6 m more, 1.5 times");
-            Assert.That(two.KnockbackShare, Is.EqualTo(0.4).Within(1e-9), "1 less 0.4, 1.5 times");
-            Assert.That(two.ClimbReach, Is.EqualTo(1.4).Within(1e-9), "0.5 m and 0.6 m more, 1.5 times");
-            Assert.That(two.LadderSpeed, Is.EqualTo(6.5).Within(1e-9), "2 m/s and 3 m/s more, 1.5 times");
+            Assert.That(two.JumpHeight, Is.EqualTo(2.0).Within(1e-9), "0.8 m and 0.6 m more, twice");
+            Assert.That(two.KnockbackShare, Is.EqualTo(0.2).Within(1e-9), "1 less 0.4, twice");
+            Assert.That(two.ClimbReach, Is.EqualTo(1.7).Within(1e-9), "0.5 m and 0.6 m more, twice");
+            Assert.That(two.LadderSpeed, Is.EqualTo(8.0).Within(1e-9), "2 m/s and 3 m/s more, twice");
             BonusKind footing = TestData.PlainKind();
             footing.GripAngleDeg = 16.0;
             footing.StandLimitDeg = 34.0;
             SeatRules both = SeatRules.Of(rules, null, Held(gives, footing, footing));
             Assert.That(both.JumpHeight, Is.EqualTo(1.4).Within(1e-9), "one jump's");
-            Assert.That(both.GripAngleDeg, Is.EqualTo(18.0).Within(1e-9), "12° and 4° more, 1.5 times");
-            Assert.That(both.StandLimitDeg, Is.EqualTo(36.0).Within(1e-9), "30° and 4° more, 1.5 times");
-            BonusKind whole = Gives(1.4, 1.0, 0.0, 1.0);
-            whole.StackShare = 1.0;
-            SeatRules thrice = SeatRules.Of(rules, null, Held(whole, whole, whole));
-            Assert.That(thrice.JumpHeight, Is.EqualTo(2.6).Within(1e-9), "the whole of it each time: 0.6 m thrice");
+            Assert.That(both.GripAngleDeg, Is.EqualTo(20.0).Within(1e-9), "12° and 4° more, twice");
+            Assert.That(both.StandLimitDeg, Is.EqualTo(38.0).Within(1e-9), "30° and 4° more, twice");
+            SeatRules thrice = SeatRules.Of(rules, null, Held(gives, gives, gives));
+            Assert.That(thrice.JumpHeight, Is.EqualTo(2.6).Within(1e-9), "0.6 m thrice");
         }
 
+        /// <summary>
+        /// No ceiling on what a stack gives, only where the physics needs one (Rust ADR 0104): a
+        /// seat never takes less than none of a shove, nor grips or stands past any face (90°).
+        /// </summary>
         [Test]
-        public void EveryFurtherOneGivesMoreAndNonePassesTheFurthest()
+        public void EveryFurtherOneGivesMoreClampedOnlyWhereThePhysicsNeedsIt()
         {
             BrawlRules rules = Rules();
             BonusKind gives = Gives(1.4, 0.6, 1.1, 2.5);
-            SeatRules most = SeatRules.AtMost(rules, Held(gives, gives, TestData.PlainKind()));
-            Assert.That(most.JumpHeight, Is.EqualTo(2.0).Within(1e-9), "0.8 m and 0.6 m more twice");
-            Assert.That(most.KnockbackShare, Is.EqualTo(0.2).Within(1e-9), "1 less 0.4 twice");
-            Assert.That(most.ClimbReach, Is.EqualTo(1.7).Within(1e-9), "0.5 m and 0.6 m more twice");
-            Assert.That(most.LadderSpeed, Is.EqualTo(8.0).Within(1e-9), "2 m/s and 3 m/s more twice");
-            Assert.That(
-                new[] { most.GripAngleDeg, most.StandLimitDeg }, Is.EqualTo(new[] { 12.0, 30.0 }), "the slopes the rules'");
+            BonusKind footing = TestData.PlainKind();
+            footing.GripAngleDeg = 30.0;
+            footing.StandLimitDeg = 50.0;
             List<BonusKind> held = new List<BonusKind>();
             SeatRules last = SeatRules.Of(rules, null);
             for (int count = 1; count < 13; count++)
             {
                 held.Add(gives);
                 SeatRules seat = SeatRules.Of(rules, null, held);
-                Assert.That(seat.JumpHeight, Is.GreaterThan(last.JumpHeight), count + " jump higher");
-                Assert.That(seat.KnockbackShare, Is.LessThan(last.KnockbackShare), count + " take less of a shove");
+                Assert.That(seat.JumpHeight, Is.EqualTo(0.8 + (0.6 * count)).Within(1e-9), count + ": a jump with no ceiling");
                 Assert.That(seat.LadderSpeed, Is.GreaterThan(last.LadderSpeed), count + " climb faster");
-                Assert.That(seat.JumpHeight, Is.LessThan(most.JumpHeight), count + ": short of the furthest");
-                Assert.That(seat.KnockbackShare, Is.GreaterThan(most.KnockbackShare), count + ": short of the furthest");
+                Assert.That(
+                    seat.KnockbackShare <= last.KnockbackShare && seat.KnockbackShare >= 0.0,
+                    Is.True,
+                    count + ": less of a shove, never less than none");
                 last = seat;
             }
 
-            Assert.That(gives.NextShare(0), Is.EqualTo(1.0), "the first, the whole of it");
-            Assert.That(gives.NextShare(3), Is.EqualTo(0.125), "the fourth, an eighth");
+            Assert.That(last.KnockbackShare, Is.EqualTo(0.0), "twelve take none of it");
+            SeatRules steep = SeatRules.Of(rules, null, Held(footing, footing, footing, footing, footing));
+            Assert.That(
+                new[] { steep.GripAngleDeg, steep.StandLimitDeg },
+                Is.EqualTo(new[] { SeatRules.AnyFaceDeg, SeatRules.AnyFaceDeg }),
+                "past any face, any face");
         }
 
         [Test]
@@ -240,7 +246,7 @@ namespace SinkingShip.Core.Tests
         public void ASeatsRulesReadFromASnapshotFollowItsBonus()
         {
             List<BonusKind> kinds = new List<BonusKind> { TestData.PlainKind(), Gives(1.4, 0.6, 1.1, 2.5) };
-            BonusRules bonusRules = TestData.BonusRulesOf(600.0, 45.0, 0.0, 2, kinds);
+            BonusRules bonusRules = TestData.BonusRulesOf(600.0, 45.0, 0.0, kinds);
             MatchSim sim = Sims.BonusSim(bonusRules, 2);
             BrawlRules rules = sim.Config.Rules;
             ShipLayout layout = sim.Config.Ship;

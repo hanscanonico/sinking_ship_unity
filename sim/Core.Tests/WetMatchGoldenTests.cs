@@ -224,7 +224,7 @@ namespace SinkingShip.Core.Tests
         {
             ShipLayout layout = TestData.Layout("trawler");
             List<BonusKind> kinds = new List<BonusKind> { TestData.DoubleLife(), TestData.HighJump() };
-            BonusRules bonusRules = TestData.BonusRulesOf(600.0, 45.0, 0.0, 2, kinds);
+            BonusRules bonusRules = TestData.BonusRulesOf(600.0, 45.0, 0.0, kinds);
             MatchSim sim = Sims.BonusSim(bonusRules, 2, layout);
             BrawlRules rules = TestData.Rules();
             int chosen = -1;

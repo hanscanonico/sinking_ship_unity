@@ -7,8 +7,8 @@ namespace SinkingShip.Core.Ai
     /// A bot and the bonuses aboard (#307) as its delayed view shows them (D10) — every one,
     /// walls or not, as the props are: the feed has told every player each one's kind and room.
     /// The bonus it goes for, chosen at a think: of a kind worth something to it — each it takes
-    /// adds to those it has, one more of a kind it has worth as much less as it gives less
-    /// (BonusKind.NextShare) — a walk of its range or less away — bonus_range_m, grown on a
+    /// adds the whole of what one gives to those it has (Rust ADR 0104), so one more of a kind it
+    /// has is worth as much as the first — a walk of its range or less away — bonus_range_m, grown on a
     /// hull longer than the steamer's
     /// (BotProfile.BonusRange) — while the floor it lies on and the lowest point of its
     /// way there stand bonus_margin_m or more above the water as its view has the water now —
@@ -71,8 +71,8 @@ namespace SinkingShip.Core.Ai
         /// <summary>
         /// Picks the bonus to go for at a think, from a seat in a snapshot, among those
         /// found — a search of the graph from where it stands — reaches under
-        /// a pose: of a kind worth something to it (Worth), less for each of the kind it has
-        /// (BonusKind.NextShare), a walk of its range or less away, its floor and its way there
+        /// a pose: of a kind worth something to it (Worth), one more of a kind it has worth as
+        /// much as the first (Rust ADR 0104), a walk of its range or less away, its floor and its way there
         /// its margin above the
         /// water (Clear) — the best by its worth, less by up to bonus_walk_share of that
         /// the farther away it lies. Returns its score, that by bonus_weight, or 0 with none to go
@@ -98,18 +98,10 @@ namespace SinkingShip.Core.Ai
             }
 
             Vec3 myPos = (Vec3)me["pos"];
-            List<int> held = (List<int>)me["bonuses"];
             double best = 0.0;
             foreach (Dictionary<string, object> entry in (List<Dictionary<string, object>>)seen["bonuses"])
             {
-                int kind = (int)entry["kind"];
-                int has = 0;
-                foreach (int mine in held)
-                {
-                    has += mine == kind ? 1 : 0;
-                }
-
-                double gain = Worth(kind) * _kinds[kind].NextShare(has);
+                double gain = Worth((int)entry["kind"]);
                 Vec3 at = _layout.BonusSpots[(int)entry["spot"]].Point;
                 int zone = graph.ZoneAt(at, graph.Surfaces().Under(at, _rules.StepHeight));
                 if (gain <= 0.0 || zone == WalkGraph.None)

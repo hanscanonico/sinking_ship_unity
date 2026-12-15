@@ -271,7 +271,7 @@ namespace SinkingShip.Core.Tests
                     new[] { 3.0, -10.0, 0.0, 80.0 },
                     new[] { 600.0, -10.0, 0.0, 80.0 },
                 });
-            MatchSim sim = Sims.BonusSim(TestData.BonusRulesOf(1.0, 2.0, 0.0, 2), 1, null, rolling);
+            MatchSim sim = Sims.BonusSim(TestData.BonusRulesOf(1.0, 2.0, 0.0), 1, null, rolling);
             List<SimEvent> events = new List<SimEvent>();
             int turned = -1;
             int ticks = Ticks.FromSeconds(5.0);
@@ -306,7 +306,7 @@ namespace SinkingShip.Core.Tests
         public void ABonusIsLostWithThePieceOfHerItLiesIn()
         {
             MatchConfig config = TestData.Config(1, Sims.CalmUntil(600.0), 1, TestData.BelowDecks());
-            config.BonusRules = TestData.BonusRulesOf(1.0, 2.0, 0.0, 2);
+            config.BonusRules = TestData.BonusRulesOf(1.0, 2.0, 0.0);
             GoneAt going = (GoneAt)config.ScheduleAs(
                 (scenario, freeboard, stream, structure, sea, chosen, dataRoot) =>
                     new GoneAt(scenario, freeboard, stream, structure, sea, chosen, dataRoot))!;
@@ -444,7 +444,7 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void NoBonusComesWhileEveryRoomIsFlooded()
         {
-            BonusRules rules = TestData.BonusRulesOf(Floods + 1.0, 2.0, 0.0, 2);
+            BonusRules rules = TestData.BonusRulesOf(Floods + 1.0, 2.0, 0.0);
             MatchSim sim = Sims.BonusSim(rules, 1, null, Sims.Flooding(Floods));
             List<SimEvent> events = Sims.Step(sim, Ticks.FromSeconds(10.0));
             Assert.That(Sims.Of(events, SimEvent.EventKind.BonusCame), Is.Empty, "none of the four planned");
@@ -459,7 +459,7 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void ALostBonusSSpotOpensAgainOnlyForALaterPlannedOneWhileDry()
         {
-            MatchSim sim = Sims.BonusSim(TestData.BonusRulesOf(1.0, 3.0, 0.0, 2), 1, null, Ebbing());
+            MatchSim sim = Sims.BonusSim(TestData.BonusRulesOf(1.0, 3.0, 0.0), 1, null, Ebbing());
             Vec3 spot = TestData.HoldSpot(0);
             int dryAt = Ticks.FromSeconds(6.4);
             Assert.That(sim.Surfaces.Wet(spot, sim.Schedule.PoseAt(dryAt)), Is.False, "dry again by 6.4 s");

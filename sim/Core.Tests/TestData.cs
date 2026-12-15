@@ -916,10 +916,10 @@ namespace SinkingShip.Core.Tests
         /// <summary>
         /// SimFixtures.bonus_rules: bonus rules (#307) of some kinds — Double life alone when
         /// none are given, every one as likely — the first coming first seconds in, then every
-        /// interval give or take jitter, at most so many aboard at once.
+        /// interval give or take jitter, with no ceiling aboard (Rust ADR 0104).
         /// </summary>
         public static BonusRules BonusRulesOf(
-            double first = 1.0, double interval = 45.0, double jitter = 0.0, int most = 2, List<BonusKind>? kinds = null)
+            double first = 1.0, double interval = 45.0, double jitter = 0.0, List<BonusKind>? kinds = null)
         {
             BonusRules made = new BonusRules();
             List<BonusKind> playing = new List<BonusKind> { DoubleLife() };
@@ -938,7 +938,6 @@ namespace SinkingShip.Core.Tests
             made.First = first;
             made.Interval = interval;
             made.Jitter = jitter;
-            made.MostAboard = most;
             return made;
         }
 

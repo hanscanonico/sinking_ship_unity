@@ -83,61 +83,10 @@ namespace SinkingShip.Core
 
         public double LadderSpeedMult = 1.0;
 
-        /// <summary>
-        /// What each further one of the kind gives its taker, as a share of what the one before
-        /// it gave: a seat takes any number of a kind, and every one moves the rules its kind
-        /// sets further (SeatRules), by less each time, toward the furthest any number of them
-        /// brings them (StackedMost). 0…1: at 0 only the first gives anything; 1, every one the
-        /// whole of it, is only for a kind that sets no rule (Double life: each a spare meter
-        /// of its own), as rules moved so would have no furthest.
-        /// </summary>
-        public double StackShare = 0.5;
-
         /// <summary>A copy of the kind, for a test to change without changing the loaded data.</summary>
         public BonusKind Copy()
         {
             return (BonusKind)MemberwiseClone();
-        }
-
-        /// <summary>
-        /// How many times what one of the kind gives count of it give together: the first the
-        /// whole of it, each further one stack_share of the one before.
-        /// </summary>
-        public double Stacked(int count)
-        {
-            double total = 0.0;
-            double gain = 1.0;
-            for (int copy = 0; copy < count; copy++)
-            {
-                total += gain;
-                gain *= StackShare;
-            }
-
-            return total;
-        }
-
-        /// <summary>
-        /// How many times what one of the kind gives any number of it come to at most
-        /// (Stacked): the furthest its rules ever go. Infinite at a stack_share of 1.
-        /// </summary>
-        public double StackedMost()
-        {
-            return StackShare < 1.0 ? 1.0 / (1.0 - StackShare) : double.PositiveInfinity;
-        }
-
-        /// <summary>
-        /// What one more of the kind gives a seat with held of it, as a share of what the first
-        /// gave: what a bot weighs the next one by.
-        /// </summary>
-        public double NextShare(int held)
-        {
-            double gain = 1.0;
-            for (int copy = 0; copy < held; copy++)
-            {
-                gain *= StackShare;
-            }
-
-            return gain;
         }
 
         /// <summary>
@@ -156,8 +105,11 @@ namespace SinkingShip.Core
 
         /// <summary>
         /// Every reason this kind cannot be played — beside rules, the match's brawl rules, when
-        /// they are given, for a seat holding one of it, and for one holding any number
-        /// (SeatRules.AtMost, SeatRules.Problems); empty when it can.
+        /// they are given, for a seat holding one of it (SeatRules.Problems), and so any number:
+        /// every copy adds the whole of what one gives (Rust ADR 0104), so a rule the kind
+        /// moves moves one way only — a jump, a grip angle, a stand limit or a climb reach no
+        /// lower than theirs, a ladder no slower — and its grip angle rises no faster than its
+        /// stand limit, which keeps a stack's grip under its stand; empty when it can.
         /// </summary>
         public List<string> Problems(BrawlRules? rules = null)
         {
@@ -187,41 +139,47 @@ namespace SinkingShip.Core
                 found.Add("bonus kind: a grip angle and a stand limit of 0 or more");
             }
 
-            if (StackShare < 0.0 || StackShare > 1.0)
-            {
-                found.Add("bonus kind: a stack share within 0…1");
-                return found;
-            }
-
-            if (StackShare == 1.0 && SetsARule())
-            {
-                found.Add("bonus kind: a stack share under 1 for a kind that sets a rule");
-                return found;
-            }
-
             if (rules == null)
             {
                 return found;
             }
 
-            if (StandLimitDeg >= rules.BraceHoldsTo)
+            if (Below(JumpHeight, rules.JumpHeight)
+                || Below(GripAngleDeg, rules.GripAngleDeg)
+                || Below(StandLimitDeg, rules.StandLimitDeg)
+                || Below(ClimbReach, rules.ClimbReach)
+                || LadderSpeedMult < 1.0)
             {
-                found.Add("bonus kind: a stand limit under the brace's hold");
+                found.Add("bonus kind: a rule it sets no lower than the brawl rules'");
+            }
+
+            if (Rise(GripAngleDeg, rules.GripAngleDeg) > Rise(StandLimitDeg, rules.StandLimitDeg))
+            {
+                found.Add("bonus kind: a grip angle rising no faster than its stand limit");
             }
 
             List<BonusKind> held = new List<BonusKind> { this };
-            foreach (SeatRules seat in new[] { SeatRules.Of(rules, null, held), SeatRules.AtMost(rules, held) })
+            foreach (string problem in SeatRules.Of(rules, null, held).Problems(rules))
             {
-                foreach (string problem in seat.Problems(rules))
+                if (!found.Contains(problem))
                 {
-                    if (!found.Contains(problem))
-                    {
-                        found.Add(problem);
-                    }
+                    found.Add(problem);
                 }
             }
 
             return found;
+        }
+
+        /// <summary>Whether a rule a kind sets (above 0) is lower than the brawl rules' own.</summary>
+        private static bool Below(double set, double theirs)
+        {
+            return set > 0.0 && set < theirs;
+        }
+
+        /// <summary>How far a rule a kind sets (above 0) moves the brawl rules' own; 0 for one unset.</summary>
+        private static double Rise(double set, double theirs)
+        {
+            return set > 0.0 ? set - theirs : 0.0;
         }
     }
 }

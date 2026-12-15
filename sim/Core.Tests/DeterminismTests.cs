@@ -376,7 +376,7 @@ namespace SinkingShip.Core.Tests
         public void ContinuationWithBonusesInPlay()
         {
             MatchConfig config = TestData.Config(2, Sims.Flooding(3.0), GoldenSeed, TestData.BelowDecks(2));
-            config.BonusRules = TestData.BonusRulesOf(0.5, 1.0, 0.4, 2);
+            config.BonusRules = TestData.BonusRulesOf(0.5, 1.0, 0.4);
             MatchSim sim = MatchSim.Create(config);
             Sims.Place(sim, 0, TestData.HoldSpot(0) - new Vec3(0.9, 0.0, 0.0), 0.0);
             Sims.Swim(sim, 1, new Vec3(0.0, 0.0, 6.0));
@@ -439,7 +439,7 @@ namespace SinkingShip.Core.Tests
             ShipLayout deck = Sims.LowDeck(TestData.StrongArms().ClimbReach - 0.05);
             MatchConfig config = TestData.Config(4, null, GoldenSeed, deck);
             List<BonusKind> kinds = new List<BonusKind> { TestData.HighJump(), TestData.Steady(), TestData.StrongArms() };
-            config.BonusRules = TestData.BonusRulesOf(600.0, 45.0, 0.0, 2, kinds);
+            config.BonusRules = TestData.BonusRulesOf(600.0, 45.0, 0.0, kinds);
             MatchSim sim = MatchSim.Create(config);
             Sims.Place(sim, 0, new Vec3(-8.0, 0.0, 0.0));
             Sims.Place(sim, 1, new Vec3(2.0, 0.0, 0.0), 180.0);
@@ -509,7 +509,7 @@ namespace SinkingShip.Core.Tests
             SinkScenario listing = TestData.ScenarioOf(
                 new[] { new[] { 0.0, -10.0, 0.0, from }, new[] { 2.0, -10.0, 0.0, to } });
             MatchConfig config = TestData.Config(2, listing, GoldenSeed);
-            config.BonusRules = TestData.BonusRulesOf(600.0, 45.0, 0.0, 2, new List<BonusKind> { sureFooting });
+            config.BonusRules = TestData.BonusRulesOf(600.0, 45.0, 0.0, new List<BonusKind> { sureFooting });
             MatchSim sim = MatchSim.Create(config);
             Sims.Place(sim, 0, new Vec3(-8.0, 0.0, 2.0));
             Sims.Place(sim, 1, new Vec3(8.0, 0.0, 2.0));

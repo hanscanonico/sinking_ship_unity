@@ -221,7 +221,7 @@ namespace SinkingShip.Core.Tests
         public void ABonusTakenAddsToThoseTheSeatHas()
         {
             List<BonusKind> kinds = new List<BonusKind> { TestData.DoubleLife(), TestData.PlainKind() };
-            BonusRules rules = TestData.BonusRulesOf(600.0, 45.0, 0.0, 2, kinds);
+            BonusRules rules = TestData.BonusRulesOf(600.0, 45.0, 0.0, kinds);
             MatchSim sim = Sims.BonusSim(rules, 1, TestData.BelowDecks(2));
             Sims.BringAboard(sim, 0, 1);
             Sims.BringAboard(sim, 1, 0);
@@ -300,7 +300,7 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void ATakenBonusSSpotOpensAgain()
         {
-            MatchSim sim = Sims.BonusSim(TestData.BonusRulesOf(1.0, 2.0, 0.0, 2));
+            MatchSim sim = Sims.BonusSim(TestData.BonusRulesOf(1.0, 2.0, 0.0));
             Sims.Place(sim, 0, Beside, 0.0);
             Sims.Step(sim, Ticks.FromSeconds(1.5));
             Assert.That(sim.State.Bonuses.Count, Is.EqualTo(1), "the first came");

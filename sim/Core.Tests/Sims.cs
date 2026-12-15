@@ -144,7 +144,7 @@ namespace SinkingShip.Core.Tests
             BonusKind kind, bool taken, int seats, ShipLayout layout, SinkScenario? sinking = null)
         {
             MatchSim made = BonusSim(
-                TestData.BonusRulesOf(600.0, 45.0, 0.0, 2, new List<BonusKind> { kind }), seats, layout, sinking);
+                TestData.BonusRulesOf(600.0, 45.0, 0.0, new List<BonusKind> { kind }), seats, layout, sinking);
             if (taken)
             {
                 made.State.Seats[0].Bonuses = new List<int> { 0 };
