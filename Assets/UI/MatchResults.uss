@@ -53,6 +53,19 @@
     padding: 20px 30px;
 }
 
+/* Over a match played on past its win: won, and the key that brings its plate back, a fifth of the way down. */
+.won-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 20%;
+    -unity-text-align: middle-center;
+    font-size: 22px;
+    -unity-font-style: bold;
+    color: rgb(255, 255, 255);
+    text-shadow: 1px 1px 3px rgba(15, 23, 33, 0.95);
+}
+
 .out-title {
     font-size: 30px;
     margin-bottom: 8px;

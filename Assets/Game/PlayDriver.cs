@@ -208,7 +208,7 @@ namespace SinkingShip.Game
             _loop = FindFirstObjectByType<MatchLoop>();
             if (_loop != null)
             {
-                _loop.Stepped += Heard;
+                _loop.Counted += Heard;
             }
         }
 

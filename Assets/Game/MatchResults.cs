@@ -5,7 +5,8 @@ using UnityEngine.UIElements;
 namespace SinkingShip.Game
 {
     /// <summary>
-    /// The results once the match has ended (the Godot game's EndOverlay): the local seat's
+    /// The results once the match has ended — or been won, and its winner asked for them (the
+    /// Rust game's ADR 0107) — (the Godot game's EndOverlay): the local seat's
     /// verdict, a row a seat from MatchStats, her fate in a line (ResultsText.Fate)
     /// and the seed, on a plate over the world dimmed under a scrim, with a rematch — the
     /// same choices on a fresh seed (MatchLoop.Rematch) —, the menu, and a way out. The buttons take no
@@ -32,18 +33,43 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// The plate the eyes' seat gets the moment it goes out, the match going on (the Godot
-        /// game's OutPlate): the title the results will give it, over Watch, Rematch and Menu,
-        /// on a small plate with no scrim — the world plays on behind it. Shown once a match,
-        /// never for a watcher's match or a replay; the match ending under it, it gives way to
-        /// the results. While it stands the pointer is its, and Escape watches on rather than
-        /// pausing (MatchLoop).
+        /// game's OutPlate): the title the results will give it, over Keep watching, Skip to
+        /// result (the Rust game's ADR 0108; never online), Rematch and Menu, on a small plate
+        /// with no scrim — the world plays on behind it. Shown once a match, never for a
+        /// watcher's match or a replay; the match won under it, it gives way to the results.
+        /// While it stands the pointer is its, and Escape watches on rather than pausing
+        /// (MatchLoop). Skipping, it stays up and says how far the match has got.
         /// </summary>
         private VisualElement? _out;
         private Button? _outWatch;
+        private Button? _outSkip;
         private Button? _outRematch;
         private Button? _outMenu;
+        private Label? _outLine;
         private bool _outOffered;
         private float _outAt;
+
+        /// <summary>
+        /// The plate the seat played gets as it wins, the last one in (the Rust game's ADR 0107):
+        /// "You won", that nothing from here changes it, Continue and Results, as the out plate
+        /// is drawn. Continue (Escape) plays on, the seat given back, the line "You won · Esc —
+        /// results" over the match (_wonLine) and Escape bringing the plate back; Results (R)
+        /// steps the match no further (MatchLoop.Finish), and the results come, the win's.
+        /// </summary>
+        private VisualElement? _won;
+        private Button? _wonContinue;
+        private Button? _wonResults;
+        private Label? _wonLine;
+        private bool _winOffered;
+        private float _winAt;
+
+        /// <summary>Whether the win's plate stands: the pointer is its, and Escape is its Continue.</summary>
+        public static bool WinUp { get; private set; }
+
+        /// <summary>Whether the win's plate has the keys this frame: it stands, or a press this frame closed it, which must not pause the match too.</summary>
+        public static bool WinHasKeys => WinUp || _winClosedFrame == Time.frameCount;
+
+        private static int _winClosedFrame = -1;
 
         /// <summary>Whether the out plate stands: the pointer is its, and Escape is its Watch.</summary>
         public static bool OutUp { get; private set; }
@@ -66,12 +92,22 @@ namespace SinkingShip.Game
             _watchReplay = root.Q<Button>("watchReplay");
             _out = root.Q<VisualElement>("out");
             _outWatch = root.Q<Button>("outWatch");
+            _outSkip = root.Q<Button>("outSkip");
             _outRematch = root.Q<Button>("outRematch");
             _outMenu = root.Q<Button>("outMenu");
+            _outLine = root.Q<Label>("outLine");
             _outWatch.clicked += CloseOut;
+            _outSkip.clicked += SkipOut;
             _outRematch.clicked += () => LeaveOut(true);
             _outMenu.clicked += () => LeaveOut(false);
             OutUp = false;
+            _won = root.Q<VisualElement>("won");
+            _wonContinue = root.Q<Button>("wonContinue");
+            _wonResults = root.Q<Button>("wonResults");
+            _wonLine = root.Q<Label>("wonLine");
+            _wonContinue.clicked += Continue;
+            _wonResults.clicked += WonResults;
+            WinUp = false;
             _watchReplay.clicked += WatchReplay;
             _again.clicked += Again;
             _menu.clicked += Menu;
@@ -95,6 +131,7 @@ namespace SinkingShip.Game
         {
             Language.Changed -= Reword;
             OutUp = false;
+            WinUp = false;
             if (_again != null && _quit != null)
             {
                 _again.clicked -= Again;
@@ -112,6 +149,7 @@ namespace SinkingShip.Game
             MatchSim? sim = loop.Sim;
             MatchStats? stats = loop.Stats;
             Offer(sim, stats);
+            OfferWin(sim, stats);
             if (!_shown)
             {
                 if (sim == null || stats == null || !stats.Ended || !loop.Over || loop.Replay != null
@@ -161,6 +199,12 @@ namespace SinkingShip.Game
             return stats != null && !stats.Ended && seat >= 0 && seat < stats.Seats.Count && stats.Seats[seat].Place > 0;
         }
 
+        /// <summary>Whether a match's stats say a seat has won it — the last one in, its result fixed — so the win's plate is its, the match playing on behind it (the Rust game's ADR 0107). Never for no seat (-1).</summary>
+        public static bool WinDue(MatchStats? stats, int seat)
+        {
+            return stats != null && stats.Ended && seat >= 0 && stats.Winner == seat;
+        }
+
         /// <summary>The out plate put up the once a match its seat goes out, taken away as the match ends; its presses heard while it stands.</summary>
         private void Offer(MatchSim? sim, MatchStats? stats)
         {
@@ -201,6 +245,13 @@ namespace SinkingShip.Game
             // going over the side must not close it unseen.
             bool ready = Time.unscaledTime - _outAt >= PressGuard;
             _outWatch!.SetEnabled(ready);
+            _outSkip!.SetEnabled(ready && !loop.Skipping);
+            string line = loop.Skipping ? ResultsText.Skipping(loop.Tick()) : Language.T("The match goes on");
+            if (_outLine!.text != line)
+            {
+                _outLine.text = line;
+            }
+
             _outRematch!.SetEnabled(ready && !loop.Baking);
             Working(_out.Q<Label>("outHint"), loop.Baking, ResultsText.OutHint(InputPrompts.Pad, InputPrompts.Family));
             _outMenu!.SetEnabled(ready);
@@ -214,9 +265,23 @@ namespace SinkingShip.Game
             }
         }
 
-        /// <summary>The out plate closed, to watch on.</summary>
+        /// <summary>The out plate's Skip to result: the match stepped to its result unseen, the plate up to say how far it has got.</summary>
+        private void SkipOut()
+        {
+            if (OutUp && Time.unscaledTime - _outAt >= PressGuard)
+            {
+                loop.Skip(true);
+            }
+        }
+
+        /// <summary>The out plate closed, to watch on: a skip called off, the match back at its pace.</summary>
         private void CloseOut()
         {
+            if (loop.Skipping)
+            {
+                loop.Skip(false);
+            }
+
             _out?.AddToClassList("hidden");
             if (OutUp)
             {
@@ -240,6 +305,116 @@ namespace SinkingShip.Game
             }
         }
 
+        /// <summary>
+        /// The win's plate put up the once a match its seat played wins while the match plays on
+        /// (MatchLoop.PlaysOn), the line over the match while it is closed, and Escape bringing it
+        /// back; both taken away once the match is over here, the results coming.
+        /// </summary>
+        private void OfferWin(MatchSim? sim, MatchStats? stats)
+        {
+            if (_won == null)
+            {
+                return;
+            }
+
+            bool due = sim != null && stats != null && loop.PlaysOn && !loop.InMenu
+                && loop.Arguments.Capture.Length == 0 && view.Station == null;
+            if (!due)
+            {
+                if (WinUp)
+                {
+                    CloseWin();
+                }
+
+                _wonLine!.AddToClassList("hidden");
+                return;
+            }
+
+            if (!_winOffered)
+            {
+                _winOffered = true;
+                OpenWin();
+            }
+
+            _wonLine!.EnableInClassList("hidden", WinUp);
+            if (!WinUp)
+            {
+                string said = ResultsText.WonLine(InputPrompts.Pad, InputPrompts.Family);
+                if (_wonLine.text != said)
+                {
+                    _wonLine.text = said;
+                }
+
+                if (!SettingsMenu.Up && !loop.Paused && LocalInputSource.PausePressed())
+                {
+                    OpenWin();
+                }
+
+                return;
+            }
+
+            // A press inside the guard is taken and does nothing, as on the out plate.
+            bool ready = Time.unscaledTime - _winAt >= PressGuard;
+            _wonContinue!.SetEnabled(ready);
+            _wonResults!.SetEnabled(ready);
+            Working(_won.Q<Label>("wonHint"), false, ResultsText.WinHint(InputPrompts.Pad, InputPrompts.Family));
+            if (ready && LocalInputSource.PausePressed())
+            {
+                Continue();
+            }
+            else if (ready && LocalInputSource.AgainPressed())
+            {
+                WonResults();
+            }
+        }
+
+        /// <summary>The win's plate up, its guard begun anew: the pointer its, the seat held.</summary>
+        private void OpenWin()
+        {
+            _won!.RemoveFromClassList("hidden");
+            _wonLine!.AddToClassList("hidden");
+            WinUp = true;
+            _winAt = Time.unscaledTime;
+            UnityEngine.Cursor.lockState = CursorLockMode.None;
+            _wonContinue!.Focus();
+        }
+
+        /// <summary>The win's plate closed.</summary>
+        private void CloseWin()
+        {
+            _won?.AddToClassList("hidden");
+            if (WinUp)
+            {
+                _winClosedFrame = Time.frameCount;
+            }
+
+            WinUp = false;
+        }
+
+        /// <summary>The win's plate's Continue: closed, the seat given back to play on.</summary>
+        private void Continue()
+        {
+            if (!WinUp || Time.unscaledTime - _winAt < PressGuard)
+            {
+                return;
+            }
+
+            CloseWin();
+            UnityEngine.Cursor.lockState = CursorLockMode.Locked;
+        }
+
+        /// <summary>The win's plate's Results: the match stepped no further, its results the win's.</summary>
+        private void WonResults()
+        {
+            if (!WinUp || Time.unscaledTime - _winAt < PressGuard)
+            {
+                return;
+            }
+
+            CloseWin();
+            loop.Finish();
+        }
+
         /// <summary>Online, the next match is the room's: Rematch goes back to it (MatchLoop.Rematch), Menu leaves it, and there is no replay to watch.</summary>
         private void Online()
         {
@@ -252,6 +427,7 @@ namespace SinkingShip.Game
             _menu!.text = Language.T("Leave room");
             _outRematch!.text = Language.T("Back to room");
             _outMenu!.text = Language.T("Leave room");
+            _outSkip!.AddToClassList("hidden");
             _watchReplay!.AddToClassList("hidden");
         }
 

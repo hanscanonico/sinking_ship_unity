@@ -22,9 +22,10 @@ turbine and boilers, the main steam pipes between them (`SteamLines`) and her ga
 else is still a box, a cylinder or her lofted shell. The HUD is the Godot game's `Hud` so
 far (`MatchHud` over `HudText`, `Assets/UI`: seats left, the clock, the countdown, the
 goal and the keys, the line once you are out) and its results (`MatchResults` over
-`ResultsText`: the verdict, a row a seat, her fate, a rematch on a fresh seed; it and the
-plate a seat that is out is shown wear the menus' look, `MatchResults.uss`, the tables in the
-HUD's sans) and the
+`ResultsText`: the verdict, a row a seat, her fate, a rematch on a fresh seed; before them
+the out plate — Keep watching, Skip to result, Rematch, Menu — and the win's plate; these
+plates and the results wear the menus' look, `MatchResults.uss`, the tables in the HUD's sans)
+and the
 first of its `FirstPersonHud` (`DialText`: her heel and trim, the phase, the chips of a
 lurch or a deck going, the crosshair lit as a shove would land, the height over the sea,
 stamina and warmth; and `SeatMarks`: a chevron, a ring and a name over each brawler in sight,
@@ -147,7 +148,18 @@ pressed) walks her decks as the ghost (`GhostWalk`: where you went out while tha
 still on her, else at the seat watched; WASD, Space and the mouse as a seat's; B again back
 to the eyes; walked off her, the free camera) — the free camera and the ghost in a replay
 too, where they take the pointer; and on the results R
-(Start) plays again and Q quits; a pad works too. Every key of play and of spectating
+(Start) plays again and Q quits; a pad works too. A match is won the tick one seat is left
+in (the Rust game's ADR 0107): played from another seat, or watched, it stops there and the
+results come, the win's (`MatchLoop.StopsAtItsResult`); the winner gets the win's plate
+instead, the match playing on behind it until its winner is out or her sinking is over,
+nothing in it changing the result — Continue (Escape) plays on, "You won · Esc — results"
+over the match and Escape bringing the plate back, and Results (R) steps it no further
+(`MatchLoop.Finish`) and shows them. Out while two or more are in, the out plate's Skip to
+result (the Rust game's ADR 0108) steps the match flat out, a slice of
+`MatchLoop.SkipSliceMs` a frame, unseen and unheard (`MatchLoop.Skipping`: what draws and
+sounds is told no tick of it but the last, the HUD's feed every tick, `Counted`), the plate
+saying how far it has got, until the result; Keep watching calls it off. Online there is no
+skip, the server setting the pace, and the win's plate plays on with the room's match. Every key of play and of spectating
 named here is the default and can be rebound on the settings' Keys page (click a row, press
 the key or mouse button, Escape to leave it as it was); `--settings=keys` (or `sound`,
 `controls`, `graphics`) opens the settings on that page over the menu, to see it. `--observer` (`--observer-side=port`)

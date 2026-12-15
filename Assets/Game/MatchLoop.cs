@@ -95,8 +95,28 @@ namespace SinkingShip.Game
             return Runner?.Tick() ?? 0;
         }
 
-        /// <summary>Whether the match has ended: the runner's verdict, or the server's as the view has reached it.</summary>
-        public bool Over => Online != null ? Online.Client.IsOver() : Runner != null && Runner.IsOver();
+        /// <summary>
+        /// Whether the match has ended here: the runner's verdict, or the server's as the view has
+        /// reached it; or its result is in and nothing more is stepped (Finished).
+        /// </summary>
+        public bool Over => _finished || (Online != null ? Online.Client.IsOver() : Runner != null && Runner.IsOver());
+
+        /// <summary>
+        /// Nothing more is stepped though the sim would go on (the Rust game's ADR 0107): the
+        /// match is won and the seat played is not its winner — out, or watched —, or its winner
+        /// asked for its results (Finish). The winner otherwise plays on, the result as it is.
+        /// </summary>
+        private bool _finished;
+
+        /// <summary>
+        /// The match is stepped to its result as fast as it goes, unseen and unheard (Skip to
+        /// result, the Rust game's ADR 0108): the out plate's, called off by Keep watching and
+        /// over once the result is in. Never online, where the server sets the pace.
+        /// </summary>
+        public bool Skipping { get; private set; }
+
+        /// <summary>How long a frame of a skip steps for, in milliseconds, so the window stays live and the plate says how far it has got.</summary>
+        public const double SkipSliceMs = 60.0;
 
         /// <summary>The played match's bots deciding a beat ahead; null before one is made.</summary>
         private BotsAhead? _ahead;
@@ -231,8 +251,15 @@ namespace SinkingShip.Game
         /// <summary>The choices this load was made from, as the menu starts from them and a rematch plays them again.</summary>
         public MatchChoices Choices { get; private set; } = new MatchChoices();
 
-        /// <summary>Each step taken: the snapshot before it, the one after it, and the events it raised (MatchAudio).</summary>
+        /// <summary>
+        /// Each step shown and heard: the snapshot before it, the one after it, and the events it
+        /// raised (MatchView, MatchAudio). A skip tells them none of its steps but its last, and
+        /// that one with no events (Skipping).
+        /// </summary>
         public event Action<Dictionary<string, object>, Dictionary<string, object>, List<SimEvent>>? Stepped;
+
+        /// <summary>Each step, skipped or not, as Stepped is told: what counts every tick (the HUD's feed, the play driver).</summary>
+        public event Action<Dictionary<string, object>, Dictionary<string, object>, List<SimEvent>>? Counted;
 
         /// <summary>While set the match stands still and the seat is held: the pause's.</summary>
         public bool Paused { get; set; }
@@ -287,7 +314,7 @@ namespace SinkingShip.Game
         /// <summary>Steps the match so many ticks at once, and shows the last of them.</summary>
         public void Advance(int ticks)
         {
-            for (int tick = 0; tick < ticks && Runner != null && !Runner.IsOver(); tick++)
+            for (int tick = 0; tick < ticks && Runner != null && !Over; tick++)
             {
                 Step();
             }
@@ -475,8 +502,11 @@ namespace SinkingShip.Game
             if (played)
             {
                 LocalSeat = 0;
-                Local = new LocalInputSource(LocalSeat, sim.State.Seats[LocalSeat].Facing);
-                sources.Add(Local);
+                if (!Arguments.Autopilot || InMenu)
+                {
+                    Local = new LocalInputSource(LocalSeat, sim.State.Seats[LocalSeat].Facing);
+                    sources.Add(Local);
+                }
             }
 
             BotProfile profile = BotProfile.ForTier(config.DataRoot, config.BotTier)!;
@@ -570,7 +600,7 @@ namespace SinkingShip.Game
                 _holding = null;
                 Reload();
             }
-            else if (_baking == null && !_leaving && Replay == null && !InMenu && Runner != null && Runner.IsOver())
+            else if (_baking == null && !_leaving && Replay == null && !InMenu && Runner != null && Over)
             {
                 // The results show: the rematch's sinking is baked meanwhile.
                 AimNext(Choices.WithSeed(string.Empty));
@@ -589,17 +619,23 @@ namespace SinkingShip.Game
             }
 
             Look();
-            if (Hold || Paused || Loading || Runner.IsOver())
+            if (Hold || Paused || Loading || Over)
             {
                 Previous = Current;
                 Alpha = 0f;
                 return;
             }
 
+            if (Skipping)
+            {
+                SkipSome();
+                return;
+            }
+
             _accumulator += FrameSeconds > 0.0 ? FrameSeconds : Time.deltaTime;
             int steps = 0;
             _watch.Restart();
-            while (_accumulator >= Ticks.SecondsPerTick && steps < MaxStepsPerFrame && !Runner.IsOver())
+            while (_accumulator >= Ticks.SecondsPerTick && steps < MaxStepsPerFrame && !Over)
             {
                 _accumulator -= Ticks.SecondsPerTick;
                 steps++;
@@ -1146,7 +1182,7 @@ namespace SinkingShip.Game
             _accumulator += Time.deltaTime;
             int steps = 0;
             _watch.Restart();
-            while (_accumulator >= Ticks.SecondsPerTick && steps < MaxStepsPerFrame)
+            while (_accumulator >= Ticks.SecondsPerTick && steps < MaxStepsPerFrame && !_finished)
             {
                 _accumulator -= Ticks.SecondsPerTick;
                 steps++;
@@ -1154,7 +1190,9 @@ namespace SinkingShip.Game
                 List<SimEvent> events = Online!.Step();
                 Smoother?.Absorb(Online.Client.Correction);
                 Stats!.Add(events);
+                Decide();
                 Current = Online.Client.View();
+                Counted?.Invoke(Previous, Current, events);
                 Stepped?.Invoke(Previous, Current, events);
                 int up = LocalUp();
                 if (Local != null && up != _localUp)
@@ -1450,10 +1488,22 @@ namespace SinkingShip.Game
             List<SimEvent> events = Runner!.Step();
             Part("the sim");
             Stats!.Add(events);
+            Decide();
             Part("its stats");
             Current = Runner.Snapshot;
             Part("its snapshot");
-            if (StepParts != null && Stepped != null)
+            Counted?.Invoke(Previous, Current, events);
+            Part("what counts it");
+            if (Skipping && !Over)
+            {
+                // Skipped: neither seen nor heard (Skipping).
+            }
+            else if (Skipping)
+            {
+                // The tick a skip stops on tells the drawing and the sound once, nothing heard.
+                Stepped?.Invoke(Previous, Current, new List<SimEvent>());
+            }
+            else if (StepParts != null && Stepped != null)
             {
                 foreach (Delegate told in Stepped.GetInvocationList())
                 {
@@ -1466,8 +1516,9 @@ namespace SinkingShip.Game
                 Stepped?.Invoke(Previous, Current, events);
             }
 
-            if (Runner.IsOver())
+            if (Over)
             {
+                Skipping = false;
                 RecordReplay();
             }
 
@@ -1478,6 +1529,80 @@ namespace SinkingShip.Game
             }
 
             _localUp = up;
+        }
+
+        /// <summary>
+        /// Once a step's events are counted: a match won stops here unless the seat played won it
+        /// (the Rust game's ADR 0107) — the winner plays on, its plate up (MatchResults), until it
+        /// asks for its results (Finish) or the sim is over. A replay plays its log to its end, and
+        /// a capture or a bench plays on as ever, their stations timed on the whole match.
+        /// </summary>
+        private void Decide()
+        {
+            if (_finished || Replay != null || Stats == null || !Stats.Ended
+                || Arguments.Capture.Length != 0 || Arguments.Bench > 0.0)
+            {
+                return;
+            }
+
+            if (StopsAtItsResult(Stats, LocalSeat))
+            {
+                _finished = true;
+            }
+        }
+
+        /// <summary>
+        /// Whether a match whose events have counted to stats stops there, played from a seat
+        /// (-1 for none): it has its result, and that seat is not its winner (the Rust game's
+        /// ADR 0107). The winner plays on (MatchResults.WinDue).
+        /// </summary>
+        public static bool StopsAtItsResult(MatchStats? stats, int seat)
+        {
+            return stats != null && stats.Ended && !MatchResults.WinDue(stats, seat);
+        }
+
+        /// <summary>Whether the seat played has won the match and plays on past its result (the epilogue).</summary>
+        public bool PlaysOn => !Over && Replay == null && MatchResults.WinDue(Stats, LocalSeat);
+
+        /// <summary>
+        /// The winner's results asked for as it plays on (the win's plate's Results): nothing more
+        /// is stepped, and the match is recorded where play ended.
+        /// </summary>
+        public void Finish()
+        {
+            if (!PlaysOn)
+            {
+                return;
+            }
+
+            _finished = true;
+            RecordReplay();
+        }
+
+        /// <summary>
+        /// Steps the match to its result unseen, or back at its pace (the out plate's Skip to
+        /// result and Keep watching): only a match played here, not over, the seat played out.
+        /// </summary>
+        public void Skip(bool skipping)
+        {
+            Skipping = skipping && Online == null && Replay == null && _runner != null && !Over;
+            _accumulator = 0.0;
+        }
+
+        /// <summary>A frame of a skip: ticks stepped flat out for SkipSliceMs, the last shown.</summary>
+        private void SkipSome()
+        {
+            int steps = 0;
+            _watch.Restart();
+            while (!Over && _watch.Elapsed.TotalMilliseconds < SkipSliceMs)
+            {
+                steps++;
+                Step();
+            }
+
+            SteppedMs = steps == 0 ? 0f : (float)_watch.Elapsed.TotalMilliseconds;
+            Previous = Current;
+            Alpha = 0f;
         }
 
         /// <summary>The frame the player's seat stands in (Faces.Up); her decks' with no player.</summary>
@@ -1559,10 +1684,15 @@ namespace SinkingShip.Game
             {
                 // The settings screen has the keys while it is up; the match stays paused under it.
             }
-            else if (MatchResults.OutHasKeys)
+            else if (MatchResults.OutHasKeys || MatchResults.WinHasKeys)
             {
-                // The out plate has the pointer and Escape while it stands; the match plays on.
+                // The out plate and the win's have the pointer and Escape while they stand; the
+                // match plays on.
                 Cursor.lockState = CursorLockMode.None;
+            }
+            else if (PlaysOn && LocalInputSource.PausePressed())
+            {
+                // Played on past the win, Escape brings its plate back (MatchResults), not the pause.
             }
             else if (LocalInputSource.PausePressed())
             {

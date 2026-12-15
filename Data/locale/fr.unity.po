@@ -74,6 +74,37 @@ msgstr "joueur"
 msgid "Esc — watch   ·   R — rematch"
 msgstr "Échap — regarder   ·   R — rejouer"
 
+msgid "Keep watching"
+msgstr "Continuer à regarder"
+
+msgid "Skip to result"
+msgstr "Aller au résultat"
+
+msgid "Skipping to the result · %s"
+msgstr "Vers le résultat · %s"
+
+# The plate the winner gets, the match playing on behind it (Rust ADR 0107)
+msgid "Continue"
+msgstr "Continuer"
+
+msgid "Results"
+msgstr "Résultats"
+
+msgid "The last one in: nothing from here on changes it"
+msgstr "Le dernier en lice : plus rien ne peut changer ça"
+
+msgid "Esc — continue   ·   R — results"
+msgstr "Échap — continuer   ·   R — résultats"
+
+msgid "continue"
+msgstr "continuer"
+
+msgid "Esc — results"
+msgstr "Échap — résultats"
+
+msgid "results"
+msgstr "résultats"
+
 # Online
 
 msgid "Online"

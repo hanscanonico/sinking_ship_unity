@@ -54,6 +54,33 @@ namespace SinkingShip.Game
                 : Language.T("Esc — watch   ·   R — rematch");
         }
 
+        /// <summary>
+        /// The win's plate's hint line on the device last used (the Rust game's ADR 0107): Esc
+        /// plays on and R goes to the results; on a pad, whose Start plays on (the pause is heard
+        /// first), only that — Results is its button's.
+        /// </summary>
+        public static string WinHint(bool pad, PadFamily family)
+        {
+            return pad
+                ? InputPrompts.Word("pause", true, family, KeyBindings.Local) + " — " + Language.T("continue")
+                : Language.T("Esc — continue   ·   R — results");
+        }
+
+        /// <summary>The line over a match played on past its win: won, and the key that brings its plate back for the results.</summary>
+        public static string WonLine(bool pad, PadFamily family)
+        {
+            string key = pad
+                ? InputPrompts.Word("pause", true, family, KeyBindings.Local) + " — " + Language.T("results")
+                : Language.T("Esc — results");
+            return Language.T("You won") + "   ·   " + key;
+        }
+
+        /// <summary>The out plate's line while the match is skipped to its result: how far it has got.</summary>
+        public static string Skipping(int tick)
+        {
+            return Language.F("Skipping to the result · %s", MatchTranscript.Clock(tick));
+        }
+
         /// <summary>A seat's name: You on the local seat and Bot 1 on for the bots after it; with no local seat, Bot 1 on from the first.</summary>
         public static string SeatName(int seat, bool watched)
         {

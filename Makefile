@@ -197,7 +197,8 @@ desktop:
 # at every other. It builds the player first when there is none (REBUILD=1 builds it again)
 # and says when the one it starts was built from other sources than the checkout has (FRESH=1
 # builds it again then, as ./play does). SEED=, SHIP=, SEATS=,
-# SCENARIO=, FAST=1, BONUSES=0, WATCH=1 a bot at seat 0 too, LANGUAGE=fr, TIME=dusk; W= and H= a
+# SCENARIO=, FAST=1, BONUSES=0, WATCH=1 a bot at seat 0 too, AUTOPILOT=1 a bot playing
+# seat 0 that stays yours to see (its plates), LANGUAGE=fr, TIME=dusk; W= and H= a
 # window of that size, full screen without. What the match was is printed when it is quit.
 # DRIVE=dir has an agent play seat 0 from batches of commands in dir/in (PlayDriver): windowed,
 # unfocused, the machine's own keys and mouse left alone.
@@ -212,7 +213,7 @@ play:
 		-logFile "$(HERE)/Logs/play.log" \
 		$(if $(SEED),--seed=$(SEED)) $(if $(SHIP),--ship=$(SHIP)) $(if $(SEATS),--seats=$(SEATS)) \
 		$(if $(SCENARIO),--scenario=$(SCENARIO)) $(if $(FAST),--fast) \
-		$(if $(BONUSES),--bonuses=$(BONUSES)) $(if $(WATCH),--watch) $(if $(LANGUAGE),--language=$(LANGUAGE)) $(if $(TIME),--time=$(TIME)) \
+		$(if $(BONUSES),--bonuses=$(BONUSES)) $(if $(WATCH),--watch) $(if $(AUTOPILOT),--autopilot) $(if $(LANGUAGE),--language=$(LANGUAGE)) $(if $(TIME),--time=$(TIME)) \
 		$(if $(DRIVE),--play="$(DRIVE)") $(if $(CONNECT),--connect=$(CONNECT)) $(if $(CREATE),--create) 		$(if $(ROOM),--room=$(ROOM)) $(if $(NAME),--name="$(NAME)") > /dev/null; \
 	status=$$?; grep -E "^match: |Exception" Logs/play.log | sort -u; \
 	[ $$status -eq 0 ] || { echo "play: FAIL (Logs/play.log)"; exit 1; }

@@ -24,13 +24,26 @@
     <ui:VisualElement name="out" class="out-holder hidden" picking-mode="Ignore">
         <ui:VisualElement class="plate out-plate">
             <ui:Label name="outTitle" class="title out-title" />
-            <ui:Label text="The match goes on" class="fate" />
+            <ui:Label name="outLine" text="The match goes on" class="fate" />
             <ui:Label name="outHint" class="hint" text="Esc — watch   ·   R — rematch" />
             <ui:VisualElement class="buttons">
-                <ui:Button name="outWatch" text="Watch" class="button button-main" />
+                <ui:Button name="outWatch" text="Keep watching" class="button button-main" />
+                <ui:Button name="outSkip" text="Skip to result" class="button" />
                 <ui:Button name="outRematch" text="Rematch" class="button" />
                 <ui:Button name="outMenu" text="Menu" class="button" />
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>
+    <ui:VisualElement name="won" class="out-holder hidden" picking-mode="Ignore">
+        <ui:VisualElement class="plate out-plate">
+            <ui:Label name="wonTitle" text="You won" class="title out-title" />
+            <ui:Label text="The last one in: nothing from here on changes it" class="fate" />
+            <ui:Label name="wonHint" class="hint" text="Esc — continue   ·   R — results" />
+            <ui:VisualElement class="buttons">
+                <ui:Button name="wonContinue" text="Continue" class="button" />
+                <ui:Button name="wonResults" text="Results" class="button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:Label name="wonLine" class="won-line hidden" picking-mode="Ignore" />
 </ui:UXML>

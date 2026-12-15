@@ -101,6 +101,10 @@ namespace SinkingShip.Tests
             Assert.That(HudText.Ghost(false), Is.EqualTo("L3 ghost"));
             Assert.That(ResultsText.OutHint(true, PadFamily.Xbox), Is.EqualTo("Start — watch"), "Start watches on: the pause is heard first");
             Assert.That(ResultsText.Hint(true, PadFamily.Xbox), Is.EqualTo("Start — play again"));
+            Assert.That(ResultsText.WinHint(true, PadFamily.Xbox), Is.EqualTo("Start — continue"), "Start plays on: Results is its button's");
+            Assert.That(ResultsText.WonLine(true, PadFamily.Xbox), Is.EqualTo("You won   ·   Start — results"));
+            Assert.That(ResultsText.WinHint(false, PadFamily.Xbox), Is.EqualTo("Esc — continue   ·   R — results"));
+            Assert.That(ResultsText.WonLine(false, PadFamily.Xbox), Is.EqualTo("You won   ·   Esc — results"));
             InputPrompts.Use(false, PadFamily.Xbox);
             Assert.That(HudText.SwitchOnceOut(), Is.EqualTo("Q / E to switch once you are out"));
             Assert.That(HudText.Climb(), Is.EqualTo("Hold W to climb"));

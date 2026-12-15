@@ -152,7 +152,7 @@ namespace SinkingShip.Game
             _replay = new ReplayPlate(_root, loop);
             _feed = new KnockoutFeed(_root.Q<VisualElement>("feed"));
             _fed = null;
-            loop.Stepped += Feed;
+            loop.Counted += Feed;
             Language.Changed += Reword;
             InputPrompts.Changed += Reword;
             _shownTick = -1;
@@ -160,7 +160,7 @@ namespace SinkingShip.Game
 
         private void OnDisable()
         {
-            loop.Stepped -= Feed;
+            loop.Counted -= Feed;
             Language.Changed -= Reword;
             InputPrompts.Changed -= Reword;
         }
