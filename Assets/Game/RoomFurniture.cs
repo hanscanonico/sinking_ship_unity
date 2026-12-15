@@ -102,7 +102,7 @@ namespace SinkingShip.Game
         /// the floor: furnishes them, keeps them as its own (ENGINE, HOLD, SHAFT, LOCKER), or
         /// furnishes them its way (DINING's mess tables, BATH's pool).
         /// </summary>
-        private static readonly (string Word, Use Use)[] Named =
+        private static readonly (string Word, Use Use)[] Words =
         {
             ("dining", Use.Dining), ("staircase", Use.Furnished), ("deck corridor", Use.Furnished),
             ("berths", Use.Furnished), ("quarters", Use.Furnished), ("cabins", Use.Furnished),
@@ -271,7 +271,7 @@ namespace SinkingShip.Game
         private static Use UseOf(ShipRoom room, List<ShipBlocker> boxes)
         {
             string named = room.Name.ToLowerInvariant().Replace("officer", string.Empty).Replace("engineer", string.Empty);
-            foreach ((string word, Use use) in Named)
+            foreach ((string word, Use use) in Words)
             {
                 if (named.Contains(word))
                 {
