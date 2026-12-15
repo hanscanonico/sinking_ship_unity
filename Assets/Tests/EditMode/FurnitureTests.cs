@@ -13,7 +13,9 @@ namespace SinkingShip.Tests
     /// The furniture of her rooms (RoomFurniture, FurnitureFittings), held to her data: every
     /// piece is drawn to its box — its sides the box's sides, its foot the box's foot, its top
     /// the box's top, but a seat's back and arms under a step over it —, a wall or a piece of
-    /// her gear is never furniture, and the small Titanic's rooms hold what they should.
+    /// her gear is never furniture, a box named for a kind of furniture is that kind, facing
+    /// out of its wall, a partition between WCs is drawn to its box, and the small Titanic's
+    /// rooms hold what they should.
     /// </summary>
     public class FurnitureTests
     {
@@ -39,8 +41,18 @@ namespace SinkingShip.Tests
         [TestCase("small_titanic")]
         public void EveryPieceFillsItsBox(string ship)
         {
+            Fills(Ship(ship), ship);
+        }
+
+        [Test]
+        public void EveryNamedPieceFillsItsBox()
+        {
+            Fills(Lavatory(), "a lavatory of named pieces");
+        }
+
+        private static void Fills(ShipLayout layout, string ship)
+        {
             ModelKit kit = Kit();
-            ShipLayout layout = Ship(ship);
             Dictionary<ShipBlocker, Bounds> drawn = new Dictionary<ShipBlocker, Bounds>();
             Dictionary<ShipBlocker, RoomFurniture.Piece> pieces = new Dictionary<ShipBlocker, RoomFurniture.Piece>();
             foreach (FurnitureFittings.Placed placed in FurnitureFittings.Placements(layout))
@@ -116,7 +128,7 @@ namespace SinkingShip.Tests
                 foreach (RoomFurniture.Piece piece in RoomFurniture.Of(fleet.Layout(name)!))
                 {
                     Assert.That(RoomFurniture.IsWall(piece.Blocker), Is.False, name + ": a wall in " + piece.Room.Name);
-                    Assert.That(piece.Blocker.Name, Is.Empty, name + ": her " + piece.Blocker.Name + " in " + piece.Room.Name);
+                    Assert.That(piece.Blocker.Name.Length == 0 || piece.Blocker.Name == RoomFurniture.NameOf(piece.Kind), Is.True, name + ": her " + piece.Blocker.Name + " in " + piece.Room.Name);
                     Assert.That(piece.Blocker.Top - piece.Blocker.Bottom, Is.LessThanOrEqualTo(RoomFurniture.FurnitureHeight));
                 }
             }
@@ -163,6 +175,84 @@ namespace SinkingShip.Tests
             Assert.That(counts[FurnitureKind.Apparatus], Is.EqualTo(2), told);
             Assert.That(counts[FurnitureKind.Stores], Is.EqualTo(48), told);
             Assert.That(counts[FurnitureKind.Berth], Is.EqualTo(0), "her staterooms' berths are no boxes of hers: " + told);
+        }
+
+        /// <summary>
+        /// A lavatory 4 by 3, its sides x = 0 and 4, z = 0 and 3: a WC against its side at z = 0
+        /// and a partition beside it, a basin against x = 4, a bath in the corner at x = 0, z = 3
+        /// (as near both sides, its length along x = 0's), linen shelves 2.1 long along z = 3,
+        /// a baker's oven against x = 0, and a box named for her gear.
+        /// </summary>
+        private static ShipLayout Lavatory()
+        {
+            ShipLayout layout = new ShipLayout();
+            layout.Rooms.Add(new ShipRoom { Name = "lavatory", Area = new Rect2(0.0, 0.0, 4.0, 3.0), FloorHeight = 0.0 });
+            layout.Blockers.AddRange(new[]
+            {
+                Box(new Rect2(1.5, 0.0, 0.5, 0.7), 1.0, "water_closet"),
+                Box(new Rect2(2.15, 0.0, 0.06, 1.2), 1.8, FurnitureFittings.Partition),
+                Box(new Rect2(3.5, 1.0, 0.5, 0.6), 1.0, "wash_basin"),
+                Box(new Rect2(0.0, 1.3, 0.75, 1.7), 0.6, "bathtub"),
+                Box(new Rect2(1.0, 2.5, 2.1, 0.5), 1.15, "linen_shelves"),
+                Box(new Rect2(0.0, 0.0, 1.2, 1.2), 1.2, "bake_oven"),
+                Box(new Rect2(2.6, 1.4, 0.6, 0.6), 0.9, "capstan"),
+            });
+            return layout;
+        }
+
+        [Test]
+        public void ABoxNamedForAKindIsThatKindFacingOutOfItsWall()
+        {
+            ShipLayout layout = Lavatory();
+            List<RoomFurniture.Piece> pieces = RoomFurniture.Of(layout);
+            Assert.That(pieces.Count, Is.EqualTo(5), "the five named pieces; no partition, no gear");
+            Dictionary<FurnitureKind, RoomFurniture.Piece> by = new Dictionary<FurnitureKind, RoomFurniture.Piece>();
+            foreach (RoomFurniture.Piece piece in pieces)
+            {
+                by[piece.Kind] = piece;
+                Assert.That(RoomFurniture.NameOf(piece.Kind), Is.EqualTo(piece.Blocker.Name));
+            }
+
+            Assert.That(by[FurnitureKind.WaterCloset].Facing, Is.EqualTo(new Vec2(0.0, 1.0)), "out of the side at z = 0");
+            Assert.That(by[FurnitureKind.WashBasin].Facing, Is.EqualTo(new Vec2(-1.0, 0.0)), "out of the side at x = 4");
+            Assert.That(by[FurnitureKind.Bathtub].Facing, Is.EqualTo(new Vec2(1.0, 0.0)), "in its corner, the way that makes it as deep as it was made");
+            Assert.That(by[FurnitureKind.LinenShelves].Facing, Is.EqualTo(new Vec2(0.0, -1.0)), "out of the side at z = 3");
+            Assert.That(by[FurnitureKind.BakeOven].Facing.X == 1.0 || by[FurnitureKind.BakeOven].Facing.Y == 1.0, Is.True, "out of its corner");
+            Assert.That(RoomFurniture.Named("table"), Is.EqualTo(FurnitureKind.Table));
+            Assert.That(RoomFurniture.Named("capstan"), Is.Null);
+            Assert.That(RoomFurniture.Named(string.Empty), Is.Null);
+
+            // Linen shelves 2.1 long are two bays.
+            int bays = FurnitureFittings.Placements(layout).FindAll(placed => placed.Part == FurnitureFittings.LinenShelves).Count;
+            Assert.That(bays, Is.EqualTo(2));
+
+            // The partition is drawn as its part, to its box, and her body leaves its box to it.
+            ShipBlocker partition = layout.Blockers.Find(blocker => blocker.Name == FurnitureFittings.Partition)!;
+            List<FurnitureFittings.Partitioned> partitions = FurnitureFittings.Partitions(layout);
+            Assert.That(partitions.Count, Is.EqualTo(1));
+            Assert.That(FurnitureFittings.Furnished(layout).Contains(partition), Is.True);
+            Assert.That(FurnitureFittings.Furnished(layout).Contains(layout.Blockers[layout.Blockers.Count - 1]), Is.False, "her gear is not furniture's");
+            ModelKit kit = Kit();
+            Assert.That(kit.Has(FurnitureFittings.Partition), Is.True, "the kit has no partition: make scene");
+            Bounds? drawn = null;
+            foreach (ModelKit.Piece mesh in kit.Part(FurnitureFittings.Partition))
+            {
+                foreach (Vector3 point in mesh.Points)
+                {
+                    Vector3 at = partitions[0].Place.MultiplyPoint3x4(point);
+                    Bounds grown = drawn ?? new Bounds(at, Vector3.zero);
+                    grown.Encapsulate(at);
+                    drawn = grown;
+                }
+            }
+
+            Vector3 low = Axes.Point(partition.Area.Position.X, partition.Bottom, partition.Area.Position.Y);
+            Vector3 high = Axes.Point(partition.Area.End.X, partition.Top, partition.Area.End.Y);
+            // Its cap and plinth stand a little proud of its faces: within a couple of centimetres.
+            Assert.That(drawn!.Value.min.y, Is.EqualTo(0f).Within(Tolerance));
+            Assert.That(drawn.Value.max.y, Is.EqualTo(1.8f).Within(Tolerance));
+            Assert.That(drawn.Value.size.x, Is.EqualTo(Mathf.Abs(high.x - low.x)).Within(0.03f));
+            Assert.That(drawn.Value.size.z, Is.EqualTo(Mathf.Abs(high.z - low.z)).Within(0.03f));
         }
 
         private static ShipBlocker Box(Rect2 area, double height, string name)

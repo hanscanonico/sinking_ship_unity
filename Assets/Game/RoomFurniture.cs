@@ -8,13 +8,15 @@ namespace SinkingShip.Game
     /// <summary>
     /// Which of her boxes are a room's furniture, and what each is, from her ShipLayout alone:
     /// the Godot game's rule (ShipSpace.furniture, FurnitureDressing.piece_of). A room's
-    /// furniture is every box thicker than a wall (WallMax), no named piece of her gear,
-    /// standing on its floor with its middle inside it, no taller than FurnitureHeight —
+    /// furniture is every box thicker than a wall (WallMax), unnamed or named for a kind of
+    /// furniture (Named; never a piece of her gear), standing on its floor with its middle
+    /// inside it, no taller than FurnitureHeight —
     /// but in a room whose boxes are its own (an engine room, a hold, the shaft tunnel, a
     /// chain locker: RoomDressing.kind_of), a hatch's cover (DeckFurniture.is_hatch_cover)
-    /// and a bath's pool (LinerBath.is_pool). What it is drawn as is read off its height and
-    /// its footprint, and a table off the room it stands in too. Drawn only: the match
-    /// reads none of it (D6).
+    /// and a bath's pool (LinerBath.is_pool). What it is drawn as is the kind its name names
+    /// (the Rust game's ADR 0123: a WC, a bath, a basin, linen shelves and a baker's oven are
+    /// only ever named), else read off its height and its footprint, and a table off the room
+    /// it stands in too. Drawn only: the match reads none of it (D6).
     /// </summary>
     public static class RoomFurniture
     {
@@ -55,6 +57,16 @@ namespace SinkingShip.Game
         public const double SeatReach = 1.6;
         public const double BackReach = 0.25;
 
+        /// <summary>Sides of a room this near as near as the nearest, which a piece against a wall may stand back to.</summary>
+        public const double WallTie = 0.05;
+
+        /// <summary>The name her data gives a box of each kind of furniture (ShipBlocker.Name), in FurnitureKind's order.</summary>
+        private static readonly string[] Names =
+        {
+            "table", "card_table", "writing_desk", "mess_table", "bench", "settee", "armchair", "counter", "range",
+            "apparatus", "stores", "berth", "water_closet", "bathtub", "wash_basin", "linen_shelves", "bake_oven",
+        };
+
         /// <summary>An unnamed room narrower than this is a passage; one below her main deck this big a hold.</summary>
         public const double Corridor = 1.8;
         public const double HoldArea = 40.0;
@@ -90,7 +102,7 @@ namespace SinkingShip.Game
         /// the floor: furnishes them, keeps them as its own (ENGINE, HOLD, SHAFT, LOCKER), or
         /// furnishes them its way (DINING's mess tables, BATH's pool).
         /// </summary>
-        private static readonly (string Word, Use Use)[] Named =
+        private static readonly (string Word, Use Use)[] Words =
         {
             ("dining", Use.Dining), ("staircase", Use.Furnished), ("deck corridor", Use.Furnished),
             ("berths", Use.Furnished), ("quarters", Use.Furnished), ("cabins", Use.Furnished),
@@ -159,7 +171,8 @@ namespace SinkingShip.Game
                 List<Piece> pieces = new List<Piece>();
                 foreach (ShipBlocker blocker in boxes)
                 {
-                    if (taken.Contains(blocker) || blocker.Top - blocker.Bottom > FurnitureHeight || blocker.Name.Length != 0
+                    FurnitureKind? named = Named(blocker.Name);
+                    if (taken.Contains(blocker) || blocker.Top - blocker.Bottom > FurnitureHeight || (named == null && blocker.Name.Length != 0)
                         || !Stands(blocker, room) || IsHatchCover(layout, blocker)
                         || (use == Use.Bath && Math.Min(blocker.Area.Size.X, blocker.Area.Size.Y) >= PoolWidth))
                     {
@@ -167,7 +180,7 @@ namespace SinkingShip.Game
                     }
 
                     taken.Add(blocker);
-                    pieces.Add(new Piece { Blocker = blocker, Room = room, Kind = KindOf(blocker, room, use == Use.Dining) });
+                    pieces.Add(new Piece { Blocker = blocker, Room = room, Kind = named ?? KindOf(blocker, room, use == Use.Dining) });
                 }
 
                 foreach (Piece piece in pieces)
@@ -179,6 +192,26 @@ namespace SinkingShip.Game
             }
 
             return found;
+        }
+
+        /// <summary>The kind of furniture a blocker's name names, or null for a name of none (or none at all).</summary>
+        public static FurnitureKind? Named(string name)
+        {
+            int at = Array.IndexOf(Names, name);
+            return at < 0 ? (FurnitureKind?)null : (FurnitureKind)at;
+        }
+
+        /// <summary>The name her data gives a box of a kind.</summary>
+        public static string NameOf(FurnitureKind kind)
+        {
+            return Names[(int)kind];
+        }
+
+        /// <summary>Whether a kind stands against its room's wall, facing out of it: the washroom's, the linen room's and the bakery's.</summary>
+        public static bool AgainstAWall(FurnitureKind kind)
+        {
+            return kind == FurnitureKind.WaterCloset || kind == FurnitureKind.Bathtub || kind == FurnitureKind.WashBasin
+                || kind == FurnitureKind.LinenShelves || kind == FurnitureKind.BakeOven;
         }
 
         /// <summary>Whether a blocker is a wall: a box no thicker than WallMax either way.</summary>
@@ -238,7 +271,7 @@ namespace SinkingShip.Game
         private static Use UseOf(ShipRoom room, List<ShipBlocker> boxes)
         {
             string named = room.Name.ToLowerInvariant().Replace("officer", string.Empty).Replace("engineer", string.Empty);
-            foreach ((string word, Use use) in Named)
+            foreach ((string word, Use use) in Words)
             {
                 if (named.Contains(word))
                 {
@@ -313,7 +346,8 @@ namespace SinkingShip.Game
         /// The way a piece faces (FurnitureDressing.facing_of, front_of): a settee with its back
         /// to its room's side within BackReach, across its length; else a seat toward the nearest
         /// table within SeatReach; else away from its room's nearest side. A writing desk faces
-        /// out of the long side that has more of the room before it; anything else across its length.
+        /// out of the long side that has more of the room before it; a piece against a wall out
+        /// of it (OutOfItsWall); anything else across its length.
         /// </summary>
         private static Vec2 FacingOf(Piece piece, List<Piece> pieces)
         {
@@ -328,6 +362,11 @@ namespace SinkingShip.Game
                 double ahead = SideOff(sides, middle + (across * half), across);
                 double behind = SideOff(sides, middle - (across * half), -across);
                 return ahead >= behind ? across : -across;
+            }
+
+            if (AgainstAWall(piece.Kind))
+            {
+                return OutOfItsWall(piece);
             }
 
             if (piece.Kind != FurnitureKind.Settee && piece.Kind != FurnitureKind.Armchair)
@@ -396,6 +435,45 @@ namespace SinkingShip.Game
             }
 
             return away;
+        }
+
+        /// <summary>
+        /// The way out of the side of a piece nearest its room's side behind it (the Rust game's
+        /// room_furniture::out_of_its_wall); of sides as near within WallTie, the one that makes it
+        /// as deep as its model was made (FurnitureFittings.Made), so a WC in a corner faces out of
+        /// the wall its cistern is on.
+        /// </summary>
+        private static Vec2 OutOfItsWall(Piece piece)
+        {
+            Rect2 area = piece.Blocker.Area;
+            Vec2 middle = area.GetCenter();
+            double made = FurnitureFittings.Made(piece.Kind).y;
+            Vec2[] ways = { new Vec2(1.0, 0.0), new Vec2(-1.0, 0.0), new Vec2(0.0, 1.0), new Vec2(0.0, -1.0) };
+            double Off(Vec2 way)
+            {
+                Vec2 back = middle - (way * (Math.Abs(way.Dot(area.Size)) * 0.5));
+                return SideOff(piece.Room.Area, back, -way);
+            }
+
+            double nearest = double.PositiveInfinity;
+            foreach (Vec2 way in ways)
+            {
+                nearest = Math.Min(nearest, Off(way));
+            }
+
+            Vec2 best = ways[0];
+            double misfit = double.PositiveInfinity;
+            foreach (Vec2 way in ways)
+            {
+                double depth = Math.Abs(way.Dot(area.Size));
+                if (Off(way) <= nearest + WallTie && Math.Abs(depth - made) < misfit)
+                {
+                    misfit = Math.Abs(depth - made);
+                    best = way;
+                }
+            }
+
+            return best;
         }
 
         /// <summary>How far a point stands from a rectangle's edge the way a unit vector points.</summary>

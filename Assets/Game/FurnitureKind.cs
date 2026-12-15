@@ -3,7 +3,9 @@ namespace SinkingShip.Game
     /// <summary>
     /// What a low box on a room's floor is drawn as (RoomFurniture): the Godot game's
     /// FurnitureDressing.Piece, with the tables told apart by the room they stand in and a
-    /// working space's apparatus its stack of stores.
+    /// working space's apparatus its stack of stores — or, whatever its shape, the kind its
+    /// blocker's name names (RoomFurniture.Named, the Rust game's ADR 0123): the last five are
+    /// only ever named.
     /// </summary>
     public enum FurnitureKind
     {
@@ -42,5 +44,20 @@ namespace SinkingShip.Game
 
         /// <summary>A berth's box.</summary>
         Berth,
+
+        /// <summary>A WC: a glazed pan under a mahogany seat, its cistern on the wall behind it.</summary>
+        WaterCloset,
+
+        /// <summary>A roll-top bath on its feet, its taps at its head.</summary>
+        Bathtub,
+
+        /// <summary>A glazed basin on its pedestal before a splashback.</summary>
+        WashBasin,
+
+        /// <summary>An open press of shelves stacked with folded linen, in bays.</summary>
+        LinenShelves,
+
+        /// <summary>A baker's oven, its iron front and two doors.</summary>
+        BakeOven,
     }
 }

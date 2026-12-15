@@ -443,8 +443,12 @@ Runtime), so a player carries none of its code. When the editor adds packages on
   can break its broken look, set down apart — `Fittings.Apart`, hung hidden — for
   `BrokenGlass` to show), `FurnitureFittings`
   (each low box `RoomFurniture` finds on a room's floor, by the Godot game's rule, as the
-  table, seat, counter, range, stores or berth its shape and its room say, filling the box;
-  `ShipDrawing` draws those boxes no more), `GearFittings` (each blocker her data names for
+  table, seat, counter, range, stores or berth its shape and its room say — or, whatever its
+  shape, the kind its name names (`RoomFurniture.Named`, the Rust game's furniture by name: a
+  WC, a bath, a basin, linen shelves and a baker's oven are only ever named, and stand with
+  their backs to the wall nearest, `tools/models/furnishings.py`) —, filling the box, and a
+  box named `wc_partition` as a panelled partition between two WCs; `ShipDrawing` draws
+  those boxes no more), `GearFittings` (each blocker her data names for
   a piece of her gear — a capstan, a crane, a winch, the windlass, a cable holder, the docking
   wheel — or a part of one, the part's model filling it, a crane's house facing its jib) and
   `DeckFittings` (each low box `DeckFurniture` finds on an open deck, by the Godot game's
