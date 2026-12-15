@@ -303,7 +303,7 @@ namespace SinkingShip.Core.Ai
             if ((int)me["state"] == (int)PlayerState.PlayerBody.Swimming)
             {
                 Does = Intent.SwimOut;
-                return SwimOut(me, nowPos, pose, tick);
+                return SwimOut(seen, me, nowPos, pose, tick);
             }
 
             if ((int)me["hang"] != 0)
@@ -630,7 +630,8 @@ namespace SinkingShip.Core.Ai
         /// first, looking where it swims. It presses on into the edge that stops it, which is
         /// what starts the climb.
         /// </summary>
-        private InputFrame SwimOut(Dictionary<string, object> me, Vec3 nowPos, ShipPose pose, int tick)
+        private InputFrame SwimOut(
+            Dictionary<string, object> seen, Dictionary<string, object> me, Vec3 nowPos, ShipPose pose, int tick)
         {
             if (_thinkIn <= 0)
             {
@@ -645,6 +646,27 @@ namespace SinkingShip.Core.Ai
             _thinkIn -= 1;
             _lastButtons = 0;
             _chargeHeld = 0;
+
+            // A bonus afloat near enough comes first: swum to, looked at, taken (Rust ADR 0105).
+            if ((int)me["climb"] == 0)
+            {
+                KeyValuePair<Vec3, int>? afloat = _bonuses.SwimFor(seen, me, nowPos, _look, _surfaces, _rules.SwimSpeed, tick);
+                if (afloat != null)
+                {
+                    Vec3 at = afloat.Value.Key;
+                    Vec2 toIt = new Vec2(at.X - nowPos.X, at.Z - nowPos.Z);
+                    Vec2i walk = Vec2i.Zero;
+                    if (toIt.Length() > _rules.BodyRadius)
+                    {
+                        TurnToward(toIt.Normalized());
+                        walk = InputFrame.Quantize(toIt.Normalized());
+                    }
+
+                    _lastButtons = afloat.Value.Value;
+                    return new InputFrame(Seat, tick, walk, afloat.Value.Value, _look);
+                }
+            }
+
             Vec3 toward = _swim.Goal();
             if ((int)me["climb"] > 0 || toward == Vec3.Inf)
             {
@@ -726,11 +748,11 @@ namespace SinkingShip.Core.Ai
             if ((int)me["state"] != (int)PlayerState.PlayerBody.Airborne || !takes || Aim(seen).Length == 0)
             {
                 _buoyScore = _props.Choose(seen, me, found, _walkGraph, under, pose);
-                _bonusScore = _bonuses.Choose(seen, me, found, _walkGraph, pose);
+                _bonusScore = _bonuses.Choose(seen, me, found, _walkGraph, pose, Does == Intent.TakeBonus);
             }
 
             // Going for a bonus, it reads its floor as it read its way: by the water in her now.
-            double low = _bonuses.Spot == -1
+            double low = !_bonuses.Goes()
                 ? floorHeight
                 : _bonuses.FloorHeld(_walkGraph.RoomOf(myZone), myPos, pose);
             Dictionary<string, object>? mark = view.Entry(Target);

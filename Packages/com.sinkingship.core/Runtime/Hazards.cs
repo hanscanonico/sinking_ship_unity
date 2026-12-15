@@ -130,6 +130,9 @@ namespace SinkingShip.Core
         /// <summary>The currents of the piece that drift its props afloat (Currents), or null for none.</summary>
         private readonly Currents? _currents;
 
+        /// <summary>The currents of the piece, or null for none: what a bonus afloat in her drifts with (Rust ADR 0105).</summary>
+        public Currents? Flow => _currents;
+
         /// <summary>Per crate, 1 while it is over this piece's stretch, as of this tick's step.</summary>
         private readonly byte[] _aboard;
         private readonly int _staggerTicks;

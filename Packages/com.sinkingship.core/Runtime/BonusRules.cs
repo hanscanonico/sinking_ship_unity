@@ -5,10 +5,13 @@ namespace SinkingShip.Core
     /// <summary>
     /// How bonuses come aboard (#307), the match data's (MatchRules.BonusRules): the kinds a
     /// bonus may be and their odds, when the first comes, how far apart the next ones come and
-    /// by how much that varies, with no ceiling on how many lie aboard (Rust ADR 0104). A seat
-    /// takes any number of them, of any kind, each adding the whole of what one gives
-    /// (SeatRules). Every time is on her sinking's clock, quickened with her on the fast clock
-    /// (BonusPlan). A match without bonuses has none.
+    /// by how much that varies, with no ceiling on how many lie aboard (Rust ADR 0104); and how
+    /// they come loose (Rust ADR 0105) — on her open decks, knocked out of hands, dropped going
+    /// out, spilled by her events, afloat alongside her — and how long one knocked loose
+    /// settles (Rust ADR 0113). A seat takes any number of them, of any kind, each adding the
+    /// whole of what one gives (SeatRules). Every time is on her sinking's clock, quickened with
+    /// her on the fast clock (BonusPlan). The loose knobs default to off, the reference's rules,
+    /// which a file without them (the reference's) plays. A match without bonuses has none.
     /// </summary>
     public sealed class BonusRules
     {
@@ -28,6 +31,66 @@ namespace SinkingShip.Core
 
         public double Interval;
         public double Jitter;
+
+        /// <summary>
+        /// Whether a planned bonus may come on her open decks — at a spawn of hers, dry and
+        /// standing — as well as at the bonus spots of her rooms.
+        /// </summary>
+        public bool DeckSpots;
+
+        /// <summary>
+        /// How many of a seat's bonuses a landed, unbraced shove knocks loose (which, drawn from
+        /// a stream of their own; as many as it has at most), and how far each flies along the
+        /// shove, in metres, before it lies there or floats.
+        /// </summary>
+        public int KnockedLoose;
+
+        public double KnockFlight = 1.5;
+
+        /// <summary>
+        /// Seconds a bonus knocked loose lies before anyone may take it, and before the seat it
+        /// was knocked from and its shover may (Rust ADR 0113): each the longer of its own and
+        /// the settle.
+        /// </summary>
+        public double LooseSettle;
+
+        public double LoserWaits;
+        public double KnockerWaits;
+
+        /// <summary>Whether a seat going out drops every bonus it has where it was.</summary>
+        public bool DropOnOut;
+
+        /// <summary>
+        /// The chance, 0…1, that one of her events spills bonuses: a funnel landing, her hull
+        /// parting, water first pouring through an opening, an opening giving way, a crate lifted
+        /// off its floor; then how many at most (1 to that), and how far round it they land, in m.
+        /// </summary>
+        public double SpillFunnel;
+
+        public double SpillParted;
+        public double SpillPour;
+        public double SpillGaveWay;
+        public double SpillCargo;
+        public int SpillMost = 1;
+        public double SpillSpread = 2.0;
+
+        /// <summary>
+        /// From this share of her sinking on, a planned bonus comes afloat alongside her while
+        /// fewer than SeaLeast float there; one with no place open comes so at any time while
+        /// SeaLeast is above 0. It comes SeaOff metres off her side.
+        /// </summary>
+        public double SeaFrom = 1.0;
+
+        public int SeaLeast;
+        public double SeaOff = 3.0;
+
+        /// <summary>
+        /// How fast a bonus afloat off her drifts away from her, in m/s, and how far off her side
+        /// or ends, in metres, it is lost.
+        /// </summary>
+        public double SeaDrift;
+
+        public double AdriftAt = 30.0;
 
         /// <summary>
         /// A copy of the rules, their kinds the same ones, for a test to change without changing
@@ -110,6 +173,33 @@ namespace SinkingShip.Core
             if (Interval <= 0.0 || Jitter < 0.0 || Jitter >= Interval)
             {
                 found.Add("bonus rules: a positive interval, its jitter 0 or more and under it");
+            }
+
+            double[] chances = { SpillFunnel, SpillParted, SpillPour, SpillGaveWay, SpillCargo };
+            bool chanceOut = false;
+            foreach (double chance in chances)
+            {
+                chanceOut = chanceOut || chance < 0.0 || chance > 1.0;
+            }
+
+            if (chanceOut || SpillMost < 1 || SpillSpread < 0.0)
+            {
+                found.Add("bonus rules: spill chances within 0…1, one or more a spill, a spread of 0 or more");
+            }
+
+            if (KnockedLoose < 0 || KnockFlight < 0.0)
+            {
+                found.Add("bonus rules: a shove knocks 0 or more loose, 0 or more metres");
+            }
+
+            if (LooseSettle < 0.0 || LoserWaits < 0.0 || KnockerWaits < 0.0)
+            {
+                found.Add("bonus rules: a bonus knocked loose waits 0 or more seconds");
+            }
+
+            if (SeaFrom < 0.0 || SeaFrom > 1.0 || SeaLeast < 0 || SeaOff <= 0.0 || SeaDrift < 0.0 || AdriftAt <= SeaOff)
+            {
+                found.Add("bonus rules: afloat from a share 0…1, 0 or more kept, off her side and lost further off");
             }
 
             List<BonusKind> everything = new List<BonusKind>();

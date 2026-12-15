@@ -31,8 +31,14 @@ namespace SinkingShip.Core
         /// <summary>The ship's loose cargo, indexed as ShipLayout.Props (SH10).</summary>
         public List<PropState> Props = new List<PropState>();
 
-        /// <summary>The bonuses aboard (#307), in the order they came.</summary>
+        /// <summary>
+        /// The bonuses lying in the match (#307) — at spots, loose, afloat (Rust ADR 0105) — in the
+        /// order they came.
+        /// </summary>
         public List<BonusState> Bonuses = new List<BonusState>();
+
+        /// <summary>The id the next bonus to come gets (BonusState.Id): one more for each.</summary>
+        public int BonusIds;
 
         /// <summary>Per railing of the layout, the hits it has left; a span at 0 is broken (SH10).</summary>
         public double[] RailingHp = Array.Empty<double>();
@@ -62,6 +68,13 @@ namespace SinkingShip.Core
         /// changed hit makes a new one, and nothing writes into a snapshot's.
         /// </summary>
         private double[]? _hpShown;
+
+        /// <summary>A fresh id for a bonus coming now (BonusState.Id).</summary>
+        public int NextBonusId()
+        {
+            BonusIds += 1;
+            return BonusIds - 1;
+        }
 
         public int Remaining()
         {
@@ -228,6 +241,7 @@ namespace SinkingShip.Core
             new SnapshotField.Row("seats", SnapshotField.Kind.Records, fields: PlayerState.Fields),
             new SnapshotField.Row("props", SnapshotField.Kind.Records, fields: PropState.Fields),
             new SnapshotField.Row("bonuses", SnapshotField.Kind.Records, fields: BonusState.Fields),
+            new SnapshotField.Row("bonus_ids", SnapshotField.Kind.Int),
             new SnapshotField.Row("railing_hp", SnapshotField.Kind.Amounts),
             new SnapshotField.Row("up", SnapshotField.Kind.Ints),
             new SnapshotField.Row(
@@ -280,6 +294,7 @@ namespace SinkingShip.Core
                 { "seats", seatEntries },
                 { "props", propEntries },
                 { "bonuses", bonusEntries },
+                { "bonus_ids", BonusIds },
                 { "railing_hp", HpShown() },
                 { "up", new List<int>(Up) },
                 { "events", eventEntries },
@@ -312,6 +327,7 @@ namespace SinkingShip.Core
                 state.Bonuses.Add(BonusState.FromDict(entry));
             }
 
+            state.BonusIds = (int)snapshot["bonus_ids"];
             state.RailingHp = (double[])((double[])snapshot["railing_hp"]).Clone();
             state.Up = new List<int>((List<int>)snapshot["up"]);
             return state;

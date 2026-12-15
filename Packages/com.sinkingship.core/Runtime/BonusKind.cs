@@ -83,6 +83,12 @@ namespace SinkingShip.Core
 
         public double LadderSpeedMult = 1.0;
 
+        /// <summary>
+        /// How many fewer of its holder's bonuses a shove knocks loose (Steady; Rust ADR 0139): a
+        /// whole number, 0 or more, copies adding up.
+        /// </summary>
+        public int KeepsHeld;
+
         /// <summary>A copy of the kind, for a test to change without changing the loaded data.</summary>
         public BonusKind Copy()
         {
@@ -91,7 +97,7 @@ namespace SinkingShip.Core
 
         /// <summary>
         /// Whether the kind moves a rule of its taker's (SeatRules): a jump, a slope, a shove's
-        /// share, a climb reach or a ladder's pace.
+        /// share, a climb reach, a ladder's pace or what a shove knocks loose.
         /// </summary>
         public bool SetsARule()
         {
@@ -100,7 +106,8 @@ namespace SinkingShip.Core
                 || StandLimitDeg > 0.0
                 || KnockbackShare != 1.0
                 || ClimbReach > 0.0
-                || LadderSpeedMult != 1.0;
+                || LadderSpeedMult != 1.0
+                || KeepsHeld > 0;
         }
 
         /// <summary>
@@ -137,6 +144,11 @@ namespace SinkingShip.Core
             if (GripAngleDeg < 0.0 || StandLimitDeg < 0.0)
             {
                 found.Add("bonus kind: a grip angle and a stand limit of 0 or more");
+            }
+
+            if (KeepsHeld < 0)
+            {
+                found.Add("bonus kind: a count kept of 0 or more");
             }
 
             if (rules == null)

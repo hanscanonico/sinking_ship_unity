@@ -64,6 +64,15 @@ namespace SinkingShip.Core.Tests
                 new[] { rules.First, rules.Interval, rules.Jitter },
                 Is.EqualTo(new[] { 8.0, 15.0, 5.0 }),
                 "a steady supply from the first minute (Rust ADR 0104)");
+            Assert.That(rules.DeckSpots, Is.True, "on her open decks too (Rust ADR 0104)");
+            Assert.That(rules.KnockedLoose, Is.EqualTo(1), "a landed shove knocks one loose (Rust ADR 0105)");
+            Assert.That(rules.DropOnOut, Is.True, "a seat going out drops all");
+            Assert.That(rules.SeaLeast, Is.EqualTo(2), "a few afloat alongside her late");
+            Assert.That(
+                new[] { rules.LooseSettle, rules.LoserWaits, rules.KnockerWaits },
+                Is.EqualTo(new[] { 1.0, 3.0, 2.0 }),
+                "one knocked loose settles a second, its two seats waiting longer (Rust ADR 0113)");
+            Assert.That(rules.Kinds.ConvertAll(kind => kind.KeepsHeld), Is.EqualTo(new[] { 0, 0, 1, 0, 0 }), "Steady keeps one (Rust ADR 0139)");
             Assert.That(MatchConfig.Describe(rules.Kinds[0]), Is.EqualTo(MatchConfig.Describe(TestData.DoubleLife())));
             foreach (BonusKind kind in rules.Kinds)
             {
@@ -160,6 +169,13 @@ namespace SinkingShip.Core.Tests
             Break("no interval", rules => rules.Interval = 0.0);
             Break("jitter past it", rules => rules.Jitter = rules.Interval);
             Break("negative jitter", rules => rules.Jitter = -1.0);
+            Break("a spill past certain", rules => rules.SpillPour = 1.5);
+            Break("spills of none", rules => rules.SpillMost = 0);
+            Break("a negative knock", rules => rules.KnockedLoose = -1);
+            Break("a negative settle", rules => rules.LooseSettle = -1.0);
+            Break("lost as it comes", rules => rules.AdriftAt = 0.0);
+            Break("afloat past the end", rules => rules.SeaFrom = 1.5);
+            Break("a negative keep", rules => rules.Kinds[0].KeepsHeld = -1);
             Break("a share past whole", rules => rules.Kinds[0].KnockbackShare = 1.5);
             Break("a negative share", rules => rules.Kinds[0].KnockbackShare = -0.1);
             Break("a negative jump", rules => rules.Kinds[0].JumpHeight = -1.0);

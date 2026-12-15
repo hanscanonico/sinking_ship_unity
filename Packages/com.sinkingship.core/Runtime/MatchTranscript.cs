@@ -171,18 +171,26 @@ namespace SinkingShip.Core
                             + " knocked loose by seat " + Whole(simEvent.Credit));
                         break;
                     case SimEvent.EventKind.BonusCame:
-                        _lines.Add(at + " " + Titled(simEvent.Bonus) + " aboard · spot " + Whole(simEvent.Spot));
+                        _lines.Add(at + " " + Titled(simEvent.Bonus) + " aboard · " + Lies(simEvent));
                         break;
                     case SimEvent.EventKind.BonusTaken:
                         _lines.Add(
-                            at + " seat " + Whole(simEvent.Seat) + " takes " + Titled(simEvent.Bonus) + " · spot "
-                            + Whole(simEvent.Spot));
+                            at + " seat " + Whole(simEvent.Seat) + " takes " + Titled(simEvent.Bonus) + " · "
+                            + Lies(simEvent));
+                        break;
+                    case SimEvent.EventKind.BonusKnockedLoose:
+                        _lines.Add(
+                            at + " seat " + Whole(simEvent.Seat) + "'s " + Titled(simEvent.Bonus)
+                            + " knocked loose by seat " + Whole(simEvent.Credit));
+                        break;
+                    case SimEvent.EventKind.BonusDropped:
+                        _lines.Add(at + " seat " + Whole(simEvent.Seat) + " drops " + Titled(simEvent.Bonus));
                         break;
                     case SimEvent.EventKind.DoubleLifeSpent:
                         _lines.Add(at + " seat " + Whole(simEvent.Seat) + "'s " + Titled(simEvent.Bonus) + " spent");
                         break;
                     case SimEvent.EventKind.BonusLost:
-                        _lines.Add(at + " " + Titled(simEvent.Bonus) + " lost · spot " + Whole(simEvent.Spot));
+                        _lines.Add(at + " " + Titled(simEvent.Bonus) + " lost · " + Lies(simEvent));
                         break;
                     case SimEvent.EventKind.PlungeBegan:
                         _lines.Add(at + " the plunge" + OfPiece(simEvent));
@@ -249,6 +257,12 @@ namespace SinkingShip.Core
                         break;
                 }
             }
+        }
+
+        /// <summary>Where the bonus of an event lies: "spot N", or "loose" for one loose or afloat (Rust ADR 0105).</summary>
+        private static string Lies(SimEvent simEvent)
+        {
+            return simEvent.Spot >= 0 ? "spot " + Whole(simEvent.Spot) : "loose";
         }
 
         /// <summary>

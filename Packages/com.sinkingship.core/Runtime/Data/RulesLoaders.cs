@@ -142,6 +142,7 @@ namespace SinkingShip.Core.Data
             made.ClimbReach = reader.ReadDouble("climb_reach");
             made.LadderSpeedMult = reader.ReadDouble("ladder_speed_mult");
             reader.Gone("stack_share");
+            made.KeepsHeld = reader.Added("keeps_held", 0);
             reader.End();
             return made;
         }
@@ -172,6 +173,25 @@ namespace SinkingShip.Core.Data
             made.Interval = reader.ReadDouble("interval");
             made.Jitter = reader.ReadDouble("jitter");
             reader.Gone("most_aboard");
+            made.DeckSpots = reader.Added("deck_spots", false);
+            made.KnockedLoose = reader.Added("knocked_loose", 0);
+            made.KnockFlight = reader.Added("knock_flight", made.KnockFlight);
+            made.LooseSettle = reader.Added("loose_settle", 0.0);
+            made.LoserWaits = reader.Added("loser_waits", 0.0);
+            made.KnockerWaits = reader.Added("knocker_waits", 0.0);
+            made.DropOnOut = reader.Added("drop_on_out", false);
+            made.SpillFunnel = reader.Added("spill_funnel", 0.0);
+            made.SpillParted = reader.Added("spill_parted", 0.0);
+            made.SpillPour = reader.Added("spill_pour", 0.0);
+            made.SpillGaveWay = reader.Added("spill_gave_way", 0.0);
+            made.SpillCargo = reader.Added("spill_cargo", 0.0);
+            made.SpillMost = reader.Added("spill_most", made.SpillMost);
+            made.SpillSpread = reader.Added("spill_spread", made.SpillSpread);
+            made.SeaFrom = reader.Added("sea_from", made.SeaFrom);
+            made.SeaLeast = reader.Added("sea_least", 0);
+            made.SeaOff = reader.Added("sea_off", made.SeaOff);
+            made.SeaDrift = reader.Added("sea_drift", 0.0);
+            made.AdriftAt = reader.Added("adrift_at", made.AdriftAt);
             reader.End();
             return made;
         }

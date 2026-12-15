@@ -15,17 +15,26 @@ namespace SinkingShip.Core.Ai
     /// never as the timeline has it next; the best for its worth, less the farther it lies.
     /// Unlike a lifebuoy, it goes down toward the water for one by design. Then the Grab press
     /// that takes it once a press would (GrabReach), never a second before its view shows the
-    /// first. And the spare cold meters its own bonuses give it, unspent (Double life): more
-    /// time in the sea, which its swim counts on. Nothing here rolls the bot's
-    /// stream.
+    /// first. A bonus knocked loose it closes in on as it settles, and lets lie a while rather
+    /// than stand on one knocked from it or by it; one it gets no nearer to for bonus_give_up_s
+    /// it lets be for bonus_forsake_s, with every other by it (Rust ADR 0113). In the sea it
+    /// swims for a bonus afloat within bonus_swim_m (Rust ADR 0105). And the spare cold meters its
+    /// own bonuses give it, unspent (Double life): more time in the sea, which its swim counts
+    /// on. Nothing here rolls the bot's stream.
     /// </summary>
     public sealed class BotBonuses
     {
         /// <summary>
-        /// The bonus spot of the bonus it goes for, by its index in the layout's, as the last think
-        /// chose it; -1 for none.
+        /// The bonus it goes for on her decks, by its id (BonusState.Id), as the last think chose
+        /// it; -1 for none.
         /// </summary>
-        public int Spot = -1;
+        public int Target = -1;
+
+        /// <summary>How much nearer by its way a bonus must come for a bot going for it to be getting nearer, m.</summary>
+        private const double Nearer = 0.25;
+
+        /// <summary>How near the one it gives up, m, another bonus lies for it to let that be too.</summary>
+        private const double ByIt = 2.0;
 
         private readonly int _seat;
         private readonly BotProfile _profile;
@@ -46,6 +55,18 @@ namespace SinkingShip.Core.Ai
 
         /// <summary>The tick of its last Grab press, or -1.</summary>
         private int _pressedAt = -1;
+
+        /// <summary>
+        /// The bonus it is going for, the shortest way to it it has had and when it last got
+        /// nearer; and the bonuses it lets be, each till a tick (Rust ADR 0113).
+        /// </summary>
+        private int _chasing = -1;
+        private double _nearest = double.PositiveInfinity;
+        private int _nearerAt;
+        private readonly List<KeyValuePair<int, int>> _forsaken = new List<KeyValuePair<int, int>>();
+
+        /// <summary>The way to the bonus the last pick chose, m.</summary>
+        private double _targetFar = double.PositiveInfinity;
 
         /// <summary>
         /// The bonuses of a seat's bot in a match on a layout under the rules,
@@ -69,24 +90,89 @@ namespace SinkingShip.Core.Ai
         }
 
         /// <summary>
-        /// Picks the bonus to go for at a think, from a seat in a snapshot, among those
-        /// found — a search of the graph from where it stands — reaches under
-        /// a pose: of a kind worth something to it (Worth), one more of a kind it has worth as
-        /// much as the first (Rust ADR 0104), a walk of its range or less away, its floor and its way there
-        /// its margin above the
-        /// water (Clear) — the best by its worth, less by up to bonus_walk_share of that
-        /// the farther away it lies. Returns its score, that by bonus_weight, or 0 with none to go
-        /// for: none, too, off her decks, where a body takes nothing (GrabReach) and her spots are
-        /// no points of the frame it finds its way in.
+        /// Picks the bonus to go for at a think among those found reaches (ChooseAmong); going,
+        /// whether it was going for one, holds its way to that to account: no nearer for
+        /// bonus_give_up_s, it lets that one be, and every other lying by it, for bonus_forsake_s
+        /// (Rust ADR 0113). Returns its score by bonus_weight, or 0 with none.
         /// </summary>
         public double Choose(
             Dictionary<string, object> seen,
             Dictionary<string, object> me,
             WalkSearch found,
             WalkGraph graph,
+            ShipPose pose,
+            bool going)
+        {
+            int now = (int)seen["tick"];
+            _forsaken.RemoveAll(entry => entry.Value <= now);
+            double best = ChooseAmong(seen, me, found, graph, pose);
+            if (Target == -1 || !going || Target != _chasing)
+            {
+                _chasing = going ? Target : -1;
+                _nearest = _targetFar;
+                _nearerAt = now;
+                return best;
+            }
+
+            if (_targetFar < _nearest - Nearer)
+            {
+                _nearest = _targetFar;
+                _nearerAt = now;
+            }
+            else if (_profile.BonusGiveUpS > 0.0 && now - _nearerAt >= Ticks.FromSeconds(_profile.BonusGiveUpS))
+            {
+                // And every other lying by it: what kept it off one keeps it off them.
+                int until = now + Ticks.FromSeconds(_profile.BonusForsakeS);
+                List<Dictionary<string, object>> bonuses = (List<Dictionary<string, object>>)seen["bonuses"];
+                Vec3? givenUp = null;
+                foreach (Dictionary<string, object> entry in bonuses)
+                {
+                    if ((int)entry["id"] == Target)
+                    {
+                        givenUp = BonusState.PointOf(entry, _layout);
+                        break;
+                    }
+                }
+
+                foreach (Dictionary<string, object> entry in bonuses)
+                {
+                    Vec3? at = BonusState.PointOf(entry, _layout);
+                    bool byIt = givenUp != null && at != null && at.Value.DistanceTo(givenUp.Value) <= ByIt;
+                    int id = (int)entry["id"];
+                    if (id == Target || byIt)
+                    {
+                        _forsaken.Add(new KeyValuePair<int, int>(id, until));
+                    }
+                }
+
+                _chasing = -1;
+                return ChooseAmong(seen, me, found, graph, pose);
+            }
+
+            return best;
+        }
+
+        /// <summary>
+        /// The bonus to go for, from a seat in a snapshot, among those found — a search of the
+        /// graph from where it stands — reaches under a pose: lying on its piece of her, not
+        /// afloat, not one it lets be, of a kind worth something to it (Worth), one more of a kind
+        /// it has worth as much as the first (Rust ADR 0104), a walk of its range or less away, not
+        /// one knocked loose that opens to it long after it would get there (WaitsLong), its floor
+        /// and its way there its margin above the water (Clear) — the best by its worth, less by up
+        /// to bonus_walk_share of that the farther away it lies; the way to it in _targetFar.
+        /// Returns its score, that by bonus_weight, or 0 with none to go for: none, too, off her
+        /// decks, where a body takes nothing (GrabReach) and her spots are no points of the frame
+        /// it finds its way in.
+        /// </summary>
+        private double ChooseAmong(
+            Dictionary<string, object> seen,
+            Dictionary<string, object> me,
+            WalkSearch found,
+            WalkGraph graph,
             ShipPose pose)
         {
-            Spot = -1;
+            Target = -1;
+            _targetFar = double.PositiveInfinity;
             if (_reach == null || (int)me["state"] != (int)PlayerState.PlayerBody.Grounded || found.IsEmpty())
             {
                 return 0.0;
@@ -98,13 +184,26 @@ namespace SinkingShip.Core.Ai
             }
 
             Vec3 myPos = (Vec3)me["pos"];
+            int myPiece = (int)me["piece"];
             double best = 0.0;
             foreach (Dictionary<string, object> entry in (List<Dictionary<string, object>>)seen["bonuses"])
             {
+                if ((bool)entry["afloat"] || (int)entry["piece"] != myPiece)
+                {
+                    continue;
+                }
+
                 double gain = Worth((int)entry["kind"]);
-                Vec3 at = _layout.BonusSpots[(int)entry["spot"]].Point;
+                Vec3? lies = BonusState.PointOf(entry, _layout);
+                if (lies == null)
+                {
+                    continue;
+                }
+
+                Vec3 at = lies.Value;
                 int zone = graph.ZoneAt(at, graph.Surfaces().Under(at, _rules.StepHeight));
-                if (gain <= 0.0 || zone == WalkGraph.None)
+                int id = (int)entry["id"];
+                if (gain <= 0.0 || zone == WalkGraph.None || LetsBe(id))
                 {
                     continue;
                 }
@@ -117,7 +216,7 @@ namespace SinkingShip.Core.Ai
                 }
 
                 double far = walked + new Vec2(at.X - myPos.X, at.Z - myPos.Z).Length();
-                if (far > _range || !Clear(graph, found, zone, at, pose))
+                if (far > _range || WaitsLong(seen, entry, far / _rules.WalkSpeed) || !Clear(graph, found, zone, at, pose))
                 {
                     continue;
                 }
@@ -127,11 +226,53 @@ namespace SinkingShip.Core.Ai
                 if (score > best)
                 {
                     best = score;
-                    Spot = (int)entry["spot"];
+                    Target = id;
+                    _targetFar = far;
                 }
             }
 
             return best;
+        }
+
+        /// <summary>Whether it lets a bonus be, by its id, for now (Choose).</summary>
+        private bool LetsBe(int id)
+        {
+            foreach (KeyValuePair<int, int> forsaken in _forsaken)
+            {
+                if (forsaken.Key == id)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Whether a bonus of a snapshot, knocked loose, opens to it (Rust ADR 0113) longer after it
+        /// would get there, seconds off, than a settle: one knocked from it or by it, it lets lie a
+        /// while rather than stand on it; one settling, it closes in on.
+        /// </summary>
+        private bool WaitsLong(Dictionary<string, object> seen, Dictionary<string, object> entry, double seconds)
+        {
+            if (_reach == null)
+            {
+                return false;
+            }
+
+            int opens = BonusState.FromDict(entry).OpenTo(_seat, _reach.Waits);
+            return OpensLongAfter(opens, (int)seen["tick"], seconds);
+        }
+
+        /// <summary>
+        /// Whether a bonus opening on a tick opens past a settle after the bot, seconds off on now,
+        /// would reach it.
+        /// </summary>
+        private bool OpensLongAfter(int opens, int now, double seconds)
+        {
+            return _reach != null
+                && opens > now
+                && Ticks.ToSeconds(opens - now) - seconds > Ticks.ToSeconds(_reach.Waits.Settle);
         }
 
         /// <summary>
@@ -149,17 +290,23 @@ namespace SinkingShip.Core.Ai
             return _profile.WorthOf(_kinds[kind]);
         }
 
-        /// <summary>
-        /// The bonus a snapshot has aboard at the spot it goes for, or none: taken, lost, or
-        /// none chosen.
-        /// </summary>
-        public Dictionary<string, object>? Target(Dictionary<string, object> seen)
+        /// <summary>Whether the last think chose a bonus to go for.</summary>
+        public bool Goes()
         {
-            if (Spot != -1)
+            return Target != -1;
+        }
+
+        /// <summary>
+        /// The bonus a snapshot has lying on her decks that it goes for, or none: taken, lost,
+        /// afloat or none chosen.
+        /// </summary>
+        public Dictionary<string, object>? TargetIn(Dictionary<string, object> seen)
+        {
+            if (Target != -1)
             {
                 foreach (Dictionary<string, object> entry in (List<Dictionary<string, object>>)seen["bonuses"])
                 {
-                    if ((int)entry["spot"] == Spot)
+                    if ((int)entry["id"] == Target && !(bool)entry["afloat"])
                     {
                         return entry;
                     }
@@ -171,17 +318,96 @@ namespace SinkingShip.Core.Ai
 
         /// <summary>
         /// Where it stands to take the bonus it goes for and where that lies, as a snapshot has
-        /// it — the one spot: it walks onto it — or empty, the bonus gone.
+        /// it — the one point: it walks onto it — or empty, the bonus gone.
         /// </summary>
         public Vec3[] Aim(Dictionary<string, object> seen)
         {
-            if (Target(seen) == null)
+            Dictionary<string, object>? entry = TargetIn(seen);
+            Vec3? at = entry == null ? null : BonusState.PointOf(entry, _layout);
+            if (at == null)
             {
                 return Array.Empty<Vec3>();
             }
 
-            Vec3 at = _layout.BonusSpots[Spot].Point;
-            return new[] { at, at };
+            return new[] { at.Value, at.Value };
+        }
+
+        /// <summary>
+        /// In the sea: the bonus afloat on its piece worth the most to it within bonus_swim_m, less
+        /// the farther it lies, that its cold lasts the swim to twice over, not one that opens to
+        /// it long after it would get there (Rust ADR 0105, 0113) — where it lies, and the Grab press
+        /// that takes it now, or 0 — or null, to make for a way out instead.
+        /// </summary>
+        public KeyValuePair<Vec3, int>? SwimFor(
+            Dictionary<string, object> seen,
+            Dictionary<string, object> me,
+            Vec3 nowPos,
+            int look,
+            Surfaces surfaces,
+            double swimSpeed,
+            int tick)
+        {
+            double range = _profile.BonusSwimM;
+            int piece = (int)me["piece"];
+            if (_reach == null || range <= 0.0 || ((List<int>)seen["up"])[piece] != (int)Faces.Up.Deck)
+            {
+                return null;
+            }
+
+            double cold = (double)me["cold"] + Spare(me);
+            double best = 0.0;
+            int chosen = -1;
+            List<BonusState> aboard = new List<BonusState>();
+            foreach (Dictionary<string, object> entry in (List<Dictionary<string, object>>)seen["bonuses"])
+            {
+                aboard.Add(BonusState.FromDict(entry));
+            }
+
+            for (int index = 0; index < aboard.Count; index++)
+            {
+                BonusState bonus = aboard[index];
+                double worth = Worth(bonus.Kind);
+                if (!bonus.Afloat || bonus.Piece != piece || worth <= 0.0)
+                {
+                    continue;
+                }
+
+                double far = new Vec2(bonus.Pos.X - nowPos.X, bonus.Pos.Z - nowPos.Z).Length();
+                int opens = bonus.OpenTo(_seat, _reach.Waits);
+                if (far > range || far / swimSpeed * 2.0 >= cold || OpensLongAfter(opens, (int)seen["tick"], far / swimSpeed))
+                {
+                    continue;
+                }
+
+                double score = worth * (1.0 - (_profile.BonusWalkShare * far / range));
+                if (score > best)
+                {
+                    best = score;
+                    chosen = index;
+                }
+            }
+
+            if (chosen == -1)
+            {
+                return null;
+            }
+
+            Vec3 at = aboard[chosen].Pos;
+            if ((int)seen["tick"] <= _pressedAt)
+            {
+                return new KeyValuePair<Vec3, int>(at, 0);
+            }
+
+            PlayerState player = PlayerState.FromDict(me);
+            player.Pos = nowPos;
+            player.Facing = InputFrame.YawAngle(look);
+            if (_reach.BonusTaken(player, (int)Faces.Up.Deck, _rules.BodyHeight, tick, aboard, surfaces) != chosen)
+            {
+                return new KeyValuePair<Vec3, int>(at, 0);
+            }
+
+            _pressedAt = tick;
+            return new KeyValuePair<Vec3, int>(at, InputFrame.Grab);
         }
 
         /// <summary>
@@ -199,7 +425,7 @@ namespace SinkingShip.Core.Ai
             Surfaces surfaces,
             int tick)
         {
-            if (Target(seen) == null || (int)seen["tick"] <= _pressedAt)
+            if (TargetIn(seen) == null || (int)seen["tick"] <= _pressedAt)
             {
                 return 0;
             }
@@ -222,8 +448,8 @@ namespace SinkingShip.Core.Ai
             {
                 player.Pos = at;
                 double height = _rules.HeightAt(surfaces, at);
-                int takes = _reach!.BonusTaken(player, (int)Faces.Up.Deck, height, aboard, surfaces);
-                if (takes == -1 || aboard[takes].Spot != Spot)
+                int takes = _reach!.BonusTaken(player, (int)Faces.Up.Deck, height, tick, aboard, surfaces);
+                if (takes == -1 || aboard[takes].Id != Target)
                 {
                     return 0;
                 }
