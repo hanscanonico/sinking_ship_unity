@@ -275,7 +275,8 @@ namespace SinkingShip.Core.Tests
                 Assert.That(room.IsBot(seat), Is.EqualTo(seat >= 2), "seat " + seat);
             }
 
-            // The players send nothing: only the bots move.
+            // The players send nothing but the idle frame that says they have loaded: only the bots move.
+            fixture.Load(players.ToArray());
             HashSet<int> acting = Acting(fixture, room, ActingBeats);
             for (int seat = 0; seat < count; seat++)
             {
@@ -289,6 +290,8 @@ namespace SinkingShip.Core.Tests
             RoomFixtures fixture = new RoomFixtures();
             List<RoomClient> players = fixture.RoomOf(2);
             players[0].StartMatch();
+            fixture.Beat();
+            fixture.Load(players.ToArray());
             fixture.Beat(Ticks.Rate);
             Room room = fixture.Room(players[0]);
             int gonePeer = fixture.EndOf(players[1]).Peer;
@@ -610,6 +613,7 @@ namespace SinkingShip.Core.Tests
             string code = players[0].Roster!.Code;
             players[0].StartMatch();
             fixture.Beat();
+            fixture.Load(players[0]);
             Room room = fixture.Room(players[0]);
             int beats = 0;
             while (room.Phase == Room.RoomPhase.Playing && beats < 120 * Ticks.Rate)

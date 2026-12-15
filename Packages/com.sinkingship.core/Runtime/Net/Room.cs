@@ -14,6 +14,10 @@ namespace SinkingShip.Core.Net
     /// room keeps what it measures — each tick's time, and in its wire what it sent each
     /// player — for the server's log.
     ///
+    /// A match whose sinking is baked is made ready apart from the server's beat where its
+    /// MatchWork runs work so (ADR 0118's amendment in the Rust port): the room is Starting
+    /// meanwhile, its roster as it waits, and its match begins once the making is done.
+    ///
     /// A tick's time is read from the clock the server is given (Godot reads the engine's
     /// Time.get_ticks_usec): the sim reads none of its own.
     /// </summary>
@@ -22,6 +26,9 @@ namespace SinkingShip.Core.Net
         public enum RoomPhase
         {
             Waiting,
+
+            /// <summary>Its match being made ready apart from the beat (Making): BEGIN not yet sent.</summary>
+            Starting,
             Playing,
             Finished,
         }
@@ -68,8 +75,18 @@ namespace SinkingShip.Core.Net
         public readonly SharedTransport Wire;
         public MatchTranscript? Transcript;
 
-        /// <summary>The match's sinking timeline on its way to the players (TimelineStream); null for a match with none.</summary>
-        public TimelineStream? Stream;
+        /// <summary>Its match being made ready while the room is Starting; null otherwise.</summary>
+        public Making<ReadyMatch>? Making;
+
+        /// <summary>The server beat its match began at: what its players' loading is counted from.</summary>
+        public int Begun;
+
+        /// <summary>
+        /// Whether every player of its match has sent a frame, or LoadTimeout is over since it
+        /// began: it steps only then, so a player whose bake is slow plays from the countdown's
+        /// first tick.
+        /// </summary>
+        public bool Loaded;
 
         /// <summary>The server beat the room last changed at: what idles it, or ends its linger.</summary>
         public int Since;
@@ -171,7 +188,7 @@ namespace SinkingShip.Core.Net
             }
 
             Since = beat;
-            if (Phase == RoomPhase.Waiting)
+            if (Phase == RoomPhase.Waiting || Phase == RoomPhase.Starting)
             {
                 Members.Remove(leaving);
                 return;
@@ -199,14 +216,28 @@ namespace SinkingShip.Core.Net
             return false;
         }
 
+        /// <summary>How many of its members play rather than watch: each takes a seat.</summary>
+        public int Players()
+        {
+            int count = 0;
+            foreach (Member each in Members)
+            {
+                count += each.Watching ? 0 : 1;
+            }
+
+            return count;
+        }
+
         /// <summary>
-        /// Starts a config's match: a seat for each player who does not watch, in the order they
-        /// joined, from the bots — one per seat, by id — the rest of them bots; each watcher sent
-        /// the match without a seat. It speaks a codec, the room protocol's
+        /// Starts a match made ready: a seat for each player who does not watch, in the order
+        /// they joined, from its bots — one per seat, by id — the rest of them bots; each watcher
+        /// sent the match without a seat. It speaks a codec, the room protocol's
         /// (RoomServer.DataHash) — or, with none, the match's own.
         /// </summary>
-        public void Start(MatchConfig config, NetRules netRules, List<InputSource> bots, int beat, WireCodec? codec = null)
+        public void Start(ReadyMatch ready, NetRules netRules, int beat, WireCodec? codec = null)
         {
+            MatchConfig config = ready.Config;
+            List<InputSource> bots = ready.Bots;
             List<InputSource> sources = new List<InputSource>(bots);
             _seats.Clear();
             int index = 0;
@@ -225,7 +256,7 @@ namespace SinkingShip.Core.Net
                 index += 1;
             }
 
-            Host = new MatchHost(new MatchRunner(MatchSim.Create(config), sources), Wire, netRules, codec);
+            Host = new MatchHost(new MatchRunner(ready.Sim, sources), Wire, netRules, codec);
             foreach (Member player in Members)
             {
                 Host.Admit(player.Peer, _seats.TryGetValue(player.Seat, out ClientSeat? seat) ? seat.Buffer : null);
@@ -237,8 +268,11 @@ namespace SinkingShip.Core.Net
             Transcript = new MatchTranscript();
             Transcript.Hit(Host.Runner.Sim.Schedule);
             Transcript.Bonuses(config);
+            Making = null;
             Phase = RoomPhase.Playing;
             Since = beat;
+            Begun = beat;
+            Loaded = false;
         }
 
         /// <summary>Whether a seat of the match on is played by a bot.</summary>
@@ -280,7 +314,7 @@ namespace SinkingShip.Core.Net
             }
 
             Host = null;
-            Stream = null;
+            Making = null;
             _seats.Clear();
             Phase = RoomPhase.Waiting;
             Since = beat;
@@ -291,7 +325,7 @@ namespace SinkingShip.Core.Net
         {
             RoomRoster roster = new RoomRoster();
             roster.Code = Code;
-            roster.Playing = Phase != RoomPhase.Waiting;
+            roster.Playing = Phase == RoomPhase.Playing || Phase == RoomPhase.Finished;
             roster.Quick = Quick;
             int hosting = HostPeer();
             foreach (Member player in Members)

@@ -12,7 +12,8 @@ namespace SinkingShip.Server
     /// <summary>
     /// The Godot game's `--server` (ServerLoop, SH12): RoomServer's rooms over a
     /// WebSocketTransport, headless. The socket is read every frame and the rooms stepped a
-    /// beat at a time at 30 Hz, every line of the server's log written with the time of day
+    /// beat at a time at 30 Hz — each room's match made ready on a thread of its own
+    /// (ThreadWork), so no room waits on another's bake —, every line of the server's log written with the time of day
     /// and flushed as it is, since a container's stdout is a pipe. Room codes are drawn from
     /// the system's CSPRNG (SecureDraws) whatever the flags, match seeds too unless --seed
     /// asks for a run that repeats; the server is served once --matches matches have
@@ -52,7 +53,7 @@ namespace SinkingShip.Server
             _timeOfDay = timeOfDay;
             _matches = matches;
             Stopwatch clock = Stopwatch.StartNew();
-            _rooms = new RoomServer(socket, rules, netRules, matchRules, draws[0], draws[1], () => clock.ElapsedTicks * 1_000_000L / Stopwatch.Frequency);
+            _rooms = new RoomServer(socket, rules, netRules, matchRules, draws[0], draws[1], () => clock.ElapsedTicks * 1_000_000L / Stopwatch.Frequency, new ThreadWork());
             _rooms.Logged += Say;
             _rooms.MatchFinished += _ => _finished += 1;
         }

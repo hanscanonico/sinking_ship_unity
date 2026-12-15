@@ -187,7 +187,7 @@ namespace SinkingShip.Core
         /// <summary>
         /// The sea's constants it was baked under, and where each cell's first water has run to
         /// (WaterFronts): made as the schedule is, from the timeline as it has come — again
-        /// once more of it has (TimelineStream) — null for none.
+        /// once more of it has (a timeline received a page at a time) — null for none.
         /// </summary>
         private readonly SeaPhysics? _sea;
         private WaterFronts? _fronts;
@@ -552,7 +552,7 @@ namespace SinkingShip.Core
         /// <summary>
         /// The match tick so many seconds of physics after the hit, or -1 without a physical
         /// sinking: where a tool jumps to a moment of the sinking (MatchJump), and by which a
-        /// page of the timeline is due at a client (TimelineStream).
+        /// page of a timeline sent a page at a time is due at a client.
         /// </summary>
         public virtual int PhysicsTick(double seconds)
         {
