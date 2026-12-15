@@ -311,9 +311,15 @@ namespace SinkingShip.Game
                 : Path.Combine(Application.streamingAssetsPath, "Data");
         }
 
-        /// <summary>Steps the match so many ticks at once, and shows the last of them.</summary>
+        /// <summary>Steps the match so many ticks at once, and shows the last of them; skipping, a frame of the skip instead (SkipSome).</summary>
         public void Advance(int ticks)
         {
+            if (Skipping)
+            {
+                SkipSome();
+                return;
+            }
+
             for (int tick = 0; tick < ticks && Runner != null && !Over; tick++)
             {
                 Step();

@@ -40,7 +40,7 @@
             <ui:Label text="The last one in: nothing from here on changes it" class="fate" />
             <ui:Label name="wonHint" class="hint" text="Esc — continue   ·   R — results" />
             <ui:VisualElement class="buttons">
-                <ui:Button name="wonContinue" text="Continue" class="button" />
+                <ui:Button name="wonContinue" text="Continue" class="button button-main" />
                 <ui:Button name="wonResults" text="Results" class="button" />
             </ui:VisualElement>
         </ui:VisualElement>
