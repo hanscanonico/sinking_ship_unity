@@ -70,7 +70,7 @@ picked under every page of `SettingsMenu`), else the system's, English in batch 
 edit-mode tests read English, and hold every text the code and the documents ask for to
 both catalogs (`LanguageTests`). The asset register the credits read stays English.
 The match is heard as the Godot game's (`MatchAudio` over `CuePlanner`, `SoundBank`,
-`AmbienceMix`, `BonusSeeker`, `MusicPlayer`, `UiSounds`; the sounds in `Assets/Audio`, named
+`AmbienceMix`, `BonusSeeker` — pinging only for a bonus on the floor underfoot —, `MusicPlayer`, `UiSounds`; the sounds in `Assets/Audio`, named
 in the `SoundKit` `make scene` writes): a cue a step for each footfall, shove, splash, creak,
 flood and pour, an open deck heard as the sea crosses it, beds of sea, wind and rushing
 water by the ears' height, her pace and the room they stand in, the menu's tune and the
@@ -127,7 +127,9 @@ none of those choices given it opens on the menu (`MatchLoop.Naming`); with any,
 the newest 20, under the player's data folder (`ReplayStore`): watched from the menu's
 Replays, the results' Watch replay or `--replay=PATH`, with a plate of controls
 (`ReplayPlate`; Space, the arrows, − +, Home End, Q E, Escape). A click takes the pointer and Escape or Start pauses
-and gives it back; WASD or the arrows walk, Space jumps, F or the left button shoves, Shift or the right
+and gives it back; the match plays on when the window loses its focus, its seat letting go of
+its keys until the focus comes back and the pointer taken again then, if the look had it
+(`MatchLoop.OnApplicationFocus`); WASD or the arrows walk, Space jumps, F or the left button shoves, Shift or the right
 button braces, G grabs; once you are out — or all match long under `--watch` — Q / E (the
 d-pad) switch whose eyes you watch through, C (North) flies the free camera instead (WASD
 along the look, Space up, Shift down, the mouse to turn; C again back to the eyes), V
@@ -521,7 +523,10 @@ Runtime), so a player carries none of its code. When the editor adds packages on
   game's `BrawlerAnimation`): standing, walking or running by how fast the sim has it
   going — a stride as long as the ground covered, so no foot skates —, in the air, landed,
   staggered, winding up, shoving, braced, on all fours where the sim has it crawl, climbing,
-  treading water or swimming with the sea's face at its collar. Every clip is under one
+  treading water or swimming with the sea's face at its collar. On its feet it is stood back,
+  level, from a wall its crown would pass as it is posed — a shove's lunge carries its head
+  past the body's radius, which is all the sim holds it off her walls —, held at once and let
+  go gently (`SeatFigures.StandBack`, `EyeHold.CrownBack`): drawn only. Every clip is under one
   mixer of Unity's Playables, weighted and timed by the figure; no clip moves its root, and
   no state machine decides anything. The seat looked out of and a seat that is out are not
   drawn (the Godot game's rule). A figure is on the rendering layers of where it stands,

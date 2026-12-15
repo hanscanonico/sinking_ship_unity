@@ -1981,7 +1981,10 @@ namespace SinkingShip.Game
                 Staged ?? (IReadOnlyList<SeatFigures.Staged>)Array.Empty<SeatFigures.Staged>(),
                 Roofed,
                 (float)rules.SwimDepth,
-                feet => KeepsSeaOff(_cells, now.OfPiece(0), feet, rules.BodyHeight));
+                feet => KeepsSeaOff(_cells, now.OfPiece(0), feet, rules.BodyHeight),
+                Staged != null && Staged.Count != 0
+                    ? new SeatFigures.Ground(loop.Sim!.Faces.Surfaces((int)Faces.Up.Deck), now.OfPiece(0), _ship.position, _ship.rotation, (int)Faces.Up.Deck)
+                    : (SeatFigures.Ground?)null);
 
             // The ghost's eyes stand over its feet on its piece as drawn now, held off the walls as
             // a seat's are; walked off her, the view is the free camera's from here on.

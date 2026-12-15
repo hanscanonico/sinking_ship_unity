@@ -399,6 +399,16 @@ namespace SinkingShip.Game
                     new SeatFigures.Staged(new Vec3(-8.8, 0.0, 1.8), 0.0, FigureMove.Crawl, 0.3f, 4),
                     new SeatFigures.Staged(new Vec3(-7.6, 0.0, 1.5), 180.0, FigureMove.Climb, 0.3f, 5),
                 }),
+            // A shove's lunge at her deckhouse's after wall, the body the sim's radius off it: the
+            // figure stood back so its head stays this side of the wall (SeatFigures.StandBack),
+            // a wind-up beside it upright and left where it stands.
+            new Shot(
+                "61_a_shove_at_a_wall", false, new Vec3(-10.5, 0.0, -0.5), 35.0, -4.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-7.4, 0.0, 2.3), 0.0, FigureMove.Shove, 0.0f, 6),
+                    new SeatFigures.Staged(new Vec3(-7.6, 0.0, 1.0), 0.0, FigureMove.Windup, 0.9f, 2),
+                }),
             // People of every build (FigureLook): seat 0 a man of middling build, 1 a woman in a
             // hat, 2 a heavy man, 3 a slight one, 4 a woman with her hair up; standing, from the
             // front and from behind, walking and running, crawling and climbing, in the sea and
