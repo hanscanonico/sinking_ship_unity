@@ -1941,7 +1941,8 @@ namespace SinkingShip.Game
                 // so nothing of it stands up through the deck over it.
                 MatchSim sim = loop.Sim!;
                 Vec3 inFrame = Faces.ToShip(up).Transposed() * feet;
-                float tall = (float)rules.HeightAt((piece == 0 ? sim.Faces : sim.Pieces.Faces(piece)).Surfaces(up), inFrame);
+                Surfaces ground = (piece == 0 ? sim.Faces : sim.Pieces.Faces(piece)).Surfaces(up);
+                float tall = (float)rules.HeightAt(ground, inFrame);
                 _marks?.Show(index, entryNow, piece, up, feet, facing, index == eyeSeat, sim.Surfaces, now);
                 Renderer drawn = _bodies[index];
                 bool shown = !(bool)entryNow["out"] && index != eyeSeat;
@@ -1966,7 +1967,8 @@ namespace SinkingShip.Game
                     float sea = up == (int)Faces.Up.Deck ? (float)(now.OfPiece(piece).WaterHeight(feet) - feet.Y) : (float)rules.SwimDepth;
                     _figures.Show(
                         index, stood, stands, layers, entryNow, tall < (float)rules.BodyHeight,
-                        Mathf.Clamp(sea, 0.6f, (float)rules.BodyHeight), Time.deltaTime, keepsSeaOff);
+                        Mathf.Clamp(sea, 0.6f, (float)rules.BodyHeight), Time.deltaTime, keepsSeaOff,
+                        new SeatFigures.Ground(ground, now.OfPiece(piece), pieceAt, pieceTurn, up));
                 }
                 else
                 {
