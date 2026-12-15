@@ -129,6 +129,14 @@ follows. `CLAUDE.md` holds the decisions, `docs/sim.md` what has been ported and
     `max_heavy_rooms` of `heavy_ships` start or play at once (`BUSY`). `HELLO`'s hash covers
     every file of `Data/` but `locale/` and `net/server.json` (`RoomServer.FilesHash`), so
     the same build and the same data play together.
+  - *Snapshots told against one the client holds* (protocol 15, its ADR 0130): an `INPUT`
+    carries, after its newest tick, the tick of the newest snapshot its client's codec holds
+    (`WireCodec.NewestTaken`); the host keeps the highest a seat said (`SeatBuffer.Held`) and
+    sends the next `SNAPSHOT` with a base tick, a mask of a bit for each `DeltaChunk` (8)
+    numbers changed since that tick's body and those chunks' numbers alone — or the whole
+    body, base -1, where it no longer holds that tick among its last `BodiesHeld` (32) or it
+    is not as long. A client lacking the base drops the packet. Watchers send no input, so
+    they are sent whole snapshots. Each snapshot decodes to the same numbers as before.
 - **A snapshot is a `Dictionary<string, object>`** with the keys of its record's `Fields`
   in their order: a whole number an `int` (the match's seed and its rng's state a
   `long`), an enum its `int`, a point or a speed a `Vec3`, amounts a `double[]`, ints a

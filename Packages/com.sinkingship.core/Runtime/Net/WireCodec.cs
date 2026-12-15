@@ -33,6 +33,9 @@ namespace SinkingShip.Core.Net
     public sealed class WireCodec
     {
         /// <summary>
+        /// 15, the Rust port's (its ADR 0130): a client's INPUT says the newest snapshot it
+        /// holds, and a SNAPSHOT is told against it — a base tick, a mask of DeltaChunk-number
+        /// chunks, the changed chunks alone —, or whole where the host no longer has that tick.
         /// 14, the Rust port's: no TIMELINE goes, each player baking her sinking; a host
         /// chooses the room's match (CHOICES), which every ROSTER and BEGIN carries, BEGIN with
         /// the match's hash; and HELLO's hash covers the whole of the data but its words and
@@ -40,7 +43,7 @@ namespace SinkingShip.Core.Net
         /// (QUICK), and a roster says whether its room is one and how long it waits yet (the
         /// Godot game's history of the number is in its wire_codec.gd).
         /// </summary>
-        public const int ProtocolVersion = 14;
+        public const int ProtocolVersion = 15;
 
         /// <summary>
         /// The build of what plays a match — the sim, the bots and the net layer — bumped by
@@ -53,6 +56,12 @@ namespace SinkingShip.Core.Net
         public const int SimBuild = 12;
 
         public const int HashBytes = 8;
+
+        /// <summary>The snapshots' bodies each end keeps to tell against, by tick: a second of them. A client further behind is sent the whole of the next.</summary>
+        public const int BodiesHeld = 32;
+
+        /// <summary>The numbers a bit of a told snapshot's mask stands for.</summary>
+        public const int DeltaChunk = 8;
 
         /// <summary>
         /// How far apart, in quanta, two values WithinQuantum may be: a rounding on each side,
@@ -338,6 +347,38 @@ namespace SinkingShip.Core.Net
             public List<long> AmountNumbers = new List<long>();
         }
 
+        /// <summary>Snapshots' bodies by tick, newest last, BodiesHeld at most: what a later one is told against.</summary>
+        private sealed class Bodies
+        {
+            private readonly List<KeyValuePair<int, long[]>> _held = new List<KeyValuePair<int, long[]>>();
+
+            /// <summary>The newest tick held; -1 for none.</summary>
+            public int Newest => _held.Count == 0 ? -1 : _held[_held.Count - 1].Key;
+
+            public long[]? At(int tick)
+            {
+                for (int index = _held.Count - 1; index >= 0; index--)
+                {
+                    if (_held[index].Key == tick)
+                    {
+                        return _held[index].Value;
+                    }
+                }
+
+                return null;
+            }
+
+            public void Keep(int tick, long[] body)
+            {
+                _held.RemoveAll(held => held.Key == tick);
+                _held.Add(new KeyValuePair<int, long[]>(tick, body));
+                while (_held.Count > BodiesHeld)
+                {
+                    _held.RemoveAt(0);
+                }
+            }
+        }
+
         /// <summary>
         /// What the codec was asked to put and could not: a record with a key its table does
         /// not carry, or without one it does. Godot pushes an error; the sim logs nothing, so
@@ -348,6 +389,8 @@ namespace SinkingShip.Core.Net
         private readonly byte[] _hash;
         private readonly Kept _sentProps = new Kept();
         private readonly Kept _takenProps = new Kept();
+        private readonly Bodies _sent = new Bodies();
+        private readonly Bodies _taken = new Bodies();
 
         /// <summary>A codec for the match whose MatchHash() is the hash given.</summary>
         public WireCodec(string dataHash)
@@ -456,11 +499,16 @@ namespace SinkingShip.Core.Net
             return -1;
         }
 
-        /// <summary>The packet carrying one seat's frames for consecutive ticks, oldest first.</summary>
-        public byte[] EncodeInputs(List<InputFrame> frames)
+        /// <summary>
+        /// The packet carrying one seat's frames for consecutive ticks, oldest first, and the
+        /// tick of the newest snapshot its client holds (NewestTaken), -1 for none: the host's
+        /// next is told against it.
+        /// </summary>
+        public byte[] EncodeInputs(List<InputFrame> frames, int held = -1)
         {
             Writer output = Header(Kind.Input);
             output.PutInt(frames.Count > 0 ? frames[frames.Count - 1].Tick : 0);
+            output.PutInt(held);
             output.PutU8(frames.Count);
             foreach (InputFrame frame in frames)
             {
@@ -488,6 +536,7 @@ namespace SinkingShip.Core.Net
             }
 
             long newest = reader.Integer();
+            reader.Integer();
             int count = reader.Byte();
             if (newest - count + 1 < int.MinValue || newest > int.MaxValue)
             {
@@ -510,28 +559,74 @@ namespace SinkingShip.Core.Net
             return frames;
         }
 
-        /// <summary>
-        /// The packet carrying a snapshot, whatever seats it lists, to a client whose input the
-        /// host has applied up to ack and heard up to heard, early ticks ahead of need.
-        /// </summary>
-        public byte[] EncodeSnapshot(Dictionary<string, object> snapshot, int ack, int heard, int early)
+        /// <summary>The tick of the newest snapshot this end decoded and still holds; -1 for none.</summary>
+        public int NewestTaken()
         {
-            Values values = new Values();
-            values.Put(ack);
-            values.Put(heard);
-            values.Put(early);
-            PutRecord(values, snapshot, Walk("snapshot"), _sentProps);
-            Writer output = Header(Kind.Snapshot);
-            output.PutU32(values.Ints.Count);
-            foreach (long number in values.Ints)
+            return _taken.Newest;
+        }
+
+        /// <summary>The snapshot an input packet says its client holds; -1 for none, or for a packet not of this match.</summary>
+        public int HeldOf(byte[] bytes)
+        {
+            Reader? reader = Open(bytes, Kind.Input);
+            if (reader == null)
             {
-                output.PutInt(number);
+                return -1;
             }
 
+            reader.Integer();
+            long held = reader.Integer();
+            return reader.Ok && InInt(held) ? (int)held : -1;
+        }
+
+        /// <summary>
+        /// The packet carrying a snapshot, whatever seats it lists, to a client whose input the
+        /// host has applied up to ack and heard up to heard, early ticks ahead of need — told
+        /// against the snapshot of tick held its client holds, when this end still has that
+        /// tick's body and it is as long, else whole (the Rust port's ADR 0130). The packet
+        /// names its base, -1 for none; with one, its body (the numbers past ack, heard and
+        /// early) goes as a mask — a bit for each DeltaChunk numbers, set where any differs from
+        /// the base's, eight to a byte, the first lowest — then those chunks' numbers alone.
+        /// </summary>
+        public byte[] EncodeSnapshot(Dictionary<string, object> snapshot, int ack, int heard, int early, int held = -1)
+        {
+            Values values = new Values();
+            PutRecord(values, snapshot, Walk("snapshot"), _sentProps);
+            long[] body = values.Ints.ToArray();
+            int tick = TickOf(snapshot);
+            long[]? kept = held >= 0 && held != tick ? _sent.At(held) : null;
+            if (kept != null && kept.Length != body.Length)
+            {
+                kept = null;
+            }
+
+            Writer output = Header(Kind.Snapshot);
+            output.PutInt(kept != null ? held : -1);
+            output.PutU32(3 + body.Length);
+            output.PutInt(ack);
+            output.PutInt(heard);
+            output.PutInt(early);
+            if (kept != null)
+            {
+                PutChanges(output, body, kept);
+            }
+            else
+            {
+                foreach (long number in body)
+                {
+                    output.PutInt(number);
+                }
+            }
+
+            _sent.Keep(tick, body);
             return output.Data();
         }
 
-        /// <summary>The numbers a snapshot packet carries, in order; null when it is not one of this match and protocol.</summary>
+        /// <summary>
+        /// The numbers a snapshot packet carries, in order — its ack, heard and early, then its
+        /// body, whole or made over the base it names —; null when it is not one of this match
+        /// and protocol, or names a base this end does not hold.
+        /// </summary>
         public List<long>? SnapshotNumbers(byte[] bytes)
         {
             Reader? reader = Open(bytes, Kind.Snapshot);
@@ -540,19 +635,89 @@ namespace SinkingShip.Core.Net
                 return null;
             }
 
+            long baseTick = reader.Integer();
             long count = reader.U32();
-            if (!reader.Ok || count > MostBytes / 8)
+            if (!reader.Ok || !InInt(baseTick) || count < 3 || count > MostBytes / 8)
             {
                 return null;
             }
 
             List<long> numbers = new List<long>((int)count);
-            for (long index = 0; index < count && reader.Ok; index++)
+            for (int index = 0; index < 3; index++)
             {
                 numbers.Add(reader.Integer());
             }
 
+            if (baseTick < 0)
+            {
+                while (numbers.Count < count && reader.Ok)
+                {
+                    numbers.Add(reader.Integer());
+                }
+            }
+            else
+            {
+                long[]? kept = _taken.At((int)baseTick);
+                if (kept == null || kept.Length != count - 3)
+                {
+                    return null;
+                }
+
+                TakeChanges(reader, kept, numbers);
+            }
+
             return reader.Finished() ? numbers : null;
+        }
+
+        /// <summary>A bit a chunk, set where any number differs from the base's, then those chunks' numbers.</summary>
+        private static void PutChanges(Writer output, long[] body, long[] kept)
+        {
+            int chunks = (body.Length + DeltaChunk - 1) / DeltaChunk;
+            bool[] changed = new bool[chunks];
+            for (int index = 0; index < body.Length; index++)
+            {
+                changed[index / DeltaChunk] |= body[index] != kept[index];
+            }
+
+            for (int first = 0; first < chunks; first += 8)
+            {
+                int bits = 0;
+                for (int at = 0; at < 8 && first + at < chunks; at++)
+                {
+                    bits |= changed[first + at] ? 1 << at : 0;
+                }
+
+                output.PutU8(bits);
+            }
+
+            for (int index = 0; index < body.Length; index++)
+            {
+                if (changed[index / DeltaChunk])
+                {
+                    output.PutInt(body[index]);
+                }
+            }
+        }
+
+        private static void TakeChanges(Reader reader, long[] kept, List<long> numbers)
+        {
+            int chunks = (kept.Length + DeltaChunk - 1) / DeltaChunk;
+            int[] mask = new int[(chunks + 7) / 8];
+            for (int index = 0; index < mask.Length; index++)
+            {
+                mask[index] = reader.Byte();
+            }
+
+            for (int index = 0; index < kept.Length; index++)
+            {
+                int chunk = index / DeltaChunk;
+                numbers.Add(((mask[chunk / 8] >> (chunk % 8)) & 1) == 1 ? reader.Integer() : kept[index]);
+            }
+        }
+
+        private static int TickOf(Dictionary<string, object> snapshot)
+        {
+            return snapshot.TryGetValue("tick", out object tick) && tick is int whole ? whole : -1;
         }
 
         /// <summary>The snapshot packet bytes hold; null when they are not one of this match and protocol.</summary>
@@ -564,6 +729,7 @@ namespace SinkingShip.Core.Net
                 return null;
             }
 
+            long[] body = numbers.GetRange(3, numbers.Count - 3).ToArray();
             Values values = new Values(numbers);
             long ack = values.Take();
             long heard = values.Take();
@@ -574,6 +740,7 @@ namespace SinkingShip.Core.Net
                 return null;
             }
 
+            _taken.Keep(TickOf(snapshot), body);
             return new SnapshotPacket(snapshot, (int)ack, (int)heard, (int)early);
         }
 

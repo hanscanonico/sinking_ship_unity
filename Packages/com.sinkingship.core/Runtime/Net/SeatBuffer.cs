@@ -24,6 +24,9 @@ namespace SinkingShip.Core.Net
         /// </summary>
         public int Early;
 
+        /// <summary>The newest snapshot tick its client says it holds, or -1: its next snapshot is told against it (WireCodec).</summary>
+        public int Held = -1;
+
         private readonly Dictionary<int, InputFrame> _frames = new Dictionary<int, InputFrame>();
 
         public SeatBuffer(int seatId)
