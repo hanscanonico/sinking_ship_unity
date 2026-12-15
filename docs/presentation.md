@@ -610,9 +610,12 @@ Runtime), so a player carries none of its code. When the editor adds packages on
   OnlinePlay): the menu's Online opens the Online screen (`OnlineMenu`: the server, this
   machine's own at first, a name, Create a room, Join by its code — typed, or a letter at a time pressed and turned on a pad (`CodePicker`) —, Quick game), whose
   choice is checked as an `OnlineLink` before a session dials it; while the session holds
-  a room the menu shows it (`RoomScreen`, its words `RoomText`), and the host's Start has
+  a room the menu shows it (`RoomScreen`, its words `RoomText`) and its match beside it, on
+  the main menu's fields — ship, seats, bots, time of day, rules —, the host's to change in
+  a room of its own while it waits, and the host's Start has
   the server begin the match, whose sinking the session bakes on a thread of its own
-  (`ThreadWork`) while the room says it is coming, then `MatchLoop` plays on a scene loaded for it — the
+  (`ThreadWork`) while the room says it is coming, then `MatchLoop` plays on a scene loaded for it, in
+  the time of day its room chose (`MatchLoop.OnlineTime`, over the player's own) — the
   session's `RemoteMatch` stepped at 30 Hz in place of the runner, nothing pausing it.
   Every presenter asks the loop for the match's sim, tick and end (`MatchLoop.Sim`,
   `Tick`, `Over`), never the runner, so both play the same. The results' Play again goes

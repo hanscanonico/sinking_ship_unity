@@ -57,15 +57,13 @@ namespace SinkingShip.Game
             "The room has closed.",
             "The server is busy: try again in a moment.",
             "Everyone here watches: someone has to play.",
+            "The server does not play that match: choose another.",
         };
 
         /// <summary>The session in play, across the scene's loads; null when none is.</summary>
         public static OnlineSession? Current { get; private set; }
 
         public readonly OnlineLink Link;
-
-        /// <summary>The seats of a room's match: the match data's.</summary>
-        public readonly int Seats;
 
         private readonly RoomClient _room;
         private readonly WebSocketTransport? _socket;
@@ -108,7 +106,10 @@ namespace SinkingShip.Game
         /// <summary>Something shown changed: the room, or the session's end.</summary>
         public event Action? Changed;
 
-        /// <summary>A match begun, as RoomClient handed it: its config, this player's seat (-1 to watch), the match to step and its source.</summary>
+        /// <summary>
+        /// A match begun, as RoomClient handed it: its config, this player's seat (-1 to watch),
+        /// the match to step and its source, and the time of day its room chose it drawn in.
+        /// </summary>
         public sealed class Begun
         {
             public readonly MatchConfig Config;
@@ -116,14 +117,16 @@ namespace SinkingShip.Game
             public readonly RemoteMatch Match;
             public readonly LocalInputSource? Local;
             public readonly string[] Names;
+            public readonly TimeOfDay Time;
 
-            public Begun(MatchConfig config, int seat, RemoteMatch match, LocalInputSource? local, string[] names)
+            public Begun(MatchConfig config, int seat, RemoteMatch match, LocalInputSource? local, string[] names, TimeOfDay time)
             {
                 Config = config;
                 Seat = seat;
                 Match = match;
                 Local = local;
                 Names = names;
+                Time = time;
             }
         }
 
@@ -134,7 +137,6 @@ namespace SinkingShip.Game
         public OnlineSession(OnlineLink link, MatchRules matchRules, NetRules netRules, ServerRules serverRules, Func<long> clock, RoomClient? room = null)
         {
             Link = link;
-            Seats = matchRules.Seats;
             _clock = clock;
             _silenceMs = (long)(serverRules.SilenceTimeout * 1000.0);
             if (room == null)
@@ -220,6 +222,15 @@ namespace SinkingShip.Game
             if (!Ended)
             {
                 _room.Watch(on);
+            }
+        }
+
+        /// <summary>Asks for the room's match to be the one choices make, drawn at a time of day: the host's, in a room of its own that waits.</summary>
+        public void Choose(MatchChoices choices, string timeOfDay)
+        {
+            if (!Ended)
+            {
+                _room.Choose(choices, timeOfDay);
             }
         }
 
@@ -310,7 +321,8 @@ namespace SinkingShip.Game
             {
                 local.Yaw = played.Client.Sim.State.Seats[seat].Facing;
             }
-            _begun = new Begun(config, seat, played, local, SeatNames(config.Seats, seat));
+            TimeOfDay time = Dusk.Parse(_room.Played.Time) ?? TimeOfDay.Afternoon;
+            _begun = new Begun(config, seat, played, local, SeatNames(config.Seats, seat), time);
             RoomNote = "";
             Changed?.Invoke();
         }

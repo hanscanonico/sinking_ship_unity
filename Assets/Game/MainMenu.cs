@@ -280,6 +280,7 @@ namespace SinkingShip.Game
             OfferTimes();
             _replays?.Reword();
             _online?.Reword();
+            _room?.Reword();
         }
 
         /// <summary>Offers the fleet's ships, the tiers and the rest, each chosen as the loop's choices have it.</summary>
@@ -295,6 +296,7 @@ namespace SinkingShip.Game
             _tierNames.Clear();
             _tierNames.AddRange(BotProfile.Tiers(config.DataRoot));
             _tier!.Offer(_tierNames, Math.Max(0, _tierNames.IndexOf(full.BotTier)));
+            _room?.Offer(_shipNames, _tierNames, _fleet);
 
             _seed!.value = MenuText.SeedTyped(full.SeedText);
             _fast!.value = full.Fast;

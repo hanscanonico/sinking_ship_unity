@@ -79,7 +79,8 @@ and `ContactWatch`), `LoopbackMatch` (a `PlayedMatch`), the `NetRules` and `Serv
 of `Data/net`; and the rooms over
 it (`RoomServer` with its `Room`s, `RoomCodec` and `RoomRoster`, `RoomClient` with the
 `RemoteMatch` it hands a scene and its `ClientSeat`, and the `Draws` codes and seeds come
-from, `SeededDraws`), each match made ready where a `MatchWork` runs it (a `Making`, a
+from, `SeededDraws`), each room's match its host's `RoomChoices`, checked by the server's
+`RoomOffer`, and made ready where a `MatchWork` runs it (a `Making`, a
 server's a `ReadyMatch`). Every Godot test of `net/` is ported, and where online play
 parts from the Godot game's — as the Rust port of this game parted, `docs/porting.md`
 says how — its tests are the Rust port's (`BakedSinkingTests`). And the wire between

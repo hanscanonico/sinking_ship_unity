@@ -6,15 +6,17 @@ namespace SinkingShip.Core.Net
     /// <summary>
     /// The room protocol (SH12), in packets opened as every other (WireCodec): a client says
     /// HELLO with its display name, then CREATEs a room, JOINs one by its code, STARTs the
-    /// match as the room's host, says whether it WATCHes rather than plays, asks for a QUICK
+    /// match as the room's host and CHOOSEs it — ship, scenario, bots, seats, pace, bonuses and
+    /// time of day (RoomChoices) —, says whether it WATCHes rather than plays, asks for a QUICK
     /// game — put in a room with every other player asking, its match starting on its own —
     /// or LEAVEs; the server answers WELCOME, or REFUSED with a reason, sends the room's
-    /// ROSTER whenever it changes and, as a match begins, BEGIN with its seed, its seat count,
-    /// the client's seat — none for a watcher —, its pace — fast or paced, the server's to say
-    /// (ServerRules.Fast) —, whether it has bonuses — the server's too (ServerRules.Bonuses) —
-    /// and the digest of the sinking's timeline the server baked, which each client bakes
-    /// again and holds to it. No TIMELINE goes (the Rust port's ADR 0118, amended): its kind's
-    /// number stays reserved, and a packet of it is read as no message. PING and PONG time the
+    /// ROSTER, its choices with it, whenever it changes and, as a match begins, BEGIN with its
+    /// seed, the client's seat — none for a watcher —, the room's choices, the first bytes of
+    /// the match's hash (WireCodec.MatchHash), which the client holds the match it makes of
+    /// them to, and the digest of the sinking's timeline the server baked, which each client
+    /// bakes again and holds to it. Every layout is the Rust port's protocol 14. No TIMELINE
+    /// goes (its ADR 0118, amended): its kind's number stays reserved, and a packet of it is
+    /// read as no message. PING and PONG time the
     /// round trip. Every packet is read as hostile, the server's too: Decode() answers null for
     /// anything that is not exactly one message of this protocol and match, text travels as
     /// printable ASCII only, and every seat or place a message names is one it has.
@@ -40,6 +42,11 @@ namespace SinkingShip.Core.Net
         /// <summary>A timeline's digest's bytes (SHA-256): all zero in a BEGIN for a match with none.</summary>
         public const int DigestBytes = 32;
 
+        /// <summary>The flags of a RoomChoices' byte: her fast clock, bonuses, a crowd.</summary>
+        public const int FastFlag = 1;
+        public const int BonusesFlag = 2;
+        public const int CrowdFlag = 4;
+
         /// <summary>
         /// Why the server refused a client something. Version to Timeline end the connection
         /// (EndsConnection); the rest leave the client where it was, but for one that comes
@@ -47,7 +54,8 @@ namespace SinkingShip.Core.Net
         /// the client's own: its bake of her sinking was not the one BEGIN's digest names, or
         /// failed, so the client hangs up rather than play another sinking. Busy: the server
         /// makes no more rooms or matches just now; CREATE or START again later. NoPlayers:
-        /// everyone in the room watches, and a match needs a player.
+        /// everyone in the room watches, and a match needs a player. Choices: no match this
+        /// server plays (RoomOffer.Check), a quick game's, or more players than seats.
         /// </summary>
         public enum Refusal
         {
@@ -69,17 +77,18 @@ namespace SinkingShip.Core.Net
             RoomClosed,
             Busy,
             NoPlayers,
+            Choices,
         }
 
         /// <summary>How many refusals there are.</summary>
-        public const int RefusalCount = 18;
+        public const int RefusalCount = 19;
 
         /// <summary>Each refusal by the name the Godot game logs it by (Refusal.keys()).</summary>
         public static readonly string[] RefusalNames =
         {
             "VERSION", "DATA", "MALFORMED", "NAME", "TIMEOUT", "ATTEMPTS", "FLOOD", "NOT_READING", "TIMELINE",
             "SERVER_FULL", "NO_ROOM", "ROOM_FULL", "PLAYING", "NOT_HOST", "IN_ROOM", "ROOM_CLOSED", "BUSY",
-            "NO_PLAYERS",
+            "NO_PLAYERS", "CHOICES",
         };
 
         /// <summary>One message, decoded: its kind and what that kind carries.</summary>
@@ -90,21 +99,18 @@ namespace SinkingShip.Core.Net
             /// <summary>HELLO's display name; JOIN's code as typed; BEGIN's timeline digest, hex, "" for none.</summary>
             public string Text = "";
 
+            /// <summary>BEGIN's match hash, hex: the first WireCodec.HashBytes of its WireCodec.MatchHash.</summary>
+            public string Hash = "";
+
             /// <summary>REFUSED's reason, BEGIN's seed, PING's and PONG's stamp, and WATCH's word: 1 to watch, 0 to play.</summary>
             public long Value;
 
-            /// <summary>BEGIN's seat count, and the seat it gives the client: -1 for none, a watcher's.</summary>
+            /// <summary>BEGIN's seat count (its choices'), and the seat it gives the client: -1 for none, a watcher's.</summary>
             public int Seats;
             public int Seat = -1;
 
-            /// <summary>BEGIN's pace: whether her sinking plays on the match data's fast_clock.</summary>
-            public bool Fast;
-
-            /// <summary>
-            /// BEGIN's bonuses: whether they come aboard as the match data's bonus rules bring
-            /// them, or none do.
-            /// </summary>
-            public bool Bonuses = true;
+            /// <summary>BEGIN's and CHOICES' choices.</summary>
+            public RoomChoices? Choices;
             public RoomRoster? Roster;
 
             public Message(WireCodec.Kind messageKind)
@@ -196,23 +202,27 @@ namespace SinkingShip.Core.Net
             return output.Data();
         }
 
+        /// <summary>CHOICES: the match a host asks its room to play.</summary>
+        public byte[] EncodeChoices(RoomChoices choices)
+        {
+            WireCodec.Writer output = Wire.Header(WireCodec.Kind.Choices);
+            PutChoices(output, choices);
+            return output.Data();
+        }
+
         /// <summary>
-        /// BEGIN: the seat the client's, -1 for a watcher's none; fast whether her sinking plays
-        /// on the fast clock, bonuses whether bonuses come aboard, and the digest of the
-        /// sinking's timeline, hex (SinkTimeline.Digest), "" for a match with none.
+        /// BEGIN: the seat the client's, -1 for a watcher's none; the room's choices; the
+        /// match's hash, hex (WireCodec.MatchHash), its first WireCodec.HashBytes sent; and the
+        /// digest of the sinking's timeline, hex (SinkTimeline.Digest), "" for a match with none.
         /// </summary>
-        public byte[] EncodeBegin(long matchSeed, int seats, int seat, bool fast = false, bool bonuses = true, string timelineDigest = "")
+        public byte[] EncodeBegin(long matchSeed, int seat, RoomChoices choices, string matchHash, string timelineDigest = "")
         {
             WireCodec.Writer output = Wire.Header(WireCodec.Kind.Begin);
             output.PutU32(matchSeed & 0xFFFFFFFF);
-            output.PutU8(seats);
             output.PutU8(seat >= 0 ? seat : NoSeat);
-            output.PutU8(fast ? 1 : 0);
-            output.PutU8(bonuses ? 1 : 0);
-            byte[] decoded = WireCodec.HexDecode(timelineDigest);
-            byte[] digest = new byte[DigestBytes];
-            Array.Copy(decoded, digest, SimMath.Min(decoded.Length, DigestBytes));
-            output.PutData(digest);
+            PutChoices(output, choices);
+            PutHex(output, matchHash, WireCodec.HashBytes);
+            PutHex(output, timelineDigest, DigestBytes);
             return output.Data();
         }
 
@@ -231,6 +241,7 @@ namespace SinkingShip.Core.Net
                 output.PutU8((player.Host ? HostFlag : 0) | (player.Bot ? BotFlag : 0) | (player.Watching ? WatchFlag : 0));
             }
 
+            PutChoices(output, roster.Choices);
             return output.Data();
         }
 
@@ -282,13 +293,11 @@ namespace SinkingShip.Core.Net
                 case WireCodec.Kind.Begin:
                     {
                         message.Value = reader.U32();
-                        message.Seats = reader.Byte();
                         int seat = reader.Byte();
                         message.Seat = seat == NoSeat ? -1 : seat;
-                        int pace = reader.Byte();
-                        message.Fast = pace == 1;
-                        int bonuses = reader.Byte();
-                        message.Bonuses = bonuses == 1;
+                        RoomChoices choices = ReadChoices(reader);
+                        message.Seats = choices.Seats;
+                        message.Hash = WireCodec.HexEncode(reader.Bytes(WireCodec.HashBytes));
                         byte[] digest = reader.Bytes(DigestBytes);
                         int zeros = 0;
                         foreach (byte value in digest)
@@ -301,13 +310,18 @@ namespace SinkingShip.Core.Net
                             message.Text = WireCodec.HexEncode(digest);
                         }
 
-                        if (message.Seat >= message.Seats || pace > 1 || bonuses > 1)
+                        if (message.Seat >= message.Seats || message.Seats < 1 || choices.Crowd)
                         {
                             return null;
                         }
 
+                        message.Choices = choices;
                         break;
                     }
+
+                case WireCodec.Kind.Choices:
+                    message.Choices = ReadChoices(reader);
+                    break;
 
                 case WireCodec.Kind.Timeline:
                     return null;
@@ -333,6 +347,51 @@ namespace SinkingShip.Core.Net
             output.PutData(kept);
         }
 
+        /// <summary>Hex as so many bytes, cut or padded with zeros to fit.</summary>
+        private static void PutHex(WireCodec.Writer output, string hex, int count)
+        {
+            byte[] decoded = WireCodec.HexDecode(hex);
+            byte[] bytes = new byte[count];
+            Array.Copy(decoded, bytes, SimMath.Min(decoded.Length, count));
+            output.PutData(bytes);
+        }
+
+        /// <summary>A RoomChoices: its four names, its seats in a byte, its flags in another.</summary>
+        private static void PutChoices(WireCodec.Writer output, RoomChoices choices)
+        {
+            PutText(output, choices.Ship);
+            PutText(output, choices.Scenario);
+            PutText(output, choices.BotTier);
+            PutText(output, choices.Time);
+            output.PutU8(SimMath.Clamp(choices.Seats, 0, 0xFF));
+            output.PutU8((choices.Fast ? FastFlag : 0) | (choices.Bonuses ? BonusesFlag : 0) | (choices.Crowd ? CrowdFlag : 0));
+        }
+
+        /// <summary>A RoomChoices, its names RoomChoices.NameLength at most and no flag unknown; anything else breaks the packet.</summary>
+        private static RoomChoices ReadChoices(WireCodec.Reader reader)
+        {
+            RoomChoices choices = new RoomChoices
+            {
+                Ship = Text(reader),
+                Scenario = Text(reader),
+                BotTier = Text(reader),
+                Time = Text(reader),
+                Seats = reader.Byte(),
+            };
+            int flags = reader.Byte();
+            int longest = SimMath.Max(
+                SimMath.Max(choices.Ship.Length, choices.Scenario.Length), SimMath.Max(choices.BotTier.Length, choices.Time.Length));
+            if (longest > RoomChoices.NameLength || (flags & ~(FastFlag | BonusesFlag | CrowdFlag)) != 0)
+            {
+                reader.Ok = false;
+            }
+
+            choices.Fast = (flags & FastFlag) != 0;
+            choices.Bonuses = (flags & BonusesFlag) != 0;
+            choices.Crowd = (flags & CrowdFlag) != 0;
+            return choices;
+        }
+
         /// <summary>A length-prefixed run of printable ASCII; anything else breaks the packet.</summary>
         private static string Text(WireCodec.Reader reader)
         {
@@ -350,8 +409,8 @@ namespace SinkingShip.Core.Net
         }
 
         /// <summary>
-        /// A roster, its code one a room may have and its You one of its players or nobody;
-        /// anything else breaks the packet.
+        /// A roster, its code one a room may have, its You one of its players or nobody, and its
+        /// choices no crowd; anything else breaks the packet.
         /// </summary>
         private static RoomRoster ReadRoster(WireCodec.Reader reader)
         {
@@ -377,7 +436,8 @@ namespace SinkingShip.Core.Net
                     playerName, (flags & HostFlag) != 0, (flags & BotFlag) != 0, (flags & WatchFlag) != 0));
             }
 
-            if (NormalizeCode(roster.Code) != roster.Code || roster.You >= roster.Players.Count)
+            roster.Choices = ReadChoices(reader);
+            if (NormalizeCode(roster.Code) != roster.Code || roster.You >= roster.Players.Count || roster.Choices.Crowd)
             {
                 reader.Ok = false;
             }

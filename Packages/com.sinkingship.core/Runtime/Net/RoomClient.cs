@@ -7,12 +7,15 @@ namespace SinkingShip.Core.Net
     /// A player's side of a server's rooms (SH12), engine-free, so the menu, a headless
     /// autoplayer and the tests drive the same one. It says HELLO with the display name as the
     /// connection opens; then, on the caller's word, it creates a room, joins one by its code,
-    /// asks for a quick game with whoever else is asking, starts the match as the room's host,
-    /// watches its matches rather than plays them, or leaves. What the server says comes back
-    /// as events and in State and Roster. As a match begins, Began gives its config — at the
-    /// pace and with the bonuses BEGIN said, the server's, never this end's own — and this
-    /// client's seat, and Play() the RemoteMatch a scene steps, the server's snapshots routed
-    /// to it from here. Poll() reads the wire: call it every frame, a match on or not.
+    /// asks for a quick game with whoever else is asking, chooses the room's match as its host
+    /// (Choose), starts it, watches its matches rather than plays them, or leaves. What the
+    /// server says comes back as events and in State and Roster, the room's choices with it.
+    /// As a match begins, Began gives its config — made of the choices BEGIN carried, the
+    /// room's, never this end's own, and held to BEGIN's match hash: a match this data makes
+    /// otherwise, or cannot make, is refused DATA — and this client's seat, Played the choices
+    /// it is drawn by (its time of day), and Play() the RemoteMatch a scene steps, the server's
+    /// snapshots routed to it from here. Poll() reads the wire: call it every frame, a match on
+    /// or not.
     ///
     /// A match the physics sinks begins only once this end has baked her sinking itself, as
     /// the offline game does, and found its timeline's digest the one BEGIN carried — where
@@ -81,6 +84,12 @@ namespace SinkingShip.Core.Net
         /// <summary>The digest BEGIN gave the match's timeline, "" for none.</summary>
         private string _digest = "";
 
+        /// <summary>The choices every match here is made over: each ship and scenario read once.</summary>
+        private readonly MatchChoices _over = new MatchChoices();
+
+        /// <summary>The choices of the match last begun, as BEGIN carried them: its time of day among them.</summary>
+        public RoomChoices Played { get; private set; } = new RoomChoices();
+
         /// <summary>The match BEGIN announced, its sinking baking; null when none is.</summary>
         private Making<MatchConfig>? _making;
 
@@ -138,6 +147,16 @@ namespace SinkingShip.Core.Net
         public void StartMatch()
         {
             Send(_codec.EncodeBare(WireCodec.Kind.Start));
+        }
+
+        /// <summary>
+        /// Asks for the room's match to be the one choices make, drawn at a time of day (a code
+        /// of RoomChoices.Times): the host's alone, in a room of its own that waits. The seed,
+        /// watching and the hit are no room's to choose.
+        /// </summary>
+        public void Choose(MatchChoices choices, string timeOfDay)
+        {
+            Send(_codec.EncodeChoices(RoomChoices.Of(choices, timeOfDay)));
         }
 
         /// <summary>Watches the room's matches without a seat when on, else plays them: while the room waits.</summary>
@@ -327,33 +346,34 @@ namespace SinkingShip.Core.Net
         }
 
         /// <summary>
-        /// Takes up the match BEGIN announces, when it is one this client's data can play, and
-        /// bakes her sinking; one it cannot is refused — DATA — and the connection let go, so
-        /// the server waits on no load that will never come.
+        /// Takes up the match BEGIN announces, when it is the one this client's data makes of its
+        /// choices — to the match hash BEGIN carried —, and bakes her sinking; one it cannot make,
+        /// or makes otherwise, is refused — DATA — and the connection let go, so the server waits
+        /// on no load that will never come.
         /// </summary>
         private void Begin(RoomCodec.Message message)
         {
-            int seats = message.Seats;
-            if (seats < _matchRules.Ship!.MinSeats || seats > _matchRules.Ship.MaxSeats)
+            RoomChoices choices = message.Choices!;
+            long matchSeed = message.Value;
+            MatchConfig? config = choices.Config(_matchRules, _over, matchSeed, out _);
+            if (config == null || message.Hash.Length != 2 * WireCodec.HashBytes
+                || !WireCodec.MatchHash(config, _net).StartsWith(message.Hash, StringComparison.Ordinal))
             {
                 OnRefused((int)RoomCodec.Refusal.Data);
                 return;
             }
 
-            long matchSeed = message.Value;
-            bool fast = message.Fast;
-            bool bonuses = message.Bonuses;
-            MatchConfig config = RoomServer.ConfigFor(_matchRules, matchSeed, fast, bonuses, seats);
             _seat = message.Seat;
             State = ClientState.Playing;
             _digest = message.Text;
+            Played = choices;
             _config = null;
 
             // Made apart, on rules of its own, as a server's room is (MatchWork); no thread to be
             // had, baked here.
             string dataRoot = _matchRules.DataRoot;
             Func<bool, MatchConfig> bake = apart =>
-                Baked(apart ? RoomServer.ConfigFor(MatchRules.Load(dataRoot), matchSeed, fast, bonuses, seats) : config);
+                Baked(apart ? RoomServer.Apart(dataRoot, choices, matchSeed) : config);
             _making = _work.Begin("bake", bake) ?? new MatchWork().Begin("bake", bake);
             if (_making!.IsDone())
             {

@@ -120,6 +120,15 @@ follows. `CLAUDE.md` holds the decisions, `docs/sim.md` what has been ported and
     or step throws is closed alone. A match steps once its players have each sent a frame,
     or `load_timeout` after `BEGIN`, so a slow baker plays from the first tick; one still
     loading then is let go. The game's client bakes on a thread too.
+  - *The host's choices travel* (protocol 14, its ADR 0118's second amendment): a room's
+    host chooses its match (`CHOICES`: ship, scenario, bots, seats, pace, bonuses, time of
+    day — `RoomChoices`), checked as hostile input (`RoomOffer`) and refused `CHOICES`;
+    every `ROSTER` and `BEGIN` carries the room's, `BEGIN` with the match's hash, which a
+    client holds the match it makes of them to (`DATA` otherwise). A room holds no more
+    players than its seats (`ROOM_FULL`). Quick games play `quick_ships` in turn; at most
+    `max_heavy_rooms` of `heavy_ships` start or play at once (`BUSY`). `HELLO`'s hash covers
+    every file of `Data/` but `locale/` and `net/server.json` (`RoomServer.FilesHash`), so
+    the same build and the same data play together.
 - **A snapshot is a `Dictionary<string, object>`** with the keys of its record's `Fields`
   in their order: a whole number an `int` (the match's seed and its rng's state a
   `long`), an enum its `int`, a point or a speed a `Vec3`, amounts a `double[]`, ints a

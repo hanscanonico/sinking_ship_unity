@@ -13,7 +13,8 @@ namespace SinkingShip.Game
     /// gloom comes (Dusk.GloomAt) from the loop's tick and the schedule's end and nothing else.
     /// The time is the command line's (--time=), the settings' else (GameSettings.timeOfDay),
     /// picked again in the menu or the settings as the match runs; a replay is seen at the time
-    /// the settings have now.
+    /// the settings have now. An online match is seen at the time its room's host chose
+    /// (MatchLoop.OnlineTime), whatever the settings say, until it ends.
     /// </summary>
     public sealed class SkyClock : MonoBehaviour
     {
@@ -37,7 +38,8 @@ namespace SinkingShip.Game
 
         /// <summary>The time this run plays in now.</summary>
         public TimeOfDay Now =>
-            Dusk.Chosen(_picked ? "" : loop.Arguments.Time, loop.Arguments.Capture.Length != 0, GameSettings.Current.timeOfDay);
+            loop.OnlineTime
+            ?? Dusk.Chosen(_picked ? "" : loop.Arguments.Time, loop.Arguments.Capture.Length != 0, GameSettings.Current.timeOfDay);
 
         /// <summary>The player picked a time in a menu: it holds over the command line's from now on.</summary>
         public static void Picked(TimeOfDay time)

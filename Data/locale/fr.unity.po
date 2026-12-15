@@ -1502,3 +1502,11 @@ msgstr "chambre des écrivains"
 
 msgid "à la carte restaurant"
 msgstr "restaurant à la carte"
+
+# Online: a room's match (the Rust port's protocol 14)
+
+msgid "The match"
+msgstr "Le match"
+
+msgid "The server does not play that match: choose another."
+msgstr "Le serveur ne joue pas ce match : choisissez-en un autre."

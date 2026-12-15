@@ -66,6 +66,12 @@ namespace SinkingShip.Core.Net
 
         /// <summary>The server beat a waiting quick game starts at; -1 for any other room.</summary>
         public int StartsAt = -1;
+
+        /// <summary>The match it plays, as its host chose it or the server for a quick game (RoomServer, CHOICES).</summary>
+        public RoomChoices Choices = new RoomChoices();
+
+        /// <summary>Whether its match, starting or on, is of a heavy ship's (ServerRules.HeavyShips).</summary>
+        public bool Heavy;
         public readonly List<Member> Members = new List<Member>();
 
         /// <summary>The match while it plays and lingers; null while the room waits.</summary>
@@ -327,6 +333,7 @@ namespace SinkingShip.Core.Net
             roster.Code = Code;
             roster.Playing = Phase == RoomPhase.Playing || Phase == RoomPhase.Finished;
             roster.Quick = Quick;
+            roster.Choices = Choices.Copy();
             int hosting = HostPeer();
             foreach (Member player in Members)
             {

@@ -129,19 +129,34 @@ namespace SinkingShip.Core.Net
         public int MaxBakes = DefaultMaxBakes;
 
         /// <summary>
-        /// Whether its rooms' matches sink on the match data's fast_clock, or on her paced
-        /// clock as a player's local match does unless they tick Fast sinking. The server's
-        /// to say: BEGIN tells each player, whose match is built from it
-        /// (RoomServer.ConfigFor).
+        /// Whether a room's match sinks on the match data's fast_clock until its host chooses,
+        /// and every quick game's: or on her paced clock, as a player's local match does unless
+        /// they tick Fast sinking (RoomChoices.Standard).
         /// </summary>
         public bool Fast = false;
 
         /// <summary>
-        /// Whether bonuses come aboard its rooms' matches (#307), as the match data's bonus
-        /// rules bring them, or none at all. The server's to say, as the pace is: BEGIN tells
-        /// each player beside it.
+        /// Whether bonuses come aboard a room's match until its host chooses, and every quick
+        /// game's (#307), as the match data's bonus rules bring them, or none at all.
         /// </summary>
         public bool Bonuses = true;
+
+        /// <summary>
+        /// The ships quick games play, one after another, each a fleet's ship by name that takes
+        /// players_per_room (RoomServer.Problems); none, the match data's.
+        /// </summary>
+        public List<string> QuickShips = new List<string>();
+
+        /// <summary>The time of day a room is drawn in until its host chooses, and every quick game (RoomChoices.Times).</summary>
+        public string TimeOfDay = RoomChoices.Times[0];
+
+        /// <summary>
+        /// The ships whose matches weigh on a server the most (the titanic: her bake, her sim,
+        /// her snapshots), by name: at most MaxHeavyRooms of them start or play at once, a START
+        /// past it refused BUSY. No quick ship may be one.
+        /// </summary>
+        public List<string> HeavyShips = new List<string>();
+        public int MaxHeavyRooms;
 
         /// <summary>The server rules of the Data folder at a path.</summary>
         public static ServerRules LoadDefault(string dataRoot)
@@ -153,7 +168,10 @@ namespace SinkingShip.Core.Net
         /// <summary>A copy of the rules, for a test to change without changing the loaded ones.</summary>
         public ServerRules Copy()
         {
-            return (ServerRules)MemberwiseClone();
+            ServerRules copy = (ServerRules)MemberwiseClone();
+            copy.QuickShips = new List<string>(QuickShips);
+            copy.HeavyShips = new List<string>(HeavyShips);
+            return copy;
         }
 
         /// <summary>
@@ -284,6 +302,31 @@ namespace SinkingShip.Core.Net
             if (PlayersPerRoom > 0xFE)
             {
                 found.Add("server: players_per_room must be at most 254");
+            }
+
+            if (!QuickShips.TrueForAll(RoomChoices.IsName))
+            {
+                found.Add("server: quick_ships must name ships, each a plain name");
+            }
+
+            if (!HeavyShips.TrueForAll(RoomChoices.IsName))
+            {
+                found.Add("server: heavy_ships must name ships, each a plain name");
+            }
+
+            if (HeavyShips.Count != 0 && MaxHeavyRooms < 1)
+            {
+                found.Add("server: max_heavy_rooms must be at least 1");
+            }
+
+            if (QuickShips.Exists(HeavyShips.Contains))
+            {
+                found.Add("server: no quick_ships may be heavy_ships");
+            }
+
+            if (System.Array.IndexOf(RoomChoices.Times, TimeOfDay) < 0)
+            {
+                found.Add("server: time_of_day must be one of " + string.Join(", ", RoomChoices.Times));
             }
 
             return found;

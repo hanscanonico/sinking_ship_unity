@@ -6,8 +6,8 @@ namespace SinkingShip.Core.Net
     /// A room as the players in it see it (SH12): its code, whether its match is on, and its
     /// players in the order they joined — the first the room's host, any whose client has
     /// gone mid-match played by a bot, and any who watch seatless (Seated() lists the rest,
-    /// in seat order) — and whether it is a quick game, which starts on its own (RoomServer,
-    /// QUICK). What a menu shows; the server sends one to each player whenever it changes.
+    /// in seat order) —, whether it is a quick game, which starts on its own (RoomServer,
+    /// QUICK), and the match it plays (RoomChoices). What a menu shows; the server sends one to each player whenever it changes.
     /// </summary>
     public sealed class RoomRoster
     {
@@ -46,6 +46,9 @@ namespace SinkingShip.Core.Net
 
         /// <summary>The receiving player's place in Players; -1 when not known.</summary>
         public int You = -1;
+
+        /// <summary>The room's match as its host chose it, or a quick game's (protocol 14).</summary>
+        public RoomChoices Choices = new RoomChoices();
 
         /// <summary>Whether the receiving player is the room's host.</summary>
         public bool YouHost()

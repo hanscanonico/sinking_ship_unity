@@ -1,4 +1,7 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
+using SinkingShip.Core;
 using SinkingShip.Core.Net;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -16,6 +19,12 @@ namespace SinkingShip.Game
     /// soon as the room opens. A quick game counts down to the moment it starts on its own.
     /// Leave room leaves. Every name in it is another player's typing, shown as it is, never
     /// translated.
+    ///
+    /// Beside it stands the room's match (the Rust port's ADR 0120, amended): its ship, seats,
+    /// bots, time of day and rules, on the main menu's fields. The host of a room of its own
+    /// changes them while it waits, each change sent to the server (OnlineSession.Choose); for
+    /// everyone else, and in a quick game, whose match is the server's, they only show it. The
+    /// fields follow the room's roster as it comes, and again when the server refuses a choice.
     /// </summary>
     public sealed class RoomScreen
     {
@@ -29,6 +38,23 @@ namespace SinkingShip.Game
         private readonly Toggle _watch;
         private readonly Button _start;
         private readonly Button _leave;
+        private readonly VisualElement _match;
+        private readonly DropdownField _ship;
+        private readonly DropdownField _seats;
+        private readonly DropdownField _tier;
+        private readonly DropdownField _time;
+        private readonly Toggle _fast;
+        private readonly Toggle _bonuses;
+
+        /// <summary>The ships and tiers the main menu offers, by name; the seats each ship takes, read once.</summary>
+        private List<string> _shipNames = new List<string>();
+        private List<string> _tierNames = new List<string>();
+        private Fleet? _fleet;
+        private readonly Dictionary<string, ShipLayout?> _layouts = new Dictionary<string, ShipLayout?>();
+
+        /// <summary>The ships and tiers the fields list as shown, the room's own among them.</summary>
+        private List<string> _shownShips = new List<string>();
+        private List<string> _shownTiers = new List<string>();
 
         private OnlineSession? _session;
         private RoomRoster? _shown;
@@ -54,6 +80,33 @@ namespace SinkingShip.Game
             _start.clicked += Start;
             _leave.clicked += () => _session?.Leave();
             _watch.RegisterValueChangedCallback(changed => _session?.Watch(changed.newValue));
+            _match = menu.Q<VisualElement>("roomMatch");
+            _ship = menu.Q<DropdownField>("roomShip");
+            _seats = menu.Q<DropdownField>("roomSeats");
+            _tier = menu.Q<DropdownField>("roomTier");
+            _time = menu.Q<DropdownField>("roomTime");
+            _fast = menu.Q<Toggle>("roomFast");
+            _bonuses = menu.Q<Toggle>("roomBonuses");
+            _ship.RegisterValueChangedCallback(_ => Choose(true));
+            _seats.RegisterValueChangedCallback(_ => Choose(false));
+            _tier.RegisterValueChangedCallback(_ => Choose(false));
+            _time.RegisterValueChangedCallback(_ => Choose(false));
+            _fast.RegisterValueChangedCallback(_ => Choose(false));
+            _bonuses.RegisterValueChangedCallback(_ => Choose(false));
+        }
+
+        /// <summary>The ships and bot tiers the main menu offers, a host's to choose from: its fleet's, read once.</summary>
+        public void Offer(List<string> ships, List<string> tiers, Fleet fleet)
+        {
+            _shipNames = new List<string>(ships);
+            _tierNames = new List<string>(tiers);
+            _fleet = fleet;
+        }
+
+        /// <summary>Has the room said again on its next showing: the language changed.</summary>
+        public void Reword()
+        {
+            _shown = null;
         }
 
         public bool Up => !_plate.ClassListContains("hidden");
@@ -61,6 +114,7 @@ namespace SinkingShip.Game
         public void Hide()
         {
             _plate.AddToClassList("hidden");
+            _match.AddToClassList("hidden");
             _shown = null;
         }
 
@@ -119,8 +173,10 @@ namespace SinkingShip.Game
             _start.SetEnabled(!(roster.Playing && !ended) && roster.YouHost() && !_queued && !_asked && !nobodyPlays);
             _watch.SetValueWithoutNotify(roster.YouWatch());
             _watch.SetEnabled(!roster.Playing);
-            Seats(roster, session.Seats);
+            Seats(roster, roster.Choices.Seats);
+            ShowMatch(roster);
             _plate.RemoveFromClassList("hidden");
+            _match.RemoveFromClassList("hidden");
             if (entering)
             {
                 (_start.enabledSelf ? _start : _copy).Focus();
@@ -156,6 +212,98 @@ namespace SinkingShip.Game
             }
 
             _session.StartMatch();
+        }
+
+        /// <summary>The room's match on its fields, as the roster has it: the host's to change in a room of its own that waits.</summary>
+        private void ShowMatch(RoomRoster roster)
+        {
+            RoomChoices choices = roster.Choices;
+            _shownShips = Listing(_shipNames, choices.Ship);
+            _ship.choices = _shownShips.ConvertAll(MenuText.Shown);
+            _ship.SetValueWithoutNotify(MenuText.Shown(choices.Ship));
+            ShipLayout? layout = Layout(choices.Ship);
+            List<int> counts = layout != null ? MenuText.SeatCounts(layout.MinSeats, layout.MaxSeats) : new List<int>();
+            if (!counts.Contains(choices.Seats))
+            {
+                counts.Add(choices.Seats);
+            }
+
+            _seats.choices = counts.ConvertAll(count => count.ToString(CultureInfo.InvariantCulture));
+            _seats.SetValueWithoutNotify(choices.Seats.ToString(CultureInfo.InvariantCulture));
+            _shownTiers = Listing(_tierNames, choices.BotTier);
+            _tier.choices = _shownTiers.ConvertAll(MenuText.Shown);
+            _tier.SetValueWithoutNotify(MenuText.Shown(choices.BotTier));
+            _time.choices = new List<string>(Array.ConvertAll(Dusk.Names, name => Language.T(name)));
+            int time = Array.IndexOf(RoomChoices.Times, choices.Time);
+            _time.SetValueWithoutNotify(time >= 0 && time < _time.choices.Count ? _time.choices[time] : choices.Time);
+            _fast.SetValueWithoutNotify(choices.Fast);
+            _bonuses.SetValueWithoutNotify(choices.Bonuses);
+            bool hosts = roster.YouHost() && !roster.Quick && !roster.Playing;
+            foreach (VisualElement field in new VisualElement[] { _ship, _seats, _tier, _time, _fast, _bonuses })
+            {
+                field.SetEnabled(hosts);
+            }
+        }
+
+        /// <summary>The names a field offers: the menu's, and the room's own where the menu has it not.</summary>
+        private static List<string> Listing(List<string> offered, string own)
+        {
+            List<string> listed = new List<string>(offered);
+            if (own.Length != 0 && !listed.Contains(own))
+            {
+                listed.Add(own);
+            }
+
+            return listed;
+        }
+
+        /// <summary>A ship of the fleet by name, read once; null for none.</summary>
+        private ShipLayout? Layout(string ship)
+        {
+            if (_fleet == null || ship.Length == 0)
+            {
+                return null;
+            }
+
+            if (!_layouts.TryGetValue(ship, out ShipLayout? layout))
+            {
+                layout = _fleet.Layout(ship);
+                _layouts[ship] = layout;
+            }
+
+            return layout;
+        }
+
+        /// <summary>
+        /// The host's fields as they stand, sent as the room's match: a new ship's seats as near
+        /// those chosen as she takes them.
+        /// </summary>
+        private void Choose(bool shipChanged)
+        {
+            RoomRoster? roster = _shown;
+            if (_session == null || roster == null || !roster.YouHost() || roster.Quick || roster.Playing)
+            {
+                return;
+            }
+
+            string ship = _ship.index >= 0 && _ship.index < _shownShips.Count ? _shownShips[_ship.index] : roster.Choices.Ship;
+            int seats = int.TryParse(_seats.value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int typed) ? typed : 0;
+            ShipLayout? layout = Layout(ship);
+            if (shipChanged && layout != null)
+            {
+                seats = layout.SeatsNear(seats);
+            }
+
+            MatchChoices choices = new MatchChoices
+            {
+                Ship = ship,
+                Seats = seats,
+                BotTier = _tier.index >= 0 && _tier.index < _shownTiers.Count ? _shownTiers[_tier.index] : roster.Choices.BotTier,
+                Fast = _fast.value,
+                Bonuses = _bonuses.value,
+            };
+            int time = Math.Max(0, Math.Min(_time.index, RoomChoices.Times.Length - 1));
+            _session.Choose(choices, RoomChoices.Times[time]);
         }
 
         private void Copy()

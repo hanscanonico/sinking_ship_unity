@@ -66,6 +66,12 @@ namespace SinkingShip.Core.Tests
             return new RoomCodec(RoomServer.DataHash(TestData.MatchRules(), RoomFixtures.Net()));
         }
 
+        /// <summary>A steamer's match of so many seats, as a room's choices say it.</summary>
+        private static RoomChoices Seated(int seats)
+        {
+            return new RoomChoices { Ship = "steamer", BotTier = "normal", Seats = seats };
+        }
+
         private static RoomRoster OnePlayer()
         {
             RoomRoster roster = new RoomRoster();
@@ -135,7 +141,7 @@ namespace SinkingShip.Core.Tests
                 noKind,
                 notAscii,
                 fixture.Codec.EncodeBare(WireCodec.Kind.Welcome),
-                fixture.Codec.EncodeBegin(1, 8, 0),
+                fixture.Codec.EncodeBegin(1, 0, Seated(8), ""),
                 fixture.Codec.EncodeHello("Twice"),
             };
             foreach (byte[] bytes in packets)
@@ -578,9 +584,9 @@ namespace SinkingShip.Core.Tests
 
         /// <summary>
         /// A server's packets are read as warily as a client's: a roster naming a player it does
-        /// not list or holding no room's code, and a BEGIN giving a seat past its seats, a pace
-        /// neither fast nor paced or bonuses neither on nor off, are nothing, and a client is
-        /// left as it was.
+        /// not list, holding no room's code or choosing a crowd, and a BEGIN giving a seat past
+        /// its seats, no seats, a crowd, a flag there is none of or a name past
+        /// RoomChoices.NameLength, are nothing, and a client is left as it was.
         /// </summary>
         [Test]
         public void AClientReadsImpossibleServerPacketsAsNothing()
@@ -588,31 +594,45 @@ namespace SinkingShip.Core.Tests
             RoomCodec codec = DefaultCodec();
             RoomRoster roster = OnePlayer();
             Assert.That(codec.Decode(codec.EncodeRoster(roster)), Is.Not.Null, "a roster as a server sends it");
-            Assert.That(codec.Decode(codec.EncodeBegin(1, 8, 7)), Is.Not.Null, "and a BEGIN");
+            Assert.That(codec.Decode(codec.EncodeBegin(1, 7, Seated(8), "")), Is.Not.Null, "and a BEGIN");
             string digest = string.Concat(System.Linq.Enumerable.Repeat("ab", 32));
+            string hash = "0123456789abcdef";
             foreach (bool fast in new[] { true, false })
             {
                 foreach (bool bonuses in new[] { true, false })
                 {
-                    RoomCodec.Message begin = codec.Decode(codec.EncodeBegin(1701, 8, 7, fast, bonuses, digest))!;
+                    RoomChoices choices = Seated(8);
+                    choices.Scenario = "steamer_coast";
+                    choices.Fast = fast;
+                    choices.Bonuses = bonuses;
+                    choices.Time = "dusk";
+                    RoomCodec.Message begin = codec.Decode(codec.EncodeBegin(1701, 7, choices, hash, digest))!;
                     Assert.That(
-                        new object[] { begin.Value, begin.Seats, begin.Seat, begin.Fast, begin.Bonuses, begin.Text },
-                        Is.EqualTo(new object[] { 1701L, 8, 7, fast, bonuses, digest }),
-                        "a BEGIN's pace and bonuses come through");
+                        new object[] { begin.Value, begin.Seats, begin.Seat, begin.Hash, begin.Text },
+                        Is.EqualTo(new object[] { 1701L, 8, 7, hash, digest }));
+                    Assert.That(begin.Choices!.Same(choices), Is.True, "a BEGIN's choices come through: " + begin.Choices);
                 }
             }
 
             roster.You = 1;
             byte[] pastYou = codec.EncodeRoster(roster);
             roster.You = 0;
+            roster.Choices.Crowd = true;
+            byte[] crowdRoster = codec.EncodeRoster(roster);
+            roster.Choices.Crowd = false;
             roster.Code = "AB1D";
             byte[] badCode = codec.EncodeRoster(roster);
-            byte[] pastSeats = codec.EncodeBegin(1, 8, 8);
-            byte[] noPace = codec.EncodeBegin(1, 8, 0);
-            noPace[2 + WireCodec.HashBytes + 6] = 2;
-            byte[] badBonuses = codec.EncodeBegin(1, 8, 0);
-            badBonuses[2 + WireCodec.HashBytes + 7] = 2;
-            foreach (byte[] bytes in new[] { pastYou, badCode, pastSeats, noPace, badBonuses })
+            byte[] pastSeats = codec.EncodeBegin(1, 8, Seated(8), hash);
+            byte[] noSeats = codec.EncodeBegin(1, -1, Seated(0), hash);
+            RoomChoices crowd = Seated(8);
+            crowd.Crowd = true;
+            byte[] crowdBegin = codec.EncodeBegin(1, 0, crowd, hash);
+            byte[] noFlag = codec.EncodeBegin(1, 0, Seated(8), hash);
+            noFlag[noFlag.Length - RoomCodec.DigestBytes - WireCodec.HashBytes - 1] |= 8;
+            RoomChoices longName = Seated(8);
+            longName.Scenario = new string('s', RoomChoices.NameLength + 1);
+            byte[] pastName = codec.EncodeBegin(1, 0, longName, hash);
+            foreach (byte[] bytes in new[] { pastYou, crowdRoster, badCode, pastSeats, noSeats, crowdBegin, noFlag, pastName })
             {
                 Assert.That(codec.Decode(bytes), Is.Null);
             }
@@ -653,7 +673,7 @@ namespace SinkingShip.Core.Tests
             client.Poll();
             serverEnd.Send(2, codec.EncodeBare(WireCodec.Kind.Welcome));
             serverEnd.Send(2, codec.EncodeRoster(OnePlayer()));
-            serverEnd.Send(2, codec.EncodeBegin(1701, rules.Ship!.MaxSeats + 1, 0));
+            serverEnd.Send(2, codec.EncodeBegin(1701, 0, Seated(rules.Ship!.MaxSeats + 1), "0123456789abcdef"));
             client.Poll();
             Assert.That(client.State, Is.EqualTo(RoomClient.ClientState.Closed), "the client hangs up");
             Assert.That(client.CloseReason, Is.EqualTo((int)RoomCodec.Refusal.Data), "on a match its data cannot play");
@@ -685,7 +705,7 @@ namespace SinkingShip.Core.Tests
             Assert.That(new[] { read.Players[0].Watching, read.Players[1].Watching }, Is.EqualTo(new[] { false, true }));
             Assert.That(read.YouWatch(), Is.True);
             Assert.That(read.Seated().Count, Is.EqualTo(1), "the watcher is no seat");
-            RoomCodec.Message begin = codec.Decode(codec.EncodeBegin(1701, 8, -1))!;
+            RoomCodec.Message begin = codec.Decode(codec.EncodeBegin(1701, -1, Seated(8), ""))!;
             Assert.That(new object[] { begin.Value, begin.Seats, begin.Seat }, Is.EqualTo(new object[] { 1701L, 8, -1 }), "a BEGIN with no seat");
         }
 
