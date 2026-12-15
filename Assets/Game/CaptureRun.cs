@@ -406,7 +406,7 @@ namespace SinkingShip.Game
             // its railing, where a catch puts it — its hands on the rail's top, a radius out from
             // it — and turned to face her, climbing; and late, her deck heeled past where a body
             // stands (36° at 7:15 on seed 1701; make capture SHOTS=1263,1264,1265), one scrambling
-            // up it on all fours.
+            // up her poop on all fours toward her starboard side, the high one, from an eye there.
             new Shot(
                 "1263_hanging_off_her_railing", false, new Vec3(-6.0, 0.0, -8.5), 134.0, 8.0,
                 new[]
@@ -416,10 +416,10 @@ namespace SinkingShip.Game
                 3.0,
                 false),
             new Shot(
-                "1264_scrambling_up_her_heeled_deck", false, new Vec3(-13.0, 0.0, -4.4), 0.0, -6.0,
+                "1264_scrambling_up_her_heeled_deck", false, new Vec3(-18.6, 1.2, 3.6), -90.0, -15.0,
                 new[]
                 {
-                    new SeatFigures.Staged(new Vec3(-10.0, 0.0, -4.4), 180.0, FigureMove.Crawl, 0.3f, 4),
+                    new SeatFigures.Staged(new Vec3(-18.6, 1.2, 0.2), 90.0, FigureMove.Crawl, 0.3f, 4),
                 },
                 440.0),
             // A shove's lunge at her deckhouse's after wall, the body the sim's radius off it: the
@@ -570,7 +570,9 @@ namespace SinkingShip.Game
             new Shot("94_own_arms_spread", false, 5, 0.0, 6.0),
             new Shot("95_own_arms_swimming", false, new Vec3(3.0, -4.7, 13.0), 0.0, -4.0),
             new Shot("166_own_arms_charged", false, 7, 0.0, 0.0),
-            new Shot("1265_own_arms_hanging_off_her_railing", new Vec3(-9.0, -0.7, -5.401), 90.0, 20.0, 3.0),
+            // From the eye of a body hanging off her port railing: her freeboard (3.4 m) over the
+            // sea, less a body's height under the rail's top (1263's).
+            new Shot("1265_own_arms_hanging_off_her_railing", new Vec3(-9.0, 2.7, -5.401), 90.0, -5.0, 3.0),
             new Shot("907_a_womans_own_arms_at_rest", false, 7, 0.0, 0.0),
             new Shot("908_a_womans_own_arms_shoving", false, 7, 0.0, 0.0),
             new Shot("909_a_womans_own_arms_braced_in_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -4.0),
