@@ -93,6 +93,50 @@
     margin: 2px 0;
 }
 
+/* A choice shown whole (TilePicker): the fleet three ships to a row under its name, the bot tiers in a field's room. */
+.tiles-name {
+    margin: 6px 0 4px 0;
+}
+
+.tiles {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.fleet {
+    margin-bottom: 4px;
+}
+
+.tiles > .tile {
+    flex-grow: 0;
+    width: 32%;
+    margin: 0 1.33% 6px 0;
+    padding: 5px 4px;
+    font-size: 17px;
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+
+.tier-tiles > .tile {
+    margin: 2px 1.33% 2px 0;
+    font-size: 15px;
+    padding: 5px 2px;
+}
+
+.tiles > .tile-on {
+    color: rgb(255, 240, 214);
+    border-color: rgb(184, 145, 58);
+    background-color: rgb(142, 43, 34);
+}
+
+.tiles > .tile-on:hover {
+    background-color: rgb(170, 58, 46);
+}
+
+.tiles > .tile-on:focus {
+    border-color: rgb(255, 230, 170);
+}
+
 /* A field whose choices are long words: the window modes, in any language. */
 .field.field-wide {
     width: 300px;

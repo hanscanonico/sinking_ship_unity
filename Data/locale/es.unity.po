@@ -13,6 +13,11 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+# The menu
+
+msgid "Sink or shove."
+msgstr "Empuja o te hundes."
+
 # Credits
 
 msgid "A brawl aboard a sinking steamer, made with Unity. Every texture, model, figure, sound and typeface in it, and where it came from:"

@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using SinkingShip.Game;
+using UnityEngine.UIElements;
 
 namespace SinkingShip.Tests
 {
@@ -41,6 +43,30 @@ namespace SinkingShip.Tests
         {
             Assert.That(MenuText.Fold(false), Is.EqualTo("+ Custom match"));
             Assert.That(MenuText.Fold(true), Is.EqualTo("− Custom match"));
+        }
+
+        [Test]
+        public void TheFleetIsShownWholeAndAnyShipIsOneClickAway()
+        {
+            VisualElement holder = new VisualElement();
+            TilePicker fleet = new TilePicker(holder);
+            int told = 0;
+            fleet.Picked += () => told++;
+            fleet.Offer(new List<string> { "steamer", "small_titanic", "tug" }, 0);
+            List<Button> tiles = holder.Query<Button>().ToList();
+            Assert.That(tiles.ConvertAll(tile => tile.text), Is.EqualTo(new[] { "Steamer", "Small Titanic", "Tug" }), "every ship, in words");
+            Assert.That(fleet.Value, Is.EqualTo("steamer"));
+            Assert.That(told, Is.Zero, "what Offer picks is no pick of the player's");
+
+            fleet.Pick(2, true);
+            Assert.That(fleet.Value, Is.EqualTo("tug"), "two steps away at once");
+            Assert.That(told, Is.EqualTo(1));
+            Assert.That(tiles.ConvertAll(tile => tile.ClassListContains(TilePicker.On)), Is.EqualTo(new[] { false, false, true }), "the picked one in boot red");
+            Assert.That(tiles.ConvertAll(tile => tile.focusable), Is.EqualTo(new[] { false, false, true }), "only the picked one takes the focus: the fleet is one stop");
+
+            fleet.Pick(9, true);
+            Assert.That(fleet.Value, Is.EqualTo("tug"), "held to the fleet");
+            Assert.That(told, Is.EqualTo(1), "and no pick where nothing changed");
         }
     }
 }

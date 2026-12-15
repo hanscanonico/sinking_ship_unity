@@ -6,7 +6,8 @@ namespace SinkingShip.Game
 {
     /// <summary>
     /// The replay's controls (R4), on a plate along the bottom of the view: play or pause, the
-    /// speed, a seek bar with the match clock over it, whose eyes the view is in, and — at the
+    /// speed — a button stepping it faster and from the fastest back to 1× (StepPace; the Rust
+    /// game's ADR 0101), as the keys step its ladder either way —, a seek bar with the match clock over it, whose eyes the view is in, and — at the
     /// end of a match that ended — who won it, with the keys for each. It asks the loop for
     /// everything (MatchLoop.TogglePause, Seek) and keeps nothing of the replay. The Godot
     /// game's ReplayHud.
@@ -16,7 +17,7 @@ namespace SinkingShip.Game
         private readonly MatchLoop _loop;
         private readonly VisualElement _plate;
         private readonly Button _play;
-        private readonly Label _speed;
+        private readonly Button _speed;
         private readonly SliderInt _bar;
         private readonly Label _clock;
         private readonly Label _seat;
@@ -29,7 +30,9 @@ namespace SinkingShip.Game
             _loop = loop;
             _plate = root.Q<VisualElement>("replay");
             _play = root.Q<Button>("replayPlay");
-            _speed = root.Q<Label>("replaySpeed");
+            _speed = root.Q<Button>("replaySpeed");
+            _speed.clicked += () => StepPace(loop.Clock);
+            _speed.focusable = false;
             _bar = root.Q<SliderInt>("replayBar");
             _clock = root.Q<Label>("replayClock");
             _seat = root.Q<Label>("replaySeat");
@@ -87,6 +90,35 @@ namespace SinkingShip.Game
                 : string.Empty;
             _result.text = result;
             _result.EnableInClassList("hidden", result.Length == 0);
+        }
+
+        /// <summary>
+        /// A replay's pace stepped as its plate's button does: up the ladder to the fastest, and
+        /// from there back to 1× (or the nearest under it the ladder has), where a replay begins.
+        /// </summary>
+        public static void StepPace(ReplayClock? clock)
+        {
+            if (clock == null)
+            {
+                return;
+            }
+
+            double was = clock.Speed();
+            clock.SpeedUp();
+            if (clock.Speed() != was)
+            {
+                return;
+            }
+
+            while (clock.Speed() > 1.0)
+            {
+                double before = clock.Speed();
+                clock.SpeedDown();
+                if (clock.Speed() == before)
+                {
+                    return;
+                }
+            }
         }
 
         /// <summary>The speed as the plate reads it: "0.25×", "1×", "8×".</summary>

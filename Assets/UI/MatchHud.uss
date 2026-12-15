@@ -317,8 +317,11 @@
     font-size: 18px;
 }
 
+/* The pace, a button that steps it (ReplayPlate.StepPace). */
 .replay-speed {
-    width: 56px;
+    width: 64px;
+    font-size: 18px;
+    margin-left: 6px;
     -unity-text-align: middle-center;
 }
 

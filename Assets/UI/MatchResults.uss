@@ -1,3 +1,10 @@
+/*
+ * The results and the plate shown to a seat that is out, in the menus' look (Menu.uss; the
+ * Rust game's ADR 0098): the menus' plate rimmed in gold, its serif for the words, her fate
+ * in its italic on sand as the menu's tagline is, and its buttons, the first of a row — the
+ * one the hint's first key stands for — in boot red. The tables keep the HUD's sans, which
+ * reads better in columns, in the menus' paper, the local seat's row in its yellow.
+ */
 .scrim {
     position: absolute;
     left: 0;
@@ -6,19 +13,22 @@
     bottom: 0;
     align-items: center;
     justify-content: center;
-    background-color: rgba(4, 8, 12, 0.55);
-    color: rgb(255, 255, 255);
+    background-color: rgba(34, 37, 43, 0.55);
+    color: rgb(233, 228, 214);
 }
 
 .plate {
-    padding: 28px 36px;
-    border-radius: 6px;
-    background-color: rgba(15, 23, 33, 0.92);
+    padding: 24px 32px;
+    border-width: 2px;
+    border-color: rgb(184, 145, 58);
+    border-radius: 4px;
+    background-color: rgb(34, 37, 43);
     align-items: center;
 }
 
 .title {
     font-size: 34px;
+    -unity-font: url("project://database/Assets/UI/Fonts/playfair_display.ttf");
     -unity-font-style: bold;
     margin-bottom: 18px;
 }
@@ -35,8 +45,8 @@
     bottom: 0;
     align-items: center;
     justify-content: center;
-    /* Outside the results' scrim, which gives its own words their white: its own here. */
-    color: rgb(255, 255, 255);
+    /* Outside the results' scrim, which gives its own words their paper: its own here. */
+    color: rgb(233, 228, 214);
 }
 
 .out-plate {
@@ -44,7 +54,7 @@
 }
 
 .out-title {
-    font-size: 28px;
+    font-size: 30px;
     margin-bottom: 8px;
 }
 
@@ -57,12 +67,12 @@
     margin-left: 28px;
     padding-left: 28px;
     border-left-width: 1px;
-    border-left-color: rgba(150, 162, 176, 0.35);
+    border-left-color: rgba(184, 145, 58, 0.4);
 }
 
 .session-title {
     font-size: 16px;
-    color: rgb(150, 162, 176);
+    color: rgba(233, 228, 214, 0.65);
     -unity-text-align: middle-center;
     margin-bottom: 4px;
 }
@@ -91,7 +101,7 @@
 }
 
 .heading {
-    color: rgb(150, 162, 176);
+    color: rgba(233, 228, 214, 0.65);
     font-size: 16px;
 }
 
@@ -100,13 +110,17 @@
 }
 
 .fate {
-    font-size: 17px;
+    font-size: 19px;
+    -unity-font: url("project://database/Assets/UI/Fonts/playfair_display.ttf");
+    -unity-font-style: italic;
+    color: rgb(222, 203, 160);
     margin-bottom: 4px;
 }
 
 .seed {
     font-size: 15px;
-    color: rgb(150, 162, 176);
+    -unity-font: url("project://database/Assets/UI/Fonts/playfair_display.ttf");
+    color: rgba(233, 228, 214, 0.65);
     margin-bottom: 18px;
 }
 
@@ -115,27 +129,51 @@
 }
 
 .button {
-    font-size: 20px;
-    padding: 8px 22px;
-    margin: 0 8px;
-    border-radius: 4px;
-    border-width: 0;
-    color: rgb(255, 255, 255);
-    background-color: rgb(46, 74, 104);
+    font-size: 21px;
+    -unity-font: url("project://database/Assets/UI/Fonts/playfair_display.ttf");
+    padding: 9px 20px;
+    margin: 0 6px;
+    border-width: 1px;
+    border-radius: 3px;
+    border-color: rgb(120, 94, 38);
+    color: rgb(233, 228, 214);
+    background-color: rgb(62, 41, 24);
 }
 
 .button:hover {
-    background-color: rgb(66, 104, 142);
+    border-color: rgb(184, 145, 58);
+    background-color: rgb(97, 63, 37);
+    color: rgb(255, 230, 170);
 }
 
+.button:active {
+    background-color: rgb(41, 27, 16);
+}
+
+.button:focus {
+    border-color: rgb(222, 196, 130);
+}
+
+.button-main {
+    background-color: rgb(142, 43, 34);
+    border-color: rgb(184, 145, 58);
+}
+
+.button-main:hover {
+    background-color: rgb(170, 58, 46);
+}
+
+/* One that cannot be pressed now (the guard, a bake, no replay): greyed, whatever its place in the row. */
 .button:disabled {
-    color: rgb(140, 150, 160);
-    background-color: rgb(40, 50, 60);
+    color: rgba(233, 228, 214, 0.4);
+    border-color: rgba(120, 94, 38, 0.5);
+    background-color: rgb(48, 40, 34);
 }
 
 .hint {
     font-size: 15px;
-    color: rgb(150, 162, 176);
+    -unity-font: url("project://database/Assets/UI/Fonts/playfair_display.ttf");
+    color: rgba(233, 228, 214, 0.65);
     margin-top: 12px;
 }
 

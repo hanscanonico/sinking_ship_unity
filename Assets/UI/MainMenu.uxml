@@ -6,21 +6,19 @@
             <ui:VisualElement class="trim" picking-mode="Ignore" />
             <ui:VisualElement class="boot-top" picking-mode="Ignore" />
             <ui:VisualElement class="trim" picking-mode="Ignore" />
-            <ui:Label name="tagline" text="A brawl aboard a sinking steamer" class="tagline" picking-mode="Ignore" />
+            <ui:Label name="tagline" text="Sink or shove." class="tagline" picking-mode="Ignore" />
         </ui:VisualElement>
         <ui:VisualElement class="plate menu-plate">
             <ui:Label text="Play vs bots" class="plate-title" />
-            <ui:VisualElement class="choice">
-                <ui:Label text="Ship" class="choice-name" />
-                <ui:DropdownField name="ship" class="field" />
-            </ui:VisualElement>
+            <ui:Label text="Ship" class="choice-name tiles-name" />
+            <ui:VisualElement name="fleet" class="tiles fleet" />
             <ui:VisualElement class="choice" tooltip="How many play, you included: bots take the other seats">
                 <ui:Label text="Seats" class="choice-name" />
                 <ui:DropdownField name="seats" class="field" />
             </ui:VisualElement>
             <ui:VisualElement class="choice" tooltip="How hard the bots fight">
                 <ui:Label text="Bots" class="choice-name" />
-                <ui:DropdownField name="tier" class="field" />
+                <ui:VisualElement name="tiers" class="tiles field tier-tiles" />
             </ui:VisualElement>
             <ui:VisualElement class="choice" tooltip="Off: the last one dry wins. On: nobody wins, stay aboard as long as she floats">
                 <ui:Label text="Goal" class="choice-name" />

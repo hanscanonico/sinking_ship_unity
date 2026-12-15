@@ -10,11 +10,14 @@ namespace SinkingShip.Game
 {
     /// <summary>
     /// The menu the game opens on (the Godot game's MainMenu over its MenuBackdrop): the
-    /// wordmark in her livery — cream over a boot-top red rule between brass lines — and a
-    /// plate of choices: every ship of the fleet, the seat counts the picked one takes, every
-    /// bot tier, survival, and folded under Custom match the seed, the fast clock, the
+    /// wordmark in her livery — cream over a boot-top red rule between brass lines — over its
+    /// tagline, and a plate of choices: every ship of the fleet and every bot tier as tiles, each
+    /// one click from any other (TilePicker), the seat counts the picked ship takes, survival,
+    /// and folded under Custom match the seed, the fast clock, the
     /// bonuses and the time of day it is seen in (SkyClock, kept in the settings); Play
-    /// plays them (MatchLoop.Play), Watch plays them with a bot in every seat.
+    /// plays them (MatchLoop.Play), Watch plays them with a bot in every seat. The next match
+    /// is baked ahead on a pick only once it has stood Settles, so stepping through the fleet
+    /// bakes and dresses only the ship stopped on.
     /// Behind it the match data's ship as MatchLoop holds her, MatchLoop.MenuSeconds into
     /// her sinking, seen from a camera drifting slowly about her quarter, framed to the right
     /// of the plate. Shown only while the loop is InMenu.
@@ -38,6 +41,9 @@ namespace SinkingShip.Game
         public const float DriftRise = 1.2f;
         public const float DriftSeconds = 70f;
 
+        /// <summary>How long a ship or a tier stays picked before the next match is baked ahead on it, in seconds.</summary>
+        public const float Settles = 0.25f;
+
         /// <summary>The share of the window's width the plate and its shade keep on the left, and how much of the rest she spans.</summary>
         public const float Panel = 0.40f;
         public const float Fill = 0.7f;
@@ -49,9 +55,10 @@ namespace SinkingShip.Game
         private MatchView view = null!;
 
         private VisualElement? _root;
-        private DropdownField? _ship;
+        private TilePicker? _ship;
         private DropdownField? _seats;
-        private DropdownField? _tier;
+        private TilePicker? _tier;
+        private float _pickedAt = float.NegativeInfinity;
         private Toggle? _survival;
         private TextField? _seed;
         private Toggle? _fast;
@@ -89,9 +96,10 @@ namespace SinkingShip.Game
 
             _words = new UiWords(_root);
             Language.Changed += Reword;
-            _ship = _root.Q<DropdownField>("ship");
+            _ship = new TilePicker(_root.Q<VisualElement>("fleet"));
             _seats = _root.Q<DropdownField>("seats");
-            _tier = _root.Q<DropdownField>("tier");
+            _tier = new TilePicker(_root.Q<VisualElement>("tiers"));
+            _tier.Picked += Settle;
             _survival = _root.Q<Toggle>("survival");
             _seed = _root.Q<TextField>("seed");
             _fast = _root.Q<Toggle>("fast");
@@ -154,7 +162,11 @@ namespace SinkingShip.Game
             online.SetEnabled(_online != null);
             online.clicked += () => OpenOnline("", "");
             _custom.clicked += () => ShowCustom(_customChoices.ClassListContains("hidden"));
-            _ship.RegisterValueChangedCallback(_ => OfferSeats(PickedSeats()));
+            _ship.Picked += () =>
+            {
+                OfferSeats(PickedSeats());
+                Settle();
+            };
             _seed.RegisterValueChangedCallback(typed =>
             {
                 string kept = MenuText.SeedTyped(typed.newValue);
@@ -265,12 +277,8 @@ namespace SinkingShip.Game
 
             _words.Reword();
             ShowCustom(!_customChoices.ClassListContains("hidden"));
-            int ship = _ship.index;
-            _ship.choices = _shipNames.ConvertAll(MenuText.Shown);
-            _ship.SetValueWithoutNotify(ship >= 0 && ship < _ship.choices.Count ? _ship.choices[ship] : string.Empty);
-            int tier = _tier.index;
-            _tier.choices = _tierNames.ConvertAll(MenuText.Shown);
-            _tier.SetValueWithoutNotify(tier >= 0 && tier < _tier.choices.Count ? _tier.choices[tier] : string.Empty);
+            _ship.Reword();
+            _tier.Reword();
             OfferTimes();
             _replays?.Reword();
             _online?.Reword();
@@ -283,14 +291,12 @@ namespace SinkingShip.Game
             _fleet = new Fleet(config.DataRoot);
             _shipNames.Clear();
             _shipNames.AddRange(_fleet.Names());
-            _ship!.choices = _shipNames.ConvertAll(MenuText.Shown);
-            _ship.index = Math.Max(0, _shipNames.IndexOf(full.Ship));
+            _ship!.Offer(_shipNames, Math.Max(0, _shipNames.IndexOf(full.Ship)));
             OfferSeats(full.Seats);
 
             _tierNames.Clear();
             _tierNames.AddRange(BotProfile.Tiers(config.DataRoot));
-            _tier!.choices = _tierNames.ConvertAll(MenuText.Shown);
-            _tier.index = Math.Max(0, _tierNames.IndexOf(full.BotTier));
+            _tier!.Offer(_tierNames, Math.Max(0, _tierNames.IndexOf(full.BotTier)));
 
             _survival!.value = full.Goal == MatchChoices.Survival;
             _seed!.value = MenuText.SeedTyped(full.SeedText);
@@ -339,7 +345,13 @@ namespace SinkingShip.Game
 
         private string PickedShip()
         {
-            return _ship!.index >= 0 && _ship.index < _shipNames.Count ? _shipNames[_ship.index] : string.Empty;
+            return _ship!.Value;
+        }
+
+        /// <summary>A pick made now: the next match is baked ahead on the choices once they have stood Settles.</summary>
+        private void Settle()
+        {
+            _pickedAt = Time.unscaledTime;
         }
 
         private int PickedSeats()
@@ -375,7 +387,7 @@ namespace SinkingShip.Game
             {
                 Ship = PickedShip(),
                 Seats = PickedSeats(),
-                BotTier = _tier!.index >= 0 && _tier.index < _tierNames.Count ? _tierNames[_tier.index] : string.Empty,
+                BotTier = _tier!.Value,
                 SeedText = _seed!.value,
                 Fast = _fast!.value,
                 Bonuses = _bonuses!.value,
@@ -423,8 +435,8 @@ namespace SinkingShip.Game
                 _problem.EnableInClassList("hidden", !_bakingShown);
             }
 
-            // The next match's sinking baked as the choices stand; once Play waits on it, the held countdown.
-            if (_plate != null && !_bakingShown && !_plate.ClassListContains("hidden"))
+            // The next match's sinking baked as the choices stand, once a pick has settled; once Play waits on it, the held countdown.
+            if (_plate != null && !_bakingShown && !_plate.ClassListContains("hidden") && Time.unscaledTime - _pickedAt >= Settles)
             {
                 loop.AimNext(Picked(false));
             }

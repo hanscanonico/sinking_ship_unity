@@ -13,7 +13,7 @@
             <ui:Label name="fate" class="fate" />
             <ui:Label name="seed" class="seed" />
             <ui:VisualElement class="buttons">
-                <ui:Button name="again" text="Play again" class="button" />
+                <ui:Button name="again" text="Play again" class="button button-main" />
                 <ui:Button name="watchReplay" text="Watch replay" class="button" />
                 <ui:Button name="menu" text="Menu" class="button" />
                 <ui:Button name="quit" text="Quit" class="button" />
@@ -27,7 +27,7 @@
             <ui:Label text="The match goes on" class="fate" />
             <ui:Label name="outHint" class="hint" text="Esc — watch   ·   R — rematch" />
             <ui:VisualElement class="buttons">
-                <ui:Button name="outWatch" text="Watch" class="button" />
+                <ui:Button name="outWatch" text="Watch" class="button button-main" />
                 <ui:Button name="outRematch" text="Rematch" class="button" />
                 <ui:Button name="outMenu" text="Menu" class="button" />
             </ui:VisualElement>
