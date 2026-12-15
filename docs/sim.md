@@ -83,7 +83,8 @@ from, `SeededDraws`), each room's match its host's `RoomChoices`, checked by the
 `RoomOffer`, and made ready where a `MatchWork` runs it (a `Making`, a
 server's a `ReadyMatch`). Every Godot test of `net/` is ported, and where online play
 parts from the Godot game's — as the Rust port of this game parted, `docs/porting.md`
-says how — its tests are the Rust port's (`BakedSinkingTests`). And the wire between
+says how — its tests are the Rust port's (`BakedSinkingTests`, `RoomChoicesTests`,
+`DeltaSnapshotTests`). And the wire between
 processes beside the sim, not in it: `WebSocketTransport`, in its own package
 `Packages/com.sinkingship.socket` (asmdef `SinkingShip.Socket`, engine-free, built as
 `sim/Socket/Socket.csproj`), since a socket runs on threads and the sim may not, with the

@@ -553,7 +553,7 @@ namespace SinkingShip.Core.Net
 
             if (frames.Count > 0)
             {
-                _wire.Send(_host, _codec.EncodeInputs(frames));
+                _wire.Send(_host, _codec.EncodeInputs(frames, _codec.NewestTaken()));
             }
         }
 

@@ -86,6 +86,9 @@ namespace SinkingShip.Core.Net
                 if (_clients.TryGetValue(packet.Peer, out SeatBuffer? buffer) && buffer != null)
                 {
                     buffer.Take(_codec.DecodeInputs(packet.Bytes, buffer.Seat), Runner.Tick(), _rules);
+
+                    // A packet overtaken by a later one says less: its client holds the later's.
+                    buffer.Held = SimMath.Max(buffer.Held, _codec.HeldOf(packet.Bytes));
                 }
             }
 
@@ -125,7 +128,7 @@ namespace SinkingShip.Core.Net
                 }
                 else
                 {
-                    _wire.Send(peer, _codec.EncodeSnapshot(snapshot, buffer.Applied, buffer.Heard, buffer.Early));
+                    _wire.Send(peer, _codec.EncodeSnapshot(snapshot, buffer.Applied, buffer.Heard, buffer.Early, buffer.Held));
                 }
             }
         }

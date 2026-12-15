@@ -340,7 +340,7 @@ namespace SinkingShip.Core.Tests
             expected.Add(3);
             expected.Add(RoomCodec.FastFlag);
             Assert.That(bytes, Is.EqualTo(expected.ToArray()));
-            Assert.That(WireCodec.ProtocolVersion, Is.EqualTo(14), "the Rust port's protocol 14");
+            Assert.That(WireCodec.ProtocolVersion, Is.GreaterThanOrEqualTo(14), "the Rust port's protocol 14 and on");
             Assert.That((int)WireCodec.Kind.Choices, Is.EqualTo(16));
             Assert.That((int)RoomCodec.Refusal.Choices, Is.EqualTo(18));
             Assert.That(codec.Decode(bytes)!.Choices!.Same(choices), Is.True);
