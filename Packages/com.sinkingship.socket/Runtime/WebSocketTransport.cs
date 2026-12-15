@@ -53,6 +53,13 @@ namespace SinkingShip.Socket
         /// <summary>How long a closing connection waits for what it still has to send, and its close to be heard.</summary>
         public const double CloseTimeout = 1.0;
 
+        /// <summary>
+        /// The sockets a server holds open for each of max_connections, those still shaking
+        /// hands counted: a connection's own, and one more for a client reconnecting before
+        /// its last is let go (the Rust port's).
+        /// </summary>
+        public const int SocketsPerConnection = 2;
+
         private const string AcceptGuid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
         private enum Happening
@@ -89,6 +96,10 @@ namespace SinkingShip.Socket
             public readonly int Epoch;
             public readonly WebSocket Socket;
             public readonly TcpClient? Tcp;
+
+            /// <summary>The server's count it is held in, and the address it came from; null for a client's.</summary>
+            public Admission? CountedIn;
+            public IPAddress? From;
             public readonly CancellationTokenSource Stop = new CancellationTokenSource();
             public readonly ConcurrentQueue<byte[]> Out = new ConcurrentQueue<byte[]>();
             public readonly SemaphoreSlim Sendable = new SemaphoreSlim(0);
@@ -138,6 +149,9 @@ namespace SinkingShip.Socket
         private int _queuedPackets = DefaultQueuedPackets;
         private double _handshakeTimeout = DefaultHandshakeTimeout;
 
+        /// <summary>The sockets the last Listen holds open, counted; null before one.</summary>
+        public Admission? Admitted { get; private set; }
+
         /// <summary>The port a server listens on, the one the system gave when it was asked for port 0.</summary>
         public int Port { get; private set; }
 
@@ -150,7 +164,10 @@ namespace SinkingShip.Socket
         /// <summary>
         /// Listens on a bind address and port for clients ("" or "*" for every address, port 0
         /// for one the system picks, Port), each held to the rules: a second's packets at most
-        /// unread, a message no bigger, and handshake_timeout to finish its handshake. A
+        /// unread, a message no bigger, and handshake_timeout to finish its handshake; at most
+        /// SocketsPerConnection times max_connections sockets open, and players_per_room from
+        /// one address but loopback (Admission: a household's or a LAN party's room), the next
+        /// closed as it is accepted. A
         /// client's way out holds twice outbound_backlog, so RoomServer drops a client that has
         /// stopped reading before it is full — and as many packets as that holds of the
         /// smallest, so it is the bytes that run out first. False, with LastError, when the
@@ -189,7 +206,9 @@ namespace SinkingShip.Socket
             LastError = "";
             TcpListener listening = _listener;
             int epoch = _epoch;
-            Task.Run(() => AcceptAll(listening, epoch));
+            Admission admission = new Admission(SocketsPerConnection * Math.Max(0, rules.MaxConnections), Math.Max(0, rules.PlayersPerRoom));
+            Admitted = admission;
+            Task.Run(() => AcceptAll(listening, epoch, admission));
             return true;
         }
 
@@ -377,7 +396,7 @@ namespace SinkingShip.Socket
             }
         }
 
-        private async Task AcceptAll(TcpListener listener, int epoch)
+        private async Task AcceptAll(TcpListener listener, int epoch, Admission admission)
         {
             while (true)
             {
@@ -391,7 +410,15 @@ namespace SinkingShip.Socket
                     return;
                 }
 
-                _ = Task.Run(() => Serve(tcp, epoch));
+                IPAddress? from = (tcp.Client.RemoteEndPoint as IPEndPoint)?.Address;
+                if (!admission.Admit(from))
+                {
+                    // Past a cap: closed at once, its client's handshake failing.
+                    tcp.Close();
+                    continue;
+                }
+
+                _ = Task.Run(() => Serve(tcp, epoch, admission, from));
             }
         }
 
@@ -400,7 +427,24 @@ namespace SinkingShip.Socket
         /// one that does not finish it in time, or asks for anything but a WebSocket, is let
         /// go without ever having opened.
         /// </summary>
-        private async Task Serve(TcpClient tcp, int epoch)
+        private async Task Serve(TcpClient tcp, int epoch, Admission admission, IPAddress? from)
+        {
+            bool kept = false;
+            try
+            {
+                kept = await Shake(tcp, epoch, admission, from).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (!kept)
+                {
+                    admission.Release(from);
+                }
+            }
+        }
+
+        /// <summary>The handshake of Serve: true once the link is kept, Gone then counting it out.</summary>
+        private async Task<bool> Shake(TcpClient tcp, int epoch, Admission admission, IPAddress? from)
         {
             tcp.NoDelay = true;
             NetworkStream stream = tcp.GetStream();
@@ -417,7 +461,7 @@ namespace SinkingShip.Socket
                         byte[] refusal = Encoding.ASCII.GetBytes("HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
                         await stream.WriteAsync(refusal, 0, refusal.Length, timeout.Token).ConfigureAwait(false);
                         tcp.Close();
-                        return;
+                        return false;
                     }
 
                     byte[] answer = Encoding.ASCII.GetBytes(
@@ -428,19 +472,23 @@ namespace SinkingShip.Socket
                 catch (Exception error) when (IsHangUp(error))
                 {
                     tcp.Close();
-                    return;
+                    return false;
                 }
 
                 if (timeout.IsCancellationRequested)
                 {
                     tcp.Close();
-                    return;
+                    return false;
                 }
 
                 socket = WebSocket.CreateFromStream(stream, true, null, TimeSpan.Zero);
             }
 
-            Keep(new Link(Interlocked.Increment(ref _nextPeer), epoch, socket, tcp));
+            Link link = new Link(Interlocked.Increment(ref _nextPeer), epoch, socket, tcp);
+            link.CountedIn = admission;
+            link.From = from;
+            Keep(link);
+            return true;
         }
 
         private async Task Connect(Uri uri, int epoch)
@@ -589,6 +637,7 @@ namespace SinkingShip.Socket
             link.Socket.Abort();
             link.Socket.Dispose();
             link.Tcp?.Close();
+            link.CountedIn?.Release(link.From);
             // Only this link: a peer number is never handed out twice, but a client's is
             // always ServerPeer, and a Dial after a Shut may hold it already.
             ((ICollection<KeyValuePair<int, Link>>)_links).Remove(new KeyValuePair<int, Link>(link.Peer, link));
