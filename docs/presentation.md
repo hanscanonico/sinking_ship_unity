@@ -159,7 +159,10 @@ result (the Rust game's ADR 0108) steps the match flat out, a slice of
 `MatchLoop.SkipSliceMs` a frame, unseen and unheard (`MatchLoop.Skipping`: what draws and
 sounds is told no tick of it but the last, the HUD's feed every tick, `Counted`), the plate
 saying how far it has got, until the result; Keep watching calls it off. Online there is no
-skip, the server setting the pace, and the win's plate plays on with the room's match. Every key of play and of spectating
+skip, the server setting the pace, and the win's plate plays on with the room's match. `--autopilot` (`make play AUTOPILOT=1`) has a bot play seat 0, the
+seat still yours to see and be told of, so a driven script reaches the win's plate: its
+match is `make match`'s on the same choices (the tug's seed 24 on four seats, `FAST=1`, is
+won by seat 0 at 06:38.3 and played on to 07:22.3). Every key of play and of spectating
 named here is the default and can be rebound on the settings' Keys page (click a row, press
 the key or mouse button, Escape to leave it as it was); `--settings=keys` (or `sound`,
 `controls`, `graphics`) opens the settings on that page over the menu, to see it. `--observer` (`--observer-side=port`)
