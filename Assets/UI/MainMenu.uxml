@@ -105,6 +105,32 @@
                 <ui:Button name="roomLeave" text="Leave room" class="button" />
             </ui:VisualElement>
         </ui:VisualElement>
+        <ui:VisualElement name="roomMatch" class="plate menu-plate room-match-plate hidden">
+            <ui:Label text="The match" class="plate-title" />
+            <ui:VisualElement class="choice">
+                <ui:Label text="Ship" class="choice-name" />
+                <ui:DropdownField name="roomShip" class="field" />
+            </ui:VisualElement>
+            <ui:VisualElement class="choice" tooltip="How many play, you included: bots take the other seats">
+                <ui:Label text="Seats" class="choice-name" />
+                <ui:DropdownField name="roomSeats" class="field" />
+            </ui:VisualElement>
+            <ui:VisualElement class="choice" tooltip="How hard the bots fight">
+                <ui:Label text="Bots" class="choice-name" />
+                <ui:DropdownField name="roomTier" class="field" />
+            </ui:VisualElement>
+            <ui:VisualElement class="choice" tooltip="The light matches are played in: a clear afternoon, or a dusk that darkens as she goes down">
+                <ui:Label text="Time of day" class="choice-name" />
+                <ui:DropdownField name="roomTime" class="field" />
+            </ui:VisualElement>
+            <ui:VisualElement class="choice">
+                <ui:Label text="Rules" class="choice-name" />
+                <ui:VisualElement class="field">
+                    <ui:Toggle name="roomFast" text="Fast sinking" class="toggle" tooltip="She goes down several times faster" />
+                    <ui:Toggle name="roomBonuses" text="Bonuses" class="toggle" tooltip="Bonuses come aboard during the match: walk up to one and grab it" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
         <ui:Label name="version" class="version" picking-mode="Ignore" />
     </ui:VisualElement>
 </ui:UXML>

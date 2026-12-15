@@ -359,6 +359,15 @@ namespace SinkingShip.Core
             return made;
         }
 
+        /// <summary>
+        /// The ship called a name as these choices, and every copy of them, read her: the match
+        /// rules' own, else the fleet's, asked once; null when there is none.
+        /// </summary>
+        public ShipLayout? LayoutOf(MatchRules matchRules, string named)
+        {
+            return Layout(matchRules, named);
+        }
+
         /// <summary>The fleet of the match rules' Data folder, its test-only ships the fixtures'.</summary>
         private Fleet FleetOf(MatchRules matchRules)
         {

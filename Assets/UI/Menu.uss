@@ -559,6 +559,11 @@
     width: 560px;
 }
 
+/* The room's match, beside the room (RoomScreen): its host's fields, everyone else's to read. */
+.room-match-plate {
+    left: 648px;
+}
+
 .room-head {
     flex-direction: row;
     align-items: center;

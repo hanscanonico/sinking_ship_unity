@@ -11,8 +11,9 @@ namespace SinkingShip.Game
     /// `--connect=ws://HOST:PORT --create|--room=CODE --name=NAME --autoplay [--start-at=N]`: a
     /// player on a server with nobody at the keys (the Godot game's OnlineAutoplay), a dev tool
     /// for filling a room. It goes through RoomClient as the Online screen does: says hello,
-    /// creates a room or joins one by its code, and — the room's creator — starts the match once
-    /// StartAt players are in. A bot of the match's tier plays its seat from the client, and
+    /// creates a room or joins one by its code, and — the room's creator — chooses its match as
+    /// the command line asks (--ship=, --seats=, --tier=, --fast, --no-bonuses, --time=) and
+    /// starts it once StartAt players are in. A bot of the match's tier plays its seat from the client, and
     /// the match is stepped at 30 Hz as the scene steps one (Frame). It says what happens to it,
     /// a line each, and is Done — Status 0, or 1 for anything gone wrong — as the match ends or
     /// the connection does. No scene is built for it (MatchLoop).
@@ -30,6 +31,11 @@ namespace SinkingShip.Game
         private readonly string _dataRoot;
         private readonly Action<string> _say;
         private readonly Action<string> _complain;
+
+        /// <summary>The match its room's creator asks for, and the time of day; null to play the room's as it is.</summary>
+        private readonly MatchChoices? _choices;
+        private readonly string _time;
+        private bool _chosen;
         private RemoteMatch? _match;
         private int _seat = -1;
         private bool _started;
@@ -42,13 +48,16 @@ namespace SinkingShip.Game
         /// <summary>
         /// An autoplay where a link says, over a room client — one on a wire of its own a test
         /// hands in, or one dialled here when none is —, saying its lines to say and its
-        /// problems to complain.
+        /// problems to complain — and, the room's creator, asking for the match choices make at a
+        /// time of day ("" for the room's), when they are given.
         /// </summary>
         public OnlineAutoplay(
             OnlineLink link, int startAt, MatchRules matchRules, NetRules netRules, string dataRoot,
-            Action<string> say, Action<string> complain, RoomClient? room = null)
+            Action<string> say, Action<string> complain, RoomClient? room = null, MatchChoices? choices = null, string time = "")
         {
             _link = link;
+            _choices = choices;
+            _time = time;
             StartAt = Math.Max(1, startAt);
             _dataRoot = dataRoot;
             _say = say;
@@ -176,7 +185,14 @@ namespace SinkingShip.Game
                 names.Add(player.Name + (player.Host ? " (host)" : "") + (player.Bot ? " (bot)" : ""));
             }
 
-            Say("in room " + roster.Code + (roster.Playing ? " · playing" : "") + ": " + string.Join(", ", names));
+            Say("in room " + roster.Code + (roster.Playing ? " · playing" : "") + ": " + string.Join(", ", names)
+                + " · " + roster.Choices.Ship + " · " + roster.Choices.Seats + " seats · " + roster.Choices.Time);
+            if (_choices != null && !_chosen && roster.YouHost() && !roster.Quick && !roster.Playing)
+            {
+                _chosen = true;
+                _room!.Choose(_choices, _time.Length != 0 ? _time : roster.Choices.Time);
+            }
+
             if (roster.YouHost() && !roster.Playing && !_started && roster.Players.Count >= StartAt)
             {
                 _started = true;

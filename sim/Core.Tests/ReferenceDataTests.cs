@@ -49,8 +49,10 @@ namespace SinkingShip.Core.Tests
         /// </summary>
         private static readonly (string File, string[] Fields)[] Added =
         {
-            // The makings at once of a server that bakes apart from its beat.
-            ("net/server.json", new[] { "max_bakes" }),
+            // The makings at once of a server that bakes apart from its beat; quick games' ships
+            // in turn, a room's time of day, and the heavy ships' rooms at most (the Rust port's
+            // protocol 14 and ADR 0129).
+            ("net/server.json", new[] { "max_bakes", "quick_ships", "time_of_day", "heavy_ships", "max_heavy_rooms" }),
         };
 
         [Test]

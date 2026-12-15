@@ -33,11 +33,14 @@ namespace SinkingShip.Core.Net
     public sealed class WireCodec
     {
         /// <summary>
-        /// 13: a client may ask for a quick game (QUICK), and a roster says whether its room
-        /// is one and how long it waits yet (the Godot game's history of the number is in its
-        /// wire_codec.gd).
+        /// 14, the Rust port's: no TIMELINE goes, each player baking her sinking; a host
+        /// chooses the room's match (CHOICES), which every ROSTER and BEGIN carries, BEGIN with
+        /// the match's hash; and HELLO's hash covers the whole of the data but its words and
+        /// the server's own rules (RoomServer.DataHash). 13: a client may ask for a quick game
+        /// (QUICK), and a roster says whether its room is one and how long it waits yet (the
+        /// Godot game's history of the number is in its wire_codec.gd).
         /// </summary>
-        public const int ProtocolVersion = 13;
+        public const int ProtocolVersion = 14;
 
         /// <summary>
         /// The build of what plays a match — the sim, the bots and the net layer — bumped by
@@ -86,10 +89,13 @@ namespace SinkingShip.Core.Net
             Timeline,
             Watch,
             Quick,
+
+            /// <summary>A host's choice of the room's match (RoomChoices), protocol 14.</summary>
+            Choices,
         }
 
         /// <summary>How many kinds of packet there are.</summary>
-        public const int KindCount = 16;
+        public const int KindCount = 17;
 
         /// <summary>
         /// Why a packet is not one of this protocol and match: too short to tell or of no kind

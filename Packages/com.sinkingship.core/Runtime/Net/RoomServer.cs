@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using SinkingShip.Core.Ai;
 using SinkingShip.Core.Sinking;
 
@@ -39,6 +42,16 @@ namespace SinkingShip.Core.Net
     /// LoadTimeout after BEGIN, so a player whose bake is slow plays from the countdown's
     /// first tick; one still loading then is let go. A room whose making or step throws is
     /// closed, its members told, and the server's other rooms play on.
+    ///
+    /// A room's match is its host's to choose while it waits (CHOICES, the Rust port's
+    /// protocol 14): any ship of the fleet, her scenario, the bots, the seats, the pace, the
+    /// bonuses and the time of day it is drawn in, checked as hostile input (RoomOffer) and
+    /// shown to everyone in every ROSTER; a refused choice is CHOICES, the room's left as they
+    /// were. Its players never outnumber its seats: a JOIN or a WATCH to play past them is
+    /// ROOM_FULL. A quick game's are the server's: QuickShips in turn, the server's pace,
+    /// bonuses and time of day. At most MaxHeavyRooms of HeavyShips start or play at once, a
+    /// START past them BUSY. Each client makes the match BEGIN names of its choices and holds
+    /// it to BEGIN's match hash.
     ///
     /// A room code is all that keeps a room to those it is given to, and every player is
     /// shown the match seeds: codes and seeds come from separate Draws, so no seed seen says
@@ -146,6 +159,12 @@ namespace SinkingShip.Core.Net
         private readonly Draws _codes;
         private readonly Func<long> _microseconds;
         private readonly MatchWork _work;
+
+        /// <summary>What its rooms may play, read once.</summary>
+        private readonly RoomOffer _offer;
+
+        /// <summary>How many quick games have taken their ship from QuickShips.</summary>
+        private int _rotation;
         private int _beat;
 
         /// <summary>The makings under way: the starting rooms' and those of rooms closed mid-bake.</summary>
@@ -201,50 +220,123 @@ namespace SinkingShip.Core.Net
             _codes = codes;
             _microseconds = microseconds ?? (() => 0L);
             _codec = new RoomCodec(DataHash(matchRules, netRules));
+            _offer = new RoomOffer(matchRules);
         }
 
         /// <summary>
-        /// The hash a client's data must match: every match of the rules played to the net
-        /// rules has it, whatever its seed, seats, pace or bonuses — the MatchHash of each
-        /// pace's match with bonuses (ConfigFor), hashed together, so a client whose paced or
-        /// fast clock, or whose bonus rules or kinds, differ is refused at its HELLO. A match
-        /// without bonuses is the same data less its bonus rules, so those with them cover it.
-        /// A room's match speaks it too, its pace and bonuses told in BEGIN rather than hashed,
-        /// so a client learns which it plays only as the match begins.
+        /// The hash a client's data must match at its HELLO (the Rust port's, protocol 14): the
+        /// sim's build and the protocol, every file of the data but its words (locale/) and the
+        /// server's own rules (net/server.json, tuned without a release: no match reads it but
+        /// through BEGIN), and the MatchHash of the match rules' own match at each pace — the
+        /// rules as read, which a tool or a test may change whatever the files say. A room's
+        /// match is any of the data's, its choices told in BEGIN with its own match's hash.
         /// </summary>
         public static string DataHash(MatchRules matchRules, NetRules netRules)
         {
-            List<string> paces = new List<string>();
+            List<string> described = new List<string>
+            {
+                WireCodec.SimBuild.ToString(CultureInfo.InvariantCulture),
+                WireCodec.ProtocolVersion.ToString(CultureInfo.InvariantCulture),
+                FilesHash(matchRules.DataRoot),
+            };
+            MatchChoices over = new MatchChoices();
             foreach (bool fast in new[] { false, true })
             {
-                MatchConfig withBonuses = ConfigFor(matchRules, 0, fast, true);
-                paces.Add(WireCodec.MatchHash(withBonuses, netRules));
+                RoomChoices choices = new RoomChoices { Fast = fast };
+                MatchConfig config = choices.Config(matchRules, over, 0, out string why)
+                    ?? throw new InvalidOperationException("data: " + why);
+                described.Add(WireCodec.MatchHash(config, netRules));
             }
 
-            return WireCodec.Sha256Text(string.Join("|", paces));
+            return WireCodec.Sha256Text(string.Join("|", described));
         }
 
+        /// <summary>The server's own rules, which the HELLO's hash leaves out.</summary>
+        private const string ServerOwn = "net/server.json";
+
+        /// <summary>A Data folder's files' hash by its path, worked out once a process.</summary>
+        private static readonly Dictionary<string, string> FilesRead = new Dictionary<string, string>();
+
         /// <summary>
-        /// A room's match of the rules: a seed, so many seats — the data's when 0 —, her sinking
-        /// on the data's fast_clock when fast (MatchConfig.Quickened), and the data's bonus
-        /// rules when bonuses, none without. The server builds it with its ServerRules.Fast and
-        /// Bonuses, and each player with the pace and bonuses BEGIN carried — never its own —
-        /// so both play the one match.
+        /// The hash of every file under a Data folder but locale/ and the server's own rules,
+        /// in the order of their paths ('/' between folders): each its path, a zero byte, its
+        /// length as eight bytes little-endian and its bytes, carriage returns dropped so a
+        /// checkout's line endings never part two machines — the Rust port's, byte for byte.
         /// </summary>
-        public static MatchConfig ConfigFor(MatchRules matchRules, long matchSeed, bool fast, bool bonuses, int seatCount = 0)
+        public static string FilesHash(string dataRoot)
         {
-            MatchConfig config = MatchConfig.FromRules(matchRules, matchSeed, seatCount);
-            if (fast)
+            lock (FilesRead)
             {
-                config.Scenario = MatchConfig.Quickened(config.Scenario, matchRules.FastClock)!;
+                if (FilesRead.TryGetValue(dataRoot, out string kept))
+                {
+                    return kept;
+                }
             }
 
-            if (!bonuses)
+            List<string> paths = new List<string>();
+            FilesUnder(dataRoot, "", paths);
+            if (paths.Count == 0)
             {
-                config.BonusRules = null;
+                throw new InvalidOperationException("data: " + dataRoot + ": no data files");
             }
 
-            return config;
+            paths.Sort(StringComparer.Ordinal);
+            List<byte> all = new List<byte>();
+            foreach (string path in paths)
+            {
+                byte[] read = File.ReadAllBytes(Path.Combine(dataRoot, path));
+                List<byte> bytes = new List<byte>(read.Length);
+                foreach (byte value in read)
+                {
+                    if (value != (byte)'\r')
+                    {
+                        bytes.Add(value);
+                    }
+                }
+
+                all.AddRange(Encoding.UTF8.GetBytes(path));
+                all.Add(0);
+                long length = bytes.Count;
+                for (int shift = 0; shift < 64; shift += 8)
+                {
+                    all.Add((byte)((length >> shift) & 0xFF));
+                }
+
+                all.AddRange(bytes);
+            }
+
+            string hash;
+            using (SHA256 hashing = SHA256.Create())
+            {
+                hash = WireCodec.HexEncode(hashing.ComputeHash(all.ToArray()));
+            }
+
+            lock (FilesRead)
+            {
+                FilesRead[dataRoot] = hash;
+            }
+
+            return hash;
+        }
+
+        private static void FilesUnder(string folder, string under, List<string> paths)
+        {
+            foreach (string entry in Directory.GetFileSystemEntries(folder))
+            {
+                string name = Path.GetFileName(entry);
+                string path = under.Length == 0 ? name : under + "/" + name;
+                if (Directory.Exists(entry))
+                {
+                    if (path != "locale")
+                    {
+                        FilesUnder(entry, path, paths);
+                    }
+                }
+                else if (path != ServerOwn)
+                {
+                    paths.Add(path);
+                }
+            }
         }
 
         /// <summary>Every reason a server of these rules cannot run; empty when it can.</summary>
@@ -256,6 +348,33 @@ namespace SinkingShip.Core.Net
             if (found.Count == 0)
             {
                 found.AddRange(MatchConfig.FromRules(matchRules, 0).Problems());
+                try
+                {
+                    DataHash(matchRules, netRules);
+                }
+                catch (Exception unread) when (unread is InvalidOperationException || unread is IOException || unread is UnauthorizedAccessException)
+                {
+                    found.Add(unread.Message);
+                }
+
+                RoomOffer offer = new RoomOffer(matchRules);
+                RoomChoices standard = RoomChoices.Standard(serverRules);
+                RoomChoices? own = offer.Check(standard, 0, out string why);
+                if (own == null || offer.Config(own, 0, out why) == null)
+                {
+                    found.Add("match: " + why);
+                }
+
+                foreach (string ship in serverRules.QuickShips)
+                {
+                    RoomChoices quick = standard.Copy();
+                    quick.Ship = ship;
+                    if (offer.Check(quick, serverRules.PlayersPerRoom, out why) == null)
+                    {
+                        found.Add("server: quick_ships: " + why);
+                    }
+                }
+
                 if (serverRules.PlayersPerRoom > matchRules.Seats)
                 {
                     found.Add("server: players_per_room must be at most the match's seats");
@@ -457,6 +576,9 @@ namespace SinkingShip.Core.Net
                 case WireCodec.Kind.Start:
                     StartMatch(connection);
                     break;
+                case WireCodec.Kind.Choices:
+                    Choose(connection, message.Choices!);
+                    break;
                 case WireCodec.Kind.Watch:
                     Watch(connection, message.Value == 1);
                     break;
@@ -517,6 +639,7 @@ namespace SinkingShip.Core.Net
             Room? created = NewRoom(connection);
             if (created != null)
             {
+                created.Choices = StandardChoices();
                 Seat(connection, created);
             }
         }
@@ -537,7 +660,8 @@ namespace SinkingShip.Core.Net
 
             foreach (Room waiting in _rooms.Values())
             {
-                if (waiting.Quick && waiting.Phase == Room.RoomPhase.Waiting && waiting.Members.Count < _rules.PlayersPerRoom)
+                if (waiting.Quick && waiting.Phase == Room.RoomPhase.Waiting && waiting.Members.Count < _rules.PlayersPerRoom
+                    && waiting.Players() < waiting.Choices.Seats)
                 {
                     Seat(connection, waiting);
                     return;
@@ -551,8 +675,9 @@ namespace SinkingShip.Core.Net
             }
 
             created.Quick = true;
+            created.Choices = QuickChoices();
             created.StartsAt = _beat + ServerRules.Beats(_rules.QuickWait);
-            Say("room " + created.Code + " is a quick game");
+            Say("room " + created.Code + " is a quick game on the " + created.Choices.Ship);
             Seat(connection, created);
         }
 
@@ -604,7 +729,7 @@ namespace SinkingShip.Core.Net
             {
                 Refuse(connection, RoomCodec.Refusal.Playing);
             }
-            else if (joined.Members.Count >= _rules.PlayersPerRoom)
+            else if (joined.Members.Count >= _rules.PlayersPerRoom || joined.Players() >= joined.Choices.Seats)
             {
                 Refuse(connection, RoomCodec.Refusal.RoomFull);
             }
@@ -680,6 +805,12 @@ namespace SinkingShip.Core.Net
                 return;
             }
 
+            if (at.Players() > at.Choices.Seats)
+            {
+                Refuse(connection, RoomCodec.Refusal.Choices);
+                return;
+            }
+
             if (!MayBuild(connection))
             {
                 Refuse(connection, RoomCodec.Refusal.Busy);
@@ -690,6 +821,81 @@ namespace SinkingShip.Core.Net
             {
                 Refuse(connection, RoomCodec.Refusal.Busy);
             }
+        }
+
+        /// <summary>
+        /// A host's choice of its waiting room's match: checked by the offer — a quick game's
+        /// are the server's — and refused CHOICES, the room's left as they were, where the
+        /// server plays no such match; else the room's, shown to everyone in it.
+        /// </summary>
+        private void Choose(Connection connection, RoomChoices asked)
+        {
+            Room? at = connection.Room;
+            if (at == null)
+            {
+                Refuse(connection, RoomCodec.Refusal.NoRoom);
+                return;
+            }
+
+            if (at.HostPeer() != connection.Peer)
+            {
+                Refuse(connection, RoomCodec.Refusal.NotHost);
+                return;
+            }
+
+            if (at.Phase != Room.RoomPhase.Waiting)
+            {
+                Refuse(connection, RoomCodec.Refusal.Playing);
+                return;
+            }
+
+            string why = "a quick game plays the server's ships";
+            RoomChoices? chosen = at.Quick ? null : _offer.Check(asked, at.Players(), out why);
+            if (chosen == null)
+            {
+                Say("room " + at.Code + ": choices refused: " + why);
+                Refuse(connection, RoomCodec.Refusal.Choices);
+                return;
+            }
+
+            if (chosen.Same(at.Choices))
+            {
+                return;
+            }
+
+            at.Choices = chosen;
+            at.Since = _beat;
+            Say("room " + at.Code + ": " + chosen.Described());
+            SendRosters(at);
+        }
+
+        /// <summary>A room's choices until its host chooses: the server's, as the offer fills them.</summary>
+        private RoomChoices StandardChoices()
+        {
+            RoomChoices standard = RoomChoices.Standard(_rules);
+            return _offer.Check(standard, 0, out _) ?? standard;
+        }
+
+        /// <summary>A new quick game's: the next of QuickShips, or the standard ones with none, or should the data not play her.</summary>
+        private RoomChoices QuickChoices()
+        {
+            List<string> ships = _rules.QuickShips;
+            if (ships.Count == 0)
+            {
+                return StandardChoices();
+            }
+
+            RoomChoices quick = RoomChoices.Standard(_rules);
+            quick.Ship = ships[_rotation % ships.Count];
+            _rotation = (_rotation + 1) % ships.Count;
+            RoomChoices? checkedChoices = _offer.Check(quick, 0, out string why);
+            if (checkedChoices == null)
+            {
+                Say("quick ship " + quick.Ship + " skipped: " + why);
+                return StandardChoices();
+            }
+
+            return checkedChoices;
         }
 
         /// <summary>
@@ -724,6 +930,12 @@ namespace SinkingShip.Core.Net
         /// </summary>
         private bool BeginMatch(Room at, Connection? by)
         {
+            if (at.Players() > at.Choices.Seats)
+            {
+                Say("room " + at.Code + ": " + Num(at.Players()) + " players for " + Num(at.Choices.Seats) + " seats");
+                return false;
+            }
+
             long matchSeed = _seeds.U32();
             if (matchSeed < 0)
             {
@@ -731,9 +943,23 @@ namespace SinkingShip.Core.Net
                 return false;
             }
 
-            bool fast = _rules.Fast;
-            bool bonuses = _rules.Bonuses;
-            MatchConfig config = ConfigFor(_matchRules, matchSeed, fast, bonuses);
+            RoomChoices choices = at.Choices.Copy();
+            MatchConfig? config = _offer.Config(choices, matchSeed, out string why);
+            if (config == null)
+            {
+                Say("room " + at.Code + ": no match: " + why);
+                return false;
+            }
+
+            bool heavy = _rules.HeavyShips.Contains(Fleet.NameOf(config.Ship));
+            int heavyRooms = HeavyRooms();
+            if (heavy && heavyRooms >= _rules.MaxHeavyRooms)
+            {
+                Say("room " + at.Code + ": " + Num(heavyRooms) + " heavy rooms on already");
+                return false;
+            }
+
+            at.Heavy = heavy;
             if (config.Choosing() == null)
             {
                 CountBuild(by);
@@ -753,7 +979,7 @@ namespace SinkingShip.Core.Net
             string dataRoot = _matchRules.DataRoot;
             Making<ReadyMatch>? making = _work.Begin(
                 "bake " + at.Code,
-                apart => Ready(apart ? ConfigFor(MatchRules.Load(dataRoot), matchSeed, fast, bonuses) : config, apart));
+                apart => Ready(apart ? Apart(dataRoot, choices, matchSeed) : config, apart));
             if (making == null)
             {
                 Say("room " + at.Code + ": no thread to bake on");
@@ -768,6 +994,29 @@ namespace SinkingShip.Core.Net
             at.Since = _beat;
             Say("room " + at.Code + ": baking her sinking · seed " + matchSeed.ToString(CultureInfo.InvariantCulture));
             return true;
+        }
+
+        /// <summary>How many rooms' matches of a heavy ship are starting or on.</summary>
+        private int HeavyRooms()
+        {
+            int heavy = 0;
+            foreach (Room room in _rooms.Values())
+            {
+                heavy += room.Heavy && room.Phase != Room.RoomPhase.Waiting ? 1 : 0;
+            }
+
+            return heavy;
+        }
+
+        /// <summary>
+        /// The match choices make with a seed on match rules read again from a Data folder:
+        /// what a making apart from the beat makes, so nothing of the server's loaded ships is
+        /// shared with its thread (MatchWork).
+        /// </summary>
+        public static MatchConfig Apart(string dataRoot, RoomChoices choices, long matchSeed)
+        {
+            return choices.Config(MatchRules.Load(dataRoot), new MatchChoices(), matchSeed, out string why)
+                ?? throw new InvalidOperationException("no match: " + why);
         }
 
         /// <summary>
@@ -858,6 +1107,8 @@ namespace SinkingShip.Core.Net
             at.Start(ready, _net, _beat, _codec.Wire);
             SinkTimeline? timeline = at.Host!.Runner.Sim.Schedule.Timeline();
             string digest = timeline != null ? timeline.Digest() : "";
+            string matchHash = WireCodec.MatchHash(config, _net);
+            RoomChoices choices = at.Choices;
             int loading = ServerRules.Beats(_rules.LoadTimeout);
             List<string> players = new List<string>();
             List<string> watchers = new List<string>();
@@ -882,13 +1133,15 @@ namespace SinkingShip.Core.Net
                     players.Add(player.Name + " seat " + Num(player.Seat));
                 }
 
-                byte[] begin = _codec.EncodeBegin(config.MatchSeed, config.Seats, player.Seat, _rules.Fast, _rules.Bonuses, digest);
+                byte[] begin = _codec.EncodeBegin(config.MatchSeed, player.Seat, choices, matchHash, digest);
                 _wire.Send(player.Peer, begin);
             }
 
-            string pace = _rules.Fast ? "fast" : "paced";
-            string bonuses = _rules.Bonuses ? "on" : "off";
-            Say("room " + at.Code + ": match begins · seed " + config.MatchSeed.ToString(CultureInfo.InvariantCulture)
+            string pace = choices.Fast ? "fast" : "paced";
+            string bonuses = choices.Bonuses ? "on" : "off";
+            Say("room " + at.Code + ": match begins · " + Fleet.NameOf(config.Ship)
+                + (choices.Scenario.Length != 0 ? " · " + choices.Scenario : "")
+                + " · seed " + config.MatchSeed.ToString(CultureInfo.InvariantCulture)
                 + " · " + Num(config.Seats) + " seats · " + pace + " sinking · bonuses " + bonuses + " · "
                 + string.Join(", ", players)
                 + (players.Count < config.Seats ? " · bots on the rest" : "")
@@ -944,6 +1197,12 @@ namespace SinkingShip.Core.Net
             Room.Member member = at.MemberOf(connection.Peer)!;
             if (member.Watching == on)
             {
+                return;
+            }
+
+            if (!on && at.Players() >= at.Choices.Seats)
+            {
+                Refuse(connection, RoomCodec.Refusal.RoomFull);
                 return;
             }
 
@@ -1108,6 +1367,10 @@ namespace SinkingShip.Core.Net
                     {
                         stepped.Reopen(_beat);
                         WaitAgain(stepped);
+                        if (stepped.Quick)
+                        {
+                            stepped.Choices = QuickChoices();
+                        }
 
                         Say("room " + stepped.Code + ": waiting for its host again");
                         SendRosters(stepped);

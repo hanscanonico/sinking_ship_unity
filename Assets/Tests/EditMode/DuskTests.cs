@@ -28,6 +28,13 @@ namespace SinkingShip.Tests
             Assert.That(Dusk.Names.Length, Is.EqualTo(Dusk.Codes.Length));
         }
 
+        /// <summary>The times of day a room may be drawn in (the sim's RoomChoices.Times) are the drawing's, by the same codes.</summary>
+        [Test]
+        public void TheTimesOfDayARoomChoosesAreTheDrawings()
+        {
+            Assert.That(SinkingShip.Core.Net.RoomChoices.Times, Is.EqualTo(Dusk.Codes));
+        }
+
         [Test]
         public void TheCommandLineRulesThenACaptureThenTheSettings()
         {

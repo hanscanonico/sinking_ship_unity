@@ -81,6 +81,12 @@ namespace SinkingShip.Game
         /// <summary>The match played on a server; null offline.</summary>
         public RemoteMatch? Online { get; private set; }
 
+        /// <summary>
+        /// The time of day the online match's room chose it drawn in, over the player's own and
+        /// --time= (SkyClock); null offline, where the player's holds, and again once it ends.
+        /// </summary>
+        public TimeOfDay? OnlineTime { get; private set; }
+
         /// <summary>The match's sim, whoever steps it: the runner's, a replay's, or the online client's.</summary>
         public MatchSim? Sim => Online != null ? Online.Client.Sim : Runner?.Sim;
 
@@ -1144,7 +1150,8 @@ namespace SinkingShip.Game
             InMenu = false;
             _autoplay = new OnlineAutoplay(
                 OnlineAutoplay.LinkOf(Arguments, serverRules), Arguments.StartAt, MatchRules.Load(dataRoot), NetRules.LoadDefault(dataRoot),
-                dataRoot, line => Debug.Log(line), line => Debug.LogError(line));
+                dataRoot, line => Debug.Log(line), line => Debug.LogError(line), null, Arguments.Choices,
+                Dusk.Parse(Arguments.Time) is TimeOfDay time ? Dusk.Code(time) : "");
         }
 
         /// <summary>
@@ -1157,6 +1164,7 @@ namespace SinkingShip.Game
             Rules = MatchRules.Load(dataRoot);
             MatchConfig config = begun.Config;
             Online = begun.Match;
+            OnlineTime = begun.Time;
             Smoother = new CorrectionSmoother(NetRules.LoadDefault(dataRoot).CorrectionTime);
             Local = begun.Local;
             LocalSeat = begun.Seat;

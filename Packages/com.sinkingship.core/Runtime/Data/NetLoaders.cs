@@ -61,6 +61,28 @@ namespace SinkingShip.Core.Data
             reader.Gone("timeline_bytes_per_beat");
             made.Fast = reader.ReadBool("fast");
             made.Bonuses = reader.ReadBool("bonuses");
+
+            // The Rust port's, past the reference's (its protocol 14 and ADR 0129).
+            if (reader.Has("quick_ships"))
+            {
+                made.QuickShips = reader.ReadStrings("quick_ships");
+            }
+
+            if (reader.Has("time_of_day"))
+            {
+                made.TimeOfDay = reader.ReadString("time_of_day");
+            }
+
+            if (reader.Has("heavy_ships"))
+            {
+                made.HeavyShips = reader.ReadStrings("heavy_ships");
+            }
+
+            if (reader.Has("max_heavy_rooms"))
+            {
+                made.MaxHeavyRooms = reader.ReadInt("max_heavy_rooms");
+            }
+
             reader.End();
             return made;
         }
