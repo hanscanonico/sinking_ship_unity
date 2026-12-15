@@ -29,7 +29,7 @@ namespace SinkingShip.Game
         {
             ReplayFile file = ReplayFile.Record(chosen, runner.InputLog, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), rules);
             file.Winner = runner.Sim.State.Winner();
-            file.Ended = runner.Sim.IsOver();
+            file.Ended = runner.Sim.IsDecided();
             return file;
         }
 

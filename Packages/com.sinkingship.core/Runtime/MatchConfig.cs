@@ -408,14 +408,22 @@ namespace SinkingShip.Core
         private const int SurvivalGoal = 1;
 
         /// <summary>
+        /// The rule a match ends by, as DataHash says it after the goal: won the tick one seat
+        /// is left in (Rust ADR 0107), written as the Rust game writes it, so the two hash the
+        /// same data alike. A log recorded before it, when a lone seat played on to her end for
+        /// its win, is refused as made with other data rather than played to another result.
+        /// </summary>
+        private const string WonAtOneLeft = ",won at one left";
+
+        /// <summary>
         /// A hash of every number the match loaded: the rules, ship and scenario, the
         /// countdown, the kinds of her props (#273), the bonus rules and their kinds (#307),
-        /// and the goal every match is played for, survival's, as the hash has always said it
-        /// (SurvivalGoal) — so a replay recorded for survival before the battle royale went still
-        /// plays, and one of the battle royale's, whose hash left the goal out, is refused as
-        /// made of other data, not played wrong; a match without bonuses hashes as before they
-        /// came. The sim's own hash, not the Godot game's: no log or replay crosses between the
-        /// two.
+        /// the goal every match is played for, survival's, as the hash has always said it
+        /// (SurvivalGoal), and the rule it ends by (WonAtOneLeft) — so a replay recorded before
+        /// a match was won at one seat left, or under the battle royale, whose hash left both
+        /// out (the reference's, LastStanding, still does), is refused as made of other data,
+        /// not played to another result; a match without bonuses hashes as before they came.
+        /// The sim's own hash, not the Godot game's: no log or replay crosses between the two.
         /// </summary>
         public string DataHash()
         {
@@ -430,9 +438,15 @@ namespace SinkingShip.Core
                 described.Add(SurvivalGoal);
             }
 
+            string describedText = Describe(described);
+            if (!LastStanding)
+            {
+                describedText = describedText.Insert(describedText.Length - 1, WonAtOneLeft);
+            }
+
             using (SHA256 hashing = SHA256.Create())
             {
-                byte[] hashed = hashing.ComputeHash(Encoding.UTF8.GetBytes(Describe(described)));
+                byte[] hashed = hashing.ComputeHash(Encoding.UTF8.GetBytes(describedText));
                 StringBuilder text = new StringBuilder(hashed.Length * 2);
                 foreach (byte value in hashed)
                 {

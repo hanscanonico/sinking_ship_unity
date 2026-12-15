@@ -95,8 +95,8 @@ must 2 thrown · 1 bakes · drawn
 07:35.2 hold_wing_p full
 07:37.0 panel_bulkhead_hold_engine_bilge_p_hold_wing_p gave way
 07:37.3 seat 7 out · cold · place 1
-all out at 07:37.3 · digest d9c81439fa3741e8
+winner seat 7 at 07:30.5 · played on to 07:37.3 · digest 60b64e8ef1044939
 4 of 8 seats in at the plunge 07:02.2
-sinking at the end of the match: physics 0:14:05 (on the paced clock, Q20) · seen 96% · sea 5.64 m up her · trim +35.0° · list +26.6° · engine_bilge_p 4.27 m · engine_bilge_s full · engine_room 8.06 m · hold_bilge full · hold full · hold_wing_p full · hold_wing_s full · hold_fwd_top full · forepeak full · deckhouse_cabins 0.64 m · deckhouse_hall 2.57 m · saloon 4.86 m
+sinking at the end of the match: physics 0:14:04 (on the paced clock, Q20) · seen 96% · sea 5.08 m up her · trim +31.2° · list +30.2° · engine_bilge_p 3.57 m · engine_bilge_s full · engine_room 7.66 m · hold_bilge full · hold full · hold_wing_p 7.05 m · hold_wing_s full · hold_fwd_top full · forepeak full · deckhouse_cabins 0.63 m · deckhouse_hall 2.39 m · saloon 4.14 m
 not played: gone at 0:14:38 · trim +87.6° · list -17.7° · founders by the head · fast · port boats useless · starboard boats useless · lights out · funnel fell
 bending peak 0.05 of strength, x -5.5 m, hogging

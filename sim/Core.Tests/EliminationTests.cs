@@ -84,11 +84,11 @@ namespace SinkingShip.Core.Tests
         }
 
         /// <summary>
-        /// Every match is played for survival: the last one dry plays on, and wins once her
-        /// sinking is over.
+        /// The last one dry wins the tick it is left alone (Rust ADR 0107), placed first then;
+        /// play goes on until her sinking is over, and tells no more of the match.
         /// </summary>
         [Test]
-        public void LastOneDryWinsOnceHerSinkingIsOver()
+        public void LastOneDryWinsAsItIsLeftAlone()
         {
             MatchSim sim = Sims.Sim(3);
             Sims.Place(sim, 0, Vec3.Zero);
@@ -97,19 +97,21 @@ namespace SinkingShip.Core.Tests
             List<SimEvent> events = UntilOut(sim, 1);
             Assert.That(sim.State.Seats[1].Place, Is.EqualTo(3));
             Assert.That(sim.State.Phase, Is.EqualTo(MatchState.MatchPhase.Live));
+            Assert.That(sim.State.Winner(), Is.EqualTo(-1), "not won while two are in");
             Overboard(sim, 2, -8.0);
             events.AddRange(UntilOut(sim, 2));
             Assert.That(sim.State.Seats[2].Place, Is.EqualTo(2));
-            Assert.That(sim.State.Phase, Is.EqualTo(MatchState.MatchPhase.Live), "the lone seat plays on");
-            Assert.That(sim.State.Seats[0].Place, Is.EqualTo(0), "unplaced while in");
-            sim.State.Tick = sim.Schedule.EndTick() - 1;
-            events.AddRange(Exits(Sims.Step(sim, 2)));
-            Assert.That(sim.State.Phase, Is.EqualTo(MatchState.MatchPhase.Ended));
-            Assert.That(sim.State.Winner(), Is.EqualTo(0));
-            Assert.That(sim.State.Seats[0].Place, Is.EqualTo(1));
+            Assert.That(sim.State.Winner(), Is.EqualTo(0), "won as it is left alone");
+            Assert.That(sim.State.Seats[0].Place, Is.EqualTo(1), "placed first then");
+            Assert.That(sim.IsDecided(), Is.True);
             SimEvent last = events[events.Count - 1];
             Assert.That(last.Kind, Is.EqualTo(SimEvent.EventKind.MatchEnded));
-            Assert.That(last.Seat, Is.EqualTo(0));
+            Assert.That(new[] { last.Seat, last.Tick }, Is.EqualTo(new[] { 0, sim.State.Seats[2].OutTick }), "on the tick");
+            Assert.That(sim.State.Phase, Is.EqualTo(MatchState.MatchPhase.Live), "and play goes on");
+            sim.State.Tick = sim.Schedule.EndTick() - 1;
+            Assert.That(Exits(Sims.Step(sim, 2)), Is.Empty, "told once");
+            Assert.That(sim.State.Phase, Is.EqualTo(MatchState.MatchPhase.Ended), "over at her end");
+            Assert.That(sim.State.Winner(), Is.EqualTo(0));
             int endedAt = sim.State.Tick;
             Assert.That(Sims.Step(sim, 10), Is.Empty, "nothing happens after the end");
             Assert.That(sim.State.Tick, Is.EqualTo(endedAt));

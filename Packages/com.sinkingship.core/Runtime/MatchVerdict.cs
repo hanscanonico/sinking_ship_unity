@@ -6,9 +6,10 @@ namespace SinkingShip.Core
 {
     /// <summary>
     /// How the sea settles a match and how its seats are placed (§5b.1, D4): who the sea
-    /// puts out on a tick, and each seat's place as it goes out, the match ending once nobody
-    /// is left, or one is and her sinking is over: every match is played for survival.
-    /// MatchSim asks it each tick, after the water, in seat order.
+    /// puts out on a tick, and each seat's place as it goes out. Every match is played for
+    /// survival, and won the tick one seat is left in (Rust ADR 0107): play goes on after the
+    /// win until the winner is out or her sinking is over, and nothing in it changes the
+    /// result. MatchSim asks it each tick, after the water, in seat order.
     /// </summary>
     public static class MatchVerdict
     {
@@ -127,14 +128,15 @@ namespace SinkingShip.Core
         /// <summary>
         /// Places exits, the seats out of state's match on a tick, into events: seats out on
         /// the same tick share a place, unless one outlasts the other (Outlasts) — more cold
-        /// left, then drier, then more shoves landed — and with every seat out, one alone at
-        /// the top place has won (MatchState.Winner): the spare meters of spares, those of the
-        /// seats the last swim put out (ByTheCold) as they stood before they went, counted and
-        /// no other's. None left ends the match, or one once tick reaches overTick — the tick
-        /// her sinking is over (EndTick) — so a lone seat plays on until then, and a wreck that
-        /// keeps dry footing (Q21) cannot: every match is played for survival. lastStanding
-        /// plays the battle royale's end instead, the reference's (MatchConfig.LastStanding):
-        /// one or none left as seats go out ends it.
+        /// left, then drier, then more shoves landed —, the spare meters of spares, those of
+        /// the seats the last swim put out (ByTheCold) as they stood before they went, counted
+        /// and no other's. One seat left in of two or more has won (Rust ADR 0107): placed
+        /// first and told (MatchEnded) that tick, and play goes on — the epilogue — until it is
+        /// out, keeping its place, or tick reaches overTick, the tick her sinking is over
+        /// (EndTick), told no more. With none left on a tick, one alone at the top place has
+        /// won (MatchState.Winner), and a match of one seat, with nobody to outlast, plays on
+        /// to overTick. lastStanding plays the battle royale's end instead, the reference's
+        /// (MatchConfig.LastStanding): one or none left as seats go out ends it.
         /// </summary>
         public static void Place(
             MatchState state,
@@ -146,6 +148,7 @@ namespace SinkingShip.Core
             double[]? spares = null)
         {
             double[] spare = spares ?? Array.Empty<double>();
+            int won = state.Winner();
             int remaining = state.Remaining();
             foreach (PlayerState player in exits)
             {
@@ -158,39 +161,62 @@ namespace SinkingShip.Core
                     }
                 }
 
-                player.Place = remaining + 1 + ahead;
+                if (player.Seat != won)
+                {
+                    player.Place = remaining + 1 + ahead;
+                }
+
                 events.Add(
                     SimEvent.SeatOut(
                         tick, player.Seat, player.Place, player.OutCause, player.LastHitBy, player.LastHitCrate));
             }
 
-            if (!Ends(remaining, exits.Count != 0, tick, lastStanding, overTick))
+            if (won != -1)
+            {
+                // The epilogue: over once the winner is out or her sinking is, and told no more.
+                if (remaining == 0 || tick >= overTick)
+                {
+                    state.Phase = MatchState.MatchPhase.Ended;
+                }
+
+                return;
+            }
+
+            if (!Decides(state, remaining, exits.Count != 0, tick, lastStanding, overTick))
             {
                 return;
             }
 
-            state.Phase = MatchState.MatchPhase.Ended;
-            int winner = state.Winner();
-            if (winner != -1)
+            if (lastStanding || remaining == 0 || tick >= overTick)
             {
-                state.Seats[winner].Place = 1;
+                state.Phase = MatchState.MatchPhase.Ended;
             }
 
-            events.Add(SimEvent.MatchEnded(tick, winner));
+            foreach (PlayerState player in state.Seats)
+            {
+                if (!player.IsOut())
+                {
+                    player.Place = 1;
+                    break;
+                }
+            }
+
+            events.Add(SimEvent.MatchEnded(tick, state.Winner()));
         }
 
         /// <summary>
-        /// Whether a match ends on a tick with so many seats in, went saying whether any went
-        /// out on it (Place).
+        /// Whether a tick with so many seats in decides state's match, went saying whether any
+        /// went out on it (Place): none left; one of two or more (Rust ADR 0107), or one alone
+        /// once her sinking is over; lastStanding, one or none as seats go out.
         /// </summary>
-        private static bool Ends(int remaining, bool went, int tick, bool lastStanding, int overTick)
+        private static bool Decides(MatchState state, int remaining, bool went, int tick, bool lastStanding, int overTick)
         {
             if (lastStanding)
             {
                 return went && remaining <= 1;
             }
 
-            return remaining == 0 || (remaining == 1 && tick >= overTick);
+            return remaining == 0 || (remaining == 1 && (state.Seats.Count > 1 || tick >= overTick));
         }
     }
 }

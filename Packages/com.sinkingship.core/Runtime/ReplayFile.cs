@@ -44,7 +44,10 @@ namespace SinkingShip.Core
         /// <summary>The seat that won, or -1 for none (unfinished, or a draw).</summary>
         public int Winner = -1;
 
-        /// <summary>Whether the match had ended when it was recorded, or was left early.</summary>
+        /// <summary>
+        /// Whether the match had its result when it was recorded — won, though play may have
+        /// gone on (Rust ADR 0107) — or was left before it.
+        /// </summary>
         public bool Ended = false;
 
         /// <summary>

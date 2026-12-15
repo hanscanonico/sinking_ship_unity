@@ -285,7 +285,10 @@ namespace SinkingShip.Core
             return line;
         }
 
-        /// <summary>The closing line: the verdict, or where the match was stopped, and the digest.</summary>
+        /// <summary>
+        /// The closing line: the verdict and, past a win, how far play went on (Rust ADR 0107);
+        /// or where the match was stopped; and the digest.
+        /// </summary>
         public void Finish(MatchRunner runner)
         {
             string hex = runner.Digest.Hex();
@@ -301,7 +304,10 @@ namespace SinkingShip.Core
             }
             else
             {
-                _lines.Add("winner seat " + Whole(_ended.Seat) + " at " + Clock(_ended.Tick) + " · digest " + digest);
+                // Play goes on after a win (Rust ADR 0107): how far, where it did.
+                int last = runner.Tick() - 1;
+                string on = last > _ended.Tick ? " · played on to " + Clock(last) : "";
+                _lines.Add("winner seat " + Whole(_ended.Seat) + " at " + Clock(_ended.Tick) + on + " · digest " + digest);
             }
 
             _lines.Add(AtThePlunge(runner.Sim));

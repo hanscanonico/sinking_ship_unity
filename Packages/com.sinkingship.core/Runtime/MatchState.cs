@@ -78,46 +78,37 @@ namespace SinkingShip.Core
         }
 
         /// <summary>
-        /// The winner once the match has ended: the last seat in, or, with every seat out, the
-        /// one placed first alone of several out on the last tick — a tie the places broke
-        /// (MatchVerdict.place); -1 while still playing, for a draw, or when the last seat went
-        /// out alone.
+        /// The winner once the match is won or over (MatchVerdict.Place, Rust ADR 0107): the one
+        /// seat placed first alone, out or not — it keeps its place going out after its win —;
+        /// -1 while playing, for a top place shared, and when the one seat of a match of one
+        /// went out.
         /// </summary>
         public int Winner()
         {
-            if (Phase != MatchPhase.Ended)
-            {
-                return -1;
-            }
-
             int first = -1;
-            int lastTick = -1;
-            int together = 0;
             foreach (PlayerState player in Seats)
             {
-                if (!player.IsOut())
-                {
-                    return player.Seat;
-                }
-
                 if (player.Place == 1)
                 {
                     first = first == -1 ? player.Seat : -2;
                 }
-
-                if (player.OutTick > lastTick)
-                {
-                    lastTick = player.OutTick;
-                    together = 0;
-                }
-
-                if (player.OutTick == lastTick)
-                {
-                    together += 1;
-                }
             }
 
-            return first >= 0 && together > 1 ? first : -1;
+            if (first < 0)
+            {
+                return -1;
+            }
+
+            return Seats.Count == 1 && Seats[first].IsOut() ? -1 : first;
+        }
+
+        /// <summary>
+        /// Whether the match has its result: won, or over (Rust ADR 0107). Play may go on after
+        /// it, the epilogue, and nothing in it changes the result.
+        /// </summary>
+        public bool Decided()
+        {
+            return Phase == MatchPhase.Ended || Winner() != -1;
         }
 
         /// <summary>The frame the seat of an entry — a seat of a snapshot — stands in: its piece's (Faces.Up).</summary>

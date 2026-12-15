@@ -238,9 +238,22 @@ namespace SinkingShip.Core
             return Schedule.PoseAt(State.Tick);
         }
 
+        /// <summary>
+        /// Whether nothing more is stepped: nobody left, her sinking over, or the winner out
+        /// after its win (Rust ADR 0107).
+        /// </summary>
         public bool IsOver()
         {
             return State.Phase == MatchState.MatchPhase.Ended;
+        }
+
+        /// <summary>
+        /// Whether the match has its result (MatchState.Decided): won, though play may go on
+        /// (Rust ADR 0107).
+        /// </summary>
+        public bool IsDecided()
+        {
+            return State.Decided();
         }
 
         /// <summary>
