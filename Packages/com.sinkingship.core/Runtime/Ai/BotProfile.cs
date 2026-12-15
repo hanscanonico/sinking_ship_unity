@@ -46,10 +46,8 @@ namespace SinkingShip.Core.Ai
             "edge_margin_m",
             "late_hunt_gain",
             "spar_margin_m",
-            "spar_for_s",
             "spar_patience_s",
             "spar_release_s",
-            "search_forget_s",
             "mistake_rate",
             "mistake_seconds",
             "climb_margin_m",
@@ -138,12 +136,9 @@ namespace SinkingShip.Core.Ai
         /// SparMargin(), and lines up none at a drop nearer than that — a shove costs
         /// position, not a life. The margin shrinks as her deck area goes under and is
         /// gone once SparUntil of it is: the sinking makes the fight a fight to the death.
-        /// It shrinks as the match goes on too, gone SparForS seconds after it went live,
-        /// so a ship that stays level does not hold the last seats sparring for ever.
         /// </summary>
         public double SparMarginM;
         public double SparUntil;
-        public double SparForS;
 
         /// <summary>
         /// Sparring, a bot that has held its shove at one seat this many seconds running — a
@@ -152,18 +147,6 @@ namespace SinkingShip.Core.Ai
         /// </summary>
         public double SparPatienceS;
         public double SparReleaseS;
-
-        /// <summary>
-        /// Down to this many seats left in the match — as the HUD counts them for every
-        /// player — a bot spars no more and presses as hard as late in the sinking.
-        /// </summary>
-        public int HuntAtSeats;
-
-        /// <summary>
-        /// Hunting them with none in sight, a bot looks again in a zone it stood in this many
-        /// seconds ago (BotSearch, #737).
-        /// </summary>
-        public double SearchForgetS;
 
         /// <summary>
         /// How much a bot would rather go at whoever stands highest than at whoever stands
@@ -248,10 +231,9 @@ namespace SinkingShip.Core.Ai
         public double PerchLead;
 
         /// <summary>
-        /// Under survival (MatchRules.MatchGoal) a bot fights over the spot it stands on, once it
-        /// sees RefugeFrom of the ship under water: going at a target neither in its refuge
-        /// nor on its highest ground — or at anyone before then — scores this share of what it
-        /// would, 0…1 — 0 leaves it be. Read only under survival.
+        /// A bot fights over the spot it stands on, once it sees RefugeFrom of the ship under
+        /// water: going at a target neither in its refuge nor on its highest ground — or at
+        /// anyone before then — scores this share of what it would, 0…1 — 0 leaves it be.
         /// </summary>
         public double SurvivalHuntScale;
 
@@ -328,19 +310,18 @@ namespace SinkingShip.Core.Ai
 
         /// <summary>
         /// How far from the water, an open drop or a railing a bot keeps the seats it shoves
-        /// while the share under of her deck area is under water,
-        /// liveS seconds after the match went live: SparMarginM with every deck dry
-        /// as it goes live, down to none once SparUntil are under or SparForS has gone by,
-        /// whichever is nearer.
+        /// while the share under of her deck area is under water: SparMarginM with every deck
+        /// dry, down to none once SparUntil are under. Only the sinking takes it away: every
+        /// match is played to her end, so the clock does not.
         /// </summary>
-        public double SparMargin(double under, double liveS)
+        public double SparMargin(double under)
         {
-            if (under >= SparUntil || liveS >= SparForS)
+            if (under >= SparUntil)
             {
                 return 0.0;
             }
 
-            return SparMarginM * SimMath.Min(1.0 - (under / SparUntil), 1.0 - (liveS / SparForS));
+            return SparMarginM * (1.0 - (under / SparUntil));
         }
 
         /// <summary>
@@ -477,10 +458,8 @@ namespace SinkingShip.Core.Ai
                 case "edge_margin_m": return EdgeMarginM;
                 case "late_hunt_gain": return LateHuntGain;
                 case "spar_margin_m": return SparMarginM;
-                case "spar_for_s": return SparForS;
                 case "spar_patience_s": return SparPatienceS;
                 case "spar_release_s": return SparReleaseS;
-                case "search_forget_s": return SearchForgetS;
                 case "mistake_rate": return MistakeRate;
                 case "mistake_seconds": return MistakeSeconds;
                 case "climb_margin_m": return ClimbMarginM;
@@ -533,10 +512,8 @@ namespace SinkingShip.Core.Ai
                 case "edge_margin_m": EdgeMarginM = value; break;
                 case "late_hunt_gain": LateHuntGain = value; break;
                 case "spar_margin_m": SparMarginM = value; break;
-                case "spar_for_s": SparForS = value; break;
                 case "spar_patience_s": SparPatienceS = value; break;
                 case "spar_release_s": SparReleaseS = value; break;
-                case "search_forget_s": SearchForgetS = value; break;
                 case "mistake_rate": MistakeRate = value; break;
                 case "mistake_seconds": MistakeSeconds = value; break;
                 case "climb_margin_m": ClimbMarginM = value; break;
@@ -598,11 +575,6 @@ namespace SinkingShip.Core.Ai
             if (CrowdSeats < 1)
             {
                 found.Add("bot: crowd_seats must be at least 1");
-            }
-
-            if (HuntAtSeats < 0)
-            {
-                found.Add("bot: hunt_at_seats must not be negative");
             }
 
             if (BonusRangeM <= 0.0)

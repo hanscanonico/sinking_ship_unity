@@ -12,7 +12,7 @@ namespace SinkingShip.Core.Tests
     /// (SideBySideBakes) choose what they choose run one after another (MatchConfig.BakeSome),
     /// to the bit — the same hit, damage and counts, and every state its timeline keeps — at
     /// every width: over a Titanic whose rule bakes five hits (three drawn, a rung and the sure
-    /// hit), a small_titanic's three, a steamer whose quick check throws two out, and ships
+    /// hit), a steamer whose quick check throws two out, and ships
     /// her first hit sinks. Stopped part way, the rule finishes one bake after another on the
     /// very same choice.
     /// </summary>
@@ -69,7 +69,6 @@ namespace SinkingShip.Core.Tests
         }
 
         [TestCase("titanic", "1701", 5)]
-        [TestCase("small_titanic", "1701", 3)]
         [TestCase("steamer", "1701", 1)]
         [TestCase("freighter", "7", 1)]
         [TestCase("titanic", "2", 1)]
@@ -92,8 +91,8 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void StoppedPartWayItFinishesOnTheSameChoice()
         {
-            MustSink.Choice alone = Config("small_titanic", "1701").Sinking()!;
-            MatchConfig config = Config("small_titanic", "1701");
+            MustSink.Choice alone = Config("titanic", "1701").Sinking()!;
+            MatchConfig config = Config("titanic", "1701");
             int steps = 0;
             bool made = SideBySideBakes.Bake(config, 3, () => Volatile.Read(ref steps) > 300, taken => Interlocked.Add(ref steps, taken));
             Assert.That(made, Is.False, "stopped before the rule has chosen");

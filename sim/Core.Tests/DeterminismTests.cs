@@ -60,7 +60,6 @@ namespace SinkingShip.Core.Tests
             MatchRunner runner = TestData.BotsOnly(config);
             MatchTranscript told = new MatchTranscript();
             told.Hit(runner.Sim.Schedule);
-            told.Goal(runner.Sim.Config);
             told.Bonuses(runner.Sim.Config);
             while (!runner.IsOver() && runner.Tick() < maxTicks)
             {

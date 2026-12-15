@@ -13,7 +13,7 @@ namespace SinkingShip.Game
         /// <summary>The most digits the seed field takes: every such number is a seed (MatchChoices).</summary>
         public const int SeedDigits = 18;
 
-        /// <summary>A name out of the data as a list shows it: in words, each first letter up ("Small Titanic"), or translated ("Petit Titanic").</summary>
+        /// <summary>A name out of the data as a list shows it: in words, each first letter up ("Flat Deck"), or translated ("Pont plat").</summary>
         public static string Shown(string named)
         {
             return Language.Titled(named);

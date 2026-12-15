@@ -32,6 +32,7 @@ namespace SinkingShip.Core.Tests
     /// and each scene every event of Godot's and every seat and prop within 3e-6 at every
     /// tick told.
     /// </summary>
+    [Reference]
     [Category("Matches")]
     public class WetMatchGoldenTests
     {
@@ -135,7 +136,7 @@ namespace SinkingShip.Core.Tests
                 Printed printed = runs[named];
                 BrawlRules rules = TestData.Rules();
                 ShipLayout layout = TestData.Layout("trawler");
-                MatchConfig config = new MatchConfig(TestData.Root, episode + 1, Seats, rules, layout, Scenario());
+                MatchConfig config = TestData.AsReference(new MatchConfig(TestData.Root, episode + 1, Seats, rules, layout, Scenario()));
                 MatchSim sim = MatchSim.Create(config);
                 int start = First + (episode * Step);
                 sim.State.Tick = start;

@@ -34,7 +34,6 @@ namespace SinkingShip.Tests
         /// deckhead and wall asked of a room's middle.
         /// </summary>
         [TestCase("steamer")]
-        [TestCase("small_titanic")]
         [TestCase("titanic")]
         [TestCase("trawler")]
         public void HerLampsPlacedOverTheIndexAreThoseScanned(string name)
@@ -88,15 +87,15 @@ namespace SinkingShip.Tests
         }
 
         /// <summary>
-        /// A big room — a liner's saloon, her third class's open space — is lit all over: each
+        /// A big room — a liner's saloon, her third class's general room — is lit all over: each
         /// square of its grid under a deckhead has a lamp of its own, over the room and clear of a
-        /// body's head, and the open space's floor lies within a lamp's reach everywhere; where a
+        /// body's head, and her biggest room's floor lies within a lamp's reach everywhere; where a
         /// single lamp in its middle once left most of such a room dark.
         /// </summary>
         [Test]
         public void ABigRoomIsLitAllOver()
         {
-            ShipLayout layout = Ship("small_titanic");
+            ShipLayout layout = Ship("titanic");
             CellMap cells = new CellMap(layout.Structure!);
             int big = 0;
             foreach (ShipRoom room in layout.Rooms)
@@ -136,9 +135,17 @@ namespace SinkingShip.Tests
             }
 
             Assert.That(big, Is.GreaterThan(20), "her big rooms");
-            ShipRoom open = layout.Rooms.Find(room => room.Name == "third-class open space")!;
+            ShipRoom open = layout.Rooms[0];
+            foreach (ShipRoom room in layout.Rooms)
+            {
+                if (!room.CrawlSpace && (open.CrawlSpace || room.Area.Size.X * room.Area.Size.Y > open.Area.Size.X * open.Area.Size.Y))
+                {
+                    open = room;
+                }
+            }
+
             List<LampPlaces.Hung> lit = LampPlaces.All(layout, open, cells);
-            Assert.That(lit, Has.Count.GreaterThanOrEqualTo(6), "her third class's open space, 25 m by 16");
+            Assert.That(lit, Has.Count.GreaterThanOrEqualTo(6), "her biggest room, " + open.Name + ": " + open.Area.Size.X + " m by " + open.Area.Size.Y);
             for (double x = open.Area.Position.X + 0.5; x < open.Area.End.X; x += 1.0)
             {
                 for (double z = open.Area.Position.Y + 0.5; z < open.Area.End.Y; z += 1.0)

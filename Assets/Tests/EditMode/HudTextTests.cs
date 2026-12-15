@@ -59,10 +59,8 @@ namespace SinkingShip.Tests
         [Test]
         public void TheGoalIsAskedOfAPlayerAndToldAWatcher()
         {
-            Assert.That(HudText.Goal(MatchRules.MatchGoal.LastStanding), Is.EqualTo("Be the last one dry. Shove rivals into the sea."));
-            Assert.That(HudText.Goal(MatchRules.MatchGoal.LastStanding, false), Is.EqualTo("The last one dry wins."));
-            Assert.That(HudText.Goal(MatchRules.MatchGoal.Survival), Is.EqualTo("Stay aboard as long as she floats."));
-            Assert.That(HudText.Goal(MatchRules.MatchGoal.Survival, false), Is.EqualTo("They stay aboard as long as she floats."));
+            Assert.That(HudText.Goal(), Is.EqualTo("Stay aboard as long as she floats."));
+            Assert.That(HudText.Goal(false), Is.EqualTo("They stay aboard as long as she floats."));
         }
 
         [Test]

@@ -65,7 +65,7 @@ namespace SinkingShip.Core.Tests
         /// <summary>SimFixtures.tilted: a ship held at a trim and a heel, lifted well clear of the sea so that only the tilt matters.</summary>
         private static SinkScenario Tilted(double trimDeg, double heelDeg)
         {
-            return TestData.ScenarioOf(new[] { new[] { 0.0, -10.0, trimDeg, heelDeg } });
+            return Sims.Tilted(trimDeg, heelDeg);
         }
 
         private static Faces FacesOf(ShipLayout layout)

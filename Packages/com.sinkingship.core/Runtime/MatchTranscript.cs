@@ -29,8 +29,8 @@ namespace SinkingShip.Core
     ///     seen 25% · sea 1.21 m up her · trim +2.1° · list -0.4° · hold_bilge full · hold 0.3 m
     ///   not played: gone at 0:09:12 · trim +31.0° · list +3.2° · founders by the head · fast
     ///   bending peak 0.05 of strength, x +1.5 m, sagging
-    /// A survival match (MatchRules.MatchGoal) says so first — "goal survival" — and after its
-    /// verdict how many seats were still in at the plunge:
+    /// After its verdict — "all out" when nobody is left: every match is played for survival,
+    /// where that is no draw — it says how many seats were still in at the plunge:
     ///   3 of 8 seats in at the plunge 04:12.0
     /// What `make match` prints. Seats are sim seat ids.
     /// </summary>
@@ -60,7 +60,6 @@ namespace SinkingShip.Core
 
         private readonly List<string> _lines = new List<string>();
         private SimEvent? _ended;
-        private bool _survival = false;
 
         /// <summary>The titles of the match's bonus kinds, by index (Bonuses): none until it is told them.</summary>
         private readonly List<string> _titles = new List<string>();
@@ -92,19 +91,6 @@ namespace SinkingShip.Core
                 "hit " + Clock(schedule.HitTick()) + " · " + schedule.Hit()!.SideName() + " · x "
                 + SimText.Fixed(damage.FromX, 1) + "…" + SimText.Fixed(damage.ToX, 1) + " m · "
                 + SimText.Fixed(damage.Area(), 3) + " m²" + SeaState(damage));
-        }
-
-        /// <summary>
-        /// The goal a config plays, as the first line, for a survival match; nothing for
-        /// the battle royale, whose transcripts stay as they were.
-        /// </summary>
-        public void Goal(MatchConfig config)
-        {
-            _survival = config.Goal == MatchRules.MatchGoal.Survival;
-            if (_survival)
-            {
-                _lines.Insert(0, "goal survival");
-            }
         }
 
         /// <summary>
@@ -310,19 +296,15 @@ namespace SinkingShip.Core
             }
             else if (_ended.Seat == -1)
             {
-                // Under survival everyone out is no draw: the last out places first.
-                string verdict = _survival ? "all out" : "draw";
-                _lines.Add(verdict + " at " + Clock(_ended.Tick) + " · digest " + digest);
+                // Everyone out is no draw: the last out places first.
+                _lines.Add("all out at " + Clock(_ended.Tick) + " · digest " + digest);
             }
             else
             {
                 _lines.Add("winner seat " + Whole(_ended.Seat) + " at " + Clock(_ended.Tick) + " · digest " + digest);
             }
 
-            if (_survival)
-            {
-                _lines.Add(AtThePlunge(runner.Sim));
-            }
+            _lines.Add(AtThePlunge(runner.Sim));
 
             Sinking(runner.Sim);
         }

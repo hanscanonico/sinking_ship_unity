@@ -34,11 +34,11 @@ namespace SinkingShip.Core.Data
             made.LateMarginShare = reader.ReadDouble("late_margin_share");
             made.SparMarginM = reader.ReadDouble("spar_margin_m");
             made.SparUntil = reader.ReadDouble("spar_until");
-            made.SparForS = reader.ReadDouble("spar_for_s");
+            reader.Gone("spar_for_s");
             made.SparPatienceS = reader.ReadDouble("spar_patience_s");
             made.SparReleaseS = reader.ReadDouble("spar_release_s");
-            made.HuntAtSeats = reader.ReadInt("hunt_at_seats");
-            made.SearchForgetS = reader.ReadDouble("search_forget_s");
+            reader.Gone("hunt_at_seats");
+            reader.Gone("search_forget_s");
             made.KingOfHillBias = reader.ReadDouble("king_of_hill_bias");
             made.CrowdTaper = reader.ReadDouble("crowd_taper");
             made.CrowdSeats = reader.ReadInt("crowd_seats");

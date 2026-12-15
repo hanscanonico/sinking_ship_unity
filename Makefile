@@ -22,9 +22,9 @@ UNITY ?= $(shell test -f "$(HUB_UNITY)" && echo "$(HUB_UNITY)")
 .PHONY: match serve test test-quick test-long test-bots test-matches test-brains test-stairs test-walks test-slow format format-check check verify import export-data export-fixtures goldens
 
 # One match, headless, as the Godot game's `make match` transcript, every seat a bot of the
-# match's tier. SEED=, SHIP=, SEATS=, SCENARIO=, HIT=, FAST=1, GOAL=, BONUSES=0, SECONDS=, STOP=, TRACE=, WARM=1 her shapes built ahead as the game builds them.
+# match's tier. SEED=, SHIP=, SEATS=, SCENARIO=, HIT=, FAST=1, BONUSES=0, SECONDS=, STOP=, TRACE=, WARM=1 her shapes built ahead as the game builds them.
 match:
-	@"$(DOTNET)" run --project sim/Match -c $(CONFIG) -v q -- --data=Data --fixtures=sim/Core.Tests/Fixtures 		$(if $(SEED),--seed=$(SEED)) $(if $(SHIP),--ship=$(SHIP)) $(if $(SEATS),--seats=$(SEATS)) 		$(if $(SCENARIO),--scenario=$(SCENARIO)) $(if $(HIT),--hit=$(HIT)) $(if $(FAST),--fast) 		$(if $(GOAL),--goal=$(GOAL)) $(if $(BONUSES),--bonuses=$(BONUSES)) 		$(if $(SECONDS),--seconds=$(SECONDS)) $(if $(STOP),--stop=$(STOP)) $(if $(TRACE),--trace=$(TRACE)) $(if $(WARM),--warm)
+	@"$(DOTNET)" run --project sim/Match -c $(CONFIG) -v q -- --data=Data --fixtures=sim/Core.Tests/Fixtures 		$(if $(SEED),--seed=$(SEED)) $(if $(SHIP),--ship=$(SHIP)) $(if $(SEATS),--seats=$(SEATS)) 		$(if $(SCENARIO),--scenario=$(SCENARIO)) $(if $(HIT),--hit=$(HIT)) $(if $(FAST),--fast) 		$(if $(BONUSES),--bonuses=$(BONUSES)) 		$(if $(SECONDS),--seconds=$(SECONDS)) $(if $(STOP),--stop=$(STOP)) $(if $(TRACE),--trace=$(TRACE)) $(if $(WARM),--warm)
 
 # The game's rooms served over WebSocket, headless, until MATCHES= matches have finished
 # (forever without it) or Ctrl+C. PORT= and BIND= over Data/net/server.json's; SEED= makes
@@ -197,7 +197,7 @@ desktop:
 # at every other. It builds the player first when there is none (REBUILD=1 builds it again)
 # and says when the one it starts was built from other sources than the checkout has (FRESH=1
 # builds it again then, as ./play does). SEED=, SHIP=, SEATS=,
-# SCENARIO=, GOAL=survival, FAST=1, BONUSES=0, WATCH=1 a bot at seat 0 too, LANGUAGE=fr, TIME=dusk; W= and H= a
+# SCENARIO=, FAST=1, BONUSES=0, WATCH=1 a bot at seat 0 too, LANGUAGE=fr, TIME=dusk; W= and H= a
 # window of that size, full screen without. What the match was is printed when it is quit.
 # DRIVE=dir has an agent play seat 0 from batches of commands in dir/in (PlayDriver): windowed,
 # unfocused, the machine's own keys and mouse left alone.
@@ -211,7 +211,7 @@ play:
 	@$(PLAYER) $(if $(W)$(H),-screen-fullscreen 0 -screen-width $(or $(W),1920) -screen-height $(or $(H),1080),-screen-fullscreen 1) \
 		-logFile "$(HERE)/Logs/play.log" \
 		$(if $(SEED),--seed=$(SEED)) $(if $(SHIP),--ship=$(SHIP)) $(if $(SEATS),--seats=$(SEATS)) \
-		$(if $(SCENARIO),--scenario=$(SCENARIO)) $(if $(GOAL),--goal=$(GOAL)) $(if $(FAST),--fast) \
+		$(if $(SCENARIO),--scenario=$(SCENARIO)) $(if $(FAST),--fast) \
 		$(if $(BONUSES),--bonuses=$(BONUSES)) $(if $(WATCH),--watch) $(if $(LANGUAGE),--language=$(LANGUAGE)) $(if $(TIME),--time=$(TIME)) \
 		$(if $(DRIVE),--play="$(DRIVE)") $(if $(CONNECT),--connect=$(CONNECT)) $(if $(CREATE),--create) 		$(if $(ROOM),--room=$(ROOM)) $(if $(NAME),--name="$(NAME)") > /dev/null; \
 	status=$$?; grep -E "^match: |Exception" Logs/play.log | sort -u; \
@@ -219,13 +219,13 @@ play:
 
 # The capture sweep from the running game (CaptureRun): the built player, windowed, shoots
 # itself into captures/ with captures.txt beside the PNGs, and quits. Every seat a bot, the
-# match played for survival so it lasts to the later shots. SEED=, SHIP=, LATE= seconds, FAST=1, TIME=dusk,
+# match played to her end, as every match is, so it lasts to the later shots. SEED=, SHIP=, LATE= seconds, FAST=1, TIME=dusk,
 # W= and H= the window (1920 by 1080), CAPTURES= the folder, SHOTS=50,51 only the shots whose names begin so (no frames timed).
 capture:
 	@test -f $(PLAYER) || { echo "capture: no $(PLAYER): make build UNITY=… first"; exit 1; }
 	@mkdir -p Logs
 	$(LOCK) sh tools/capture_watch.sh Logs/capture.log $(or $(MINUTES),60) $(PLAYER) -screen-fullscreen 0 -screen-width $(or $(W),1920) -screen-height $(or $(H),1080) -logFile "$(HERE)/Logs/capture.log" \
-		--capture="$(CAPTURES)" --watch --goal=survival --seed=$(or $(SEED),1701) \
+		--capture="$(CAPTURES)" --watch --seed=$(or $(SEED),1701) \
 		$(if $(SHIP),--ship=$(SHIP)) $(if $(LATE),--late=$(LATE)) $(if $(FAST),--fast) $(if $(SHOTS),--shots=$(SHOTS)) $(if $(CAPSULES),--capsules) $(if $(TIME),--time=$(TIME)) --language=$(or $(LANGUAGE),en); \
 	status=$$?; grep -E "^(match|capture): |Exception" Logs/capture.log | sort -u; \
 	[ $$status -eq 0 ] && test -f "$(CAPTURES)/captures.txt" && cat "$(CAPTURES)/captures.txt" && echo "capture: PASS" \
@@ -247,7 +247,7 @@ bench:
 	@test -f $(PLAYER) || { echo "bench: no $(PLAYER): make build UNITY=… first"; exit 1; }
 	@mkdir -p Logs
 	@CAPTURE_EXCLUSIVE=1 MAXGB=$(or $(MAXGB),24) $(if $(COSTS),BENCH_COSTS=1) $(if $(RAW),BENCH_RAW="$(HERE)/Logs") $(LOCK) sh tools/capture_watch.sh Logs/bench.log $(or $(MINUTES),20) $(PLAYER) -screen-fullscreen 0 -screen-width $(or $(W),1920) -screen-height $(or $(H),1080) -logFile "$(HERE)/Logs/bench.log" \
-		--bench=$(or $(SECONDS),30) --watch --goal=survival --seed=$(or $(SEED),1701) --ship=$(or $(SHIP),titanic) $(if $(MENU),--menu=$(MENU)) $(if $(LATE),--late=$(LATE)) $(if $(FAST),--fast) $(if $(TIME),--time=$(TIME)) --language=en; \
+		--bench=$(or $(SECONDS),30) --watch --seed=$(or $(SEED),1701) --ship=$(or $(SHIP),titanic) $(if $(MENU),--menu=$(MENU)) $(if $(LATE),--late=$(LATE)) $(if $(FAST),--fast) $(if $(TIME),--time=$(TIME)) --language=en; \
 	status=$$?; grep -E "^(load|bench|match|models|costliest models): |Exception" Logs/bench.log; \
 	[ $$status -eq 0 ] && grep -q "^bench: " Logs/bench.log && echo "bench: PASS" || { echo "bench: FAIL (Logs/bench.log)"; exit 1; }
 
@@ -260,9 +260,11 @@ profile: need-unity
 	status=$$?; grep -E "error CS|^profile: " Logs/profile.log | sort -u; \
 	[ $$status -eq 0 ] && echo "profile: PASS" || { echo "profile: FAIL (Logs/profile.log)"; exit 1; }
 
+# The reference's data: the Godot game's data/ as JSON, frozen with the tests that hold the sim
+# to its answers (sim/Core.Tests/Reference). The game's own data, Data, is never written here.
 export-data:
 	@test -n "$(GODOT)" || { echo "export-data: set GODOT to the Godot 4 engine the game in GODOT_REPO runs on"; exit 1; }
-	"$(GODOT)" --headless --path "$(GODOT_REPO)" -s "$(HERE)/tools/export_godot_data.gd" -- res://data "$(HERE)/Data"
+	"$(GODOT)" --headless --path "$(GODOT_REPO)" -s "$(HERE)/tools/export_godot_data.gd" -- res://data "$(HERE)/sim/Core.Tests/Reference"
 
 # The Godot tests' fixtures the ported tests read, the test-only ships whole (Fleet).
 export-fixtures:

@@ -6,23 +6,22 @@ namespace SinkingShip.Game
 {
     /// <summary>
     /// What the results say once the match has ended (the Godot game's EndOverlay), from
-    /// MatchStats and so from the events alone (D5): the local seat's verdict — "Last one
-    /// dry!", "Overboard — 4th of 6 — shoved by Bot 3", "Sunk — 4th of 6", or under
-    /// survival "Survived 02:14.0 · 3rd" — or, for a watcher, who won; then a row a seat:
-    /// its place, its name, its time dry (survived, under survival), shoves landed and
-    /// knock-outs credited. Pure, so the edit-mode tests hold it to the Godot game's.
+    /// MatchStats and so from the events alone (D5): how long the local seat lasted and its
+    /// place — "Survived 02:14.0 · 3rd" — or, for a watcher, who lasted longest; then a row a
+    /// seat: its place, its name, how long it survived, shoves landed and knock-outs credited.
+    /// Every match is played for survival: the Godot game's battle royale's words ("Last one
+    /// dry!", "Overboard — 4th of 6") are gone with it. Pure, so the edit-mode tests hold it
+    /// to the Godot game's survival words.
     /// </summary>
     public static class ResultsText
     {
-        public static readonly string[] Headings = { "Place", "Seat", "Time dry", "Shoves landed", "Knock-outs" };
+        /// <summary>The table's headings, a seat's time in its score.</summary>
+        public static readonly string[] Headings = { "Place", "Seat", "Survived", "Shoves landed", "Knock-outs" };
 
-        /// <summary>The same under survival, where a seat's time in is the score.</summary>
-        public static readonly string[] SurvivalHeadings = { "Place", "Seat", "Survived", "Shoves landed", "Knock-outs" };
-
-        /// <summary>The table's headings in the language in use: Headings, or SurvivalHeadings under survival.</summary>
-        public static string[] Headed(bool survival)
+        /// <summary>The table's headings in the language in use.</summary>
+        public static string[] Headed()
         {
-            string[] english = survival ? SurvivalHeadings : Headings;
+            string[] english = Headings;
             string[] said = new string[english.Length];
             for (int at = 0; at < english.Length; at++)
             {
@@ -62,62 +61,26 @@ namespace SinkingShip.Game
         }
 
         /// <summary>
-        /// The results' title: how the match ended for the local seat — under survival how
-        /// long it lasted —, or for a watcher (-1) who won it.
+        /// The results' title: how long the local seat lasted and its place, or for a watcher
+        /// (-1) who lasted longest.
         /// </summary>
-        public static string Title(MatchStats stats, int localSeat, bool survival, bool aboard = false)
+        public static string Title(MatchStats stats, int localSeat)
         {
             if (localSeat < 0)
             {
-                return Watched(stats, survival);
+                return Watched(stats);
             }
 
             MatchStats.SeatStats mine = stats.Seats[localSeat];
-            string gone = HudText.OutWord(mine.OutCause, aboard);
-            if (survival)
-            {
-                return Survived(mine.DryTicks, mine.Place, mine.OutCause);
-            }
-
-            if (stats.Winner == localSeat)
-            {
-                return Language.T("Last one dry!");
-            }
-
-            if (stats.Seats.Count == 1)
-            {
-                return Language.F("%s — you stayed dry %s", gone, MatchTranscript.Clock(mine.DryTicks));
-            }
-
-            if (stats.Winner == -1 && mine.Place == 1)
-            {
-                return Language.T("The sea wins — nobody stays dry");
-            }
-
-            string title = Language.F("%s — %s of %d", gone, HudText.Ordinal(mine.Place), stats.Seats.Count);
-
-            // A shove long before she went is no shove over the side.
-            if (mine.OutBy >= 0 && mine.OutCause != PlayerState.Cause.WithHer)
-            {
-                title += Language.F(" — shoved by %s", SeatName(mine.OutBy, false));
-            }
-
-            return title;
+            return Survived(mine.DryTicks, mine.Place, mine.OutCause);
         }
 
         /// <summary>
-        /// The title for a watcher: the last one dry, or that nobody stayed dry; under
-        /// survival who lasted longest and how long — every seat placed first, when several did.
+        /// The title for a watcher: who lasted longest and how long — every seat placed first,
+        /// when several did.
         /// </summary>
-        public static string Watched(MatchStats stats, bool survival)
+        public static string Watched(MatchStats stats)
         {
-            if (!survival)
-            {
-                return stats.Winner == -1
-                    ? Language.T("The sea wins — nobody stays dry")
-                    : Language.F("Last one dry: %s", SeatName(stats.Winner, true));
-            }
-
             List<string> first = new List<string>();
             int lasted = 0;
             foreach (MatchStats.SeatStats line in stats.Standings())
@@ -139,7 +102,7 @@ namespace SinkingShip.Game
             return cause == PlayerState.Cause.WithHer ? title + Language.T(" — sunk with her") : title;
         }
 
-        /// <summary>A seat's row: its place, its name, its time dry, shoves landed and knock-outs.</summary>
+        /// <summary>A seat's row: its place, its name, how long it survived, shoves landed and knock-outs.</summary>
         public static string[] Row(MatchStats.SeatStats line, bool watched)
         {
             return new[]

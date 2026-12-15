@@ -20,6 +20,7 @@ namespace SinkingShip.Core.Tests
     /// portal's ends and the point a walk is steered to, which Godot keeps in 32-bit vectors,
     /// and a way's cost, which Godot sums from 32-bit distances, are held to Near.
     /// </summary>
+    [Reference]
     [Category("Long")]
     public class WalkGraphGoldenTests
     {

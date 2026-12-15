@@ -128,44 +128,6 @@ namespace SinkingShip.Core.Tests
     }
 
     /// <summary>
-    /// Ported from the Godot tests/unit/ai/test_bot_search.gd: down to the last seats with none
-    /// of them in sight, a bot goes looking (#737): a seat hiding below decks is found, not left
-    /// to win by standing still.
-    /// </summary>
-    [Category("Bots")]
-    public class BotSearchTests
-    {
-        /// <summary>
-        /// The steamer level, the two last seats: the normal bot on her boat deck and a seat idle
-        /// in the forward starboard cabin below, out of its sight and hearing. The bot comes
-        /// for it within a minute and a half.
-        /// </summary>
-        [Test]
-        public void TheLastBotFindsASeatHidingBelowDecks()
-        {
-            ShipLayout layout = TestData.Layout("steamer");
-            SinkScenario level = TestData.ScenarioOf(new[] { new[] { 0.0, 0.0, 0.0, 0.0 } });
-            MatchSim sim = Sims.Sim(2, level, layout);
-            Sims.Place(sim, 0, new Vec3(-2.5, 4.7, 0.0));
-            Sims.Place(sim, 1, new Vec3(-5.2, -2.6, 1.5));
-            BotInputSource source = new BotInputSource(0, TestData.Bot(), sim.Config);
-            MatchRunner runner = new MatchRunner(sim, new List<InputSource> { source, new InputSource() });
-            int foundAt = -1;
-            for (int tick = 0; tick < 90 * Ticks.Rate; tick++)
-            {
-                runner.Step();
-                if (source.Brain.Target == 1)
-                {
-                    foundAt = tick;
-                    break;
-                }
-            }
-
-            Assert.That(foundAt, Is.Not.EqualTo(-1), "it found the hider: the bot ended at " + sim.State.Seats[0].Pos);
-        }
-    }
-
-    /// <summary>
     /// Ported from the Godot tests/unit/ai/test_bot_replans.gd: a bot counts every fresh search
     /// of the walk graph it takes because it strayed off the route it had: on its way, none.
     /// </summary>

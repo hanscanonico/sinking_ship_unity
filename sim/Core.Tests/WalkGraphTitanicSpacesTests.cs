@@ -130,9 +130,13 @@ namespace SinkingShip.Core.Tests
             return new WalkGraph(layout, surfaces, TestData.Rules());
         }
 
+        /// <summary>
+        /// The small Titanic, as the reference lays her out: the game's fleet no longer carries
+        /// her, but her spaces still walk the walk graph.
+        /// </summary>
         private static ShipLayout Small()
         {
-            return TestData.Layout("small_titanic");
+            return TestData.FromReference(() => TestData.Layout("small_titanic"));
         }
 
         [Test]

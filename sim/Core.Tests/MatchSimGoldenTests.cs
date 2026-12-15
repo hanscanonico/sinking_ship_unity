@@ -29,6 +29,7 @@ namespace SinkingShip.Core.Tests
     /// ticks 0, 9, 29, 59 and 89, every brawl telling Godot's events, and the match all 61 of
     /// its events and all fifteen seats and props at its 750th tick within 6e-6.
     /// </summary>
+    [Reference]
     [Category("Matches")]
     public class MatchSimGoldenTests
     {
@@ -138,7 +139,7 @@ namespace SinkingShip.Core.Tests
                 Printed printed = runs[named];
                 BrawlRules rules = TestData.Rules();
                 ShipLayout layout = TestData.Layout("steamer");
-                MatchConfig config = new MatchConfig(TestData.Root, episode + 1, Seats, rules, layout, Scenario());
+                MatchConfig config = TestData.AsReference(new MatchConfig(TestData.Root, episode + 1, Seats, rules, layout, Scenario()));
                 MatchSim sim = MatchSim.Create(config);
                 int start = episode * Apart;
                 sim.State.Tick = start;
@@ -193,7 +194,7 @@ namespace SinkingShip.Core.Tests
         /// <summary>The default match on Seed as MatchSim.Create makes it, played MatchTicks ticks.</summary>
         private static void TheMatch(SimRng rng, Printed printed, List<string> told)
         {
-            MatchConfig config = MatchConfig.FromRules(TestData.MatchRules(), Seed, Seats);
+            MatchConfig config = TestData.AsReference(MatchConfig.FromRules(TestData.MatchRules(), Seed, Seats));
             MatchSim sim = MatchSim.Create(config);
             MatchTranscript transcript = new MatchTranscript();
             transcript.Hit(sim.Schedule);

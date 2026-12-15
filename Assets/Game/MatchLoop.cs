@@ -40,7 +40,7 @@ namespace SinkingShip.Game
         /// <summary>The arguments that name a match: given any of them, the game opens on that match and not on the menu.</summary>
         public static readonly string[] Naming =
         {
-            "--seed", "--ship", "--seats", "--fast", "--goal", "--bonuses", "--scenario", "--watch", "--capture",
+            "--seed", "--ship", "--seats", "--fast", "--bonuses", "--scenario", "--watch", "--capture",
         };
 
         /// <summary>A long hitch is dropped rather than caught up, so a stall never fast-forwards.</summary>
@@ -61,10 +61,6 @@ namespace SinkingShip.Game
         [SerializeField]
         [Tooltip("Her sinking on the fast clock.")]
         private bool fast;
-
-        [SerializeField]
-        [Tooltip("last_standing or survival; blank for the match data's.")]
-        private string goal = "";
 
         [SerializeField]
         [Tooltip("Nobody plays: a bot takes the player's seat too.")]
@@ -637,7 +633,6 @@ namespace SinkingShip.Game
                 SeedText = named.Contains("--seed") ? given.SeedText : seed,
                 Seats = named.Contains("--seats") ? given.Seats : seats,
                 Fast = named.Contains("--fast") ? given.Fast : fast,
-                Goal = named.Contains("--goal") ? given.Goal : goal,
                 Watch = named.Contains("--watch") ? given.Watch : watch,
                 Bonuses = given.Bonuses,
                 Scenario = given.Scenario,

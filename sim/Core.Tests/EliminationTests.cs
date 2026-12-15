@@ -83,8 +83,12 @@ namespace SinkingShip.Core.Tests
             Assert.That(new[] { events[0].Seat, events[0].Place, events[0].Credit }, Is.EqualTo(new[] { 0, 2, -1 }));
         }
 
+        /// <summary>
+        /// Every match is played for survival: the last one dry plays on, and wins once her
+        /// sinking is over.
+        /// </summary>
         [Test]
-        public void LastOneDryWins()
+        public void LastOneDryWinsOnceHerSinkingIsOver()
         {
             MatchSim sim = Sims.Sim(3);
             Sims.Place(sim, 0, Vec3.Zero);
@@ -96,6 +100,10 @@ namespace SinkingShip.Core.Tests
             Overboard(sim, 2, -8.0);
             events.AddRange(UntilOut(sim, 2));
             Assert.That(sim.State.Seats[2].Place, Is.EqualTo(2));
+            Assert.That(sim.State.Phase, Is.EqualTo(MatchState.MatchPhase.Live), "the lone seat plays on");
+            Assert.That(sim.State.Seats[0].Place, Is.EqualTo(0), "unplaced while in");
+            sim.State.Tick = sim.Schedule.EndTick() - 1;
+            events.AddRange(Exits(Sims.Step(sim, 2)));
             Assert.That(sim.State.Phase, Is.EqualTo(MatchState.MatchPhase.Ended));
             Assert.That(sim.State.Winner(), Is.EqualTo(0));
             Assert.That(sim.State.Seats[0].Place, Is.EqualTo(1));
@@ -192,7 +200,7 @@ namespace SinkingShip.Core.Tests
         private static MatchSim AfterThePlunge(params double[] colds)
         {
             SinkScenario sunk = TestData.ScenarioOf(new[] { Row(0.0, 5.0, 0.0, 0.0) });
-            MatchSim sim = Sims.Sim(colds.Length, sunk);
+            MatchSim sim = Sims.SimOver(colds.Length, sunk);
             for (int seat = 0; seat < colds.Length; seat++)
             {
                 Sims.Swim(sim, seat, new Vec3(-9.0 + (3.0 * seat), 0.0, 0.0));

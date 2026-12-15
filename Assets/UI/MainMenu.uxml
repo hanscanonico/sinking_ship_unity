@@ -20,10 +20,6 @@
                 <ui:Label text="Bots" class="choice-name" />
                 <ui:VisualElement name="tiers" class="tiles field tier-tiles" />
             </ui:VisualElement>
-            <ui:VisualElement class="choice" tooltip="Off: the last one dry wins. On: nobody wins, stay aboard as long as she floats">
-                <ui:Label text="Goal" class="choice-name" />
-                <ui:Toggle name="survival" text="Survival" class="toggle field" />
-            </ui:VisualElement>
             <ui:Button name="custom" text="+ Custom match" class="fold" />
             <ui:VisualElement name="customChoices" class="custom hidden">
                 <ui:VisualElement class="choice" tooltip="The same seed gives the same hit and the same sinking; empty, each match has its own">

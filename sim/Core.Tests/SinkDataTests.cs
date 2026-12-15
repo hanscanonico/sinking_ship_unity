@@ -30,7 +30,7 @@ namespace SinkingShip.Core.Tests
                 scenarios++;
             }
 
-            Assert.That(scenarios, Is.EqualTo(14));
+            Assert.That(scenarios, Is.EqualTo(13));
         }
 
         [Test]

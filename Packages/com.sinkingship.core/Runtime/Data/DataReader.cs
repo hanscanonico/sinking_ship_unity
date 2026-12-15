@@ -75,6 +75,19 @@ namespace SinkingShip.Core.Data
             Raw(name);
         }
 
+        /// <summary>
+        /// Lets be a field the game's own data no longer holds, where a file still does: the
+        /// reference's data (the Godot game's data/ as it was exported, which the tests held to
+        /// its answers read) keeps every field the game has dropped since, and still loads.
+        /// </summary>
+        public void Gone(string name)
+        {
+            if (_value.Field(name) != null)
+            {
+                _read.Add(name);
+            }
+        }
+
         public double ReadDouble(string name)
         {
             return AsDouble(Raw(name), name);

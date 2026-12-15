@@ -206,7 +206,7 @@ namespace SinkingShip.Core.Data
                     files,
                     (item, at) => SinkingLoaders.ReadSinkScenario(item, at, files));
             made.FastClock = reader.ReadDouble("fast_clock");
-            made.Goal = (MatchRules.MatchGoal)reader.ReadEnum("goal", MatchRules.GoalCount);
+            reader.Gone("goal");
             JsonValue? bonusRules = reader.ReadObject("bonus_rules");
             made.BonusRules = bonusRules == null
                 ? null

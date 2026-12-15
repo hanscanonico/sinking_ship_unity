@@ -6,9 +6,9 @@ namespace SinkingShip.Core.Tests
 {
     /// <summary>
     /// Ported from the Godot tests/unit/core/test_survival_transcript.gd, test for test. A
-    /// survival match told as `make match` tells it (#62): seed 1, eight bots, struck by the
-    /// fast explicit hit and played on the fast clock — what
-    ///   make match SEED=1 HIT=fast FAST=1 GOAL=survival
+    /// survival match, as every match is, told as `make match` tells it (#62): seed 1, eight
+    /// bots, struck by the fast explicit hit and played on the fast clock — what
+    ///   make match SEED=1 HIT=fast FAST=1
     /// prints. Its transcript is recorded once for every platform, as the golden match is
     /// (R6, Goldens): sim/Core.Tests/Golden/survival_1_8.txt, written by `make goldens`. It
     /// is the match a Windows and a Linux build parted on (issue #24).
@@ -18,7 +18,7 @@ namespace SinkingShip.Core.Tests
     [Category("Matches")]
     public class SurvivalTranscriptTests
     {
-        private static readonly string[] Args = { "--seed=1", "--hit=fast", "--fast", "--goal=survival" };
+        private static readonly string[] Args = { "--seed=1", "--hit=fast", "--fast" };
 
         /// <summary>`make match`'s STOP (MatchArgs).</summary>
         private const int MaxTicks = 900 * Ticks.Rate;
@@ -34,10 +34,10 @@ namespace SinkingShip.Core.Tests
             });
 
         [Test]
-        public void TheSurvivalTranscriptSaysItsGoalAndWhoWasInAtThePlunge()
+        public void TheSurvivalTranscriptSaysWhoWasInAtThePlunge()
         {
             string[] lines = Told.Value.Split('\n');
-            Assert.That(lines[0], Is.EqualTo("goal survival"), "it says its goal first");
+            Assert.That(lines[0], Does.StartWith("hit "), "it says its hit first: no goal, there is only the one");
             string[] plunge = Array.FindAll(lines, line => line.Contains("at the plunge"));
             Assert.That(plunge.Length, Is.EqualTo(1), "and how many seats were in at the plunge");
             string[] outs = Array.FindAll(lines, line => line.Contains(" seat ") && line.Contains(" out · "));

@@ -34,6 +34,7 @@ namespace SinkingShip.Core.Tests
     /// her first 150 steps, the Titanic for her first 1,500, the trawler for all 2,400 — and,
     /// where Godot's goes down, to be gone within GoneShare of the second Godot's is.
     /// </summary>
+    [Reference]
     public class SinkStepperGoldenTests
     {
         /// <summary>

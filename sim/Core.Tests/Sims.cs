@@ -19,6 +19,15 @@ namespace SinkingShip.Core.Tests
             return MatchSim.Create(TestData.Config(seats, sinking, 1, layout));
         }
 
+        /// <summary>
+        /// A match on a sinking as it is given, not held (TestData.ConfigOver): over at its last
+        /// keyframe — a scene after her plunge, where a lone seat left has outlasted her at once.
+        /// </summary>
+        public static MatchSim SimOver(int seats, SinkScenario sinking, ShipLayout? layout = null)
+        {
+            return MatchSim.Create(TestData.ConfigOver(seats, sinking, 1, layout));
+        }
+
         /// <summary>SimFixtures.calm_until: a ship that never moves, her sinking over at a second.</summary>
         public static SinkScenario CalmUntil(double seconds)
         {
@@ -46,11 +55,12 @@ namespace SinkingShip.Core.Tests
 
         /// <summary>
         /// SimFixtures.tilted: a ship held at a trim and a heel, lifted well clear of the sea so
-        /// that only the tilt matters.
+        /// that only the tilt matters — for TestData.HeldSeconds outside the reference (TestData.Held).
         /// </summary>
         public static SinkScenario Tilted(double trimDeg, double heelDeg)
         {
-            return TestData.ScenarioOf(new[] { new[] { 0.0, -10.0, trimDeg, heelDeg } });
+            SinkScenario tilted = TestData.ScenarioOf(new[] { new[] { 0.0, -10.0, trimDeg, heelDeg } });
+            return TestData.OnReference ? tilted : TestData.Held(tilted);
         }
 
         /// <summary>

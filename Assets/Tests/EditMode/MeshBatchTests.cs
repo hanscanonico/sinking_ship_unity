@@ -304,7 +304,7 @@ namespace SinkingShip.Tests
         /// out on workers (MeshBuilder.ChunkAhead) and made in a batch, are the meshes the simple
         /// calls made of them; and worked out as they are made, the same again.
         /// </summary>
-        [TestCase("small_titanic")]
+        [TestCase("titanic")]
         [TestCase("steamer")]
         public void HerBodysStretchesAreWhatTheSimpleCallsMade(string name)
         {
@@ -500,10 +500,10 @@ namespace SinkingShip.Tests
         /// first (MatchView), are drawn with meshes made of their families' runs laid one after
         /// another (MeshBatch.Run), not copied into one list: each the very mesh — its corners and
         /// indices byte for byte, its submeshes, bounds and materials — of those she was dressed
-        /// with in turn, made a slice at a time: the steamer's and the small Titanic's.
+        /// with in turn, made a slice at a time: the steamer's and the Titanic's.
         /// </summary>
         [TestCase("steamer")]
-        [TestCase("small_titanic")]
+        [TestCase("titanic")]
         public void HerFittingsDressedSideBySideAreDrawnAsThoseDressedInTurn(string name)
         {
             ModelKit kit = Kit();

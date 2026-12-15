@@ -38,6 +38,7 @@ namespace SinkingShip.Core.Tests
     /// GoneShare of the second she goes and to LoadedLevel at the samples before anything
     /// else gives way in her than in Godot's.
     /// </summary>
+    [Reference]
     public class SinkBakeGoldenTests
     {
         /// <summary>

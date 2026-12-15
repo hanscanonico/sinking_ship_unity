@@ -12,7 +12,7 @@ namespace SinkingShip.Game
     /// SinkingBaker, R20): its seed drawn ahead on the choices that shape her sinking — ship,
     /// scenario, hit and pace —, and its sinking baked on a worker thread while the menu or the
     /// results show. A Play with a blank seed takes it, and the sinking made of it so far, the
-    /// rest of its choices — seats, tier, goal, bonuses, watching — its own; the match after
+    /// rest of its choices — seats, tier, bonuses, watching — its own; the match after
     /// draws a seed of its own, so a blank seed is never played twice. Choices aimed at that
     /// shape another sinking drop the one under way, which stops at its bakes' next slice.
     /// <para>
@@ -137,7 +137,7 @@ namespace SinkingShip.Game
 
             /// <summary>
             /// The match played on choices that sink as these do, on this seed: their seats, tier,
-            /// goal, bonuses and watching, this very sinking, the shapes her making and her first
+            /// bonuses and watching, this very sinking, the shapes her making and her first
             /// minutes ask for built ahead before anything reads her (ShapeWarmer.Ahead), and the
             /// rest of them, her break's, for the loop to warm once her load is done, as it warms
             /// a match it makes itself (ShapeWarmer.Rest; null for none). The one made ahead on

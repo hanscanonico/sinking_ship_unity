@@ -14,7 +14,7 @@ namespace SinkingShip.Core.Tests
     /// </summary>
     public class CellsUnderTests
     {
-        private static readonly string[] Ships = { "titanic", "small_titanic", "steamer", "trawler", "tug", "barque" };
+        private static readonly string[] Ships = { "titanic", "steamer", "trawler", "tug", "barque" };
 
         /// <summary>How many points are tried anywhere in her box round her cells, besides her cells' own.</summary>
         private const int Scattered = 600;

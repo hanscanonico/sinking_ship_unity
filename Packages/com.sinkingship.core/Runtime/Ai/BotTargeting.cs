@@ -31,16 +31,15 @@ namespace SinkingShip.Core.Ai
         private readonly BrawlRules _rules;
         private readonly BotFooting _footing;
         private readonly WalkGraph _walkGraph;
-        private readonly MatchRules.MatchGoal _playsFor;
 
         /// <summary>
-        /// The zones a survival bot fights over, as the last think found them: its refuge and
-        /// its highest ground. Empty under the battle royale, where it fights anywhere.
+        /// The zones it fights over, as the last think found them: its refuge and its highest
+        /// ground — every match is played for survival. Empty while it holds.
         /// </summary>
         private readonly List<int> _fights = new List<int>();
 
         /// <summary>
-        /// Whether a survival bot fights nobody yet: until it sees refuge_from of the ship
+        /// Whether it fights nobody yet: until it sees refuge_from of the ship
         /// under water, nothing is worth a fight while she still holds them all.
         /// </summary>
         private bool _holds = false;
@@ -60,18 +59,10 @@ namespace SinkingShip.Core.Ai
         private readonly Dictionary<int, Vec3> _lookedFrom = new Dictionary<int, Vec3>();
         private readonly Dictionary<int, double[]> _looked = new Dictionary<int, double[]>();
 
-        /// <summary>playsFor is what the match is played for (MatchRules.MatchGoal).</summary>
-        public BotTargeting(
-            int seat,
-            BotProfile profile,
-            BrawlRules rules,
-            BotFooting footing,
-            WalkGraph walkGraph,
-            MatchRules.MatchGoal playsFor = MatchRules.MatchGoal.LastStanding)
+        public BotTargeting(int seat, BotProfile profile, BrawlRules rules, BotFooting footing, WalkGraph walkGraph)
         {
             _seat = seat;
             _windupTicks = Ticks.FromSeconds(rules.ShoveWindup);
-            _playsFor = playsFor;
             _profile = profile;
             _rules = rules;
             _footing = footing;
@@ -98,7 +89,7 @@ namespace SinkingShip.Core.Ai
         /// zone it can reach. By exposure_weight, one within two shoves' carry scores by how far
         /// over a shove would put it; by crowd_aversion, one nearer another seat than the bot
         /// scores less. kept stays unless another beats it by the hysteresis; ties go
-        /// to the lower seat. -1 for none. Under survival, once it sees the share under
+        /// to the lower seat. -1 for none. Once it sees the share under
         /// of her deck area reach refuge_from, it fights over refuge and
         /// perch: while anyone stands in them, only those are weighed — before that,
         /// nobody is fought (OffPerch). A seat it lets be (Spares) is none of them.
@@ -114,8 +105,8 @@ namespace SinkingShip.Core.Ai
             double under = 0.0)
         {
             _fights.Clear();
-            _holds = _playsFor == MatchRules.MatchGoal.Survival && under < _profile.RefugeFrom;
-            if (_playsFor == MatchRules.MatchGoal.Survival && !_holds)
+            _holds = under < _profile.RefugeFrom;
+            if (!_holds)
             {
                 _fights.Add(refuge);
                 _fights.Add(perch);
@@ -478,9 +469,8 @@ namespace SinkingShip.Core.Ai
         }
 
         /// <summary>
-        /// Whether a survival bot would be going at an entry — a seat of the snapshot, or
-        /// none — off the zones it fights over, or before it fights at all (Choose); never
-        /// under the battle royale.
+        /// Whether it would be going at an entry — a seat of the snapshot, or none — off the
+        /// zones it fights over, or before it fights at all (Choose).
         /// </summary>
         public bool OffPerch(Dictionary<string, object>? entry)
         {

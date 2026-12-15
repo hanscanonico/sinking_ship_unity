@@ -30,6 +30,7 @@ namespace SinkingShip.Core.Tests
     /// has are asserted — her water stands metres from Godot's by her end, as her bakes do; and where her cells' first water runs (WaterFronts), made
     /// from the whole timeline, is held only on the runs whose hull stays whole.
     /// </summary>
+    [Reference]
     public class SinkScheduleGoldenTests
     {
         /// <summary>How near a number of a pose is held to Godot's, by what it is: a share of its size, of 1 at least.</summary>

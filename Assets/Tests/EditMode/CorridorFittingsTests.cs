@@ -62,7 +62,6 @@ namespace SinkingShip.Tests
         }
 
         [TestCase("steamer")]
-        [TestCase("small_titanic")]
         [TestCase("titanic")]
         public void NothingUnderAHeadsHeightStandsOutOfAWall(string ship)
         {
@@ -97,7 +96,6 @@ namespace SinkingShip.Tests
         /// the Titanic's E deck passage's stood up through the D deck reception room's carpet
         /// over it, a rack in the middle of the lounge (#282).
         /// </summary>
-        [TestCase("small_titanic")]
         [TestCase("titanic")]
         public void APassagesFireBucketsHangUnderItsDeckhead(string ship)
         {

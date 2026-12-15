@@ -35,7 +35,6 @@ namespace SinkingShip.Tests
         [TestCase("barque")]
         [TestCase("ferry")]
         [TestCase("freighter")]
-        [TestCase("small_titanic")]
         [TestCase("steamer")]
         [TestCase("titanic")]
         [TestCase("trawler")]

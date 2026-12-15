@@ -62,7 +62,8 @@ And the bots, in `Runtime/Ai/` (namespace `SinkingShip.Core.Ai`), every file of 
 game's `ai/`: the walk graph (`WalkGraph` with `WalkSearch`, `WalkDoors`, `WalkDoorLeaves`,
 `WalkPieces`, `WayThrough`), what a bot sees and stands on (`BotView`, `BotFloors`,
 `BotFooting`, `BotReckoning`), how it gets there (`BotFloorWay`, `BotStair`, `BotHeadway`,
-`BotSwim`, `BotSearch`, `BotRefuge`, `BotPockets`), what it goes for (`BotTargeting`,
+`BotSwim`, `BotRefuge`, `BotPockets`; the Godot game's `BotSearch`, the last bot's hunt
+for a hidden seat, went with the battle royale), what it goes for (`BotTargeting`,
 `BotBonuses`, `BotProps`, `CargoDodge`), its `BotProfile` and `BotPacing`, and the
 `BotBrain` under `BotInputSource`. The walk graph and the ways round over the floor are
 held to the Godot game's on seeded walks (`WalkGraphGoldenTests`,
@@ -91,13 +92,42 @@ with no Unity, as told by `ServerArgs`. And the game plays over it: the menu's O
 (`docs/presentation.md`, Architecture).
 Not ported: the bulk of the bodies'
 Godot tests that play a `MatchSim` (`docs/porting.md` lists what is ported and what waits).
-`Data/` holds every `data/**/*.tres` of the Godot game as JSON (and its `locale/fr.po` and
-`es.po` as they are, in `Data/locale`, beside this port's own words), and
-`Runtime/Data/` the JSON reader and the loaders of the classes ported so far (`DataFiles`
-reads a resource written as a file of its own); a number Godot keeps in a 32-bit float
-is loaded as that float.
+`Data/` holds the game's data as JSON, begun as every `data/**/*.tres` of the Godot game
+and the game's own since (and the Godot game's `locale/fr.po` and `es.po`, in
+`Data/locale`, beside this port's own words), and `Runtime/Data/` the JSON reader and the
+loaders (`DataFiles` reads a resource written as a file of its own); a number Godot keeps
+in a 32-bit float is loaded as that float. A field the game has dropped and the reference
+still writes is read and let be (`DataReader.Gone`).
 `sim/Core.Tests/Fixtures/` holds the Godot tests' fixtures the same way, the test-only
 ships whole.
+
+## The reference
+
+`sim/Core.Tests/Reference/` is the Godot game's `data/` as `make export-data` writes it,
+frozen: what the Godot game played, and what its answers were printed from. `Data/` parts
+from it where the game chose to, and `ReferenceDataTests` holds the two to that: a file
+the game dropped (`Dropped`: the small Titanic, her sinking, the survival match's data) is
+the reference's alone, a field it dropped (`Gone`: the goal, the bots' battle-royale knobs)
+is struck from the game's file, and every other file is the reference's to the byte. A
+change to `Data/` adds its line there.
+
+A test is held to the reference by `[Reference]` (`ReferenceAttribute`), on its class or
+its method: within it `TestData.Root` is the reference's folder, on every thread the test
+starts, its `OneTimeSetUp` too, and `TestData.Config` makes the reference's match
+(`TestData.AsReference`). `TestData.FromReference(() => …)` loads from it within a test
+of the game's (the small Titanic's spaces). Marked so: every golden test printed from the
+Godot game (`…GoldenTests`, `IcebergHitTests`, `ShipDataTests`' structures) and the tests
+of the small Titanic. Every other test, the game and the goldens of
+`sim/Core.Tests/Golden/`, which are this sim's own, read `Data/`.
+
+The game's rules part from the reference's behind switches of `MatchConfig`, each off for
+the game and turned on by `TestData.AsReference`, so the tests held to the Godot game play
+its rules on its data: `LastStanding`, the battle royale's end (a match over once one seat
+is left), where every match of the game is played for survival. A rule the game changes
+later adds its switch there. A fixture's sinking of keyframes, over in seconds or at once,
+is held at its last for an hour (`TestData.Held`) outside the reference, so a match of one
+seat plays on as under the battle royale; `TestData.ConfigOver` plays one as given, a
+scene after her plunge.
 
 ## Held to the goldens under Unity
 

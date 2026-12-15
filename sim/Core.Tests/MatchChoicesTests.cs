@@ -41,7 +41,7 @@ namespace SinkingShip.Core.Tests
 
         /// <summary>The menu's choices, as its Play hands them on: every picker set.</summary>
         private static MatchChoices Menu(
-            string ship, int seats, string seedText, bool fast = false, bool survival = false, string tier = "normal")
+            string ship, int seats, string seedText, bool fast = false, string tier = "normal")
         {
             MatchChoices choices = new MatchChoices();
             choices.Ship = ship;
@@ -49,7 +49,6 @@ namespace SinkingShip.Core.Tests
             choices.BotTier = tier;
             choices.SeedText = seedText;
             choices.Fast = fast;
-            choices.Goal = survival ? "survival" : "last_standing";
             return choices;
         }
 
@@ -77,8 +76,6 @@ namespace SinkingShip.Core.Tests
                     return config.Ship;
                 case "scenario":
                     return config.Scenario;
-                case "goal":
-                    return config.Goal;
                 case "countdown_ticks":
                     return config.CountdownTicks;
                 case "bonus_rules":
@@ -128,7 +125,6 @@ namespace SinkingShip.Core.Tests
         public void ChoicesMakeConfigs()
         {
             MatchRules standard = TestData.MatchRules();
-            MatchRules survival = TestData.MatchRules("survival");
             Fleet fleet = TestData.Fleet();
             ShipLayout steamer = TestData.Layout("steamer");
             ShipLayout trawler = TestData.Layout("trawler");
@@ -148,7 +144,6 @@ namespace SinkingShip.Core.Tests
                         { "humans", 1 },
                         { "ship", steamer },
                         { "scenario", steamerSea },
-                        { "goal", MatchRules.MatchGoal.LastStanding },
                         { "countdown_ticks", Ticks.FromSeconds(3.0) },
                         { "bonus_rules", bonusRules },
                     }),
@@ -219,28 +214,10 @@ namespace SinkingShip.Core.Tests
                         { "scenario.clock", 2.0 }, { "scenario.explicit_hit", TestData.Hit("fast") },
                     }),
                 new Case(
-                    "the command line's goal",
-                    Cli("--goal=survival"),
+                    "the command line's bonuses off",
+                    Cli("--bonuses=0"),
                     standard,
-                    new Dictionary<string, object?> { { "goal", MatchRules.MatchGoal.Survival } }),
-                new Case(
-                    "no goal named plays the data's",
-                    Cli(),
-                    survival,
-                    new Dictionary<string, object?> { { "goal", MatchRules.MatchGoal.Survival } }),
-                new Case(
-                    "a goal named over the data's",
-                    Cli("--goal=last_standing"),
-                    survival,
-                    new Dictionary<string, object?> { { "goal", MatchRules.MatchGoal.LastStanding } }),
-                new Case(
-                    "the command line's bonuses off, in survival too",
-                    Cli("--bonuses=0", "--goal=survival"),
-                    standard,
-                    new Dictionary<string, object?>
-                    {
-                        { "bonus_rules", null }, { "goal", MatchRules.MatchGoal.Survival },
-                    }),
+                    new Dictionary<string, object?> { { "bonus_rules", null } }),
                 new Case(
                     "the command line's bonuses named on: the data's",
                     Cli("--bonuses"),
@@ -248,7 +225,7 @@ namespace SinkingShip.Core.Tests
                     new Dictionary<string, object?> { { "bonus_rules", bonusRules } }),
                 new Case(
                     "the menu's seed, seats and tier",
-                    Menu("steamer", 5, " 1701 ", false, false, "hard"),
+                    Menu("steamer", 5, " 1701 ", false, "hard"),
                     standard,
                     new Dictionary<string, object?>
                     {
@@ -258,7 +235,6 @@ namespace SinkingShip.Core.Tests
                         { "humans", 1 },
                         { "ship", steamer },
                         { "scenario", steamerSea },
-                        { "goal", MatchRules.MatchGoal.LastStanding },
                     }),
                 new Case(
                     "the menu's lone seat: you alone, no bots",
@@ -271,16 +247,6 @@ namespace SinkingShip.Core.Tests
                     standard,
                     new Dictionary<string, object?> { { "scenario.clock", 2.0 }, { "ship", trawler } }),
                 new Case(
-                    "the menu's Survival",
-                    Menu("steamer", 8, "1", false, true),
-                    standard,
-                    new Dictionary<string, object?> { { "goal", MatchRules.MatchGoal.Survival } }),
-                new Case(
-                    "the menu's Survival unticked over the data's",
-                    Menu("steamer", 8, "1"),
-                    survival,
-                    new Dictionary<string, object?> { { "goal", MatchRules.MatchGoal.LastStanding } }),
-                new Case(
                     "the menu's Bonuses ticked: the data's bonus rules",
                     Menu("trawler", 6, "1"),
                     standard,
@@ -291,13 +257,10 @@ namespace SinkingShip.Core.Tests
                     standard,
                     new Dictionary<string, object?> { { "bonus_rules", null } }),
                 new Case(
-                    "the menu's Bonuses unticked in a fast survival",
-                    Plain(Menu("steamer", 8, "1", true, true)),
-                    survival,
-                    new Dictionary<string, object?>
-                    {
-                        { "bonus_rules", null }, { "goal", MatchRules.MatchGoal.Survival }, { "scenario.clock", 2.0 },
-                    }),
+                    "the menu's Bonuses unticked in a fast match",
+                    Plain(Menu("steamer", 8, "1", true)),
+                    standard,
+                    new Dictionary<string, object?> { { "bonus_rules", null }, { "scenario.clock", 2.0 } }),
             };
             foreach (string shipName in fleet.Names())
             {
@@ -360,7 +323,6 @@ namespace SinkingShip.Core.Tests
                         Cli("--hit=" + SteamerSea()),
                         standard,
                         new[] { "steamer_open_sea.json is not an IcebergHit" }),
-                    ("a goal there is not", Cli("--goal=tag"), standard, new[] { "tag is no goal" }),
                     (
                         "a seed that is no number",
                         Cli("--seed=abc"),
@@ -384,9 +346,9 @@ namespace SinkingShip.Core.Tests
                         new[] { "takes 6 to 6 seats, not 5" }),
                     (
                         "every problem at once",
-                        Cli("--ship=ark", "--seed=x", "--goal=tag"),
+                        Cli("--ship=ark", "--seed=x"),
                         standard,
-                        new[] { "no ship called ark", "tag is no goal", "x is not a whole number" }),
+                        new[] { "no ship called ark", "x is not a whole number" }),
                 };
             foreach (string shipName in fleet.Names())
             {
@@ -469,12 +431,12 @@ namespace SinkingShip.Core.Tests
         }
 
         /// <summary>
-        /// Bonuses are a choice, on by default (#314): off, a match has none at all, in either
-        /// goal — its config carries no bonus rules, so none of those its rules would bring
-        /// ever comes aboard; on, they come as its rules bring them, here three holds' worth.
+        /// Bonuses are a choice, on by default (#314): off, a match has none at all — its config
+        /// carries no bonus rules, so none of those its rules would bring ever comes aboard; on,
+        /// they come as its rules bring them, here three holds' worth.
         /// </summary>
         [Test]
-        public void WithBonusesOffNoBonusEverComesInEitherGoal()
+        public void WithBonusesOffNoBonusEverComes()
         {
             MatchRules below = TestData.MatchRules().Copy();
             below.Ship = TestData.BelowDecks(3);
@@ -482,21 +444,17 @@ namespace SinkingShip.Core.Tests
             below.Seats = 1;
             below.Countdown = 0.0;
             below.BonusRules = TestData.BonusRulesOf(1.0, 2.0, 0.0, 3);
-            foreach (string goal in MatchChoices.Goals)
+            foreach (bool bonuses in new[] { true, false })
             {
-                foreach (bool bonuses in new[] { true, false })
-                {
-                    MatchChoices chosen = new MatchChoices();
-                    chosen.SeedText = "1";
-                    chosen.Goal = goal;
-                    chosen.Bonuses = bonuses;
-                    MatchSim sim = MatchSim.Create(chosen.Config(below)!);
-                    List<SimEvent> events = Sims.Step(sim, Ticks.FromSeconds(10.0));
-                    List<SimEvent> came = Sims.Of(events, SimEvent.EventKind.BonusCame);
-                    string what = goal + ", bonuses " + (bonuses ? "on" : "off");
-                    Assert.That(came.Count, Is.EqualTo(bonuses ? 3 : 0), what);
-                    Assert.That(sim.State.Bonuses.Count, Is.EqualTo(bonuses ? 3 : 0), what + ": aboard");
-                }
+                MatchChoices chosen = new MatchChoices();
+                chosen.SeedText = "1";
+                chosen.Bonuses = bonuses;
+                MatchSim sim = MatchSim.Create(chosen.Config(below)!);
+                List<SimEvent> events = Sims.Step(sim, Ticks.FromSeconds(10.0));
+                List<SimEvent> came = Sims.Of(events, SimEvent.EventKind.BonusCame);
+                string what = "bonuses " + (bonuses ? "on" : "off");
+                Assert.That(came.Count, Is.EqualTo(bonuses ? 3 : 0), what);
+                Assert.That(sim.State.Bonuses.Count, Is.EqualTo(bonuses ? 3 : 0), what + ": aboard");
             }
         }
 
@@ -523,12 +481,11 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void TheMenuStartsFromTheData()
         {
-            MatchRules survival = TestData.MatchRules("survival");
-            MatchChoices full = MatchArgs.Parse(Array.Empty<string>()).Choices.Filled(survival);
+            MatchRules standard = TestData.MatchRules();
+            MatchChoices full = MatchArgs.Parse(Array.Empty<string>()).Choices.Filled(standard);
             Assert.That(full.Ship, Is.EqualTo("steamer"));
-            Assert.That(full.Seats, Is.EqualTo(survival.Seats));
-            Assert.That(full.BotTier, Is.EqualTo(survival.BotTier));
-            Assert.That(full.Goal, Is.EqualTo("survival"), "the menu's Survival starts ticked");
+            Assert.That(full.Seats, Is.EqualTo(standard.Seats));
+            Assert.That(full.BotTier, Is.EqualTo(standard.BotTier));
             Assert.That(full.SeedText, Is.EqualTo(""), "and its seed blank, to be drawn");
         }
 

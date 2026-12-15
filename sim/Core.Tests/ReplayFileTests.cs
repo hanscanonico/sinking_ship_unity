@@ -44,6 +44,21 @@ namespace SinkingShip.Core.Tests
         /// </summary>
         private static byte[] BytesBeforeBonuses(ReplayFile file)
         {
+            List<KeyValuePair<string, object>> fields = new List<KeyValuePair<string, object>>();
+            foreach (KeyValuePair<string, object> field in file.Choices!.Fields())
+            {
+                if (field.Key != "bonuses")
+                {
+                    fields.Add(field);
+                }
+            }
+
+            return BytesWith(file, fields);
+        }
+
+        /// <summary>A file's bytes as ToBytes writes them, its choices these fields.</summary>
+        private static byte[] BytesWith(ReplayFile file, List<KeyValuePair<string, object>> fields)
+        {
             ByteCursor written = new ByteCursor();
             written.PutBytes(Encoding.ASCII.GetBytes(ReplayFile.Magic));
             written.PutS32(ReplayFile.Format);
@@ -54,15 +69,6 @@ namespace SinkingShip.Core.Tests
             written.PutS32(file.Ticks);
             written.PutS32(file.Winner);
             written.PutS32(file.Ended ? 1 : 0);
-            List<KeyValuePair<string, object>> fields = new List<KeyValuePair<string, object>>();
-            foreach (KeyValuePair<string, object> field in file.Choices!.Fields())
-            {
-                if (field.Key != "bonuses")
-                {
-                    fields.Add(field);
-                }
-            }
-
             written.PutS32(fields.Count);
             foreach (KeyValuePair<string, object> field in fields)
             {
@@ -102,7 +108,6 @@ namespace SinkingShip.Core.Tests
             chosen.Seats = 3;
             chosen.BotTier = "normal";
             chosen.Fast = true;
-            chosen.Goal = MatchChoices.Survival;
             chosen.Bonuses = false;
             chosen.Scenario = "steamer_coast";
             chosen.Hit = "bow";
@@ -163,6 +168,28 @@ namespace SinkingShip.Core.Tests
             Assert.That(back!.Choices!.Bonuses, Is.True, "with bonuses");
             Assert.That(back.Playable(rules), Is.True, "and plays as recorded");
             Assert.That(back.Config(rules)!.BonusRules, Is.SameAs(rules.BonusRules));
+        }
+
+        /// <summary>
+        /// A file from before the battle royale went names the goal its match was played for:
+        /// it reads, its goal let be (ReplayFile.GoneChoices), and its other choices come back
+        /// — whether it plays is its data hash's to say.
+        /// </summary>
+        [Test]
+        public void AFileNamingTheGoalStillReads()
+        {
+            MatchChoices chosen = Choices();
+            chosen.Ship = "trawler";
+            chosen.Seats = 3;
+            ReplayFile file = new ReplayFile();
+            file.Choices = chosen;
+            file.Log = new InputLog(MatchConfig.FromRules(Rules(), Seed));
+            file.RecordedAt = RecordedAt;
+            List<KeyValuePair<string, object>> fields = chosen.Fields();
+            fields.Insert(5, new KeyValuePair<string, object>("goal", "survival"));
+            ReplayFile? back = ReplayFile.FromBytes(BytesWith(file, fields));
+            Assert.That(back, Is.Not.Null, "an old file reads");
+            Assert.That(back!.Choices!.Fields(), Is.EqualTo(chosen.Fields()));
         }
 
         [Test]

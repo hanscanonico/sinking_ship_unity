@@ -129,7 +129,7 @@ namespace SinkingShip.Tests
             Assert.That(HudText.SeatName(3), Is.EqualTo("Bot 3"));
             Assert.That(HudText.Ordinal(1), Is.EqualTo("1er"));
             Assert.That(HudText.Ordinal(4), Is.EqualTo("4e"));
-            Assert.That(HudText.Goal(MatchRules.MatchGoal.Survival), Is.EqualTo("Restez à bord tant qu'il flotte."));
+            Assert.That(HudText.Goal(), Is.EqualTo("Restez à bord tant qu'il flotte."));
             Assert.That(
                 HudText.Spectating(PlayerState.Cause.Cold, 5, 8, 3),
                 Is.EqualTo("À la mer — 5e sur 8   ·   par les yeux de Bot 3\nQ / E pour changer"));
@@ -140,7 +140,7 @@ namespace SinkingShip.Tests
             Assert.That(DialText.Height(-2.25), Is.EqualTo("2,3 m sous la mer").Or.EqualTo("2,2 m sous la mer"));
             Assert.That(DialText.Lurch(-1.0, Language.Key("Shift")), Is.EqualTo("EMBARDÉE SUR BÂBORD — TENEZ BON (Maj)"));
             Assert.That(Language.WithArticle("lifebuoy"), Is.EqualTo("la bouée"));
-            Assert.That(MenuText.Shown("small_titanic"), Is.EqualTo("Petit Titanic"));
+            Assert.That(MenuText.Shown("flat_deck"), Is.EqualTo("Pont plat"));
             Assert.That(MenuText.Shown("normal"), Is.EqualTo("Normal"));
             Assert.That(MenuText.Fold(true), Is.EqualTo("− Partie personnalisée"));
             Assert.That(Language.Titled("forward hold, main deck"), Is.EqualTo("Cale avant, pont principal"), "a name put together from its parts");
@@ -226,11 +226,6 @@ namespace SinkingShip.Tests
             Assert.That(asked.Count, Is.GreaterThan(80), "the scan finds the code's texts");
             asked.Add(new KeyValuePair<string, string>("", MatchHud.Building));
             foreach (string english in ResultsText.Headings)
-            {
-                asked.Add(new KeyValuePair<string, string>("", english));
-            }
-
-            foreach (string english in ResultsText.SurvivalHeadings)
             {
                 asked.Add(new KeyValuePair<string, string>("", english));
             }

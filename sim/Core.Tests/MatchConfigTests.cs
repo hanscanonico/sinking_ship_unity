@@ -76,7 +76,7 @@ namespace SinkingShip.Core.Tests
                 Is.EqualTo(
                     new List<string>
                     {
-                        "barque", "ferry", "freighter", "small_titanic", "steamer", "titanic", "trawler", "tug",
+                        "barque", "ferry", "freighter", "steamer", "titanic", "trawler", "tug",
                     }),
                 "the fleet is Data/ships/");
             Assert.That(Fleet.NameOf(matchRules.Ship!), Is.EqualTo("steamer"), "the steamer stays the default");

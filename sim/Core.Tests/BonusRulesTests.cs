@@ -37,16 +37,12 @@ namespace SinkingShip.Core.Tests
         public void TheMatchDataPlaysFiveKindsOnTheDefaultBonusRules()
         {
             BonusRules rules = Loaded();
-            foreach (string name in new[] { "default", "survival" })
-            {
-                MatchRules matchRules = TestData.MatchRules(name);
-                MatchConfig config = MatchConfig.FromRules(matchRules, 1701);
-                Assert.That(
-                    MatchConfig.Describe(config.BonusRules),
-                    Is.EqualTo(MatchConfig.Describe(rules)),
-                    name + " points at the bonus rules");
-                Assert.That(config.Problems(), Is.Empty, name);
-            }
+            MatchConfig config = MatchConfig.FromRules(TestData.MatchRules(), 1701);
+            Assert.That(
+                MatchConfig.Describe(config.BonusRules),
+                Is.EqualTo(MatchConfig.Describe(rules)),
+                "the match data points at the bonus rules");
+            Assert.That(config.Problems(), Is.Empty);
 
             MatchChoices chosen = SinkingShip.Match.MatchArgs.Parse(System.Array.Empty<string>()).Choices.WithSeed("7");
             Assert.That(

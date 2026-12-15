@@ -184,8 +184,7 @@ namespace SinkingShip.Game
             if (!_outOffered)
             {
                 _outOffered = true;
-                bool survival = sim!.Config.Goal == MatchRules.MatchGoal.Survival;
-                _out.Q<Label>("outTitle").text = ResultsText.Title(stats!, loop.LocalSeat, survival);
+                _out.Q<Label>("outTitle").text = ResultsText.Title(stats!, loop.LocalSeat);
                 Online();
                 _out.RemoveFromClassList("hidden");
                 OutUp = true;
@@ -275,12 +274,11 @@ namespace SinkingShip.Game
             MatchConfig config = sim.Config;
             int local = loop.LocalSeat;
             bool watched = local < 0;
-            bool survival = config.Goal == MatchRules.MatchGoal.Survival;
-            root.Q<Label>("title").text = ResultsText.Title(stats, local, survival);
+            root.Q<Label>("title").text = ResultsText.Title(stats, local);
 
             VisualElement table = root.Q<VisualElement>("table");
             table.Clear();
-            table.Add(Row(ResultsText.Headed(survival), "heading"));
+            table.Add(Row(ResultsText.Headed(), "heading"));
             foreach (MatchStats.SeatStats line in stats.Standings())
             {
                 table.Add(Row(ResultsText.Row(line, watched), line.Seat == local ? "local" : null));

@@ -17,9 +17,14 @@ namespace SinkingShip.Core.Tests
     {
         private const long Seed = 1701;
 
+        /// <summary>
+        /// A tier's profile, going at any seat it can reach (TestData.GoesAtAnyone): these are
+        /// the intents themselves, written when every bot did, before every match was played
+        /// for survival.
+        /// </summary>
         private static BotProfile Tier(string tier)
         {
-            return TestData.Bot(tier);
+            return TestData.GoesAtAnyone(TestData.Bot(tier));
         }
 
         /// <summary>The flat deck with its railings taken away: every side is an open drop to the sea.</summary>
@@ -241,7 +246,8 @@ namespace SinkingShip.Core.Tests
             // think and two at the next: lining the shove up scores just above going straight at
             // it, then just below — by less than the hysteresis either way. The bot keeps the
             // intent it chose; without hysteresis it swaps at every think. It spars no more, so a
-            // drop that near is one to line up.
+            // drop that near is one to line up; and it fights from the first think (refuge_from
+            // nothing), over the open deck, its perch, where a hunt is kept as any intent is.
             double edge = OpenDeck().Platforms[0].Area.End.Y;
             double stride = TestData.Rules().BodyRadius * 2.0;
             int with = -1;
@@ -254,6 +260,7 @@ namespace SinkingShip.Core.Tests
                 profile.BraceRead = 0.0;
                 profile.LineupWeight = 0.3;
                 profile.SparMarginM = 0.0;
+                profile.RefugeFrom = 0.0;
                 MatchSim sim = MatchSim.Create(TestData.Config(2, null, Seed, OpenDeck()));
                 Sims.Place(sim, 0, new Vec3(-3.0, 0.0, edge - 1.0));
                 Sims.Place(sim, 1, new Vec3(0.0, 0.0, edge - 1.0));
@@ -438,7 +445,6 @@ namespace SinkingShip.Core.Tests
             WalkSearch found = graph.Search(sim.State.Seats[0].Pos, sim.State.Seats[0].Surface, pose);
             Assert.That(graph.HighestIn(found, pose), Is.EqualTo(bridge), "the bridge stands highest now");
             BotProfile profile = Tier("normal").Copy();
-            profile.HuntAtSeats = 0;
             profile.LineupWeight = 0.0;
             BotInputSource source = new BotInputSource(0, profile, sim.Config);
             MatchRunner runner = Runner(sim, source);
@@ -827,28 +833,6 @@ namespace SinkingShip.Core.Tests
         }
 
         /// <summary>
-        /// A level ship that stays level does not hold the bots sparring: spar_for_s after the
-        /// match went live, with nothing flooded, the shove at the railing is thrown.
-        /// </summary>
-        [Test]
-        public void ABotSparsNoMoreOnceTheMatchHasGoneOn()
-        {
-            double sparFor = Tier("normal").SparForS;
-            Assert.That(SparShoves(2.5, 90.0, 3, sparFor * 0.5), Is.False, "halfway: still sparring");
-            Assert.That(SparShoves(2.5, 90.0, 3, sparFor), Is.True, "from spar_for_s: the shove at the rail");
-        }
-
-        /// <summary>
-        /// Down to the last two seats on a dry, level ship, the opening's spar margin counts for
-        /// nothing: the shove toward the water is thrown.
-        /// </summary>
-        [Test]
-        public void TheLastTwoSeatsFightToTheDeath()
-        {
-            Assert.That(SparShoves(2.5, 90.0, 2, 0.0), Is.True, "two left: the shove at the railing");
-        }
-
-        /// <summary>
         /// Whether the normal bot, a gap behind its target a metre from the railing — coming
         /// from a bearing, 90 from inboard — throws a shove within a second, with a spar
         /// margin, so many seats in the match — any third well off down
@@ -898,15 +882,13 @@ namespace SinkingShip.Core.Tests
 
         /// <summary>
         /// Sparring, a bot answers a brace with a tap, never a charge — a charge sends a body
-        /// over a railing from metres off; with no spar margin it charges it on its read, and
-        /// so it does down to the last two seats.
+        /// over a railing from metres off; with no spar margin it charges it on its read.
         /// </summary>
         [Test]
         public void ASparringBotDoesNotChargeABrace()
         {
             Assert.That(LongestPress(2.5, 3), Is.EqualTo(1), "sparring: a tap");
             Assert.That(LongestPress(0.0, 3), Is.GreaterThan(1), "no spar margin: a charge, held");
-            Assert.That(LongestPress(2.5, 2), Is.GreaterThan(1), "two left: a charge, held");
         }
 
         /// <summary>
@@ -959,7 +941,6 @@ namespace SinkingShip.Core.Tests
             profile.MistakeRate = 0.0;
             profile.SparMarginM = 2.5;
             profile.SparUntil = 0.5;
-            profile.SparForS = 600.0;
             ShipLayout layout = TestData.Layout("flat_deck");
             ShipRailing stern = new ShipRailing();
             stern.From = new Vec2(-15.0, -4.0);

@@ -170,10 +170,10 @@ namespace SinkingShip.Tests
             Assert.That(DrawingAhead.Held, Is.True, "which leave it held");
 
             MatchChoices played = sinking.Own!.WithSeed(sinking.Own.SeedText);
-            played.Goal = played.Goal == MatchChoices.Survival ? MatchChoices.LastStanding : MatchChoices.Survival;
+            played.Seats = played.Seats == 4 ? 6 : 4;
             (MatchConfig config, MatchSim _, ShapeWarmer.Rest? _) = sinking.Made(played);
             DrawingWork? taken = DrawingAhead.Take(config);
-            Assert.That(taken, Is.Not.Null, "a Play on her sinking takes it, whatever its goal");
+            Assert.That(taken, Is.Not.Null, "a Play on her sinking takes it, whatever its seats");
             Assert.That(DrawingAhead.Take(config), Is.Null, "taken once");
             Assert.That(taken!.All.Wait(TimeSpan.FromMinutes(2)), Is.True, "her drawing worked out");
 

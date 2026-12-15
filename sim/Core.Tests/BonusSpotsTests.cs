@@ -27,8 +27,8 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void EveryShipOfTheFleetHasHerBonusSpots()
         {
-            string[] ships = { "barque", "ferry", "freighter", "small_titanic", "steamer", "titanic", "trawler", "tug" };
-            int[] spots = { 5, 2, 1, 88, 25, 1603, 8, 2 };
+            string[] ships = { "barque", "ferry", "freighter", "steamer", "titanic", "trawler", "tug" };
+            int[] spots = { 5, 2, 1, 25, 1603, 8, 2 };
             Fleet fleet = TestData.Fleet();
             for (int index = 0; index < ships.Length; index++)
             {

@@ -407,7 +407,7 @@ namespace SinkingShip.Core.Tests
         public void HoldingARingToTheEndWinsTheLastSwim()
         {
             ShipLayout layout = TestData.Crated(new List<ShipProp> { TestData.Lifebuoy(Vec3.Zero) });
-            MatchSim sim = Sims.Sim(2, TestData.ScenarioOf(new[] { new[] { 0.0, 5.0, 0.0, 0.0 } }), layout);
+            MatchSim sim = Sims.SimOver(2, TestData.ScenarioOf(new[] { new[] { 0.0, 5.0, 0.0, 0.0 } }), layout);
             Sims.Swim(sim, 0, new Vec3(-6.0, 0.0, 0.0));
             Sims.Swim(sim, 1, new Vec3(6.0, 0.0, 0.0));
             Sims.Hand(sim, 1, 0);

@@ -37,11 +37,11 @@ namespace SinkingShip.Tests
         /// appended after her lamps' (MatchView.Make, #312): what every family and her rigging set
         /// down there, appended after what was set down first, is what they set down here in turn,
         /// to the bit, touching no Unity object the kit's corners were not read off first
-        /// (ModelKit.Load) — the small Titanic, every family of hers at work, and the barque's rig;
-        /// and the small Titanic's as dressed ahead, so many families at once (AheadAtOnce).
+        /// (ModelKit.Load) — the Titanic, every family of hers at work, and the barque's rig;
+        /// and the Titanic's as dressed ahead, so many families at once (AheadAtOnce).
         /// </summary>
-        [TestCase("small_titanic", int.MaxValue)]
-        [TestCase("small_titanic", ShipFittings.AheadAtOnce)]
+        [TestCase("titanic", int.MaxValue)]
+        [TestCase("titanic", ShipFittings.AheadAtOnce)]
         [TestCase("barque", int.MaxValue)]
         public void HerFittingsDressedOnAWorkerAreThoseDressedHere(string name, int atOnce)
         {
@@ -118,7 +118,7 @@ namespace SinkingShip.Tests
         {
             ModelKit kit = Kit();
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
-            ShipLayout layout = new Fleet(Path.Combine(root, "Data")).Layout("small_titanic")!;
+            ShipLayout layout = new Fleet(Path.Combine(root, "Data")).Layout("titanic")!;
             MeshShare share = new MeshShare();
             Fittings first = new Fittings(kit, layout, share);
             ShipFittings.Dress(first);

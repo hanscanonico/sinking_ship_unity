@@ -895,7 +895,10 @@ namespace SinkingShip.Core.Tests
             MatchSim sim = MatchSim.Create(TestData.Config(2, scenario, Seed, layout));
             Sims.Place(sim, 0, new Vec3(-2.5, 4.7, 0.0));
             Sims.Place(sim, 1, new Vec3(-17.5, 1.2, -2.5));
-            MatchRunner runner = WithBot(sim, Steady()).Runner;
+
+            // Going at the seat on her main deck, wherever it stands (TestData.GoesAtAnyone): the
+            // way there from the ramp's foot is what this is about.
+            MatchRunner runner = WithBot(sim, TestData.GoesAtAnyone(Steady())).Runner;
             PlayerState bot = sim.State.Seats[0];
             int boatDeck = TestData.PlatformNamed(layout, "boat deck");
             while (bot.Surface != boatDeck && sim.State.Tick < Ticks.FromSeconds(6.0))

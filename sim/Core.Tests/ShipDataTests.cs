@@ -12,8 +12,9 @@ namespace SinkingShip.Core.Tests
     /// Every exported ship loads, part for part what the Godot game holds: the counts are
     /// what tools/export_godot_data.gd printed as it wrote them, and the answers what
     /// tools/godot_goldens/ship_structure.gd printed from the Godot game's own
-    /// ShipStructure and CellMap. Godot's vectors hold 32-bit floats and this sim's 64-bit
-    /// ones, so what passed through one is held to a float's precision.
+    /// ShipStructure and CellMap, which the reference's ships answer, the small Titanic's too.
+    /// Godot's vectors hold 32-bit floats and this sim's 64-bit ones, so what passed through
+    /// one is held to a float's precision.
     /// </summary>
     public class ShipDataTests
     {
@@ -28,7 +29,6 @@ namespace SinkingShip.Core.Tests
             new object[] { "ferry", new[] { 24, 9, 117, 107, 2, 2 }, new[] { 33, 16, 10, 116, 10, 7 } },
             new object[] { "flat_deck", new[] { 1, 0, 0, 4, 0, 0 }, new int[0] },
             new object[] { "freighter", new[] { 13, 6, 172, 173, 4, 1 }, new[] { 52, 20, 10, 185, 10, 7 } },
-            new object[] { "small_titanic", new[] { 347, 112, 1314, 701, 4, 88 }, new[] { 40, 84, 15, 491, 11, 33 } },
             new object[] { "steamer", new[] { 97, 37, 199, 102, 2, 25 }, new[] { 28, 18, 8, 109, 13, 6 } },
             new object[] { "titanic", new[] { 1385, 143, 11260, 1225, 4, 1603 }, new[] { 419, 121, 23, 614, 11, 33 } },
             new object[] { "trawler", new[] { 45, 17, 84, 67, 2, 8 }, new[] { 20, 13, 6, 69, 9, 5 } },
@@ -97,6 +97,7 @@ namespace SinkingShip.Core.Tests
         }
 
         [Test]
+        [Reference]
         public void EveryStructureAnswersAsTheGodotGameDoes()
         {
             int ships = 0;
@@ -188,7 +189,7 @@ namespace SinkingShip.Core.Tests
                 Assert.That(under, Is.EqualTo(int.Parse(told[at + 1], CultureInfo.InvariantCulture)), name + " under");
             }
 
-            Assert.That(ships, Is.EqualTo(TestData.Structured.Length));
+            Assert.That(ships, Is.EqualTo(TestData.Structured.Length + 1), "the game's ships with a structure, and the small Titanic");
         }
 
         [Test]
@@ -202,7 +203,7 @@ namespace SinkingShip.Core.Tests
                 scenarios++;
             }
 
-            Assert.That(scenarios, Is.EqualTo(14));
+            Assert.That(scenarios, Is.EqualTo(13));
         }
 
         [Test]
