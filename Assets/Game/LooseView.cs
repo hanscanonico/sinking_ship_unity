@@ -12,8 +12,11 @@ namespace SinkingShip.Game
     /// its railing's outboard face under the cap rail, facing the sea; held before its
     /// holder's chest, out ahead of it where it looks, facing that way — before the eyes of
     /// the player holding it —; lying flat where it lies loose, afloat or not; and hidden
-    /// once lost. A bonus is an upright cylinder of its kind's size in its kind's colour, lit
-    /// from within so it shows in a dark room, standing on its spot, and over it its kind's
+    /// once lost. A bonus is its kind's model (BonusModels: a life jacket, a spring, a
+    /// stopwatch, a horseshoe…) fitted into its kind's size and standing on its spot, its
+    /// painted pieces in its kind's colour and lit from within so it shows in a dark room —
+    /// or, for a kind with no model, an upright cylinder of its size in that colour, lit
+    /// alike —, and over it its kind's
     /// badge (BonusIcons, drawn into a picture by BadgeRaster) turned to the eye, so what it is
     /// reads from afar; walls hide it as they hide the shape. Inside one of her cells
     /// each is copied in the sea's excluder (StructureView.Twin), so the sea is never drawn
@@ -95,6 +98,13 @@ namespace SinkingShip.Game
 
         private readonly List<(int Prop, MeshRenderer Drawn)> _rings = new List<(int, MeshRenderer)>();
         private readonly List<MeshRenderer> _bonuses = new List<MeshRenderer>();
+
+        /// <summary>The part each of _bonuses is drawn as now: a model's name, or "" for the cylinder.</summary>
+        private readonly List<string> _shapes = new List<string>();
+
+        /// <summary>Each part a bonus is drawn as, made once into one mesh.</summary>
+        private readonly Dictionary<string, Mesh> _models = new Dictionary<string, Mesh>();
+        private Material[]? _coats;
         private readonly List<MeshRenderer> _badges = new List<MeshRenderer>();
         private readonly Dictionary<int, Texture2D> _pictures = new Dictionary<int, Texture2D>();
         private Mesh _quad = null!;
@@ -268,7 +278,10 @@ namespace SinkingShip.Game
                 _badges.Add(Made("Badge " + _bonuses.Count, _quad, new[] { badge }));
                 _badges[_badges.Count - 1].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 _bonuses.Add(Made("Bonus " + _bonuses.Count, _cylinder, new[] { glow }));
+                _shapes.Add(string.Empty);
             }
+
+            ModelKit? kit = view.Kit;
 
             Camera? eye = Camera.main;
 
@@ -294,18 +307,35 @@ namespace SinkingShip.Game
                 }
 
                 BonusKind kind = kinds[kindAt];
+                string shape = BonusModels.PartOf(kit, kind) ?? string.Empty;
+                if (shape != _shapes[index])
+                {
+                    drawn = Reshaped(index, kit!, shape);
+                }
+
                 Vec3 middle = spots[spotAt].Point + new Vec3(0.0, kind.Height * 0.5, 0.0);
                 Transform placed = drawn.transform;
-                placed.SetLocalPositionAndRotation(Axes.Point(middle), Quaternion.identity);
-                placed.localScale = new Vector3(
-                    (float)kind.Radius / CylinderRadius,
-                    (float)kind.Height / CylinderHeight,
-                    (float)kind.Radius / CylinderRadius);
                 Color mark = new Color((float)kind.Mark.X, (float)kind.Mark.Y, (float)kind.Mark.Z);
                 MaterialPropertyBlock coat = new MaterialPropertyBlock();
                 coat.SetColor(BaseColor, mark);
                 coat.SetColor(EmissiveColor, mark.linear * BonusGlow);
-                drawn.SetPropertyBlock(coat);
+                if (shape.Length == 0)
+                {
+                    placed.SetLocalPositionAndRotation(Axes.Point(middle), Quaternion.identity);
+                    placed.localScale = new Vector3(
+                        (float)kind.Radius / CylinderRadius,
+                        (float)kind.Height / CylinderHeight,
+                        (float)kind.Radius / CylinderRadius);
+                    drawn.SetPropertyBlock(coat);
+                }
+                else
+                {
+                    (float scale, Vector3 shift) = BonusModels.Fit(PropModels.Size(kit!, shape), kind.Radius, kind.Height);
+                    placed.SetLocalPositionAndRotation(Axes.Point(spots[spotAt].Point) + shift, Quaternion.identity);
+                    placed.localScale = Vector3.one * scale;
+                    drawn.SetPropertyBlock(coat, BonusModels.PaintedSubmesh);
+                }
+
                 Place(drawn, middle, Along);
 
                 // Its badge floats over it, square to the eye, as big wherever it is seen from.
@@ -329,6 +359,43 @@ namespace SinkingShip.Game
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// A bonus's shape made again as another part — a model of the kit, or "" the cylinder —,
+        /// its sea excluder's copy with it: the shape it was and its copy are destroyed, as a
+        /// copy is made of a mesh once and a cylinder's coat is laid on every submesh.
+        /// </summary>
+        private MeshRenderer Reshaped(int index, ModelKit kit, string shape)
+        {
+            MeshRenderer old = _bonuses[index];
+            if (_twins.TryGetValue(old, out MeshRenderer twin))
+            {
+                _twins.Remove(old);
+                Destroy(twin.gameObject);
+            }
+
+            Destroy(old.gameObject);
+            MeshRenderer made;
+            if (shape.Length == 0)
+            {
+                made = Made("Bonus " + index, _cylinder, new[] { glow });
+            }
+            else
+            {
+                if (!_models.TryGetValue(shape, out Mesh model))
+                {
+                    model = BonusModels.Made(kit, shape);
+                    _models[shape] = model;
+                }
+
+                _coats ??= BonusModels.Coats(kit, glow);
+                made = Made("Bonus " + index + " " + shape, model, _coats);
+            }
+
+            _bonuses[index] = made;
+            _shapes[index] = shape;
+            return made;
         }
 
         /// <summary>The badge of a kind, drawn the first time it is wanted.</summary>
