@@ -58,9 +58,14 @@ namespace SinkingShip.Tests
         public void OnlyHerLooksAskForIt()
         {
             Assert.That(RoomDressing.Dresses(Ship("titanic")), Is.True);
-            foreach (string other in new[] { "small_titanic", "steamer", "ferry" })
+            string ships = Path.Combine(Path.GetFullPath(Path.Combine(Application.dataPath, "..")), "Data", "ships");
+            foreach (string file in Directory.GetFiles(ships, "*.json"))
             {
-                Assert.That(RoomDressing.Dresses(Ship(other)), Is.False, other);
+                string other = Path.GetFileNameWithoutExtension(file);
+                if (other != "titanic")
+                {
+                    Assert.That(RoomDressing.Dresses(new ShipLayout { ResourceName = other }), Is.False, other);
+                }
             }
         }
 
