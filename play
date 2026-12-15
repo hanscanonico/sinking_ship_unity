@@ -1,0 +1,26 @@
+#!/bin/sh
+# ./play: the game as main has it now. On main, the checkout is brought up to origin/main
+# first (fast-forward only: work of yours is never touched); the player is built again
+# when it was not built from the checkout as it then is (some minutes), and started.
+# Every argument goes to `make play`: ./play SEED=7 SHIP=trawler, ./play W=1600 H=900.
+# Elsewhere than main, or when main cannot fast-forward, it plays the checkout as it is.
+cd "$(dirname "$0")" || exit 1
+
+branch=$(git symbolic-ref --short -q HEAD)
+if [ "$branch" = main ]; then
+	if git fetch -q origin main; then
+		if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ]; then
+			echo "play: main is up to date ($(git log -1 --format='%h %s' HEAD))"
+		elif git merge -q --ff-only origin/main 2>/dev/null; then
+			echo "play: main brought up to $(git log -1 --format='%h %s' HEAD)"
+		else
+			echo "play: main cannot fast-forward to origin/main (local commits or changes): playing it as it is"
+		fi
+	else
+		echo "play: origin could not be reached: playing main as it is"
+	fi
+else
+	echo "play: on ${branch:-a detached HEAD}, not main: playing this checkout as it is"
+fi
+
+exec make --no-print-directory play FRESH=1 "$@"

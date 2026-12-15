@@ -195,13 +195,15 @@ desktop:
 
 # The game from a terminal: the built player on the match asked for, you at seat 0 and a bot
 # at every other. It builds the player first when there is none (REBUILD=1 builds it again)
-# and says when the one it starts was built from other sources than the checkout has. SEED=, SHIP=, SEATS=,
+# and says when the one it starts was built from other sources than the checkout has (FRESH=1
+# builds it again then, as ./play does). SEED=, SHIP=, SEATS=,
 # SCENARIO=, GOAL=survival, FAST=1, BONUSES=0, WATCH=1 a bot at seat 0 too, LANGUAGE=fr, TIME=dusk; W= and H= a
 # window of that size, full screen without. What the match was is printed when it is quit.
 # DRIVE=dir has an agent play seat 0 from batches of commands in dir/in (PlayDriver): windowed,
 # unfocused, the machine's own keys and mouse left alone.
 play:
-	@if [ -n "$(REBUILD)" ] || [ ! -f $(PLAYER) ]; then \
+	@if [ -n "$(REBUILD)" ] || [ ! -f $(PLAYER) ] \
+		|| { [ -n "$(FRESH)" ] && [ "$$(cat $(PLAYER).sources 2>/dev/null)" != "$$($(STAMP))" ]; }; then \
 		echo "play: building $(PLAYER), some minutes"; $(MAKE) --no-print-directory build || exit 1; fi
 	@[ "$$(cat $(PLAYER).sources 2>/dev/null)" = "$$($(STAMP))" ] \
 		|| echo "play: $(PLAYER) was not built from this checkout as it is: make play REBUILD=1 builds it again"
