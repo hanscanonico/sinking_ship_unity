@@ -330,6 +330,58 @@ namespace SinkingShip.Tests
             Assert.That(metal.GetFloat("_DetailSmoothnessScale"), Is.LessThanOrEqualTo(0.15f), finish + ": its tarnish's polish");
         }
 
+        /// <summary>
+        /// The Titanic's wooden doors with no wall to fold a leaf back on (the Rust game's ADR
+        /// 0149): most of them have a leaf now, stood square against a wall beside the jamb or
+        /// hung as a pair, each of a pair's two no narrower than NarrowLeaf and lying where it was
+        /// laid; and a steel door never opens square.
+        /// </summary>
+        [Test]
+        public void HerCabinDoorsHangSquareOrPaired()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            ShipLayout layout = new Fleet(Path.Combine(root, "Data")).Layout("titanic")!;
+            DoorFittings.Laid laid = DoorFittings.Lay(new Fittings(Kit(), layout))!;
+            Assert.That(laid, Is.Not.Null);
+            Dictionary<DoorFittings.Open, int> opens = new Dictionary<DoorFittings.Open, int>
+            {
+                { DoorFittings.Open.Back, 0 }, { DoorFittings.Open.Square, 0 }, { DoorFittings.Open.Pair, 0 },
+            };
+            int bare = 0;
+            int leaves = 0;
+            for (int at = 0; at < laid.Doorways.Count; at++)
+            {
+                DoorFittings.Doorway doorway = laid.Doorways[at];
+                if (laid.Faces[at] < 0)
+                {
+                    bare += doorway.Kind == DoorFittings.Kind.Wood ? 1 : 0;
+                    continue;
+                }
+
+                DoorFittings.Open open = laid.Opens[at];
+                opens[open]++;
+                leaves += open == DoorFittings.Open.Pair ? 2 : 1;
+                if (open != DoorFittings.Open.Back)
+                {
+                    Assert.That(doorway.Kind, Is.EqualTo(DoorFittings.Kind.Wood), "a square or paired leaf is a wooden door's");
+                }
+
+                if (open == DoorFittings.Open.Pair)
+                {
+                    double first = DoorFittings.Split(doorway)!.Value;
+                    Assert.That(first, Is.GreaterThanOrEqualTo(DoorFittings.NarrowLeaf - 1e-9));
+                    Assert.That(doorway.Width - first, Is.GreaterThanOrEqualTo(DoorFittings.NarrowLeaf - 1e-9));
+                }
+            }
+
+            Debug.Log("titanic: leaves " + opens[DoorFittings.Open.Back] + " back, " + opens[DoorFittings.Open.Square] + " square, "
+                + opens[DoorFittings.Open.Pair] + " paired; " + bare + " wooden doorways bare");
+            Assert.That(leaves, Is.EqualTo(laid.Leaves.Count), "every leaf lies where it was laid");
+            Assert.That(opens[DoorFittings.Open.Square], Is.GreaterThan(100));
+            Assert.That(opens[DoorFittings.Open.Pair], Is.GreaterThan(10));
+            Assert.That(bare, Is.LessThan(opens[DoorFittings.Open.Square] + opens[DoorFittings.Open.Pair]), "most of her bare doorways hung");
+        }
+
         [Test]
         public void TheSteamersDoorwaysAreHerDatas()
         {
@@ -343,14 +395,16 @@ namespace SinkingShip.Tests
                 watertight += doorway.Kind == DoorFittings.Kind.Watertight ? 1 : 0;
             }
 
-            // Each of her doors that shuts at the hit stands in a doorway found as watertight.
-            int shutting = 0;
+            // Each of her watertight doors stands in a doorway found as watertight: those that shut
+            // at the hit, and the one her aft port cabin and her aft stores share, shut to the sea
+            // and walked through (the Rust game's ADR 0117), whose leaf StructureView never slides.
+            int watertightDoors = 0;
             foreach (ShipOpening opening in layout.Structure!.Openings)
             {
-                shutting += opening.ShutsAtHit ? 1 : 0;
+                watertightDoors += opening.Kind == ShipOpening.OpeningKind.WatertightDoor ? 1 : 0;
             }
 
-            Assert.That(watertight, Is.EqualTo(shutting));
+            Assert.That(watertight, Is.EqualTo(watertightDoors));
 
             // And every door of her structure that is a way through a wall is one of them.
             foreach (ShipOpening opening in layout.Structure.Openings)
