@@ -38,7 +38,7 @@ namespace SinkingShip.Core.Tests
         {
             _structure = TestData.Structure("steamer");
             _sea = TestData.Sea();
-            _scenario = TestData.Scenario("steamer_open_sea");
+            _scenario = TestData.ReferenceScenario("steamer_open_sea");
         }
 
         [Test]
@@ -534,7 +534,7 @@ namespace SinkingShip.Core.Tests
             // nearly 7 m out of the water, measured — a wreck with dry footing, which the match
             // plays on (Q21). Since her stokehold (#74) no seed of the first 200 leaves her at rest
             // lying over, as seed 14 once did, 65° over.
-            SinkScenario coast = TestData.Scenario("steamer_coast");
+            SinkScenario coast = TestData.ReferenceScenario("steamer_coast");
             SimRng stream = SeedStreams.Derive(TestData.PinnedSeed("on_her_side"), "sink");
             MustSink.Choice choice = MustSink.Choose(_structure, coast, stream, _sea);
             foreach (double scale in Flooding.Margins)

@@ -50,6 +50,13 @@ namespace SinkingShip.Core.Tests
             text.Append("side ").Append(hit.Side).Append('\n');
             text.Append("hit jammed ").Append(string.Join(",", hit.Jammed)).Append('\n');
             text.Append("hit left open ").Append(string.Join(",", hit.LeftOpen)).Append('\n');
+            foreach (IcebergHit wound in choice.Wounds)
+            {
+                text.Append("wound ").Append(wound.Cause).Append(' ').Append(wound.Side).Append('\n');
+                Bits(text, "wound start", wound.StartX);
+                Bits(text, "wound width", wound.Width);
+            }
+
             HitDamage damage = choice.Damage!;
             Bits(text, "from", damage.FromX);
             Bits(text, "to", damage.ToX);
@@ -68,7 +75,8 @@ namespace SinkingShip.Core.Tests
             return text.ToString();
         }
 
-        [TestCase("titanic", "1701", 5)]
+        // Five of her wounds' draws baked before one sinks her (the Rust game's ADR 0146).
+        [TestCase("titanic", "7", 5)]
         [TestCase("steamer", "1701", 1)]
         [TestCase("freighter", "7", 1)]
         [TestCase("titanic", "2", 1)]

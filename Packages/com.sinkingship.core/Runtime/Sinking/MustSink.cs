@@ -44,6 +44,13 @@ namespace SinkingShip.Core.Sinking
         public sealed class Choice
         {
             public IcebergHit? Hit;
+
+            /// <summary>
+            /// Every wound of a match whose wounds are drawn from causes, its hit first (the Rust
+            /// game's ADR 0146); empty for a lone hit — one drawn from bands without causes, an
+            /// explicit one, the sure hit.
+            /// </summary>
+            public List<IcebergHit> Wounds = new List<IcebergHit>();
             public HitDamage? Damage;
             public SinkTimeline? Timeline;
 
@@ -132,8 +139,7 @@ namespace SinkingShip.Core.Sinking
             double waveHeight = 0.0;
             for (long draw = 0; draw < origin[(int)Origin.Draws]; draw++)
             {
-                choice.Hit = IcebergHit.Draw(bands, sinkStream);
-                choice.Damage = HitMapper.Map(choice.Hit, structure, bands, sinkStream);
+                Drawn(bands, structure, sinkStream, out choice.Hit, out choice.Wounds, out choice.Damage);
                 if (draw == 0)
                 {
                     waveHeight = scenario.DrawWaveHeight(sinkStream);
@@ -151,6 +157,7 @@ namespace SinkingShip.Core.Sinking
                 choice.Hit = structure.SureHit!.Copy();
                 choice.Hit.Moment = drawn.Moment;
                 choice.Damage = HitMapper.MapExplicit(choice.Hit, structure, bands);
+                choice.Wounds = new List<IcebergHit>();
             }
             else if (choice.Rung > 0)
             {
@@ -163,7 +170,8 @@ namespace SinkingShip.Core.Sinking
                 weighted.Jammed = new List<string>(choice.Damage!.Jammed);
                 weighted.LeftOpen = new List<string>(choice.Damage.LeftOpen);
                 choice.Hit = weighted;
-                choice.Damage = HitMapper.MapExplicit(weighted, structure, bands);
+                choice.Wounds = WithFirst(choice.Wounds, weighted);
+                choice.Damage = Mapped(weighted, choice.Wounds, structure, bands);
             }
 
             choice.Damage!.WaveHeight = waveHeight;
@@ -200,7 +208,8 @@ namespace SinkingShip.Core.Sinking
 
         /// <summary>
         /// A choice's hit's moment, start and width, then its sea's wave height but for a
-        /// still sea's, as 64-bit floats' bits.
+        /// still sea's, then each wound's after the first start and width (the Rust game's ADR
+        /// 0146), as 64-bit floats' bits.
         /// </summary>
         private static long[] HitBits(Choice choice)
         {
@@ -216,7 +225,58 @@ namespace SinkingShip.Core.Sinking
                 numbers.Add(BitConverter.DoubleToInt64Bits(choice.Damage.WaveHeight));
             }
 
+            for (int wound = 1; wound < choice.Wounds.Count; wound++)
+            {
+                numbers.Add(BitConverter.DoubleToInt64Bits(choice.Wounds[wound].StartX));
+                numbers.Add(BitConverter.DoubleToInt64Bits(choice.Wounds[wound].Width));
+            }
+
             return numbers.ToArray();
+        }
+
+        /// <summary>
+        /// A match's hit drawn from some bands, every wound with it — the hit first — and their
+        /// damage, off the sinking stream: from bands with causes their wounds (the Rust game's
+        /// ADR 0146), mapped together; from bands without, one hit as before, with no wounds.
+        /// </summary>
+        public static void Drawn(
+            HitBands bands, ShipStructure structure, SimRng sinkStream,
+            out IcebergHit hit, out List<IcebergHit> wounds, out HitDamage damage)
+        {
+            if (bands.Causes.Count == 0)
+            {
+                hit = IcebergHit.Draw(bands, sinkStream);
+                wounds = new List<IcebergHit>();
+                damage = HitMapper.Map(hit, structure, bands, sinkStream);
+                return;
+            }
+
+            wounds = IcebergHit.DrawWounds(bands, sinkStream);
+            damage = HitMapper.MapWounds(wounds, structure, bands, sinkStream);
+            hit = wounds[0];
+        }
+
+        /// <summary>A match's wounds with another first: a rung of the fallback's heavier hit in its drawn hit's place.</summary>
+        private static List<IcebergHit> WithFirst(List<IcebergHit> wounds, IcebergHit first)
+        {
+            List<IcebergHit> weighted = new List<IcebergHit>(wounds);
+            if (weighted.Count != 0)
+            {
+                weighted[0] = first;
+            }
+
+            return weighted;
+        }
+
+        /// <summary>The damage of a hit and its wounds, drawing nothing: the wounds' together, or the lone hit's.</summary>
+        private static HitDamage Mapped(IcebergHit hit, List<IcebergHit> wounds, ShipStructure structure, HitBands bands)
+        {
+            if (wounds.Count == 0)
+            {
+                return HitMapper.MapExplicit(hit, structure, bands);
+            }
+
+            return HitMapper.MapWounds(wounds, structure, bands, null);
         }
 
         /// <summary>
@@ -269,6 +329,7 @@ namespace SinkingShip.Core.Sinking
             private int _thrown = 0;
             private int _baked = 0;
             private IcebergHit? _lastHit;
+            private List<IcebergHit> _lastWounds = new List<IcebergHit>();
             private HitDamage? _lastDamage;
             private int _rung = 0;
             private IcebergHit? _weighted;
@@ -445,7 +506,9 @@ namespace SinkingShip.Core.Sinking
             private void Weigh(Bake bake)
             {
                 bake.Back = true;
-                bake.Taken = bake.Last || Played(bake.End());
+                // A drawn hit gone sooner than the scenario's least is drawn again, as one too slow is (the Rust game's ADR 0146).
+                bool tooFast = bake.End() == SinkTimeline.TimelineEnd.Gone && bake.GoneAt() < _scenario.SinksAfter;
+                bake.Taken = bake.Last || (Played(bake.End()) && !tooFast);
                 if (bake.Taken)
                 {
                     _taking = true;
@@ -484,8 +547,7 @@ namespace SinkingShip.Core.Sinking
             /// </summary>
             private Bake? Draw()
             {
-                IcebergHit hit = IcebergHit.Draw(_bands, _stream!);
-                HitDamage damage = HitMapper.Map(hit, _structure, _bands, _stream!);
+                Drawn(_bands, _structure, _stream!, out IcebergHit hit, out List<IcebergHit> wounds, out HitDamage damage);
                 if (_draws == 0)
                 {
                     _waveHeight = _scenario.DrawWaveHeight(_stream!);
@@ -494,6 +556,7 @@ namespace SinkingShip.Core.Sinking
                 damage.WaveHeight = _waveHeight;
                 _draws += 1;
                 _lastHit = hit;
+                _lastWounds = wounds;
                 _lastDamage = damage;
                 double spare = _scenario.SpareDeck;
                 double failing = _scenario.QuickFailing;
@@ -502,6 +565,7 @@ namespace SinkingShip.Core.Sinking
                     _baked += 1;
                     Choice drawn = new Choice();
                     drawn.Hit = hit;
+                    drawn.Wounds = wounds;
                     drawn.Damage = damage;
                     drawn.Draws = _draws;
                     drawn.Thrown = _thrown;
@@ -542,7 +606,8 @@ namespace SinkingShip.Core.Sinking
                     _weighted = Heavier(_weighted!, _structure, _rung);
                     _weighted.Jammed = new List<string>(_lastDamage!.Jammed);
                     _weighted.LeftOpen = new List<string>(_lastDamage.LeftOpen);
-                    HitDamage damage = HitMapper.MapExplicit(_weighted, _structure, _bands);
+                    List<IcebergHit> wounds = WithFirst(_lastWounds, _weighted);
+                    HitDamage damage = Mapped(_weighted, wounds, _structure, _bands);
                     damage.WaveHeight = _waveHeight;
                     double spare = _scenario.SpareDeck;
                     double failing = _scenario.QuickFailing;
@@ -552,6 +617,7 @@ namespace SinkingShip.Core.Sinking
                         _source = Source.Sure;
                         Choice tried = new Choice();
                         tried.Hit = _weighted;
+                        tried.Wounds = wounds;
                         tried.Damage = damage;
                         tried.Draws = _draws;
                         tried.Thrown = _thrown;
@@ -673,6 +739,12 @@ namespace SinkingShip.Core.Sinking
             internal SinkTimeline.TimelineEnd End()
             {
                 return _bake!.End();
+            }
+
+            /// <summary>The physics second she was gone at: to be asked once it has ended, gone.</summary>
+            internal double GoneAt()
+            {
+                return _bake!.GoneAt();
             }
 
             /// <summary>Its timeline, compacted: to be asked once it has ended.</summary>

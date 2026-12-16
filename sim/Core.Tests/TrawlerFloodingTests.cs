@@ -37,7 +37,7 @@ namespace SinkingShip.Core.Tests
         {
             _structure = TestData.Structure("trawler");
             _sea = TestData.Sea();
-            _scenario = TestData.Scenario("trawler_open_sea");
+            _scenario = TestData.ReferenceScenario("trawler_open_sea");
         }
 
         [Test]

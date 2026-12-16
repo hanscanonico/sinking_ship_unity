@@ -57,7 +57,7 @@ namespace SinkingShip.Core.Tests
             ShipStructure structure = TestData.Structure("tug");
             HitDamage damage = Damage("tug");
             SeaPhysics sea = TestData.Sea();
-            double cap = TestData.Scenario("tug_open_sea").BakeCap;
+            double cap = TestData.ReferenceScenario("tug_open_sea").BakeCap;
             SinkStepper unwatched = new SinkStepper(TestData.StructureAsGodotSteps("tug"), damage, sea);
             SinkBake plain = new SinkBake(unwatched, sea, cap, HullBreak.Of(structure, damage, sea));
             plain.Run(SinkBake.EveryStep);
@@ -124,7 +124,7 @@ namespace SinkingShip.Core.Tests
         private static HitDamage Damage(string ship)
         {
             ShipStructure structure = TestData.Structure(ship);
-            SinkScenario scenario = TestData.Scenario(ship + "_open_sea");
+            SinkScenario scenario = TestData.ReferenceScenario(ship + "_open_sea");
             HitDamage damage = TestData.DamageAsGodotHolds(HitMapper.MapExplicit(structure.SureHit!, structure, scenario.Hit!));
             damage.SeaDepth = scenario.SeaDepth;
             return damage;
@@ -137,7 +137,7 @@ namespace SinkingShip.Core.Tests
             HitDamage damage = Damage(ship);
             SeaPhysics sea = TestData.Sea();
             SinkBake bake = new SinkBake(
-                stepper, sea, TestData.Scenario(ship + "_open_sea").BakeCap, HullBreak.Of(structure, damage, sea));
+                stepper, sea, TestData.ReferenceScenario(ship + "_open_sea").BakeCap, HullBreak.Of(structure, damage, sea));
             bake.Run(steps);
             stepper.Watch.Close();
             return stepper.Watch;
@@ -155,7 +155,7 @@ namespace SinkingShip.Core.Tests
         private static FloodWatch WatchedIn(string ship, string setting, long seedValue)
         {
             ShipStructure structure = TestData.Structure(ship);
-            SinkScenario scenario = TestData.Scenario(ship + "_" + setting);
+            SinkScenario scenario = TestData.ReferenceScenario(ship + "_" + setting);
             SeaPhysics sea = TestData.Sea();
             HitDamage damage;
             if (seedValue == 0)

@@ -11,10 +11,10 @@ namespace SinkingShip.Core.Tests
     /// The game's Data is its own; the reference's (sim/Core.Tests/Reference) is the Godot
     /// game's data/ as make export-data wrote it, frozen, which the tests held to the Godot
     /// game's answers read ([Reference]). The two part only where this game chose to, each
-    /// listed here: a file the game dropped, a ship it reworked, a field the game's files no
-    /// longer hold, a field only the game's files hold, and a field whose value the game set
-    /// its own. Any other change to one is a change to both, or the reference's tests no
-    /// longer hold it.
+    /// listed here: a file the game dropped, a ship it reworked, a file whose numbers it recast
+    /// whole, a field the game's files no longer hold, a field only the game's files hold, and
+    /// a field whose value the game set its own. Any other change to one is a change to both,
+    /// or the reference's tests no longer hold it.
     /// </summary>
     public class ReferenceDataTests
     {
@@ -145,6 +145,8 @@ namespace SinkingShip.Core.Tests
             ("bots/easy.json", BotsAdded),
             ("bots/normal.json", BotsAdded),
             ("bots/hard.json", BotsAdded),
+            // A match's length follows her sinking, from half to half again (the Rust game's ADR 0146).
+            ("rules/sink_pacing.json", new[] { "length_least", "length_most" }),
         };
 
         /// <summary>
@@ -160,6 +162,31 @@ namespace SinkingShip.Core.Tests
             ("bots/easy.json", new[] { "bonus_worth" }),
             ("bots/normal.json", new[] { "bonus_worth" }),
             ("bots/hard.json", new[] { "bonus_worth" }),
+        };
+
+        /// <summary>
+        /// Files whose numbers are all the game's own, recast whole: each still holds every
+        /// field the reference's does (or lists it gone), and the reference keeps the Godot
+        /// game's, which its tests are held to.
+        /// </summary>
+        private static readonly string[] Recast =
+        {
+            // Every scenario draws its wounds from realistic causes, one match in three has a
+            // swell, a sinking too quick is drawn again, and the Titanic bakes five draws (the
+            // Rust game's ADR 0146).
+            "sinking/barque_coast.json",
+            "sinking/barque_open_sea.json",
+            "sinking/ferry_coast.json",
+            "sinking/ferry_open_sea.json",
+            "sinking/freighter_coast.json",
+            "sinking/freighter_open_sea.json",
+            "sinking/steamer_coast.json",
+            "sinking/steamer_open_sea.json",
+            "sinking/titanic_open_sea.json",
+            "sinking/trawler_coast.json",
+            "sinking/trawler_open_sea.json",
+            "sinking/tug_coast.json",
+            "sinking/tug_open_sea.json",
         };
 
         [Test]
@@ -199,6 +226,19 @@ namespace SinkingShip.Core.Tests
 
                 string referenceText = Read(Path.Combine(TestData.ReferenceRoot, file));
                 string gameText = Read(game);
+                if (Array.IndexOf(Recast, file) >= 0)
+                {
+                    foreach (string field in RootFields(referenceText))
+                    {
+                        if (!Holds(gameText, field) && Array.IndexOf(FieldsOf(Gone, file), field) < 0)
+                        {
+                            told.Add(file + ": recast, yet it lacks the reference's " + field);
+                        }
+                    }
+
+                    continue;
+                }
+
                 foreach (string field in FieldsOf(Added, file))
                 {
                     if (Holds(referenceText, field) || !Holds(gameText, field))
@@ -227,6 +267,14 @@ namespace SinkingShip.Core.Tests
                 if (Commaless(Without(Without(gameText, FieldsOf(Own, file)), FieldsOf(Added, file))) != Commaless(reference))
                 {
                     told.Add(file + ": the game's differs from the reference's but for its gone, added and own fields");
+                }
+            }
+
+            foreach (string file in Recast)
+            {
+                if (!held.Contains(file))
+                {
+                    told.Add(file + ": listed as recast, yet no file of the reference's");
                 }
             }
 
@@ -339,6 +387,25 @@ namespace SinkingShip.Core.Tests
             }
 
             return string.Join("\n", lines);
+        }
+
+        /// <summary>The fields of a file's root object, as the export writes them: one a line, indented once.</summary>
+        private static List<string> RootFields(string text)
+        {
+            List<string> fields = new List<string>();
+            foreach (string line in text.Split('\n'))
+            {
+                if (line.StartsWith("  \"", StringComparison.Ordinal) && !line.StartsWith("   ", StringComparison.Ordinal))
+                {
+                    int end = line.IndexOf('"', 3);
+                    if (end > 3)
+                    {
+                        fields.Add(line.Substring(3, end - 3));
+                    }
+                }
+            }
+
+            return fields;
         }
 
         /// <summary>Whether a file's root object holds a field, as the export writes one: a line, indented once.</summary>

@@ -43,6 +43,16 @@ namespace SinkingShip.Core.Sinking
         public List<string> LeftOpen = new List<string>();
 
         /// <summary>
+        /// A drawn wound's cause (WoundCause), by name, and its words for the results; both
+        /// empty for a lone hit (the Rust game's ADR 0146).
+        /// </summary>
+        public string Cause = "";
+        public string Told = "";
+
+        /// <summary>Whether it holes her; a fire's wound weakens a wall and holes nothing (WoundCause.Breach).</summary>
+        public bool Breach = true;
+
+        /// <summary>
         /// A hit drawn from some bands off the sinking stream, in a fixed order: moment,
         /// side, start, length, the depth at the start then at the end, width, bite.
         /// </summary>
@@ -57,6 +67,114 @@ namespace SinkingShip.Core.Sinking
             hit.DepthEnd = sinkStream.RandfRange(bands.Depth.X, bands.Depth.Y);
             hit.Width = LogEven(bands.Width, sinkStream.Randi());
             hit.Bite = sinkStream.RandfRange(bands.Bite.X, bands.Bite.Y);
+            return hit;
+        }
+
+        /// <summary>
+        /// A match's wounds drawn from some bands' causes off the sinking stream, in a fixed
+        /// order (the Rust game's ADR 0146): one moment for them all, then how many, then each
+        /// wound's cause — the first by the causes' weights, each after it evenly from the
+        /// first's With — and its gash. A mirrored cause gives two wounds, one a side.
+        /// </summary>
+        public static List<IcebergHit> DrawWounds(HitBands bands, SimRng sinkStream)
+        {
+            double moment = sinkStream.RandfRange(bands.Moment.X, bands.Moment.Y);
+            double spread = bands.Wounds.Y - bands.Wounds.X + 1.0;
+            int count = (int)SimMath.Min(bands.Wounds.X + SimMath.Floor(sinkStream.Randf() * spread), bands.Wounds.Y);
+            List<IcebergHit> hits = new List<IcebergHit>();
+            WoundCause? first = null;
+            for (int wound = 0; wound < count; wound++)
+            {
+                double pick = sinkStream.Randf();
+                WoundCause? cause = first == null ? Pick(bands.Causes, true, pick) : Pick(Withs(bands, first), false, pick);
+                if (cause == null)
+                {
+                    break;
+                }
+
+                first ??= cause;
+                IcebergHit hit = DrawCause(cause, moment, sinkStream);
+                hits.Add(hit);
+                if (cause.Mirrored)
+                {
+                    IcebergHit other = hit.Copy();
+                    other.Side = -hit.Side;
+                    hits.Add(other);
+                }
+            }
+
+            return hits;
+        }
+
+        /// <summary>The causes a cause's With names, in its order; a name no cause has left out.</summary>
+        private static List<WoundCause> Withs(HitBands bands, WoundCause first)
+        {
+            List<WoundCause> causes = new List<WoundCause>();
+            foreach (string name in first.With)
+            {
+                WoundCause? cause = bands.Cause(name);
+                if (cause != null)
+                {
+                    causes.Add(cause);
+                }
+            }
+
+            return causes;
+        }
+
+        /// <summary>
+        /// The cause at a point in 0…1 along the causes' weights — their own, or each 1 — in
+        /// their order; null where they weigh nothing.
+        /// </summary>
+        private static WoundCause? Pick(List<WoundCause> causes, bool weighed, double at)
+        {
+            double total = 0.0;
+            foreach (WoundCause cause in causes)
+            {
+                total += weighed ? cause.Weight : 1.0;
+            }
+
+            if (total <= 0.0)
+            {
+                return null;
+            }
+
+            double left = at * total;
+            WoundCause? last = null;
+            foreach (WoundCause cause in causes)
+            {
+                double weight = weighed ? cause.Weight : 1.0;
+                if (weight <= 0.0)
+                {
+                    continue;
+                }
+
+                left -= weight;
+                last = cause;
+                if (left < 0.0)
+                {
+                    break;
+                }
+            }
+
+            return last;
+        }
+
+        /// <summary>A cause's wound at a moment, drawn in Draw's order from the side on: side, start, length, the depths, width, bite.</summary>
+        private static IcebergHit DrawCause(WoundCause cause, double moment, SimRng sinkStream)
+        {
+            IcebergHit hit = new IcebergHit();
+            hit.Moment = moment;
+            hit.Side = sinkStream.Randf() < cause.Starboard ? 1 : -1;
+            hit.StartX = sinkStream.RandfRange(cause.StartX.X, cause.StartX.Y);
+            hit.Length = sinkStream.RandfRange(cause.Length.X, cause.Length.Y);
+            hit.DepthStart = sinkStream.RandfRange(cause.Depth.X, cause.Depth.Y);
+            hit.DepthEnd = sinkStream.RandfRange(cause.Depth.X, cause.Depth.Y);
+            hit.Width = LogEven(cause.Width, sinkStream.Randi());
+            hit.Bite = sinkStream.RandfRange(cause.Bite.X, cause.Bite.Y);
+            hit.Cause = cause.Name;
+            hit.Told = cause.Told;
+            hit.Breach = cause.Breach;
             return hit;
         }
 

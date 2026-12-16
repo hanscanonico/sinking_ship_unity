@@ -158,7 +158,7 @@ namespace SinkingShip.Core.Tests
             IcebergHit struck = hit.Copy();
             struck.Width = hit.Width * scale;
             ShipStructure structure = Structure("steamer");
-            SinkScenario scenario = Scenario("steamer_open_sea");
+            SinkScenario scenario = ReferenceScenario("steamer_open_sea");
             SeaPhysics sea = Sea();
             HitDamage damage = HitMapper.MapExplicit(struck, structure, scenario.Hit!);
             return SinkTimeline.Bake(new SinkStepper(structure, damage, sea), sea, scenario.BakeCap);
@@ -328,6 +328,18 @@ namespace SinkingShip.Core.Tests
             return SinkingLoaders.ReadSinkScenario(File(file), file, new DataFiles(Root));
         }
 
+        /// <summary>
+        /// A sinking scenario of the reference's, loaded anew (Scenario): the one hit its bands
+        /// draw, which the ported tests' seeds were timed on, where the game's draws its wounds
+        /// from causes (the Rust game's ADR 0146), within a test of the game's or of the reference's.
+        /// </summary>
+        public static SinkScenario ReferenceScenario(string name)
+        {
+            string file = "sinking/" + name + ".json";
+            string path = Path.Combine(ReferenceRoot, file);
+            return SinkingLoaders.ReadSinkScenario(Json.Parse(System.IO.File.ReadAllText(path)), file, new DataFiles(ReferenceRoot));
+        }
+
         /// <summary>The sea's constants, loaded anew.</summary>
         public static SeaPhysics Sea() => SeaPhysics.LoadDefault(Root);
 
@@ -355,7 +367,7 @@ namespace SinkingShip.Core.Tests
                 if (!MatchHits.TryGetValue(key, out MustSink.Choice? choice))
                 {
                     choice = MustSink.Choose(
-                        Structure("steamer"), Scenario("steamer_open_sea"), SeedStreams.Derive(seed, "sink"), Sea());
+                        Structure("steamer"), ReferenceScenario("steamer_open_sea"), SeedStreams.Derive(seed, "sink"), Sea());
                     MatchHits.Add(key, choice);
                 }
 
@@ -635,7 +647,7 @@ namespace SinkingShip.Core.Tests
                 {
                     choice = MustSink.Choose(
                         FixtureStructure("steamer_weak"),
-                        Scenario("steamer_open_sea"),
+                        ReferenceScenario("steamer_open_sea"),
                         SeedStreams.Derive(PinnedSeed(seedName), "sink"),
                         Sea());
                     WeakChoices.Add(key, choice);
@@ -655,7 +667,7 @@ namespace SinkingShip.Core.Tests
         public static SinkSchedule BreakingSchedule(ShipLayout layout)
         {
             return MatchSchedule(
-                layout, Fleet().Scenario("steamer_weak")!, PinnedSeed("breaks_in_two"), WeakChoice("breaks_in_two"));
+                layout, ReferenceScenario("steamer_open_sea"), PinnedSeed("breaks_in_two"), WeakChoice("breaks_in_two"));
         }
 
         /// <summary>SimFixtures.after_parting: the tick some seconds after a schedule's hull first parts.</summary>

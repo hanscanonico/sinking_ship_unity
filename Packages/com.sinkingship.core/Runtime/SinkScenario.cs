@@ -54,6 +54,12 @@ namespace SinkingShip.Core
         public Vec2 WaveHeight;
 
         /// <summary>
+        /// The chance a match has any waves at all, drawn before their height (the Rust game's
+        /// ADR 0146): 1 draws no chance, as before it.
+        /// </summary>
+        public double SwellChance = 1.0;
+
+        /// <summary>
         /// How many times quicker than its paced clock the sinking plays: 1, or a fast match's
         /// (MatchConfig.quickened) — the whole curve, its limits too (Q20).
         /// </summary>
@@ -75,6 +81,19 @@ namespace SinkingShip.Core
         /// its limits. An explicit hit and her sure hit bake to the cap. 0 for the cap itself.
         /// </summary>
         public double SinksWithin;
+
+        /// <summary>
+        /// The fewest physics seconds a drawn hit may take to sink her (the Rust game's ADR
+        /// 0146): the must-sink rule draws again one gone sooner, as it does one too slow. 0 for none.
+        /// </summary>
+        public double SinksAfter;
+
+        /// <summary>
+        /// The physics seconds her sinkings typically take, played in the pacing's length; one
+        /// quicker or slower plays in less or more of it (SinkPacing.LengthOf). 0 plays every
+        /// one in the length.
+        /// </summary>
+        public double SinksTypically;
 
         /// <summary>
         /// The must-sink rule's bounds (§5b.1): hits the quick check may throw out, bakes
@@ -119,11 +138,17 @@ namespace SinkingShip.Core
 
         /// <summary>
         /// The sea's wave height for a match, drawn from the sinking stream when it has
-        /// waves — nothing drawn, and 0, for a still sea.
+        /// waves — nothing drawn, and 0, for a still sea; under a swell's chance below 1, that
+        /// chance drawn first, and 0 for a calm.
         /// </summary>
         public double DrawWaveHeight(SimRng sinkStream)
         {
             if (!HasWaves())
+            {
+                return 0.0;
+            }
+
+            if (SwellChance < 1.0 && sinkStream.Randf() >= SwellChance)
             {
                 return 0.0;
             }
@@ -206,6 +231,21 @@ namespace SinkingShip.Core
             if (Pacing != null)
             {
                 found.AddRange(Pacing.Problems());
+            }
+
+            if (SwellChance < 0.0 || SwellChance > 1.0)
+            {
+                found.Add("sinking: the chance of a swell must be within 0…1");
+            }
+
+            if (SinksAfter < 0.0 || (SinksWithin > 0.0 && SinksAfter >= SinksWithin))
+            {
+                found.Add("sinking: she must sink after a time under the one she sinks within");
+            }
+
+            if (SinksTypically < 0.0)
+            {
+                found.Add("sinking: her typical sinking must not be negative");
             }
 
             if (SinksWithin < 0.0)
