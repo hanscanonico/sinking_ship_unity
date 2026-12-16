@@ -182,13 +182,14 @@ namespace SinkingShip.Game
         /// <summary>The damage line of some wounds' words, in their order, and the compartments they opened.</summary>
         public static string Wounds(List<string> told, int compartments)
         {
-            List<string> said = new List<string>();
+            // Each cause after the first joined on as each language does: French spaces its semicolon.
+            string joined = "";
             foreach (string words in told)
             {
-                said.Add(Language.T(words));
+                joined = joined.Length == 0 ? Language.T(words) : Language.F("%s; %s", joined, Language.T(words));
             }
 
-            string causes = Language.Capital(string.Join("; ", said));
+            string causes = Language.Capital(joined);
             return compartments == 1
                 ? Language.F("%s: 1 compartment open.", causes)
                 : Language.F("%s: %d compartments open.", causes, compartments);

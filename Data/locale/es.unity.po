@@ -1590,6 +1590,9 @@ msgstr "%s ha arrastrado a %s hacia el mar"
 
 # The results: what struck her (the Rust game's ADR 0146)
 
+msgid "%s; %s"
+msgstr "%s; %s"
+
 msgid "%s: 1 compartment open."
 msgstr "%s: 1 compartimento abierto."
 

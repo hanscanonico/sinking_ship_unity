@@ -61,6 +61,7 @@ namespace SinkingShip.Tests
                 Language.Use("fr", System.IO.Path.GetFullPath(System.IO.Path.Combine(UnityEngine.Application.dataPath, "..", "Data")));
                 Assert.That(
                     ResultsText.Wounds(told.GetRange(0, 1), 4), Is.EqualTo("Heurtée de plein fouet, la proue écrasée : 4 compartiments ouverts."));
+                Assert.That(ResultsText.Wounds(told, 2), Does.StartWith("Heurtée de plein fouet, la proue écrasée ; "), "French spaces its semicolon");
                 Language.Use("es", System.IO.Path.GetFullPath(System.IO.Path.Combine(UnityEngine.Application.dataPath, "..", "Data")));
                 Assert.That(ResultsText.Wounds(told.GetRange(1, 1), 2), Is.EqualTo("Sus costuras cedieron: 2 compartimentos abiertos."));
             }
