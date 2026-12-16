@@ -32,7 +32,9 @@ namespace SinkingShip.Core.Tests
         /// Ships the game reworked, each its own from end to end: the barque, the freighter, the
         /// steamer and the trawler, whose spaces lead somewhere (the Rust game's ADR 0117), and
         /// the Titanic, her A-deck house roofed to its corners, her plain rooms furnished, her
-        /// WCs in cubicles (its ADRs 0134, 0149 to 0151). The reference keeps them as they were
+        /// WCs in cubicles (its ADRs 0134, 0149 to 0151), and her emergency sets lasting the
+        /// fleet's half hour, not the minute guessed when no hit ever reached her generators.
+        /// The reference keeps them as they were
         /// for its goldens; the game's tests read the game's.
         /// </summary>
         private static readonly string[] Reworked =
@@ -147,6 +149,9 @@ namespace SinkingShip.Core.Tests
             ("bots/hard.json", BotsAdded),
             // A match's length follows her sinking, from half to half again (the Rust game's ADR 0146).
             ("rules/sink_pacing.json", new[] { "length_least", "length_most" }),
+            // Her parting spends her emergency power, so her emergency sets may last the fleet's
+            // half hour and her lights still fail as she breaks.
+            ("physics/sea.json", new[] { "parting_spends_emergency" }),
         };
 
         /// <summary>

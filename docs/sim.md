@@ -17,7 +17,10 @@ her `ShipStructure` with everything it holds, `CellMap`, `SeaPhysics`, `HitBands
 its `WoundCause`s, `IcebergHit` and the sinking physics' leaves: `Attitude`, `FloodState`, `HitDamage`,
 `TiltedBox`, `ShipMotion` over a `Seabed`, `LevelHull`, `HullGirder`, `LinearSystem`,
 `OpeningFlow` and `ShippedWater`; and the physics itself, `SinkStepper`, with her air
-(`SinkAir`), what gives way (`SinkFailures`, `FunnelStays`, `ShipPower`) and the openings it
+(`SinkAir`), what gives way (`SinkFailures`, `FunnelStays`, `ShipPower`; in the game, not the
+reference, her parting spends her emergency power, `SeaPhysics.PartingSpendsEmergency`, so
+the Titanic's emergency sets last the fleet's half hour and her lights still fail as she
+breaks) and the openings it
 compiles (`SinkOpenings`): a hit's `HitDamage` and a `FloodState` in, the next `FloodState`
 out, to the last bit of the Godot game's on a ship as loaded. And what makes the
 hit and bakes the flood into a timeline: `SinkScenario` with its `SinkKeyframe`s, `SinkEvent`s
