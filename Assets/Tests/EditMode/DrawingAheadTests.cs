@@ -103,7 +103,7 @@ namespace SinkingShip.Tests
         [Test]
         public void HerPiecesAreCutAheadAsHerMatchCutsThem()
         {
-            NextMatch.Sinking sinking = Baked("freighter", "1");
+            NextMatch.Sinking sinking = Baked("freighter", "11");
             (MatchConfig _, MatchSim sim, ShapeWarmer.Rest? _) = sinking.Made(sinking.Own!);
             MatchConfig baked = sinking.Config!;
             SinkSchedule schedule = baked.Schedule();
@@ -125,7 +125,7 @@ namespace SinkingShip.Tests
         public void HerDrawingWorkedOutAheadIsTheOneHerViewWorksOut()
         {
             ModelKit kit = Kit();
-            NextMatch.Sinking sinking = Baked("freighter", "1");
+            NextMatch.Sinking sinking = Baked("freighter", "11");
             MatchConfig baked = sinking.Config!;
             FittingsAhead.Begin(kit, baked.Ship, baked.Rules);
             DrawingAhead.Begin(kit, baked);

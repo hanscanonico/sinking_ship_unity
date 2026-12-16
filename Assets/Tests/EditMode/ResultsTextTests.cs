@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using SinkingShip.Core;
 using SinkingShip.Game;
@@ -45,6 +46,29 @@ namespace SinkingShip.Tests
             Assert.That(ResultsText.Row(stats.Seats[1], false), Is.EqualTo(new[] { "2nd", "Bot 1", "01:30.0", "4", "1" }));
             Assert.That(ResultsText.Row(stats.Seats[0], false)[1], Is.EqualTo("You"));
             Assert.That(ResultsText.Row(stats.Seats[0], true)[1], Is.EqualTo("Bot 1"));
+        }
+
+        /// <summary>What struck her leads the results' fate (the Rust game's ADR 0146), in each language.</summary>
+        [Test]
+        public void TheWoundsAreToldWithTheCompartmentsTheyOpened()
+        {
+            List<string> told = new List<string> { "struck head-on, her bow crushed", "her seams sprang" };
+            try
+            {
+                Assert.That(
+                    ResultsText.Wounds(told, 3), Is.EqualTo("Struck head-on, her bow crushed; her seams sprang: 3 compartments open."));
+                Assert.That(ResultsText.Wounds(told.GetRange(1, 1), 1), Is.EqualTo("Her seams sprang: 1 compartment open."));
+                Language.Use("fr", System.IO.Path.GetFullPath(System.IO.Path.Combine(UnityEngine.Application.dataPath, "..", "Data")));
+                Assert.That(
+                    ResultsText.Wounds(told.GetRange(0, 1), 4), Is.EqualTo("Heurtée de plein fouet, la proue écrasée : 4 compartiments ouverts."));
+                Assert.That(ResultsText.Wounds(told, 2), Does.StartWith("Heurtée de plein fouet, la proue écrasée ; "), "French spaces its semicolon");
+                Language.Use("es", System.IO.Path.GetFullPath(System.IO.Path.Combine(UnityEngine.Application.dataPath, "..", "Data")));
+                Assert.That(ResultsText.Wounds(told.GetRange(1, 1), 2), Is.EqualTo("Sus costuras cedieron: 2 compartimentos abiertos."));
+            }
+            finally
+            {
+                Language.Reset();
+            }
         }
 
         [Test]

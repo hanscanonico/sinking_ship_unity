@@ -742,7 +742,7 @@ namespace SinkingShip.Core.Tests
         private static void BreaksIn(string seedName, int pieces, OutcomeClassifier.Outcome label)
         {
             ShipLayout weak = TestData.FixtureLayout(WeakHull);
-            SinkScenario scenario = TestData.Scenario("steamer_open_sea");
+            SinkScenario scenario = TestData.ReferenceScenario("steamer_open_sea");
             SeaPhysics sea = TestData.Sea();
             MustSink.Choice choice = TestData.WeakChoice(seedName);
             foreach (double scale in new[] { 0.9, 1.0, 1.1 })

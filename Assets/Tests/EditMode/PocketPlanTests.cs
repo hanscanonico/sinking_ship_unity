@@ -12,8 +12,8 @@ namespace SinkingShip.Tests
     /// Her pockets' air as drawn (PocketPlan; the Godot game's test_inner_water_pockets): the
     /// cells a frame walks, the bubbles over a pocket leaking up through the sea, the burst
     /// where one goes free, and the light up into the pocket an eye is in — on the steamer,
-    /// seed 1701, whose forward hold traps its air at 06:02 and lets it out at 07:01.7, and
-    /// whose deckhouse cabins hold theirs from 07:52.
+    /// seed 55, whose forward hold holds air by 06:30 and lets it out at 06:58, and whose
+    /// deckhouse cabins hold theirs at 08:00.
     /// </summary>
     public class PocketPlanTests
     {
@@ -25,7 +25,9 @@ namespace SinkingShip.Tests
         {
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
             MatchRules rules = MatchRules.Load(Path.Combine(root, "Data"));
-            MatchConfig config = new MatchChoices { Ship = "steamer" }.WithSeed("1701").Config(rules)!;
+            // Seed 55 traps air in her forward hold and her deckhouse cabins, as 1701 did before
+            // her wounds were drawn from causes (the Rust game's ADR 0146).
+            MatchConfig config = new MatchChoices { Ship = "steamer" }.WithSeed("55").Config(rules)!;
             _structure = config.Ship.Structure!;
             _schedule = config.Schedule();
         }
@@ -55,7 +57,7 @@ namespace SinkingShip.Tests
         {
             ShipPose pose = _schedule.PoseAt(Ticks.FromSeconds(390.0));
             int hold = _structure.CellNamed("hold_fwd_top");
-            Assert.That(pose.Pockets[hold], Is.GreaterThan(0.0), "seed 1701 traps air in her forward hold");
+            Assert.That(pose.Pockets[hold], Is.GreaterThan(0.0), "seed 55 traps air in her forward hold");
             List<PocketPlan.Bubbles> leaks = new List<PocketPlan.Bubbles>();
             List<PourPlan.Burst> vents = new List<PourPlan.Burst>();
             Found(Plan(), pose, leaks, vents);

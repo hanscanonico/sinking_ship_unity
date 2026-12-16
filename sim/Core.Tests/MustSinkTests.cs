@@ -44,7 +44,7 @@ namespace SinkingShip.Core.Tests
         public void BeforeAll()
         {
             _structure = TestData.Structure("steamer");
-            _scenario = TestData.Scenario("steamer_open_sea");
+            _scenario = TestData.ReferenceScenario("steamer_open_sea");
             _sea = TestData.Sea();
             _hull = new LevelHull(_structure.Sections);
         }
@@ -228,7 +228,7 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void ExplicitHitsBypassTheRule()
         {
-            SinkScenario given = TestData.Scenario("steamer_open_sea");
+            SinkScenario given = TestData.ReferenceScenario("steamer_open_sea");
             given.ExplicitHit = Light();
             ShipLayout layout = TestData.Layout("steamer");
             SinkSchedule schedule = new SinkSchedule(
@@ -243,7 +243,7 @@ namespace SinkingShip.Core.Tests
         [Test]
         public void AClientCountsAnExplicitHitsBakeAsTheHostDid()
         {
-            SinkScenario given = TestData.Scenario("steamer_open_sea");
+            SinkScenario given = TestData.ReferenceScenario("steamer_open_sea");
             given.ExplicitHit = Light();
             MustSink.Choice host = MustSink.Choose(_structure, given, SeedStreams.Derive(1, "sink"), _sea);
             SimRng stream = SeedStreams.Derive(1, "sink");
@@ -335,7 +335,7 @@ namespace SinkingShip.Core.Tests
         {
             // In a coast's shallow water (SH32) a match's hit sinks her onto the bottom: gone
             // there, or aground with part of her dry — a wreck the match plays on (Q21).
-            SinkScenario scenario = TestData.Scenario("steamer_coast");
+            SinkScenario scenario = TestData.ReferenceScenario("steamer_coast");
             int aground = 0;
             for (int seedValue = 1; seedValue < 6; seedValue++)
             {
@@ -384,7 +384,7 @@ namespace SinkingShip.Core.Tests
         {
             // An explicit hit is baked as given, to the bake's cap; and where no drawn hit can
             // sink her within the bound, her sure hit is baked to the cap too.
-            SinkScenario scenario = TestData.Scenario("steamer_open_sea");
+            SinkScenario scenario = TestData.ReferenceScenario("steamer_open_sea");
             scenario.SinksWithin = 60.0;
             SimRng stream = SeedStreams.Derive(1, "sink");
             MustSink.Choice drawn = MustSink.Choose(_structure, scenario, stream, _sea);
@@ -423,7 +423,7 @@ namespace SinkingShip.Core.Tests
         /// <summary>The steamer's scenario with one throw allowed.</summary>
         private static SinkScenario OneThrow()
         {
-            SinkScenario scenario = TestData.Scenario("steamer_open_sea");
+            SinkScenario scenario = TestData.ReferenceScenario("steamer_open_sea");
             scenario.QuickRedraws = 1;
             return scenario;
         }

@@ -10,6 +10,7 @@
                     <ui:VisualElement name="sessionTable" class="table" />
                 </ui:VisualElement>
             </ui:VisualElement>
+            <ui:Label name="wounds" class="wounds" />
             <ui:Label name="fate" class="fate" />
             <ui:Label name="seed" class="seed" />
             <ui:VisualElement class="buttons">

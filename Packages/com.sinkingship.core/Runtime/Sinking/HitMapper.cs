@@ -67,6 +67,104 @@ namespace SinkingShip.Core.Sinking
         }
 
         /// <summary>
+        /// What a match's wounds do to a structure together (the Rust game's ADR 0146): each in
+        /// turn as Map maps one hit — its unevenness drawn from the stream, or every share even
+        /// without one — its holes named for it (gash_…, then gash1_…, gash2_… by its place),
+        /// a fire's wound weakening the wall across her nearest it and holing nothing; the
+        /// first wound's span and trace kept, the walls weakened each once; then the fittings,
+        /// drawn once, or without a stream the first wound's own doors and openings.
+        /// </summary>
+        public static HitDamage MapWounds(List<IcebergHit> hits, ShipStructure structure, HitBands bands, SimRng? sinkStream)
+        {
+            IcebergHit first = hits[0];
+            HitDamage damage = new HitDamage();
+            damage.FromX = SimMath.Max(first.StartX, structure.HitZoneX.X);
+            damage.ToX = SimMath.Min(first.EndX(), structure.HitZoneX.Y);
+            damage.WeakenedTo = bands.WeakenedTo;
+            for (int index = 0; index < hits.Count; index++)
+            {
+                IcebergHit hit = hits[index];
+                if (!hit.Breach)
+                {
+                    Fire(structure, hit.StartX, damage);
+                    continue;
+                }
+
+                HitDamage wound = new HitDamage();
+                wound.FromX = SimMath.Max(hit.StartX, structure.HitZoneX.X);
+                wound.ToX = SimMath.Min(hit.EndX(), structure.HitZoneX.Y);
+                wound.WeakenedTo = bands.WeakenedTo;
+                if (wound.ToX - wound.FromX > Sliver)
+                {
+                    double[] ends = Gash(hit, structure, bands, sinkStream, wound);
+                    Weaken(structure, bands.WeakensWithin, ends, wound);
+                }
+
+                if (index == 0)
+                {
+                    damage.Trace = wound.Trace;
+                }
+
+                foreach (ShipOpening hole in wound.Openings)
+                {
+                    if (index > 0)
+                    {
+                        hole.Name = "gash" + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + "_"
+                            + hole.Name.Substring("gash_".Length);
+                    }
+
+                    damage.Openings.Add(hole);
+                }
+
+                foreach (string wall in wound.Weakened)
+                {
+                    if (!damage.Weakened.Contains(wall))
+                    {
+                        damage.Weakened.Add(wall);
+                    }
+                }
+            }
+
+            if (sinkStream != null)
+            {
+                Fittings(structure, sinkStream, damage);
+            }
+            else
+            {
+                damage.Jammed = new List<string>(first.Jammed);
+                damage.LeftOpen = new List<string>(first.LeftOpen);
+            }
+
+            return damage;
+        }
+
+        /// <summary>
+        /// A fire's wound: the watertight wall across her nearest an x weakened, as a gash's end
+        /// weakens one — the first of her walls' order where two stand as near.
+        /// </summary>
+        private static void Fire(ShipStructure structure, double x, HitDamage damage)
+        {
+            ShipWall? nearest = null;
+            foreach (ShipWall wall in structure.Walls)
+            {
+                if (wall.Axis != ShipWall.WallAxis.Across)
+                {
+                    continue;
+                }
+
+                if (nearest == null || SimMath.Abs(wall.At - x) < SimMath.Abs(nearest.At - x))
+                {
+                    nearest = wall;
+                }
+            }
+
+            if (nearest != null && !damage.Weakened.Contains(nearest.Name))
+            {
+                damage.Weakened.Add(nearest.Name);
+            }
+        }
+
+        /// <summary>
         /// Walks the gash aft to fore in stretches that each lie in one section and cross no
         /// cell's face, opening every cell a stretch's middle lies in within the bite of her
         /// shell there. Returns the gash's ends on her shell, x, y and z of each, or nothing

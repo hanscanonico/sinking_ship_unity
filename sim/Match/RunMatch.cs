@@ -146,6 +146,15 @@ namespace SinkingShip.Match
         public static int Main(string[] arguments)
         {
             Console.OutputEncoding = new UTF8Encoding(false);
+            foreach (string argument in arguments)
+            {
+                if (argument.StartsWith("--census", StringComparison.Ordinal))
+                {
+                    // `make census`: how her sinkings go over many seeds (SinkVariety).
+                    return SinkVariety.Run(arguments);
+                }
+            }
+
             string tracePath = "";
             bool warm = false;
             List<string> passed = new List<string>();

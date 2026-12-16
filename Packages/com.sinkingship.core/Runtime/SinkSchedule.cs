@@ -286,7 +286,7 @@ namespace SinkingShip.Core
             _hitTick = _startTick + Ticks.FromSeconds(_hit!.Moment);
             _clock = scenario.Clock;
             SinkPacing pacing = scenario.Pacing ?? scenario.Paced(Needed(dataRoot));
-            _paced = pacing.ClockOf(_timeline.Sunk);
+            _paced = pacing.ClockWith(_timeline.Sunk, scenario.SinksTypically);
             _cells = new CellMap(structure);
             Cut(structure);
             foreach (ShipOpening opening in structure.Openings)

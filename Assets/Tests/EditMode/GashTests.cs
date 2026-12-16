@@ -15,11 +15,11 @@ namespace SinkingShip.Tests
     /// </summary>
     public class GashTests
     {
-        private static SinkSchedule Schedule(out ShipLayout layout)
+        private static SinkSchedule Schedule(out ShipLayout layout, string seed = "1701")
         {
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
             MatchRules rules = MatchRules.Load(Path.Combine(root, "Data"));
-            MatchConfig config = new MatchChoices().WithSeed("1701").Config(rules)!;
+            MatchConfig config = new MatchChoices().WithSeed(seed).Config(rules)!;
             layout = config.Ship;
             return MatchSim.Create(config).Schedule;
         }
@@ -116,7 +116,7 @@ namespace SinkingShip.Tests
         {
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
             MatchRules rules = MatchRules.Load(Path.Combine(root, "Data"));
-            MatchSim sim = MatchSim.Create(new MatchChoices { Ship = "freighter" }.WithSeed("1656700529").Config(rules)!);
+            MatchSim sim = MatchSim.Create(new MatchChoices { Ship = "freighter" }.WithSeed("11").Config(rules)!);
             SinkSchedule schedule = sim.Schedule;
             Assert.That(schedule.PoseAt(1).Pieces.Count, Is.GreaterThan(1), "a hull that can break lists its pieces from the start");
             Assert.That(SinkingFx.Whole(schedule.PoseAt(1)), Is.True, "whole all the same");
@@ -177,7 +177,9 @@ namespace SinkingShip.Tests
         [Test]
         public void TheGashTearsRentsInHerPlatingOnce()
         {
-            SinkSchedule schedule = Schedule(out ShipLayout layout);
+            // Seed 55 strikes her side along her waterline, rents over the sea and under it; 1701
+            // now strikes her low, where nothing shows over the sea (the Rust game's ADR 0146).
+            SinkSchedule schedule = Schedule(out ShipLayout layout, "55");
             GashPlanner planner = new GashPlanner(schedule, layout.Structure, layout);
             int struck = schedule.HitTick();
             double side = schedule.Hit()!.Side;

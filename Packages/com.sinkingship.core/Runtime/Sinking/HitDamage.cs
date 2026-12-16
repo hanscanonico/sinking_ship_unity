@@ -52,6 +52,33 @@ namespace SinkingShip.Core.Sinking
         /// </summary>
         public double SeaDepth = double.PositiveInfinity;
 
+        /// <summary>
+        /// The watertight compartments holed (the Rust game's ADR 0146): the spans between her
+        /// walls across that hold a hole's centre, each counted once.
+        /// </summary>
+        public int Compartments(List<ShipWall> walls)
+        {
+            List<int> holed = new List<int>();
+            foreach (ShipOpening opening in Openings)
+            {
+                int aft = 0;
+                foreach (ShipWall wall in walls)
+                {
+                    if (wall.Axis == ShipWall.WallAxis.Across && wall.At < opening.Centre.X)
+                    {
+                        aft += 1;
+                    }
+                }
+
+                if (!holed.Contains(aft))
+                {
+                    holed.Add(aft);
+                }
+            }
+
+            return holed.Count;
+        }
+
         /// <summary>The area the gash lets the sea in through, all its openings together, in m².</summary>
         public double Area()
         {

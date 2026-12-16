@@ -341,6 +341,27 @@ namespace SinkingShip.Tests
             }
 
             Ask(MatchTranscript.Founders(new List<Core.Sinking.OutcomeClassifier.Outcome>()));
+
+            // What struck her, as the results tell it (ResultsText.Wounds): every cause of every scenario of the fleet's.
+            Ask(MatchTranscript.SureHitTold);
+            Fleet causes = new Fleet(DataRoot);
+            foreach (string ship in causes.Names())
+            {
+                foreach (string setting in new[] { "_open_sea", "_coast" })
+                {
+                    SinkScenario? scenario = causes.Setting(ship + setting);
+                    if (scenario?.Hit == null)
+                    {
+                        continue;
+                    }
+
+                    foreach (Core.Sinking.WoundCause cause in scenario.Hit.Causes)
+                    {
+                        Ask(cause.Told);
+                    }
+                }
+            }
+
             Ask(ReplayListing.Midway);
             Ask(ReplayListing.Changed);
             Ask(ReplayListing.Unreadable);

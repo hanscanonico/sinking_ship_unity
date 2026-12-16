@@ -19,7 +19,7 @@ namespace SinkingShip.Tests
         {
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
             MatchRules rules = MatchRules.Load(Path.Combine(root, "Data"));
-            return MatchSim.Create(new MatchChoices { Ship = "freighter" }.WithSeed("1656700529").Config(rules)!);
+            return MatchSim.Create(new MatchChoices { Ship = "freighter" }.WithSeed("11").Config(rules)!);
         }
 
         /// <summary>The first tick she stands in two pieces or more.</summary>
@@ -231,9 +231,13 @@ namespace SinkingShip.Tests
         {
             MatchSim sim = Parted();
             SinkSchedule schedule = sim.Schedule;
-            ShipPose pose = schedule.PoseAt(PartedTick(schedule) + Ticks.Rate);
+            int parted = PartedTick(schedule);
+            // Her seed must part her: whole, her span runs without end and the steps below never would.
+            Assert.That(parted, Is.GreaterThan(0), "her seed parts her");
+            ShipPose pose = schedule.PoseAt(parted + Ticks.Rate);
             int[] standing = pose.Standing;
             double cut = schedule.SpanOf(standing[standing.Length - 1]).X;
+            Assert.That(double.IsInfinity(cut), Is.False, "her last piece's span ends");
             for (double x = cut - 3.0; x <= cut + 3.0; x += 0.25)
             {
                 int piece = FxPieces.Along(standing, schedule, x);

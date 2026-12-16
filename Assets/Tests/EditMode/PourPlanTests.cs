@@ -426,16 +426,22 @@ namespace SinkingShip.Tests
         [Test]
         public void TheSeaJetsInThroughHerPortholesAsSheListsToThem()
         {
-            PourPlan plan = Plan();
+            // Seed 55 strikes her starboard side and lists her to it by 5:00, as 1701 did before
+            // her wounds were drawn from causes (the Rust game's ADR 0146).
+            MatchConfig config = Config("steamer", "55");
+            SinkSchedule schedule = config.Schedule();
+            PourPlan plan = new PourPlan(config.Ship.Structure!, schedule.Passages(), schedule.Failing());
             List<PourPlan.Burst> bursts = new List<PourPlan.Burst>();
             int jets = 0;
-            ShipPose then = _schedule.PoseAt(Ticks.FromSeconds(299.0));
-            ShipPose now = _schedule.PoseAt(Ticks.FromSeconds(300.0));
+            ShipPose then = schedule.PoseAt(Ticks.FromSeconds(299.0));
+            ShipPose now = schedule.PoseAt(Ticks.FromSeconds(300.0));
             plan.Find(then, now, now.Levels, now.Transform.Basis.Row1, now.Transform.Origin.Y, bursts);
             foreach (int index in plan.Wet)
             {
                 ShipOpening opening = plan.Openings[index];
-                if (opening.Kind != ShipOpening.OpeningKind.Porthole
+                // Her starboard side, the side she lists to: a port porthole the sea just laps may
+                // jet too, barely thrown.
+                if (opening.Kind != ShipOpening.OpeningKind.Porthole || opening.Centre.Z <= 0.0
                     || !plan.Plan(index, now.Levels, now, now.Transform.Basis.Row1, now.Transform.Origin.Y, bursts, out PourPlan.Sheet sheet))
                 {
                     continue;
@@ -448,7 +454,7 @@ namespace SinkingShip.Tests
                 Assert.That((sheet.Middle.Z - opening.Centre.Z) * opening.Centre.Z, Is.LessThan(0.0), opening.Name + ": hung inside her, clear of her shell");
             }
 
-            Assert.That(jets, Is.GreaterThanOrEqualTo(2), "her starboard engine room portholes jet at 5:00 (seed 1701)");
+            Assert.That(jets, Is.GreaterThanOrEqualTo(2), "her starboard engine room portholes jet at 5:00 (seed 55)");
         }
 
         /// <summary>

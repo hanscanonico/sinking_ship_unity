@@ -203,8 +203,35 @@ namespace SinkingShip.Core.Data
             bands.LeastRun = reader.ReadDouble("least_run");
             bands.WeakensWithin = reader.ReadDouble("weakens_within");
             bands.WeakenedTo = reader.ReadDouble("weakened_to");
+            if (reader.Has("causes"))
+            {
+                // The game's own wounds (the Rust game's ADR 0146); the reference's bands have none.
+                bands.Wounds = reader.ReadVec2("wounds");
+                bands.Causes = reader.ReadObjects("causes", ReadWoundCause);
+            }
+
             reader.End();
             return bands;
+        }
+
+        public static WoundCause ReadWoundCause(JsonValue value, string where)
+        {
+            DataReader reader = new DataReader(value, "WoundCause", where);
+            WoundCause cause = new WoundCause();
+            cause.Name = reader.ReadString("name");
+            cause.Told = reader.ReadString("told");
+            cause.Weight = reader.ReadDouble("weight");
+            cause.Breach = reader.ReadBool("breach");
+            cause.Mirrored = reader.ReadBool("mirrored");
+            cause.Starboard = reader.ReadDouble("starboard");
+            cause.StartX = reader.ReadVec2("start_x");
+            cause.Length = reader.ReadVec2("length");
+            cause.Depth = reader.ReadVec2("depth");
+            cause.Width = reader.ReadVec2("width");
+            cause.Bite = reader.ReadVec2("bite");
+            cause.With = reader.ReadStrings("with");
+            reader.End();
+            return cause;
         }
 
         /// <summary>
@@ -228,11 +255,14 @@ namespace SinkingShip.Core.Data
                 : DataFiles.Read(explicitHit, reader.At("explicit_hit"), files, ReadIcebergHit);
             scenario.SeaDepth = reader.ReadDouble("sea_depth");
             scenario.WaveHeight = reader.ReadVec2("wave_height");
+            scenario.SwellChance = reader.Added("swell_chance", 1.0);
             scenario.Clock = reader.ReadDouble("clock");
             JsonValue? pacing = reader.ReadObject("pacing");
             scenario.Pacing = pacing == null ? null : DataFiles.Read(pacing, reader.At("pacing"), files, ReadSinkPacing);
             scenario.BakeCap = reader.ReadDouble("bake_cap");
             scenario.SinksWithin = reader.ReadDouble("sinks_within");
+            scenario.SinksAfter = reader.Added("sinks_after", 0.0);
+            scenario.SinksTypically = reader.Added("sinks_typically", 0.0);
             scenario.QuickRedraws = reader.ReadInt("quick_redraws");
             scenario.Bakes = reader.ReadInt("bakes");
             scenario.Rungs = reader.ReadInt("rungs");
@@ -283,6 +313,8 @@ namespace SinkingShip.Core.Data
             pacing.PlungeLeast = reader.ReadDouble("plunge_least");
             pacing.Slowest = reader.ReadDouble("slowest");
             pacing.Fastest = reader.ReadDouble("fastest");
+            pacing.LengthLeast = reader.Added("length_least", 1.0);
+            pacing.LengthMost = reader.Added("length_most", 1.0);
             reader.End();
             return pacing;
         }

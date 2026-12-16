@@ -24,16 +24,19 @@ namespace SinkingShip.Core.Tests
         /// ADR 0107 its ending's, since Rust ADR 0106 its scrambling's and holds', since Rust ADR
         /// 0104 its steady, uncapped bonus supply, each copy of a kind stacked whole, since Rust
         /// ADR 0105, 0113 and 0139 its bonuses loose, settling and kept by Steady, since Rust ADR
-        /// 0117 her reworked steamer's, and since Rust ADR 0109 and 0110 its six passive powers
-        /// and fine steps, so no older log plays.
+        /// 0117 her reworked steamer's, since Rust ADR 0109 and 0110 its six passive powers and
+        /// fine steps, and since Rust ADR 0146 her wounds drawn from causes, so no older log plays.
         /// </summary>
-        private const string DefaultHash = "803e4663645af5e79eb8f303b0d80d33758ce9d07d3559b438a3763f620f1b03";
+        private const string DefaultHash = "de732c90e9e39481120d38ab662b9aef0e95a43a1a52a1371478d2d21a42b4bc";
 
         /// <summary>
         /// The default match's hash before the six passive powers and the fine steps (Rust ADRs
         /// 0109, 0110): loose bonuses, settling and kept by Steady, on her reworked steamer.
         /// </summary>
         private const string HashBeforeThePowers = "8f567cfb68e8e1faaf2009188330018c2a658996f99e511f4d309048f3fb8eda";
+
+        /// <summary>The default match's hash before her wounds were drawn from realistic causes (Rust ADR 0146).</summary>
+        private const string HashBeforeTheWounds = "803e4663645af5e79eb8f303b0d80d33758ce9d07d3559b438a3763f620f1b03";
 
         /// <summary>
         /// The default match's hash before bonuses came loose (Rust ADR 0105): the steady supply's
@@ -60,7 +63,7 @@ namespace SinkingShip.Core.Tests
         /// steps (Rust ADR 0110), whose numbers the hash says all the same, on the game's reworked
         /// steamer (Rust ADR 0117).
         /// </summary>
-        private const string ReferenceHash = "7d8080fb3e565baecf213f18b9b6a9a84a18f5838dd8d5be655e4a497d8383a1";
+        private const string ReferenceHash = "0c17765b43a6e1e3200a47343cbd63d4b8e69fce667aa98c52bdabfeee4c53d3";
 
         [Test]
         public void TheDefaultHashIsSurvivals()
@@ -79,6 +82,19 @@ namespace SinkingShip.Core.Tests
             MatchConfig reference = TestData.AsReference(MatchConfig.FromRules(TestData.MatchRules(), 1701));
             Assert.That(reference.DataHash(), Is.EqualTo(ReferenceHash), "the reference's end, on the game's numbers");
             Assert.That(reference.DataHash(), Is.Not.EqualTo(config.DataHash()));
+        }
+
+        /// <summary>
+        /// A log recorded before her wounds were drawn from realistic causes is refused: its
+        /// sinking was drawn as one hit, on another pace (Rust ADR 0146).
+        /// </summary>
+        [Test]
+        public void AReplayRefusesALogRecordedBeforeTheWounds()
+        {
+            MatchConfig config = MatchConfig.FromRules(TestData.MatchRules(), 1701);
+            InputLog before = new InputLog(config);
+            before.DataHash = HashBeforeTheWounds;
+            Assert.That(before.Matches(config), Is.False);
         }
 
         /// <summary>

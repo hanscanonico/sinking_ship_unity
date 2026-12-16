@@ -188,7 +188,7 @@ namespace SinkingShip.Core.Tests
             // — gash, doors, openings — and the same however often the rule redraws; a client
             // draws it again from the timeline's origin.
             ShipStructure structure = TestData.Structure("trawler");
-            SinkScenario scenario = TestData.Scenario("trawler_open_sea");
+            SinkScenario scenario = TestData.ReferenceScenario("trawler_open_sea");
             SeaPhysics sea = TestData.Sea();
             Assert.That(scenario.HasWaves(), Is.True, "her open sea has waves");
             SimRng stream = SeedStreams.Derive(Seed, "sink");
@@ -230,7 +230,7 @@ namespace SinkingShip.Core.Tests
             // The steamer's open sea declares no waves: the rule draws nothing for it, her
             // timelines' origins end at the hit's width as they always did, and her bakes — the
             // golden match's among them (test_determinism) — are byte for byte what they were.
-            SinkScenario scenario = TestData.Scenario("steamer_open_sea");
+            SinkScenario scenario = TestData.ReferenceScenario("steamer_open_sea");
             Assert.That(scenario.HasWaves(), Is.False, "a still sea");
             SimRng stream = SeedStreams.Derive(Seed, "sink");
             long before = stream.State;

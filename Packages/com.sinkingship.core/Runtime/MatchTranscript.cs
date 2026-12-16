@@ -503,6 +503,44 @@ namespace SinkingShip.Core
                 + SimText.Fixed(SimMath.Clamp(share, 0.0, 1.0) * 100.0, 0) + "% of her sinking played";
         }
 
+        /// <summary>A lone hit's words, one with none of its own as the sure hit is: a gash along her side (the Rust game's ADR 0146).</summary>
+        public const string SureHitTold = "she struck something along her side";
+
+        /// <summary>
+        /// What a schedule's hit did to her, for the results (the Rust game's ADR 0146): each
+        /// wound's words once, in their order — a lone hit with no words of its own told as
+        /// SureHitTold — and the watertight compartments it holed. False while the schedule has
+        /// no hit.
+        /// </summary>
+        public static bool WoundsTold(SinkSchedule schedule, out List<string> told, out int compartments)
+        {
+            told = new List<string>();
+            compartments = 0;
+            MustSink.Choice? choice = schedule.Choice();
+            HitDamage? damage = schedule.Damage();
+            if (choice == null || choice.Hit == null || damage == null)
+            {
+                return false;
+            }
+
+            List<IcebergHit> wounds = choice.Wounds.Count == 0 ? new List<IcebergHit> { choice.Hit } : choice.Wounds;
+            foreach (IcebergHit wound in wounds)
+            {
+                if (wound.Told.Length != 0 && !told.Contains(wound.Told))
+                {
+                    told.Add(wound.Told);
+                }
+            }
+
+            if (told.Count == 0)
+            {
+                told.Add(SureHitTold);
+            }
+
+            compartments = damage.Compartments(schedule.StructureOf(0).Walls);
+            return true;
+        }
+
         /// <summary>
         /// How a sinking that earns some labels ends, in a few words: her hull parting
         /// first, the most of what befalls her, then the way she goes, or that she does not.

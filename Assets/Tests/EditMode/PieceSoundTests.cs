@@ -78,7 +78,7 @@ namespace SinkingShip.Tests
         [Test]
         public void HerHullIsHeardBreakingWhereSheBreaks()
         {
-            MatchConfig config = Config("freighter", "1656700529", false);
+            MatchConfig config = Config("freighter", "11", false);
             MatchSim sim = MatchSim.Create(config);
             SinkSchedule schedule = sim.Schedule;
             int hinging = FirstTick(schedule, SimEvent.EventKind.HullHinging);
@@ -105,7 +105,7 @@ namespace SinkingShip.Tests
         [Test]
         public void OnceSheHasPartedEveryCueIsOnThePieceItHappensOn()
         {
-            MatchConfig config = Config("freighter", "1656700529", false);
+            MatchConfig config = Config("freighter", "11", false);
             MatchSim sim = MatchSim.Create(config);
             SinkSchedule schedule = sim.Schedule;
             int parted = FirstTick(schedule, SimEvent.EventKind.HullParted);

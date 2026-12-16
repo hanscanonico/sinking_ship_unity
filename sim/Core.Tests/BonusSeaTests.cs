@@ -140,6 +140,9 @@ namespace SinkingShip.Core.Tests
                 _weak = MatchConfig.FromRules(
                     TestData.MatchRules(), TestData.PinnedSeed("breaks_in_two"), 2, "steamer_weak", TestData.Fleet());
                 _weak.CountdownTicks = 0;
+
+                // The reference's one hit, which her pinned seed parts her on (the game's draws wounds, the Rust game's ADR 0146).
+                _weak.Scenario = TestData.ReferenceScenario("steamer_open_sea");
                 SinkSchedule schedule = _weak.Schedule();
                 _parted = Parting(schedule);
 

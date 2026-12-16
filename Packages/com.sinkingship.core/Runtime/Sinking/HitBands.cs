@@ -50,6 +50,28 @@ namespace SinkingShip.Core.Sinking
         public double WeakensWithin;
         public double WeakenedTo;
 
+        /// <summary>
+        /// How many wounds a match draws, from x to y (the Rust game's ADR 0146): each from one
+        /// of Causes, the first by their weights, each after it from the first's With. Bands
+        /// without causes — the reference's — draw one hit from the bands above, as before.
+        /// </summary>
+        public Vec2 Wounds;
+        public List<WoundCause> Causes = new List<WoundCause>();
+
+        /// <summary>The cause of a name, or null for none.</summary>
+        public WoundCause? Cause(string name)
+        {
+            foreach (WoundCause cause in Causes)
+            {
+                if (cause.Name == name)
+                {
+                    return cause;
+                }
+            }
+
+            return null;
+        }
+
         /// <summary>Every reason these bands cannot be drawn from; empty when they can.</summary>
         public List<string> Problems()
         {
@@ -86,6 +108,37 @@ namespace SinkingShip.Core.Sinking
             if (WeakensWithin < 0.0 || WeakenedTo <= 0.0 || WeakenedTo > 1.0)
             {
                 found.Add("hit: a weakened wall keeps a share of its strength within 0…1");
+            }
+
+            if (Causes.Count != 0)
+            {
+                if (Wounds.X < 1.0 || Wounds.Y < Wounds.X)
+                {
+                    found.Add("hit: wounds must run up from 1");
+                }
+
+                bool first = false;
+                foreach (WoundCause cause in Causes)
+                {
+                    first = first || cause.Weight > 0.0;
+                }
+
+                if (!first)
+                {
+                    found.Add("hit: some cause must be able to come first");
+                }
+
+                foreach (WoundCause cause in Causes)
+                {
+                    found.AddRange(cause.Problems());
+                    foreach (string name in cause.With)
+                    {
+                        if (Cause(name) == null)
+                        {
+                            found.Add("hit cause " + cause.Name + ": no cause " + name);
+                        }
+                    }
+                }
             }
 
             return found;

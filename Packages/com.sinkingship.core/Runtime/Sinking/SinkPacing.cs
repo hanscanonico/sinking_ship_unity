@@ -49,6 +49,14 @@ namespace SinkingShip.Core.Sinking
         public double Slowest;
         public double Fastest;
 
+        /// <summary>
+        /// The least and the most share of the length a sinking plays in (the Rust game's ADR
+        /// 0146): the square root of its physics seconds against her typical sinking's
+        /// (SinkScenario.SinksTypically), held within these. 1 and 1 play every one in the length.
+        /// </summary>
+        public double LengthLeast = 1.0;
+        public double LengthMost = 1.0;
+
         /// <summary>The shared pacing in the Data folder at a path.</summary>
         public static SinkPacing LoadDefault(string dataRoot)
         {
@@ -66,6 +74,15 @@ namespace SinkingShip.Core.Sinking
         /// </summary>
         public PacedClock ClockOf(double[] sunk)
         {
+            return ClockWith(sunk, 0.0);
+        }
+
+        /// <summary>
+        /// ClockOf over the length her sinking plays in (LengthOf): typical, the physics seconds
+        /// her sinkings take, which play in the length; 0 plays every one in it.
+        /// </summary>
+        public PacedClock ClockWith(double[] sunk, double typical)
+        {
             PacedClock clock = PacedClock.Even();
             int steps = sunk.Length;
             int[] counts = { 0, 0, 0, 0 };
@@ -76,6 +93,7 @@ namespace SinkingShip.Core.Sinking
 
             double[] shares = { OpeningShare, MiddleShare, EndShare(), EndShare() };
             int endSteps = counts[(int)Phase.End] + counts[(int)Phase.Plunge];
+            double length = LengthOf(sunk, typical);
             double before = 0.0;
             for (int step = 0; step < steps; step++)
             {
@@ -86,7 +104,7 @@ namespace SinkingShip.Core.Sinking
 
                 Phase phase = PhaseOf((step + 0.5) / steps);
                 int among = phase >= Phase.End ? endSteps : counts[(int)phase];
-                double wanted = Length * shares[(int)phase] / among;
+                double wanted = length * shares[(int)phase] / among;
                 if (phase == Phase.Plunge)
                 {
                     wanted = SimMath.Max(wanted, PlungeLeast / counts[(int)Phase.Plunge]);
@@ -98,6 +116,33 @@ namespace SinkingShip.Core.Sinking
             }
 
             return clock;
+        }
+
+        /// <summary>
+        /// Match seconds from the hit to her going: the length times the square root of the
+        /// physics seconds she took against her typical sinking's, held within LengthLeast and
+        /// LengthMost; the length itself where she never went or typical is 0.
+        /// </summary>
+        public double LengthOf(double[] sunk, double typical)
+        {
+            double gone = -1.0;
+            foreach (double at in sunk)
+            {
+                if (at < 0.0)
+                {
+                    break;
+                }
+
+                gone = at;
+            }
+
+            if (typical > 0.0 && gone > 0.0)
+            {
+                double share = SimMath.Sqrt(gone / typical);
+                return Length * SimMath.Clamp(share, LengthLeast, LengthMost);
+            }
+
+            return Length;
         }
 
         /// <summary>
@@ -147,6 +192,11 @@ namespace SinkingShip.Core.Sinking
             if (Slowest <= 0.0 || Fastest < Slowest)
             {
                 found.Add("pacing: the limits must run from over 0 up");
+            }
+
+            if (LengthLeast <= 0.0 || LengthMost < LengthLeast)
+            {
+                found.Add("pacing: the length's bounds must run from over 0 up");
             }
 
             if (PlungeLeast < 0.0)

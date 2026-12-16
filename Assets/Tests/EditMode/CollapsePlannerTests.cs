@@ -76,7 +76,7 @@ namespace SinkingShip.Tests
         [Test]
         public void ALurchSlidesGearOnlyOnDryStandingDecks()
         {
-            MatchSim sim = Sim("steamer", "42");
+            MatchSim sim = Sim("steamer", "14");
             ShipLayout layout = sim.Config.Ship;
             int collapsed = -1;
             for (int tick = Ticks.Rate; tick <= sim.Schedule.EndTick() && collapsed < 0; tick += Ticks.Rate)

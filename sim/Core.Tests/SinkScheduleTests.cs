@@ -51,7 +51,7 @@ namespace SinkingShip.Core.Tests
         /// <summary>The steamer's match on the suite's seed in her open sea, as a MatchConfig has its schedule.</summary>
         private static SinkSchedule MatchSchedule(ShipLayout layout)
         {
-            return TestData.MatchSchedule(layout, TestData.Scenario("steamer_open_sea"), Seed, TestData.MatchHit(Seed));
+            return TestData.MatchSchedule(layout, TestData.ReferenceScenario("steamer_open_sea"), Seed, TestData.MatchHit(Seed));
         }
 
         [Test]
@@ -258,7 +258,7 @@ namespace SinkingShip.Core.Tests
         private static SinkSchedule Struck(double from, double moment)
         {
             ShipLayout layout = TestData.Layout("steamer");
-            SinkScenario scenario = TestData.Scenario("steamer_open_sea");
+            SinkScenario scenario = TestData.ReferenceScenario("steamer_open_sea");
             scenario.ExplicitHit = TestData.ExplicitHit(1, from, 19.0, 1.0, 0.1, 1.5);
             scenario.ExplicitHit.Moment = moment;
             return new SinkSchedule(
@@ -377,7 +377,7 @@ namespace SinkingShip.Core.Tests
             // on its own clock: every moment of it after the hit lands at half the match time —
             // the whole paced clock doubled, its limits too (Q20).
             ShipLayout layout = TestData.Layout("steamer");
-            SinkScenario scenario = TestData.Scenario("steamer_open_sea");
+            SinkScenario scenario = TestData.ReferenceScenario("steamer_open_sea");
             scenario.ExplicitHit = TestData.Hit(FastHit);
             SeaPhysics sea = TestData.Sea();
             MustSink.Choice chosen = MustSink.Given(layout.Structure!, scenario, sea);
@@ -445,7 +445,7 @@ namespace SinkingShip.Core.Tests
         private static SinkSchedule Paced(SinkPacing? pacing = null, string hit = FastHit)
         {
             ShipLayout layout = TestData.Layout("steamer");
-            SinkScenario scenario = TestData.Scenario("steamer_open_sea");
+            SinkScenario scenario = TestData.ReferenceScenario("steamer_open_sea");
             scenario.ExplicitHit = TestData.Hit(hit);
             scenario.Pacing = pacing;
             return new SinkSchedule(
