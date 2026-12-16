@@ -148,6 +148,14 @@ namespace SinkingShip.Core.Sinking
         public bool CapsizedMovement;
         public bool Breaking;
 
+        /// <summary>
+        /// Whether her parting spends what is left of her emergency power: the break tears
+        /// through every cable along her, so the piece that keeps her generator stays lit only
+        /// while it runs (the Titanic's lights failed as she broke). The game's; the reference
+        /// carries its emergency power across a break, and its file has no such field.
+        /// </summary>
+        public bool PartingSpendsEmergency;
+
         /// <summary>The constants in the Data folder at a path.</summary>
         public static SeaPhysics LoadDefault(string dataRoot)
         {

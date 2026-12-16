@@ -48,5 +48,6 @@
   "failures": true,
   "bending": true,
   "capsized_movement": true,
-  "breaking": true
+  "breaking": true,
+  "parting_spends_emergency": true
 }

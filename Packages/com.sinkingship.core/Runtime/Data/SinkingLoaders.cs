@@ -372,6 +372,7 @@ namespace SinkingShip.Core.Data
             sea.Bending = reader.ReadBool("bending");
             sea.CapsizedMovement = reader.ReadBool("capsized_movement");
             sea.Breaking = reader.ReadBool("breaking");
+            sea.PartingSpendsEmergency = reader.Added("parting_spends_emergency", false);
             reader.End();
             return sea;
         }

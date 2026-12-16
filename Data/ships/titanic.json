@@ -199210,7 +199210,7 @@
         "crushes": [],
         "drowns_at": 1.0,
         "recovers_deg": 3.0,
-        "emergency_minutes": 1.0,
+        "emergency_minutes": 30.0,
         "emergency_cells": ["staircase_house", "officers_house", "a_deck", "b_deck", "c_deck", "d_deck"],
         "boiler_cells": ["boiler_room_1", "boiler_room_2", "boiler_room_3", "boiler_room_4", "boiler_room_5", "boiler_room_6"],
         "cell": "electric_room",

@@ -335,9 +335,10 @@ namespace SinkingShip.Core.Sinking
             }
 
             bool powered = stepper.Failures()!.Power().Generator() != null;
-            state.Power = powered ? before.Power : (int)ShipPower.Power.Dark;
+            bool spent = powered && _sea.PartingSpendsEmergency;
+            state.Power = !powered || (spent && before.Power == (int)ShipPower.Power.Emergency) ? (int)ShipPower.Power.Dark : before.Power;
             state.Drowned = powered ? before.Drowned : false;
-            state.Battery = powered ? before.Battery : -1.0;
+            state.Battery = spent ? 0.0 : powered ? before.Battery : -1.0;
             stepper.Pressures(state);
             for (int cell = 0; cell < state.Water.Length; cell++)
             {
