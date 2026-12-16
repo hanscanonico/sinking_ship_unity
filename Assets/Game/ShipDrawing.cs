@@ -874,7 +874,6 @@ namespace SinkingShip.Game
         /// </summary>
         public static void Railings(MeshBuilder mesh, ShipLayout layout, double railingHeight, ICollection<int> gone)
         {
-            int paint = (int)ShipPaint.Rail;
             for (int index = 0; index < layout.Railings.Count; index++)
             {
                 if (gone.Contains(index))
@@ -883,20 +882,27 @@ namespace SinkingShip.Game
                     continue;
                 }
 
-                ShipRailing railing = layout.Railings[index];
-                double deck = layout.Platforms[railing.Platform].Height;
-                Vector3 from = Axes.Point(railing.From.X, deck, railing.From.Y);
-                Vector3 to = Axes.Point(railing.To.X, deck, railing.To.Y);
-                Vector3 top = Vector3.up * ((float)railingHeight - (RailThickness * 0.5f));
-                mesh.Rod(paint, from + top, to + top, RailThickness);
-                mesh.Rod(paint, from + (top * 0.66f), to + (top * 0.66f), RailThickness * 0.5f);
-                mesh.Rod(paint, from + (top * 0.33f), to + (top * 0.33f), RailThickness * 0.5f);
-                int posts = Mathf.Max(1, Mathf.CeilToInt((to - from).magnitude / PostSpacing));
-                for (int post = 0; post <= posts; post++)
-                {
-                    Vector3 at = Vector3.Lerp(from, to, (float)post / posts);
-                    mesh.Rod(paint, at, at + top, RailThickness * 0.8f);
-                }
+                Railing(mesh, layout, index, railingHeight);
+            }
+        }
+
+        /// <summary>One span of her railings standing: a top rail and two under it on stanchions, as high as the rules have a railing stand.</summary>
+        public static void Railing(MeshBuilder mesh, ShipLayout layout, int index, double railingHeight)
+        {
+            int paint = (int)ShipPaint.Rail;
+            ShipRailing railing = layout.Railings[index];
+            double deck = layout.Platforms[railing.Platform].Height;
+            Vector3 from = Axes.Point(railing.From.X, deck, railing.From.Y);
+            Vector3 to = Axes.Point(railing.To.X, deck, railing.To.Y);
+            Vector3 top = Vector3.up * ((float)railingHeight - (RailThickness * 0.5f));
+            mesh.Rod(paint, from + top, to + top, RailThickness);
+            mesh.Rod(paint, from + (top * 0.66f), to + (top * 0.66f), RailThickness * 0.5f);
+            mesh.Rod(paint, from + (top * 0.33f), to + (top * 0.33f), RailThickness * 0.5f);
+            int posts = Mathf.Max(1, Mathf.CeilToInt((to - from).magnitude / PostSpacing));
+            for (int post = 0; post <= posts; post++)
+            {
+                Vector3 at = Vector3.Lerp(from, to, (float)post / posts);
+                mesh.Rod(paint, at, at + top, RailThickness * 0.8f);
             }
         }
 

@@ -26,6 +26,9 @@ namespace SinkingShip.Core.Ai
         public double DropDistance = double.PositiveInfinity;
 
         private readonly int _seat;
+
+        /// <summary>The piece of her its floors are of: a seat on another stands on surfaces of its own.</summary>
+        private readonly int _piece;
         private readonly int _windupTicks;
         private readonly BotProfile _profile;
         private readonly BrawlRules _rules;
@@ -59,25 +62,16 @@ namespace SinkingShip.Core.Ai
         private readonly Dictionary<int, Vec3> _lookedFrom = new Dictionary<int, Vec3>();
         private readonly Dictionary<int, double[]> _looked = new Dictionary<int, double[]>();
 
-        public BotTargeting(int seat, BotProfile profile, BrawlRules rules, BotFooting footing, WalkGraph walkGraph)
+        public BotTargeting(int seat, int piece, BotProfile profile, BrawlRules rules, BotFooting footing, WalkGraph walkGraph)
         {
             _seat = seat;
+            _piece = piece;
             _windupTicks = Ticks.FromSeconds(rules.ShoveWindup);
             _profile = profile;
             _rules = rules;
             _footing = footing;
             _walkGraph = walkGraph;
-            double knock = rules.Knockback;
-            double slowed = rules.StaggerFriction * rules.Stagger;
-            if (slowed >= knock)
-            {
-                Carry = knock * knock / (2.0 * rules.StaggerFriction);
-            }
-            else
-            {
-                Carry = ((knock + knock - slowed) * 0.5 * rules.Stagger)
-                    + (SimMath.Pow(knock - slowed, 2.0) / (2.0 * rules.GroundFriction));
-            }
+            Carry = CarryDown(rules, 0.0);
         }
 
         /// <summary>
@@ -123,7 +117,10 @@ namespace SinkingShip.Core.Ai
             foreach (Dictionary<string, object> entry in (List<Dictionary<string, object>>)seen["seats"])
             {
                 int seat = (int)entry["seat"];
-                if (seat == _seat || (bool)entry["out"] || (int)entry["state"] == (int)PlayerState.PlayerBody.Swimming)
+                if (seat == _seat
+                    || (bool)entry["out"]
+                    || (int)entry["state"] == (int)PlayerState.PlayerBody.Swimming
+                    || (int)entry["piece"] != _piece)
                 {
                     continue;
                 }
@@ -215,26 +212,50 @@ namespace SinkingShip.Core.Ai
         }
 
         /// <summary>
-        /// Sparring with a spar margin, whether a shove from a point would
-        /// land on a seat in a snapshot — one lands says it lands on — with the water, an
-        /// open drop or a railing it could go over within that margin the way the shove sends it,
-        /// straight away from the bot: from where it was seen, or from where its seen velocity
-        /// carries it by the time the shove lands. Held for victim's sake — not a
-        /// bystander's — for spar_patience_s running, no break of more than two thinks, it lets that
-        /// seat be for spar_release_s (#776): Choose() passes it over.
+        /// Sparring with a spar margin, whether a shove from a point, looking so (a yaw in
+        /// radians), could send a seat at the water, an open drop or a railing it could go over
+        /// within that margin (the Rust game's ADR 0081). The sim throws a shove where its thrower
+        /// looks as the windup ends, turned on the nearest seat within the autoaim's cone of that
+        /// look, and sends that way whoever its cone then holds: so every seat a shove could land
+        /// on within the shove's cone and the autoaim's — from where it was seen, or from where
+        /// its seen velocity carries it by the time the shove lands — is probed along the look
+        /// and along the autoaim's cone either side of it, further by how much further than a
+        /// quick shove's its own carries a body — knock, the speed it lands at, as the sim's
+        /// ShoveSpeed has it: Heavy hands, a Brace kick — and further down a deck that pulls by how
+        /// much further a shove carries a body down it (CarryDown); and past the stand limit, any
+        /// shove spares. Held for victim's sake — not a bystander's — for spar_patience_s running,
+        /// no break of more than two thinks, it lets that seat be for spar_release_s (#776):
+        /// Choose() passes it over.
         /// </summary>
         public bool Spares(
             Dictionary<string, object> seen,
             Vec3 myPos,
+            double look,
             Dictionary<string, object> victim,
-            Func<Dictionary<string, object>, bool> lands,
             double spar,
-            ShipPose pose)
+            ShipPose pose,
+            double knock)
         {
             double lag = (_profile.ReactionTicks + _windupTicks) * Ticks.SecondsPerTick;
+            Surfaces surfaces = _walkGraph.Surfaces();
+            Vec3 gravity = pose.ShipGravity(_rules.Gravity);
+            Vec2 down = new Vec2(gravity.X, gravity.Z);
+            double level = CarryDown(_rules, 0.0, knock);
+            double heavier = SimMath.Max(level - Carry, 0.0);
+            double more = CarryDown(_rules, down.Length(), knock) - level;
+            down = down.Normalized();
+            bool stands = pose.SlopeDeg() <= _rules.StandLimitDeg;
+
+            // The sim turns a shove on the nearest seat within its autoaim's cone of the look, and
+            // sends that way whoever its cone then holds: any way in the cone, on any seat so near.
+            double aim = SimMath.DegToRad(_rules.AutoaimConeDeg);
+            double cone = _rules.ShoveConeDeg + _rules.AutoaimConeDeg;
+            Vec2 ahead = Vec2.FromAngle(look);
+            double[] turns = { 0.0, -aim, aim };
             foreach (Dictionary<string, object> entry in (List<Dictionary<string, object>>)seen["seats"])
             {
-                if ((int)entry["seat"] == _seat || !lands(entry))
+                int seat = (int)entry["seat"];
+                if (seat == _seat || (bool)entry["out"] || entry.ContainsKey(BotView.Remembered))
                 {
                     continue;
                 }
@@ -244,12 +265,32 @@ namespace SinkingShip.Core.Ai
                 Vec3[] places = { seenAt, seenAt + (new Vec3(vel.X, 0.0, vel.Z) * lag) };
                 foreach (Vec3 at in places)
                 {
-                    Vec2 way = new Vec2(at.X - myPos.X, at.Z - myPos.Z).Normalized();
-                    if (_footing.EdgeToward(at, (int)entry["surface"], way, spar, pose, true) < double.PositiveInfinity)
+                    ShoveResolver.Candidate body = new ShoveResolver.Candidate(
+                        seat, at, _rules.BodyRadius, _rules.HeightAt(surfaces, at));
+                    if (!ShoveResolver.Lands(myPos, _rules.BodyRadius, ahead, body, _rules.ShoveReach, cone, surfaces, _rules.StepHeight))
                     {
-                        if ((int)entry["seat"] == (int)victim["seat"])
+                        continue;
+                    }
+
+                    int surface = SurfaceOn(entry, _piece);
+                    bool edged = false;
+                    foreach (double turn in turns)
+                    {
+                        Vec2 way = Vec2.FromAngle(look + turn);
+                        double reach = spar + heavier + (more * SimMath.Max(way.Dot(down), 0.0));
+                        if (_footing.EdgeToward(at, surface, way, reach, pose, true) < double.PositiveInfinity)
                         {
-                            HeldFire((int)victim["seat"], (int)seen["tick"]);
+                            edged = true;
+                            break;
+                        }
+                    }
+
+                    // Past the stand limit nobody shoved stops short of whatever lies below.
+                    if (edged || !stands)
+                    {
+                        if (seat == (int)victim["seat"])
+                        {
+                            HeldFire(seat, (int)seen["tick"]);
                         }
 
                         return true;
@@ -260,6 +301,30 @@ namespace SinkingShip.Core.Ai
             return false;
         }
 
+        /// <summary>
+        /// How far a quick shove carries an unbraced body straight down a deck that pulls it so
+        /// hard, in m/s²: through its stagger, then to a stop on its feet. Carry on a level one,
+        /// more the steeper she lies.
+        /// </summary>
+        public static double CarryDown(BrawlRules rules, double pull)
+        {
+            return CarryDown(rules, pull, rules.Knockback);
+        }
+
+        /// <summary>The same for a shove landing at knock, in m/s.</summary>
+        public static double CarryDown(BrawlRules rules, double pull, double knock)
+        {
+            double slowed = (rules.StaggerFriction - pull) * rules.Stagger;
+            if (slowed >= knock)
+            {
+                return knock * knock / (2.0 * (rules.StaggerFriction - pull));
+            }
+
+            double stops = SimMath.Max(rules.GroundFriction - pull, 1.0);
+            return ((knock + knock - slowed) * 0.5 * rules.Stagger)
+                + (SimMath.Pow(knock - slowed, 2.0) / (2.0 * stops));
+        }
+
         /// <summary>Sparring no more, it lets no seat be: whoever it let be is fought again.</summary>
         public void LetNoneBe()
         {
@@ -267,6 +332,10 @@ namespace SinkingShip.Core.Ai
             _sparing[0] = -1;
         }
 
+        /// <summary>
+        /// A shove held at a victim: held spar_patience_s running (no break over two thinks), it
+        /// lets that seat be for spar_release_s — Choose() passes it over.
+        /// </summary>
         private void HeldFire(int atSeat, int tick)
         {
             if (_sparing[0] != atSeat || tick - _sparing[2] > _profile.ThinkPeriod * 2)
@@ -438,7 +507,7 @@ namespace SinkingShip.Core.Ai
             for (int index = 0; index < BotFooting.Probes; index++)
             {
                 edges[index] = _footing.EdgeToward(
-                    pos, (int)entry["surface"], BotFooting.Probe(index), Carry, pose, false);
+                    pos, SurfaceOn(entry, _piece), BotFooting.Probe(index), Carry, pose, false);
             }
 
             _lookedFrom[seat] = pos;
@@ -484,7 +553,17 @@ namespace SinkingShip.Core.Ai
 
         private int ZoneOf(Dictionary<string, object> entry)
         {
-            return _walkGraph.ZoneAt((Vec3)entry["pos"], (int)entry["surface"]);
+            return _walkGraph.ZoneAt((Vec3)entry["pos"], SurfaceOn(entry, _piece));
+        }
+
+        /// <summary>
+        /// The surface a seat's entry stands on, where it stands on the piece of her a bot's
+        /// floors are of; Surfaces.None on another piece, whose surfaces are numbered in that
+        /// piece's frame (the Rust game's ADR 0059: read as its own, one ran off the end of hers).
+        /// </summary>
+        public static int SurfaceOn(Dictionary<string, object> entry, int piece)
+        {
+            return (int)entry["piece"] == piece ? (int)entry["surface"] : Surfaces.None;
         }
 
         /// <summary>

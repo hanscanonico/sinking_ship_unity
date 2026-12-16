@@ -1404,18 +1404,39 @@ namespace SinkingShip.Core
 
             // Most of the ways out of a swimmer in her flooded rooms lie behind the same wall.
             int across = None;
+            List<int> indices = new List<int>(order.Count);
             foreach (Vec2 nearest in order)
             {
-                int index = (int)nearest.Y;
+                indices.Add((int)nearest.Y);
+            }
+
+            Vec3 From(int index)
+            {
                 Vec2 touching = edges[index] - (towards[index] * rules.BodyRadius);
-                Vec3 from = new Vec3(touching.X, feet.Y, touching.Y);
-                if (!Blocked(feet, from, rules.BodyHeight, rules.StepHeight, ref across))
+                return new Vec3(touching.X, feet.Y, touching.Y);
+            }
+
+            return FirstWayOut(
+                indices,
+                index => ClimbOut(From(index), towards[index], pose, rules, climbReach),
+                index => Blocked(feet, From(index), rules.BodyHeight, rules.StepHeight, ref across));
+        }
+
+        /// <summary>
+        /// The first of some edges, in order, that is a way out with no wall before it. The way
+        /// out is asked first: over her sunken decks hundreds of edges are none, and the wall
+        /// across the swim to each is the dearer to look for. An edge needs both, so either order
+        /// finds the same (the Rust game's ADR 0080).
+        /// </summary>
+        public static TWay? FirstWayOut<TWay>(IEnumerable<int> edges, Func<int, TWay?> wayOut, Func<int, bool> walled)
+            where TWay : class
+        {
+            foreach (int edge in edges)
+            {
+                TWay? way = wayOut(edge);
+                if (way != null && !walled(edge))
                 {
-                    Climb? climb = ClimbOut(from, towards[index], pose, rules, climbReach);
-                    if (climb != null)
-                    {
-                        return climb;
-                    }
+                    return way;
                 }
             }
 
@@ -1639,6 +1660,19 @@ namespace SinkingShip.Core
             }
 
             return found;
+        }
+
+        /// <summary>The layout these surfaces were made of.</summary>
+        public ShipLayout MadeOf => Layout;
+
+        /// <summary>
+        /// The top a blocker of its layout, by its index among the blockers, stands to as the
+        /// last pose honoured has it: a fallen funnel's where it broke off (FallenFunnels.TopOf),
+        /// any other's its own. What the eye ducks under (EyeRoom).
+        /// </summary>
+        public double BlockerTop(int blocker)
+        {
+            return Tops[FirstTop + blocker];
         }
 
         /// <summary>

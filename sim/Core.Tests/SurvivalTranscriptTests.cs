@@ -60,7 +60,13 @@ namespace SinkingShip.Core.Tests
             string[] plunge = Array.FindAll(lines, line => line.Contains("at the plunge"));
             Assert.That(plunge.Length, Is.EqualTo(1), "and how many seats were in at the plunge");
             string[] outs = Array.FindAll(lines, line => line.Contains(" seat ") && line.Contains(" out · "));
-            Assert.That(outs.Length, Is.EqualTo(8), "every seat goes out with its place");
+
+            // A winner may outlive her: a lone seat plays on until her sinking is over, and one
+            // still in then goes out with no place told.
+            string winner = Array.Find(lines, line => line.StartsWith("winner seat ", StringComparison.Ordinal))!;
+            string seat = winner.Split(' ')[2];
+            bool outlived = !Array.Exists(outs, line => line.Contains(" seat " + seat + " out · "));
+            Assert.That(outs.Length + (outlived ? 1 : 0), Is.EqualTo(8), "every seat but a winner who outlives her goes out with its place");
         }
 
         // Brains: the CI job with room for a second whole match (CLAUDE.md, Commands).

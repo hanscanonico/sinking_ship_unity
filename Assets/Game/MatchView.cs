@@ -31,8 +31,8 @@ namespace SinkingShip.Game
     /// </summary>
     public sealed class MatchView : MonoBehaviour
     {
-        /// <summary>How high over its feet a seat's eyes are, along the world's up.</summary>
-        public const float EyeHeight = 1.6f;
+        /// <summary>How high over its feet a seat's eyes are, along the world's up, where they have the room: lower under what is low over them (EyeDuck).</summary>
+        public const float EyeHeight = (float)EyeClearance.EyeHeight;
 
         /// <summary>The field of view across the window, so a wider window shows more to the sides.</summary>
         public const float HorizontalFov = 90f;
@@ -226,6 +226,9 @@ namespace SinkingShip.Game
         /// <summary>The eyes' kick for a shove landed or taken and their shake for the sinking (ViewKick).</summary>
         private readonly ViewKick _kick = new ViewKick();
 
+        /// <summary>How high the eye looked through stands over its feet, ducked under what is low over it (the Rust game's ADR 0079).</summary>
+        private readonly EyeDuck _duck = new EyeDuck();
+
         /// <summary>The iceberg she strikes, or null for a match without one.</summary>
         private Iceberg? _iceberg;
 
@@ -245,11 +248,17 @@ namespace SinkingShip.Game
         /// <summary>Whether the station is a point of the world — the observer's, off her — and not of ship space.</summary>
         public bool StationInWorld { get; set; }
 
+        /// <summary>Whether the station's eye ducks under what is low over it as a seat standing still there would (EyeDuck); else it stands EyeHeight over its feet, as every shot's has.</summary>
+        public bool StationDucks { get; set; }
+
         /// <summary>The seat looked out of while it is in, whoever plays; -1 for the player's: the capture sweep's.</summary>
         public int Watched { get; set; } = -1;
 
         /// <summary>The seat whose eyes the view was last drawn from; -1 for none, as from a station (MatchHud).</summary>
         public int EyeSeatShown { get; private set; } = -1;
+
+        /// <summary>How high over its feet that seat's eye was last drawn: EyeHeight, or ducked under what is low over it (EyeDuck).</summary>
+        public double EyeDucked { get; private set; } = EyeClearance.EyeHeight;
 
         /// <summary>The views detached from a seat's eyes — the observer's and the free camera (ViewCameras) —; null in the menu.</summary>
         public ViewCameras? Cameras { get; private set; }
@@ -290,10 +299,16 @@ namespace SinkingShip.Game
             public int Index;
             public ShipLayout Layout = null!;
             public Transform Holder = null!;
-            public Mesh Railings = null!;
-            public Mesh RailingsIndoors = null!;
-            public MeshRenderer RailingsIndoorsDrawn = null!;
-            public Mesh? RailingsUnsea;
+            /// <summary>Its railings in bins along it (RailingBins), each bin's meshes, out on deck, indoors and in the sea's excluder (none where it keeps no sea off), at its index.</summary>
+            public RailingBins Bins = null!;
+            public readonly List<Mesh> Railings = new List<Mesh>();
+            public readonly List<MeshRenderer> RailingsDrawn = new List<MeshRenderer>();
+            public readonly List<Mesh> RailingsIndoors = new List<Mesh>();
+            public readonly List<MeshRenderer> RailingsIndoorsDrawn = new List<MeshRenderer>();
+            public readonly List<Mesh> RailingsUnsea = new List<Mesh>();
+
+            /// <summary>Whether its railings have been drawn once.</summary>
+            public bool RailingsShown;
             public readonly MeshBuilder RailingBuilder = new MeshBuilder(ShipDrawing.Paints);
             public readonly MeshBuilder RailingIndoorBuilder = new MeshBuilder(ShipDrawing.Paints);
             public readonly MeshBuilder RailingUnsea = new MeshBuilder(1);
@@ -332,6 +347,9 @@ namespace SinkingShip.Game
 
         /// <summary>Her railings gone, by her own numbers: the pose's failed ones and those the match has broken.</summary>
         private readonly HashSet<int> _gone = new HashSet<int>();
+
+        /// <summary>How many of her decks had collapsed when her railings were last drawn.</summary>
+        private int _collapsedDrawn;
         private bool _railingsDrawn;
         private int _lampsTick = -1;
         private CellMap? _cells;
@@ -602,7 +620,7 @@ namespace SinkingShip.Game
             {
                 foreach (Piece piece in _pieces)
                 {
-                    ShowRailings(piece, config.Rules.RailingHeight);
+                    ShowRailings(piece, config.Rules.RailingHeight, posed);
                     if (Due())
                     {
                         yield return null;
@@ -1018,16 +1036,23 @@ namespace SinkingShip.Game
                 yield return null;
             }
 
-            piece.Railings = new Mesh { name = "railings" };
-            Draw(holder, "Railings", piece.Railings, paints, OpenAir);
-            piece.RailingsIndoors = new Mesh { name = "railings indoors" };
+            piece.Bins = new RailingBins(piece.Layout);
+            for (int bin = 0; bin < piece.Bins.Count; bin++)
+            {
+                Mesh openAir = new Mesh { name = "railings " + bin };
+                piece.Railings.Add(openAir);
+                piece.RailingsDrawn.Add(Draw(holder, "Railings " + bin, openAir, paints, OpenAir));
+                Mesh indoors = new Mesh { name = "railings indoors " + bin };
+                piece.RailingsIndoors.Add(indoors);
 
-            // What stands inside her and moves only as it is knocked about or gives way is kept
-            // in her lamps' shadows as her rooms are (ShipLamps.ShadowTurn), not drawn into every
-            // face of every lamp near the eye every frame: a rail as it goes, a crate while it
-            // moves (Unstill) is drawn there again.
-            piece.RailingsIndoorsDrawn = Draw(holder, "Railings indoors", piece.RailingsIndoors, paints, Indoors);
-            piece.RailingsIndoorsDrawn.staticShadowCaster = true;
+                // What stands inside her and moves only as it is knocked about or gives way is kept
+                // in her lamps' shadows as her rooms are (ShipLamps.ShadowTurn), not drawn into every
+                // face of every lamp near the eye every frame: a rail as it goes, a crate while it
+                // moves (Unstill) is drawn there again.
+                MeshRenderer indoorsDrawn = Draw(holder, "Railings indoors " + bin, indoors, paints, Indoors);
+                indoorsDrawn.staticShadowCaster = true;
+                piece.RailingsIndoorsDrawn.Add(indoorsDrawn);
+            }
             Func<Vector3, bool>? inside = layout.Structure != null ? ShipDrawing.Indoors(layout) : null;
             for (int from = 0; from < layout.Props.Count; from += PropsChunk)
             {
@@ -1090,8 +1115,13 @@ namespace SinkingShip.Game
 
                 // The sea is not drawn over what stands inside her either: a rail.
                 piece.RailingBuilder.Excluder = piece.RailingUnsea;
-                piece.RailingsUnsea = new Mesh { name = "railings' sea excluder" };
-                Draw(holder, "Railings' sea excluder", piece.RailingsUnsea, new[] { excluder }, OpenAir).shadowCastingMode = ShadowCastingMode.Off;
+                for (int bin = 0; bin < piece.Bins.Count; bin++)
+                {
+                    Mesh binUnsea = new Mesh { name = "railings' sea excluder " + bin };
+                    piece.RailingsUnsea.Add(binUnsea);
+                    Draw(holder, "Railings' sea excluder " + bin, binUnsea, new[] { excluder }, OpenAir).shadowCastingMode = ShadowCastingMode.Off;
+                }
+
                 Draw(holder, "Inner water", piece.Water.Mesh, _waters, Indoors).shadowCastingMode = ShadowCastingMode.Off;
                 if (pour != null && loop.Sim != null)
                 {
@@ -1314,7 +1344,7 @@ namespace SinkingShip.Game
                 if (railingsDue)
                 {
                     RailingsMarker.Begin();
-                    ShowRailings(piece, sim.Config.Rules.RailingHeight);
+                    ShowRailings(piece, sim.Config.Rules.RailingHeight, now);
                     RailingsMarker.End();
                 }
 
@@ -1544,7 +1574,7 @@ namespace SinkingShip.Game
                 _keepingStill = value;
                 foreach (Piece piece in _pieces)
                 {
-                    piece.RailingsIndoorsDrawn.staticShadowCaster = value;
+                    piece.RailingsIndoorsDrawn.ForEach(drawn => drawn.staticShadowCaster = value);
                     foreach (PropChunk chunk in piece.PropChunks)
                     {
                         chunk.Kept.ForEach(drawn => drawn.staticShadowCaster = value && chunk.Still);
@@ -1804,21 +1834,28 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// Takes in her railings gone — the pose's failed ones and those the match has broken,
-        /// by her own numbers —: whether her railings are to be drawn again, the first time or
-        /// with one more gone.
+        /// by her own numbers — and her decks collapsed: whether her railings are to be drawn
+        /// again, the first time, with one more gone or one more deck down.
         /// </summary>
         private bool Gone(Dictionary<string, object> current, ShipPose now)
         {
             int before = _gone.Count;
             _gone.UnionWith(now.BrokenRailings);
             _gone.UnionWith(MatchState.BrokenIn((double[])current["railing_hp"]));
-            bool due = !_railingsDrawn || _gone.Count != before;
+            bool due = !_railingsDrawn || _gone.Count != before || now.Collapsed.Count != _collapsedDrawn;
+            _collapsedDrawn = now.Collapsed.Count;
             _railingsDrawn = true;
             return due;
         }
 
-        /// <summary>A piece's railings, those of hers gone left out: its layout numbers them its own way (Pieces.Rail).</summary>
-        private void ShowRailings(Piece piece, double railingHeight)
+        /// <summary>
+        /// A piece's railings as they stand under a pose, those of hers gone drawn as what they
+        /// leave and those on a deck collapsed not at all: its layout numbers them its own way
+        /// (Pieces.Rail). Only the bins where a span is drawn otherwise are built again
+        /// (RailingBins); her lamps whose light reaches one keep their shadows drawn again, the
+        /// first time all of them.
+        /// </summary>
+        private void ShowRailings(Piece piece, double railingHeight, ShipPose pose)
         {
             ICollection<int> gone = _gone;
             if (piece.Index != 0)
@@ -1835,17 +1872,60 @@ namespace SinkingShip.Game
                 gone = own;
             }
 
-            piece.RailingBuilder.Clear();
-            piece.RailingIndoorBuilder.Clear();
-            piece.RailingUnsea.Clear();
-            ShipDrawing.Railings(piece.RailingBuilder, piece.Layout, railingHeight, gone);
-            piece.RailingBuilder.Into(piece.Railings);
-            piece.RailingIndoorBuilder.Into(piece.RailingsIndoors);
-            piece.Recache |= _keepingStill;
-            if (piece.RailingsUnsea != null)
+            List<int> due = piece.Bins.Due(piece.Bins.Wanted(gone, RailingBins.CollapsedIn(piece.Layout, pose)));
+            foreach (int bin in due)
             {
-                piece.RailingUnsea.Into(piece.RailingsUnsea);
+                piece.RailingBuilder.Clear();
+                piece.RailingIndoorBuilder.Clear();
+                piece.RailingUnsea.Clear();
+                piece.Bins.Draw(piece.RailingBuilder, bin, railingHeight);
+                Renderer[] drawn = { piece.RailingsDrawn[bin], piece.RailingsIndoorsDrawn[bin] };
+                Bounds? round = Round(drawn, null);
+                piece.RailingBuilder.Into(piece.Railings[bin]);
+                piece.RailingIndoorBuilder.Into(piece.RailingsIndoors[bin]);
+                if (bin < piece.RailingsUnsea.Count)
+                {
+                    piece.RailingUnsea.Into(piece.RailingsUnsea[bin]);
+                }
+
+                // Her lamps whose light reaches the bin, as it stood and as it stands, draw their kept shadows again.
+                round = Round(drawn, round);
+                if (piece.RailingsShown && _keepingStill && round != null)
+                {
+                    _redrawNear.Add(round.Value);
+                }
             }
+
+            if (!piece.RailingsShown)
+            {
+                piece.Recache |= _keepingStill;
+                piece.RailingsShown = true;
+            }
+        }
+
+        /// <summary>The box in the world round some renderers and another box given, if any: an empty mesh's box is a point at its node, and left out.</summary>
+        private static Bounds? Round(Renderer[] drawn, Bounds? round)
+        {
+            foreach (Renderer each in drawn)
+            {
+                Bounds box = each.bounds;
+                if (box.size.sqrMagnitude <= 0f)
+                {
+                    continue;
+                }
+
+                if (round is Bounds had)
+                {
+                    had.Encapsulate(box);
+                    round = had;
+                }
+                else
+                {
+                    round = box;
+                }
+            }
+
+            return round;
         }
 
         /// <summary>Whether a point in the space of the piece the eyes look from is in one of its cells: the sea's, there, is not drawn.</summary>
@@ -1921,6 +2001,12 @@ namespace SinkingShip.Game
             // The ghost walks her decks from its own eyes (GhostWalk): no seat's, so every seat is drawn.
             bool walking = Station == null && Cameras != null && Cameras.Walking;
             int eyeSeat = detached || walking ? -1 : viewed;
+            if (eyeSeat < 0)
+            {
+                _duck.Forget();
+                EyeDucked = EyeHeight;
+            }
+
             Viewed = viewed;
             Detached = detached;
             EyeSeatShown = eyeSeat;
@@ -1930,9 +2016,19 @@ namespace SinkingShip.Game
                 int on = StationInWorld ? -1 : PieceAt(station.X);
                 Transform from = _pieces[on < 0 ? _standing[0] : on].Holder;
                 _eyePiece = on < 0 ? _standing[0] : on;
+                double height = EyeClearance.EyeHeight;
+                if (StationDucks && !StationInWorld && loop.Sim != null)
+                {
+                    MatchSim held = loop.Sim;
+                    Surfaces here = (_eyePiece == 0 ? held.Faces : held.Pieces.Faces(_eyePiece)).Surfaces((int)Faces.Up.Deck);
+                    (double room, double wanted) = _duck.Wanted(_eyePiece, (int)Faces.Up.Deck, station, Vec3.Zero, here, loop.Sim.Config.Rules);
+                    height = System.Math.Min(room, wanted);
+                }
+
+                EyeDucked = height;
                 eye = StationInWorld
                     ? Look(Vector3.zero, Quaternion.identity, (int)Faces.Up.Deck, station, StationYaw, StationPitch)
-                    : Look(from.position, from.rotation, (int)Faces.Up.Deck, station, StationYaw, StationPitch);
+                    : Look(from.position, from.rotation, (int)Faces.Up.Deck, station, StationYaw, StationPitch, height: height);
             }
 
             for (int index = 0; index < seatsNow.Count && index < _bodies.Length; index++)
@@ -1966,9 +2062,12 @@ namespace SinkingShip.Game
                     _eyePiece = piece;
                     bool local = index == loop.LocalSeat && loop.Local != null;
                     MatchSim held = loop.Sim!;
+                    Surfaces here = (piece == 0 ? held.Faces : held.Pieces.Faces(piece)).Surfaces(up);
+                    (double room, double wanted) = _duck.Wanted(entryNow, piece, up, feet, here, rules);
+                    EyeDucked = _duck.Step(index, room, wanted, Time.deltaTime);
                     eye = Look(
                         pieceAt, pieceTurn, up, feet, local ? loop.Local!.Yaw : facing, local ? loop.Local!.Pitch : 0.0,
-                        (piece == 0 ? held.Faces : held.Pieces.Faces(piece)).Surfaces(up), now.OfPiece(piece));
+                        here, now.OfPiece(piece), EyeDucked);
                     eyes.transform.rotation *= _kick.Turn();
                 }
 
@@ -2217,11 +2316,16 @@ namespace SinkingShip.Game
         /// lean on a listing ship would stand it in (EyeHold), on the surfaces it stands on and
         /// under its piece's pose, where they are given. Where the eye is, in the world.
         /// </summary>
-        private Vector3 Look(Vector3 pieceAt, Quaternion pieceTurn, int up, Vec3 feet, double yaw, double pitch, Surfaces? here = null, ShipPose? pose = null)
+        private Vector3 Look(Vector3 pieceAt, Quaternion pieceTurn, int up, Vec3 feet, double yaw, double pitch, Surfaces? here = null, ShipPose? pose = null, double height = EyeClearance.EyeHeight)
         {
             Vector3 ahead = pieceTurn * Axes.Point(Faces.ToShip(up) * Axes.Ahead(yaw));
             float heading = Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg;
-            Vector3 eye = pieceAt + (pieceTurn * Axes.Point(feet)) + (Vector3.up * EyeHeight);
+
+            // Ducked, the eye stands as far along the world's up as carries it height up its body's
+            // upright (EyeClearance.Reach): on a listing ship it ducks only as far as it still has to.
+            Vector3 bodyUp = pieceTurn * Axes.Point(Faces.ToShip(up) * Vec3.Up);
+            float reach = (float)EyeClearance.Reach(bodyUp.y, height);
+            Vector3 eye = pieceAt + (pieceTurn * Axes.Point(feet)) + (Vector3.up * reach);
             if (here != null && pose != null)
             {
                 // In the frame the seat stands in: its feet, and the eye it would have.

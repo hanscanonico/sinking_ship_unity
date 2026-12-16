@@ -11,8 +11,10 @@ namespace SinkingShip.Core.Ai
     /// of the path the bot stands on. Crates are seen as old as the rest of the view and
     /// carried on by their speed as the bot carries itself and, on a deck the pose tilts
     /// past a crate's grip, by the pull downhill: one seen still as the deck swings is
-    /// coming too. It knows nothing of edges: the brain keeps them after it. Nothing here
-    /// remembers a tick, and nothing here rolls the bot's stream.
+    /// coming too. A crate behind a wall from the bot is not coming at it: a bot stepping
+    /// aside from one, into the wall, stood there for minutes (the Rust game's ADR 0059). It
+    /// knows nothing of edges: the brain keeps them after it. Nothing here remembers a tick,
+    /// and nothing here rolls the bot's stream.
     /// </summary>
     public sealed class CargoDodge
     {
@@ -43,10 +45,10 @@ namespace SinkingShip.Core.Ai
 
         /// <summary>
         /// The unit walk out of the path of the nearest crate in a snapshot coming at a bot
-        /// reckoned at a point, under a pose; zero for none, and always for a
+        /// reckoned at a point, under a pose, on its surfaces; zero for none, and always for a
         /// tier that does not dodge cargo.
         /// </summary>
-        public Vec2 WayOut(Dictionary<string, object> seen, Vec3 nowPos, ShipPose pose)
+        public Vec2 WayOut(Dictionary<string, object> seen, Vec3 nowPos, ShipPose pose, Surfaces surfaces)
         {
             if (!_profile.DodgesCargo)
             {
@@ -95,6 +97,13 @@ namespace SinkingShip.Core.Ai
                 }
 
                 if (aside.Length() >= clearance || ahead >= nearest)
+                {
+                    continue;
+                }
+
+                // Behind a wall from the bot, at a body's middle, it slides into the wall.
+                Vec3 middle = new Vec3(0.0, _rules.BodyHeight * 0.5, 0.0);
+                if (!surfaces.LineOfSight(pos + middle, nowPos + middle, pose))
                 {
                     continue;
                 }
