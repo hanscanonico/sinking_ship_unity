@@ -21,10 +21,17 @@ namespace SinkingShip.Core.Tests
     {
         /// <summary>
         /// The default match's data hash, as the sim describes her data: survival's, since Rust
-        /// ADR 0107 its ending's, and since Rust ADR 0106 its scrambling's and holds', so no
+        /// ADR 0107 its ending's, since Rust ADR 0106 its scrambling's and holds', and since Rust
+        /// ADR 0104 its steady, uncapped bonus supply, each copy of a kind stacked whole, so no
         /// older log plays.
         /// </summary>
-        private const string DefaultHash = "3729ba9187773cde8e84b89311c422670120993d841b047487bbc732d9b3f2c3";
+        private const string DefaultHash = "3a36ed8f76b51dce9b3abae93e6629ecf1f36c97514df5a39a07e1797d135951";
+
+        /// <summary>
+        /// The default match's hash before the bonus supply went steady and uncapped, stacked
+        /// whole (Rust ADR 0104).
+        /// </summary>
+        private const string HashBeforeTheSupply = "3729ba9187773cde8e84b89311c422670120993d841b047487bbc732d9b3f2c3";
 
         /// <summary>The default match's hash before a match was won at one seat left: survival's, without the rule.</summary>
         private const string HashBeforeTheWin = "6b76e169f50bd2197d99fdc4f1011f531c25003dac43970b03f0bca795a6180e";
@@ -38,7 +45,7 @@ namespace SinkingShip.Core.Tests
         /// its brawl rules the game's, scrambling and holds switched off (Rust ADR 0106), whose
         /// numbers the hash says all the same.
         /// </summary>
-        private const string ReferenceHash = "ae6dc766de80abbae37cd47aa8f5df2d1045173989389575436435f680441748";
+        private const string ReferenceHash = "461924eb82a0e54dc9bbcc9f47527635d8b0d4ab93ad63418a3a90d3e2b7b1e4";
 
         [Test]
         public void TheDefaultHashIsSurvivals()
@@ -57,6 +64,20 @@ namespace SinkingShip.Core.Tests
             MatchConfig reference = TestData.AsReference(MatchConfig.FromRules(TestData.MatchRules(), 1701));
             Assert.That(reference.DataHash(), Is.EqualTo(ReferenceHash), "the reference's end, on the game's numbers");
             Assert.That(reference.DataHash(), Is.Not.EqualTo(config.DataHash()));
+        }
+
+        /// <summary>
+        /// A log recorded before the bonus supply went steady and uncapped, every copy of a kind
+        /// stacked whole, is refused: its bonuses came on another plan and gave other rules
+        /// (Rust ADR 0104).
+        /// </summary>
+        [Test]
+        public void AReplayRefusesALogRecordedBeforeTheSteadySupply()
+        {
+            MatchConfig config = MatchConfig.FromRules(TestData.MatchRules(), 1701);
+            InputLog before = new InputLog(config);
+            before.DataHash = HashBeforeTheSupply;
+            Assert.That(before.Matches(config), Is.False);
         }
 
         /// <summary>

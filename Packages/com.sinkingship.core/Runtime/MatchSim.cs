@@ -540,18 +540,13 @@ namespace SinkingShip.Core
 
         /// <summary>
         /// The bonuses the plan brings aboard on a tick (BonusPlan), each to the open spot its
-        /// pick lands on (OpenSpots) — and none while the most are aboard, or with no spot open:
-        /// that one never comes.
+        /// pick lands on (OpenSpots), with no ceiling on how many lie aboard (Rust ADR 0104) —
+        /// and none with no spot open: that one never comes.
         /// </summary>
         private void BonusesCome(ShipPose poseNow, int tick, List<SimEvent> events)
         {
             foreach (int planned in _plan.Due(tick))
             {
-                if (State.Bonuses.Count >= Config.BonusRules!.MostAboard)
-                {
-                    continue;
-                }
-
                 List<int> open = OpenSpots(poseNow, tick);
                 if (open.Count == 0)
                 {

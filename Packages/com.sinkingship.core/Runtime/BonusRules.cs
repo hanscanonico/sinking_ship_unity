@@ -5,9 +5,10 @@ namespace SinkingShip.Core
     /// <summary>
     /// How bonuses come aboard (#307), the match data's (MatchRules.BonusRules): the kinds a
     /// bonus may be and their odds, when the first comes, how far apart the next ones come and
-    /// by how much that varies, and the most aboard at once. A seat takes any number of them,
-    /// of any kind (BonusKind.StackShare). Every time is on her sinking's clock, quickened with
-    /// her on the fast clock (BonusPlan). A match without bonuses has none.
+    /// by how much that varies, with no ceiling on how many lie aboard (Rust ADR 0104). A seat
+    /// takes any number of them, of any kind, each adding the whole of what one gives
+    /// (SeatRules). Every time is on her sinking's clock, quickened with her on the fast clock
+    /// (BonusPlan). A match without bonuses has none.
     /// </summary>
     public sealed class BonusRules
     {
@@ -27,12 +28,6 @@ namespace SinkingShip.Core
 
         public double Interval;
         public double Jitter;
-
-        /// <summary>
-        /// The most bonuses aboard at once: one the plan brings while as many are aboard never
-        /// comes.
-        /// </summary>
-        public int MostAboard;
 
         /// <summary>
         /// A copy of the rules, their kinds the same ones, for a test to change without changing
@@ -79,9 +74,9 @@ namespace SinkingShip.Core
 
         /// <summary>
         /// Every reason these rules cannot be played — their kinds' beside brawlRules, the
-        /// match's, when they are given, for one of each and for any number
-        /// (BonusKind.Problems), and those of a seat holding any number of every kind at once
-        /// (SeatRules.AtMost); empty when they can.
+        /// match's, when they are given, for one of each and so for any number
+        /// (BonusKind.Problems), and those of a seat holding one of every kind at once; empty
+        /// when they can.
         /// </summary>
         public List<string> Problems(BrawlRules? brawlRules = null)
         {
@@ -117,11 +112,6 @@ namespace SinkingShip.Core
                 found.Add("bonus rules: a positive interval, its jitter 0 or more and under it");
             }
 
-            if (MostAboard < 1)
-            {
-                found.Add("bonus rules: at least one aboard at once");
-            }
-
             List<BonusKind> everything = new List<BonusKind>();
             foreach (BonusKind kind in Kinds)
             {
@@ -137,9 +127,9 @@ namespace SinkingShip.Core
 
             if (brawlRules != null && found.Count == 0)
             {
-                foreach (string problem in SeatRules.AtMost(brawlRules, everything).Problems(brawlRules))
+                foreach (string problem in SeatRules.Of(brawlRules, null, everything).Problems(brawlRules))
                 {
-                    found.Add("bonus rules: a seat with any number of every kind: " + problem);
+                    found.Add("bonus rules: a seat with every kind: " + problem);
                 }
             }
 

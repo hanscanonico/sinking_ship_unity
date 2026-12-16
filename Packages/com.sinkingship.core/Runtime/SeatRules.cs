@@ -7,17 +7,15 @@ namespace SinkingShip.Core
     /// jumps, the slopes it holds on and stands on, the share of a shove's knockback it takes,
     /// how high it climbs out of the sea and how fast up a ladder — and what the prop in its
     /// hands costs it (#273). The brawl rules' own for a seat with empty hands and no bonus; a
-    /// held prop's kind sets its carry costs, and each bonus it has what its kind gives
-    /// (BonusKind) on top of the others': the first of a kind brings the rule it changes as far
-    /// from the brawl rules' as its kind sets it, and each further one of the kind a share of
-    /// what the one before it did (BonusKind.StackShare) — any number of them, every one
-    /// further, never past what the kind's most comes to (AtMost). Derived from what the seat
-    /// has, never in the snapshot: the props say who holds what (PropState.Holder) and each
-    /// seat what bonuses it has (PlayerState.Bonuses), so a snapshot needs nothing more, and
-    /// the sim, the bots and the HUD each derive it from what they read. One is shared by
-    /// every seat it stands for, so read it, never write it. Every other rule — the brace's
-    /// hold and the floor it flips to among them — is the brawl rules', the same for every
-    /// seat.
+    /// held prop's kind sets its carry costs, and each bonus it has adds the whole of what its
+    /// kind gives (BonusKind) on top of the others' (Rust ADR 0104): any number of them, with
+    /// no ceiling but where the physics needs one — a slope past any face (AnyFaceDeg), a
+    /// shove's share under none. Derived from what the seat has, never in the snapshot: the
+    /// props say who holds what (PropState.Holder) and each seat what bonuses it has
+    /// (PlayerState.Bonuses), so a snapshot needs nothing more, and the sim, the bots and the
+    /// HUD each derive it from what they read. One is shared by every seat it stands for, so
+    /// read it, never write it. Every other rule — the brace's hold and the floor it flips to
+    /// among them — is the brawl rules', the same for every seat.
     /// </summary>
     public sealed class SeatRules
     {
@@ -61,12 +59,16 @@ namespace SinkingShip.Core
         /// </summary>
         public double SeaColdRate;
 
+        /// <summary>The tilt past which a slope means any face at all, in degrees: where a stack of bonuses stops.</summary>
+        public const double AnyFaceDeg = 90.0;
+
         /// <summary>
         /// The rules under the brawl rules for a seat holding held — a kind, or null for empty
-        /// hands — with bonuses of bonuses — their kinds, two of a kind listed twice: each kind
-        /// brings what it sets from the brawl rules' own, a ladder's pace by its share more of
-        /// theirs, as many times as that many of it give together (BonusKind.Stacked). The
-        /// kinds are counted in the order each first comes, as Godot's dictionary keeps them.
+        /// hands — with bonuses of bonuses — their kinds, two of a kind listed twice: each brings
+        /// the whole of what its kind sets from the brawl rules' own, a ladder's pace by its share
+        /// more of theirs, added to what the others bring (Rust ADR 0104); clamped only where the
+        /// physics needs it, a grip angle and a stand limit at any face (AnyFaceDeg), a shove's
+        /// share at none.
         /// </summary>
         public static SeatRules Of(BrawlRules rules, PropKind? held, List<BonusKind>? bonuses = null)
         {
@@ -76,64 +78,15 @@ namespace SinkingShip.Core
                 return seat;
             }
 
-            List<BonusKind> kinds = new List<BonusKind>();
-            List<int> counts = new List<int>();
             foreach (BonusKind bonus in bonuses)
             {
-                int at = IndexOf(kinds, bonus);
-                if (at == -1)
-                {
-                    kinds.Add(bonus);
-                    counts.Add(1);
-                }
-                else
-                {
-                    counts[at] += 1;
-                }
+                seat.Give(rules, bonus);
             }
 
-            for (int at = 0; at < kinds.Count; at++)
-            {
-                seat.Give(rules, kinds[at], kinds[at].Stacked(counts[at]));
-            }
-
+            seat.GripAngleDeg = SimMath.Min(seat.GripAngleDeg, AnyFaceDeg);
+            seat.StandLimitDeg = SimMath.Min(seat.StandLimitDeg, AnyFaceDeg);
+            seat.KnockbackShare = SimMath.Max(seat.KnockbackShare, 0.0);
             return seat;
-        }
-
-        /// <summary>
-        /// The rules under the brawl rules for a seat with empty hands and as many bonuses of
-        /// every kind of kinds as it could ever take: the furthest they bring its rules
-        /// (BonusKind.StackedMost), which any number of them stays short of. What the bonus
-        /// rules are checked by.
-        /// </summary>
-        public static SeatRules AtMost(BrawlRules rules, List<BonusKind> kinds)
-        {
-            SeatRules seat = Bare(rules, null);
-            List<BonusKind> given = new List<BonusKind>();
-            foreach (BonusKind bonus in kinds)
-            {
-                if (IndexOf(given, bonus) == -1 && bonus.SetsARule())
-                {
-                    given.Add(bonus);
-                    seat.Give(rules, bonus, bonus.StackedMost());
-                }
-            }
-
-            return seat;
-        }
-
-        /// <summary>Where a kind — the very one — stands in a list, or -1.</summary>
-        private static int IndexOf(List<BonusKind> kinds, BonusKind kind)
-        {
-            for (int at = 0; at < kinds.Count; at++)
-            {
-                if (ReferenceEquals(kinds[at], kind))
-                {
-                    return at;
-                }
-            }
-
-            return -1;
         }
 
         /// <summary>The rules under the brawl rules for a seat holding held — a kind, or null — and no bonus.</summary>
@@ -165,46 +118,44 @@ namespace SinkingShip.Core
         }
 
         /// <summary>
-        /// Gives the seat what a bonus sets, times over: each rule it sets that many times as
-        /// far from the brawl rules' own as one of it brings it.
+        /// Gives the seat what one bonus sets: each rule it sets as far from the brawl rules'
+        /// own as one of it brings it, on top of what the seat has.
         /// </summary>
-        private void Give(BrawlRules rules, BonusKind bonus, double times)
+        private void Give(BrawlRules rules, BonusKind bonus)
         {
             if (bonus.JumpHeight > 0.0)
             {
-                JumpHeight += (bonus.JumpHeight - rules.JumpHeight) * times;
+                JumpHeight += bonus.JumpHeight - rules.JumpHeight;
             }
 
             if (bonus.GripAngleDeg > 0.0)
             {
-                GripAngleDeg += (bonus.GripAngleDeg - rules.GripAngleDeg) * times;
+                GripAngleDeg += bonus.GripAngleDeg - rules.GripAngleDeg;
             }
 
             if (bonus.StandLimitDeg > 0.0)
             {
-                StandLimitDeg += (bonus.StandLimitDeg - rules.StandLimitDeg) * times;
+                StandLimitDeg += bonus.StandLimitDeg - rules.StandLimitDeg;
             }
 
-            KnockbackShare -= (1.0 - bonus.KnockbackShare) * times;
+            KnockbackShare -= 1.0 - bonus.KnockbackShare;
             if (bonus.ClimbReach > 0.0)
             {
-                ClimbReach += (bonus.ClimbReach - rules.ClimbReach) * times;
+                ClimbReach += bonus.ClimbReach - rules.ClimbReach;
             }
 
-            LadderSpeed += rules.LadderSpeed * (bonus.LadderSpeedMult - 1.0) * times;
+            LadderSpeed += rules.LadderSpeed * (bonus.LadderSpeedMult - 1.0);
         }
 
         /// <summary>
         /// Every reason a seat on these rules cannot be played beside the brawl rules its
         /// bonuses changed them from (Of) — theirs are theirs to answer for
         /// (BrawlRules.Problems): a shove share outside 0…1 or a ladder at no pace; of the
-        /// slopes, a grip angle past the stand limit, a stand limit not under the brace's hold,
-        /// which stays theirs for every seat, or a grip angle the deck would not pull a body
-        /// past against their slide_friction (BrawlRules.PullsAt), each where it differs from
-        /// theirs; a climb reach lower than theirs; or a speed it gives — its jump's take-off
-        /// from a level deck (Movement.TakeOff), its pace up a ladder — as fast as the fastest
-        /// the rules move anything (BrawlRules.FastestSpeed), which the online prediction
-        /// bounds everything that moves by (ContactWatch).
+        /// slopes, a grip angle past the stand limit, or a grip angle the deck would not pull a
+        /// body past against their slide_friction (BrawlRules.PullsAt), each where it differs
+        /// from theirs; or a climb reach lower than theirs. No speed is bounded and the stand
+        /// limit may pass the brace's hold (Rust ADR 0104): a stack of High jumps may throw a
+        /// body faster than the rules move anything else.
         /// </summary>
         public List<string> Problems(BrawlRules rules)
         {
@@ -226,11 +177,6 @@ namespace SinkingShip.Core
                 found.Add("bonus kind: a grip angle at most the stand limit its taker would have");
             }
 
-            if (StandLimitDeg != rules.StandLimitDeg && StandLimitDeg >= rules.BraceHoldsTo)
-            {
-                found.Add("bonus kind: a stand limit under the brace's hold");
-            }
-
             if (gripSet && !rules.PullsAt(GripAngleDeg))
             {
                 found.Add("bonus kind: a grip angle the deck pulls past against slide_friction");
@@ -239,13 +185,6 @@ namespace SinkingShip.Core
             if (ClimbReach < rules.ClimbReach)
             {
                 found.Add("bonus kind: a climb reach no lower than the brawl rules'");
-            }
-
-            double fastest = rules.FastestSpeed();
-            double takeOff = Movement.TakeOff(rules.Gravity, JumpHeight);
-            if (takeOff >= fastest || LadderSpeed >= fastest)
-            {
-                found.Add("bonus kind: no speed it gives as fast as the fastest the rules move anything");
             }
 
             return found;

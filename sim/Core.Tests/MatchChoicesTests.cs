@@ -443,7 +443,7 @@ namespace SinkingShip.Core.Tests
             below.Sinking = Sims.CalmUntil(600.0);
             below.Seats = 1;
             below.Countdown = 0.0;
-            below.BonusRules = TestData.BonusRulesOf(1.0, 2.0, 0.0, 3);
+            below.BonusRules = TestData.BonusRulesOf(1.0, 2.0, 0.0);
             foreach (bool bonuses in new[] { true, false })
             {
                 MatchChoices chosen = new MatchChoices();

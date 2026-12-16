@@ -10,8 +10,9 @@ namespace SinkingShip.Core.Tests
     /// and bonus rules (#307, #310, #316, #317) are data — Data/bonuses/NAME.json, and
     /// Data/rules/bonuses.json, which the match data points at — checked with the match
     /// (MatchConfig.Problems) as the kinds of her props are: a kind's title and size, and
-    /// what it gives beside the brawl rules; the rules' kinds and their odds, their times and
-    /// the most aboard at once.
+    /// what it gives beside the brawl rules; the rules' kinds and their odds and their times.
+    /// Since Rust ADR 0104 every copy of a kind adds the whole of what one gives, with no
+    /// ceiling aboard, so a kind is checked as one of it and as moving the brawl rules one way.
     ///
     /// The Godot game hands out one resource a file, and its tests ask whether a match's
     /// bonus rules are that resource; a file read twice is two objects here, so they are
@@ -59,8 +60,10 @@ namespace SinkingShip.Core.Tests
                 titles,
                 Is.EqualTo(new List<string> { "Double life", "High jump", "Steady", "Strong arms", "Sure footing" }));
             Assert.That(rules.Odds, Is.EqualTo(new[] { 1.0, 1.0, 1.0, 1.0, 1.0 }), "every one as likely");
-            Assert.That(new[] { rules.First, rules.Interval, rules.Jitter }, Is.EqualTo(new[] { 20.0, 45.0, 15.0 }));
-            Assert.That(rules.MostAboard, Is.EqualTo(2));
+            Assert.That(
+                new[] { rules.First, rules.Interval, rules.Jitter },
+                Is.EqualTo(new[] { 8.0, 15.0, 5.0 }),
+                "a steady supply from the first minute (Rust ADR 0104)");
             Assert.That(MatchConfig.Describe(rules.Kinds[0]), Is.EqualTo(MatchConfig.Describe(TestData.DoubleLife())));
             foreach (BonusKind kind in rules.Kinds)
             {
@@ -88,48 +91,36 @@ namespace SinkingShip.Core.Tests
             Assert.That(gives["Steady"], Is.EqualTo(new object[] { false, 0.0, 0.0, 0.0, 0.75, 0.0, 1.0 }));
             Assert.That(gives["Strong arms"], Is.EqualTo(new object[] { false, 0.0, 0.0, 0.0, 1.0, 1.2, 1.5 }));
             Assert.That(gives["Sure footing"], Is.EqualTo(new object[] { false, 0.0, 22.0, 44.0, 1.0, 0.0, 1.0 }));
-            foreach (BonusKind kind in rules.Kinds)
-            {
-                Assert.That(kind.StackShare, Is.EqualTo(kind.SpareMeter ? 1.0 : 0.5), kind.Title);
-            }
         }
 
+        /// <summary>
+        /// Every copy adds the whole of what one gives (Rust ADR 0104): a kind plays when one of
+        /// it does and every rule it sets moves away from the brawl rules' one way only, so any
+        /// number of it stays playable.
+        /// </summary>
         [Test]
         public void AKindIsCheckedAsAnyNumberOfItASeatTakes()
         {
             MatchConfig config = Default();
             Assert.That(config.Rules.JumpHeight, Is.EqualTo(0.9), "the brawl rules' jump");
-            BonusKind high = TestData.PlainKind();
-            high.JumpHeight = 1.8;
-            config.BonusRules = TestData.BonusRulesOf(1.0, 45.0, 0.0, 2, new List<BonusKind> { high });
-            foreach ((double share, bool plays) in new[] { (0.0, true), (0.5, true), (2.0 / 3.0, false), (1.0, false) })
+            foreach ((double jump, bool plays) in new[] { (1.8, true), (5.0, true), (0.5, false) })
             {
-                high.StackShare = share;
-                string what = "a 1.8 m jump, each further one " + TestData.Hundredths(share) + " of the last";
-                Assert.That(config.Problems().Count == 0, Is.EqualTo(plays), what);
+                BonusKind high = TestData.PlainKind();
+                high.JumpHeight = jump;
+                config.BonusRules = TestData.BonusRulesOf(1.0, 45.0, 0.0, new List<BonusKind> { high });
+                Assert.That(config.Problems().Count == 0, Is.EqualTo(plays), "a " + jump + " m jump, any number of them");
             }
 
             BonusKind one = TestData.PlainKind();
             one.JumpHeight = 1.5;
             BonusKind other = one.Copy();
             other.Title = "Other";
-            foreach ((List<BonusKind> playing, bool plays) in new[]
-                {
-                    (new List<BonusKind> { one }, true), (new List<BonusKind> { one, other }, false),
-                })
-            {
-                config.BonusRules = TestData.BonusRulesOf(1.0, 45.0, 0.0, 2, playing);
-                List<string> problems = config.Problems();
-                Assert.That(problems.Count == 0, Is.EqualTo(plays), playing.Count + " kinds of 1.5 m, any number");
-            }
-
-            BonusKind plain = TestData.PlainKind();
-            foreach ((double share, bool plays) in new[] { (1.0, true), (1.1, false), (-0.1, false) })
-            {
-                plain.StackShare = share;
-                string what = "a kind that sets no rule, at a stack share of " + share;
-                Assert.That(plain.Problems().Count == 0, Is.EqualTo(plays), what);
-            }
+            config.BonusRules = TestData.BonusRulesOf(1.0, 45.0, 0.0, new List<BonusKind> { one, other });
+            Assert.That(config.Problems(), Is.Empty, "two kinds of 1.5 m, stacked whole");
+            BonusKind slower = TestData.PlainKind();
+            slower.LadderSpeedMult = 0.5;
+            config.BonusRules = TestData.BonusRulesOf(1.0, 45.0, 0.0, new List<BonusKind> { slower });
+            Assert.That(config.Problems(), Is.Not.Empty, "a slower ladder, which copies would stop");
         }
 
         [Test]
@@ -169,7 +160,6 @@ namespace SinkingShip.Core.Tests
             Break("no interval", rules => rules.Interval = 0.0);
             Break("jitter past it", rules => rules.Jitter = rules.Interval);
             Break("negative jitter", rules => rules.Jitter = -1.0);
-            Break("none aboard", rules => rules.MostAboard = 0);
             Break("a share past whole", rules => rules.Kinds[0].KnockbackShare = 1.5);
             Break("a negative share", rules => rules.Kinds[0].KnockbackShare = -0.1);
             Break("a negative jump", rules => rules.Kinds[0].JumpHeight = -1.0);
@@ -193,47 +183,53 @@ namespace SinkingShip.Core.Tests
             Assert.That(off.Problems(), Is.Empty, "a match without bonuses has none to check");
         }
 
+        /// <summary>
+        /// No speed a kind gives is bounded (Rust ADR 0104): a jump or a ladder as fast as
+        /// anything the rules move plays.
+        /// </summary>
         [Test]
-        public void NoSpeedAKindGivesReachesTheFastestTheRulesMoveAnything()
+        public void AKindMayGiveASpeedPastTheFastestTheRulesMoveAnything()
         {
             MatchConfig config = Default();
             Assert.That(config.Rules.FastestSpeed(), Is.EqualTo(config.Rules.ChargedKnockback), "a full charge's");
-            foreach ((double jump, double ladder, bool plays) in new[]
-                {
-                    (2.5, 1.0, true), (3.0, 1.0, false), (0.0, 7.0, true), (0.0, 8.0, false),
-                })
+            foreach ((double jump, double ladder) in new[] { (2.5, 1.0), (3.0, 1.0), (0.0, 7.0), (0.0, 8.0) })
             {
                 BonusKind kind = TestData.PlainKind();
                 kind.JumpHeight = jump;
                 kind.LadderSpeedMult = ladder;
-                kind.StackShare = 0.0;
-                config.BonusRules = TestData.BonusRulesOf(1.0, 45.0, 0.0, 2, new List<BonusKind> { kind });
+                config.BonusRules = TestData.BonusRulesOf(1.0, 45.0, 0.0, new List<BonusKind> { kind });
                 string what = "a " + jump + " m jump, ladders at " + ladder + " times the pace";
-                Assert.That(config.Problems().Count == 0, Is.EqualTo(plays), what);
+                Assert.That(config.Problems(), Is.Empty, what);
             }
         }
 
+        /// <summary>
+        /// A kind's slopes rise from the brawl rules' — the grip angle no faster than the stand
+        /// limit, both clamped at any face for a stack (SeatRules) — past the brace's hold if
+        /// they will (Rust ADR 0104).
+        /// </summary>
         [Test]
-        public void AKindsSlopesRiseFromItsGripAngleToUnderTheBracesHold()
+        public void AKindsSlopesRiseFromTheBrawlRulesGripNoFasterThanItsStand()
         {
             MatchConfig config = Default();
             BrawlRules rules = config.Rules;
             double hold = rules.BraceHoldsTo;
-
-            // Where the deck's pull comes to slide_friction: no grip angle may stand under it.
-            double pull = SimMath.RadToDeg(SimMath.Asin(rules.SlideFriction / rules.Gravity));
+            double grip0 = rules.GripAngleDeg;
+            double stand0 = rules.StandLimitDeg;
 
             // A grip angle, a stand limit, and whether a kind giving them plays.
             (double, double, bool)[] cases =
             {
                 (22.0, 45.0, true),
-                (30.0, 30.0, true),
-                (rules.StandLimitDeg + 1.0, 0.0, false),
-                (0.0, rules.GripAngleDeg - 1.0, false),
+                (grip0 + 10.0, stand0 + 10.0, true),
+                (grip0 + 11.0, stand0 + 10.0, false),
+                (stand0 + 1.0, 0.0, false),
+                (0.0, grip0 - 1.0, false),
+                (0.0, stand0 - 1.0, false),
+                (grip0 - 1.0, 0.0, false),
                 (20.0, hold - 0.5, true),
-                (20.0, hold, false),
-                (pull + 0.5, 0.0, true),
-                (pull - 0.5, 0.0, false),
+                (20.0, hold, true),
+                (20.0, 89.0, true),
                 (-1.0, 0.0, false),
                 (0.0, -1.0, false),
             };
@@ -242,8 +238,7 @@ namespace SinkingShip.Core.Tests
                 BonusKind kind = TestData.PlainKind();
                 kind.GripAngleDeg = grip;
                 kind.StandLimitDeg = stand;
-                kind.StackShare = 0.0;
-                config.BonusRules = TestData.BonusRulesOf(1.0, 45.0, 0.0, 2, new List<BonusKind> { kind });
+                config.BonusRules = TestData.BonusRulesOf(1.0, 45.0, 0.0, new List<BonusKind> { kind });
                 string what = "a " + grip + "° grip angle, a " + stand + "° stand limit";
                 Assert.That(config.Problems().Count == 0, Is.EqualTo(plays), what);
             }
@@ -263,17 +258,18 @@ namespace SinkingShip.Core.Tests
             config.Rules = steep;
             double hold = steep.BraceHoldsTo;
 
-            // A grip angle, a stand limit, and whether a kind giving them plays.
+            // A grip angle, a stand limit, and whether a kind giving them plays: a grip angle
+            // rising with no stand limit would pass the stand limit at some count.
             foreach ((double grip, double stand, bool plays) in new[]
                 {
-                    (0.0, 0.0, true), (22.0, 0.0, true), (0.0, hold - 0.5, true), (0.0, hold, false),
+                    (0.0, 0.0, true), (22.0, 0.0, false), (22.0, hold + 8.0, true), (0.0, hold - 0.5, false),
+                    (0.0, hold + 0.5, true),
                 })
             {
                 BonusKind kind = TestData.PlainKind();
                 kind.GripAngleDeg = grip;
                 kind.StandLimitDeg = stand;
-                kind.StackShare = 0.0;
-                config.BonusRules = TestData.BonusRulesOf(1.0, 45.0, 0.0, 2, new List<BonusKind> { kind });
+                config.BonusRules = TestData.BonusRulesOf(1.0, 45.0, 0.0, new List<BonusKind> { kind });
                 string what = "a " + grip + "° grip angle, a " + stand + "° stand limit";
                 Assert.That(config.Problems().Count == 0, Is.EqualTo(plays), what);
             }

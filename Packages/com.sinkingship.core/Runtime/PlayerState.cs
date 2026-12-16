@@ -160,7 +160,7 @@ namespace SinkingShip.Core
         /// their kinds' order — two of one kind listed twice — kept until it is out, and one that
         /// gives a spare cold meter until that is spent; empty for none. A bonus taken adds to
         /// those it has, replacing none — any number, of any kind — and each further one of a kind
-        /// gives more again, by less each time (SeatRules, BonusKind.stack_share).
+        /// gives the whole of what one gives again (SeatRules, Rust ADR 0104).
         /// </summary>
         public List<int> Bonuses = new List<int>();
 

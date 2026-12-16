@@ -141,7 +141,7 @@ namespace SinkingShip.Core.Data
             made.KnockbackShare = reader.ReadDouble("knockback_share");
             made.ClimbReach = reader.ReadDouble("climb_reach");
             made.LadderSpeedMult = reader.ReadDouble("ladder_speed_mult");
-            made.StackShare = reader.ReadDouble("stack_share");
+            reader.Gone("stack_share");
             reader.End();
             return made;
         }
@@ -171,7 +171,7 @@ namespace SinkingShip.Core.Data
             made.First = reader.ReadDouble("first");
             made.Interval = reader.ReadDouble("interval");
             made.Jitter = reader.ReadDouble("jitter");
-            made.MostAboard = reader.ReadInt("most_aboard");
+            reader.Gone("most_aboard");
             reader.End();
             return made;
         }
