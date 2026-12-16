@@ -1517,10 +1517,19 @@ msgstr "restaurant à la carte"
 # Online: a room's match (the Rust port's protocol 14)
 
 msgid "The match"
-msgstr "Le match"
+msgstr "La partie"
 
 msgid "The server does not play that match: choose another."
-msgstr "Le serveur ne joue pas ce match : choisissez-en un autre."
+msgstr "Le serveur ne joue pas cette partie : choisissez-en une autre."
+
+msgid "Scenario"
+msgstr "Scénario"
+
+msgid "Steady sinking"
+msgstr "Naufrage lent"
+
+msgid "No bonuses"
+msgstr "Sans bonus"
 
 # Bonuses come loose (the Rust game's ADR 0105): come with no room, knocked out of hands, dropped going out.
 msgid "%s is up for grabs"

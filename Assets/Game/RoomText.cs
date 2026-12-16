@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
 using SinkingShip.Core;
 using SinkingShip.Core.Net;
 
@@ -85,6 +88,32 @@ namespace SinkingShip.Game
         public static string Aboard(int players, int seats)
         {
             return Language.F("Aboard · %d of %d", players, seats);
+        }
+
+        /// <summary>
+        /// The room's match as those who cannot change it read it (the Rust port's
+        /// room_text::choices): a line to each choice, its name and what was chosen — the ship,
+        /// her scenario when one is named, the seats, the bots, the time of day, and the rules.
+        /// </summary>
+        public static List<KeyValuePair<string, string>> Choices(RoomChoices choices)
+        {
+            List<KeyValuePair<string, string>> lines = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>(Language.T("Ship"), MenuText.Shown(choices.Ship)),
+            };
+            if (choices.Scenario.Length != 0)
+            {
+                lines.Add(new KeyValuePair<string, string>(Language.T("Scenario"), MenuText.Shown(choices.Scenario)));
+            }
+
+            int time = Array.IndexOf(RoomChoices.Times, choices.Time);
+            string pace = choices.Fast ? Language.T("Fast sinking") : Language.T("Steady sinking");
+            string bonuses = choices.Bonuses ? Language.T("Bonuses") : Language.T("No bonuses");
+            lines.Add(new KeyValuePair<string, string>(Language.T("Seats"), choices.Seats.ToString(CultureInfo.InvariantCulture)));
+            lines.Add(new KeyValuePair<string, string>(Language.T("Bots"), MenuText.Shown(choices.BotTier)));
+            lines.Add(new KeyValuePair<string, string>(Language.T("Time of day"), time >= 0 && time < Dusk.Names.Length ? Language.T(Dusk.Names[time]) : choices.Time));
+            lines.Add(new KeyValuePair<string, string>(Language.T("Rules"), pace + " · " + bonuses));
+            return lines;
         }
     }
 }
