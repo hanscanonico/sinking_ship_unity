@@ -1662,6 +1662,19 @@ namespace SinkingShip.Core
             return found;
         }
 
+        /// <summary>The layout these surfaces were made of.</summary>
+        public ShipLayout MadeOf => Layout;
+
+        /// <summary>
+        /// The top a blocker of its layout, by its index among the blockers, stands to as the
+        /// last pose honoured has it: a fallen funnel's where it broke off (FallenFunnels.TopOf),
+        /// any other's its own. What the eye ducks under (EyeRoom).
+        /// </summary>
+        public double BlockerTop(int blocker)
+        {
+            return Tops[FirstTop + blocker];
+        }
+
         /// <summary>
         /// Whether a surface is the top of a round blocker — a funnel, a mast: nothing a
         /// swimmer climbs onto.

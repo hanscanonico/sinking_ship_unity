@@ -36,7 +36,10 @@ And the ship as the sim sees her: `ShipLayout` with her `ShipRoom`s and `ShipPro
 `FallenFunnels` (`FunnelFall`, `FunnelRest`), `ObstacleContacts` and `RailContacts`, with
 `RoomIndex` and `ShapeStock`; her `Faces` and `Pieces`; `SinkSchedule`, the one water
 authority, with `ShipPose`, `WaterFronts`, `Currents` and `AirVents`; `SimEvent`; and
-`Fleet`. `Surfaces` and `SinkSchedule` are held to the Godot game's answers at seeded
+`Fleet`; and how high a seat's eye may stand under what is low over it, the sim's rule the
+eye is drawn by (`EyeClearance`, `EyeRoom` and its cache `EyeRooms`; the Rust game's ADR
+0054 and 0079), held by a ratchet over every ship of `Data/` (`EyeHeadroomTests`).
+`Surfaces` and `SinkSchedule` are held to the Godot game's answers at seeded
 points and sampled ticks (`SurfacesGoldenTests`, `SinkScheduleGoldenTests`): what is
 counted or chosen the same, what Godot works in 32-bit vectors to a float's precision.
 And the bodies and the brawl: `Movement` (with `BodyHeadroom`, `BodyHold`, `BodyWater`,
@@ -74,8 +77,10 @@ game's `ai/`: the walk graph (`WalkGraph` with `WalkSearch`, `WalkDoors`, `WalkD
 `WalkPieces`, `WayThrough`), what a bot sees and stands on (`BotView`, `BotFloors`,
 `BotFooting`, `BotReckoning`), how it gets there (`BotFloorWay`, `BotStair`, `BotHeadway`,
 `BotSwim`, `BotRefuge`, `BotPockets`; the Godot game's `BotSearch`, the last bot's hunt
-for a hidden seat, went with the battle royale), what it goes for (`BotTargeting`,
-`BotBonuses`, `BotProps`, `CargoDodge`), its `BotProfile` and `BotPacing`, and the
+for a hidden seat, went with the battle royale), what it goes for (`BotTargeting`, which
+takes no seat on another piece for a target and checks a sparring shove as the sim throws
+it, the Rust game's ADR 0081; `BotBonuses`, `BotProps`, `CargoDodge`, which dodges no crate
+behind a wall), its `BotProfile` and `BotPacing`, and the
 `BotBrain` under `BotInputSource`. The walk graph and the ways round over the floor are
 held to the Godot game's on seeded walks (`WalkGraphGoldenTests`,
 `BotFloorWayGoldenTests`), and the bots' own Godot tests are ported. `sim/Match` is the

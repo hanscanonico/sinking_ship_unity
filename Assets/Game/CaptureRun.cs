@@ -607,6 +607,12 @@ namespace SinkingShip.Game
             // From the eye of a body hanging off her port railing: her freeboard (3.4 m) over the
             // sea, less a body's height under the rail's top (1263's).
             new Shot("1265_own_arms_hanging_off_her_railing", new Vec3(-9.0, 2.7, -5.401), 90.0, -5.0, 3.0),
+            // The eye ducked under what is low over it (EyeDuck; the Rust game's ADR 0079), as a
+            // seat standing still there has it (DuckShots): in her stokehold aft to port, where her
+            // lower deck's edge stands just under a standing eye, looking aft along it; and in her
+            // double bottom, a crawl space under the stokehold's floor, at a crawler's eye.
+            new Shot("1266_the_eye_ducked_under_her_lower_deck", false, new Vec3(-2.40, -4.40, -2.19), 180.0, 10.0, 3.0),
+            new Shot("1267_the_eye_crawling_her_double_bottom", false, new Vec3(1.37, -5.31, -2.63), 0.0, 0.0, 3.0),
             new Shot("907_a_womans_own_arms_at_rest", false, 7, 0.0, 0.0),
             new Shot("908_a_womans_own_arms_shoving", false, 7, 0.0, 0.0),
             new Shot("909_a_womans_own_arms_braced_in_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -4.0),
@@ -872,6 +878,9 @@ namespace SinkingShip.Game
         /// them only far under the sea.
         /// </summary>
         private static readonly string[] BrokenShots = { "124_", "125_" };
+
+        /// <summary>The shots whose eye ducks under what is low over it, as a seat standing still there would (MatchView.StationDucks); every other stands EyeHeight over its feet.</summary>
+        private static readonly string[] DuckShots = { "1266_", "1267_" };
 
         /// <summary>The shots her globes are held swung for (MatchView.StagedSwing), and how far, in degrees athwart her.</summary>
         private static readonly string[] SwingShots = { "149_" };
@@ -2747,6 +2756,7 @@ namespace SinkingShip.Game
                 view.StagedArms = ArmsOf(shot.Name);
                 view.StagedArmsSeat = ArmSeatOf(shot.Name);
                 view.StagedGlass = Array.Exists(BrokenShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal));
+                view.StationDucks = Array.Exists(DuckShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal));
                 view.StagedSwing = Array.Exists(SwingShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal)) ? SwungDeg : (float?)null;
                 LooseView? loose = view.GetComponent<LooseView>();
                 if (loose != null)
@@ -2838,6 +2848,7 @@ namespace SinkingShip.Game
                 view.StagedArms = null;
                 view.StagedArmsSeat = null;
                 view.StagedGlass = false;
+                view.StationDucks = false;
                 view.StagedSwing = null;
                 if (loose != null)
                 {
@@ -3804,6 +3815,10 @@ namespace SinkingShip.Game
             line.Append(" y ").Append(eye.Y.ToString("F1", plain));
             line.Append(" z ").Append(eye.Z.ToString("F1", plain));
             line.Append(" (").Append(pose.WorldHeight(eye).ToString("F1", plain)).Append(" m over the sea)");
+            if (view.EyeDucked < MatchView.EyeHeight - 1e-6)
+            {
+                line.Append(" · ducked to ").Append(view.EyeDucked.ToString("F2", plain)).Append(" m over its feet");
+            }
             line.Append((char)10);
             List<string> wet = new List<string>();
             for (int cell = 0; structure != null && cell < pose.Levels.Length; cell++)

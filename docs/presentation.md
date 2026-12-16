@@ -382,7 +382,10 @@ Runtime), so a player carries none of its code. When the editor adds packages on
 - **`MatchView` reads snapshots and the schedule's pose, nothing live**: her meshes follow
   the pose between two ticks, a seat stands in the space of its piece of her and up the
   frame its piece stands in (`Faces.Up`), and the camera is a seat's eyes, 1.6 m over its
-  feet along the world's up with the horizon level — or, detached, where `ViewCameras` has
+  feet along the world's up with the horizon level — ducked under what is low over it, a
+  deck's edge or a stair's underside, by the sim's rule (`EyeRoom`, the Rust game's ADR 0079),
+  and to a crawler's eye where the sim has it crawl, eased down in 0.07 s and up in 0.15 s
+  and never above the room it has (`EyeDuck`), on its feet only — or, detached, where `ViewCameras` has
   it: the free camera or the observer's, each kept in the world on the sim's axes
   (`FreeCamera`, `ObserverCamera`) — or the ghost's eyes (`GhostWalk`), a body of its own
   in a match of one on Surfaces of its own, moved by the sim's `Movement` with `Ghost` set
@@ -395,7 +398,10 @@ Runtime), so a player carries none of its code. When the editor adds packages on
 - **Every mesh is made from her data at load** (`ShipDrawing`, `HullDrawing`) through
   `MeshBuilder`, which is told the way each face looks and winds it itself. Nothing is
   placed by hand, and no mesh is built on a tick but her railings', when one goes, and the
-  props' and the inner water's few quads. Her body is drawn in stretches of `Fittings.Along`
+  props' and the inner water's few quads. Her railings are drawn in bins 24 m along her
+  (`RailingBins`, the Rust game's railings), each its own meshes, and only a bin where a span
+  breaks, fails or stands on a deck that has collapsed — drawn then as nothing, gone with its
+  deck — is built again; her lamps near it alone draw their kept shadows again. Her body is drawn in stretches of `Fittings.Along`
   by `Fittings.Deck`, as her fittings are gathered (`MeshBuilder.ToChunks`), so a camera or
   a shadow draws only what of her it sees. `HullShape` is her drawn shell — each section's
   side, keel to sheer, lofted through every corner — and a deck or a wall that stands past
