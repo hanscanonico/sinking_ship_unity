@@ -27,6 +27,7 @@
         </ui:VisualElement>
         <ui:Label name="fps" class="fps hidden" picking-mode="Ignore" />
         <ui:VisualElement name="marks" class="marks" picking-mode="Ignore" />
+        <ui:VisualElement name="finder" class="marks" picking-mode="Ignore" />
         <ui:VisualElement name="chips" class="chips" picking-mode="Ignore" />
         <ui:Label name="prompt" class="prompt hidden" picking-mode="Ignore" />
         <ui:VisualElement name="crosshair" class="crosshair" picking-mode="Ignore" />

@@ -90,6 +90,16 @@ namespace SinkingShip.Game
         private int _frostStep = -1;
         private int _darkStep = -1;
         private SeatMarks? _marks;
+        private FinderLayer? _finder;
+        private LooseView? _loose;
+        private VisualElement? _feedBox;
+        private Label? _prompt;
+        private Label? _fps;
+        private readonly List<Rect> _boxes = new List<Rect>();
+        private static readonly List<(int Kind, Vector3 At)> NoBonuses = new List<(int Kind, Vector3 At)>();
+
+        /// <summary>How tall a line of the knockout feed stands, its margin with it: the feed's room for its MaxLines, which the Finder's marks keep clear of whether or not they stand.</summary>
+        public const float FeedLine = 32f;
 
         /// <summary>Her cells over the observer's view (--observer-cells), made the first frame there is a match with a structure to draw.</summary>
         private CellOverlay? _cells;
@@ -144,6 +154,10 @@ namespace SinkingShip.Game
             _badges = _root.Q<VisualElement>("badges");
             _badges.generateVisualContent += DrawBadges;
             _marks = new SeatMarks(_root.Q<VisualElement>("marks"), _root.Q<Label>("prompt"));
+            _finder = new FinderLayer(_root.Q<VisualElement>("finder"));
+            _feedBox = _root.Q<VisualElement>("feed");
+            _prompt = _root.Q<Label>("prompt");
+            _fps = _root.Q<Label>("fps");
             _words = new UiWords(_root);
             _controls.text = HudText.Controls();
             _heelDial.generateVisualContent += context => Dial(context, Section, _heelDeg);
@@ -227,7 +241,8 @@ namespace SinkingShip.Game
 
             Dictionary<string, object> snapshot = loop.Current;
             // A replay keeps its plate up to its last tick, the match's end among them.
-            bool shown = sim != null && snapshot.Count != 0 && view.Station == null
+            // A picture's station hides it, but for one of the Finder's marks (StagedFinds).
+            bool shown = sim != null && snapshot.Count != 0 && (view.Station == null || StagedFinds > 0)
                 && (loop.Replay != null || (MatchState.MatchPhase)(int)snapshot["phase"] != MatchState.MatchPhase.Ended);
             Show(_root, shown);
             if (!shown || sim == null)
@@ -246,6 +261,16 @@ namespace SinkingShip.Game
             }
 
             _cells?.Show(view.Cameras?.Observer != null, Camera.main, view.Ship, sim.Schedule.PoseAt((int)snapshot["tick"]));
+            _loose ??= view.GetComponent<LooseView>();
+            IReadOnlyList<(int Kind, Vector3 At)> lying = _loose != null ? _loose.Drawn : NoBonuses;
+            if (view.Station != null)
+            {
+                _finder!.ShowStaged(view, sim, Camera.main, StagedFinds, view.Staged ?? Array.Empty<SeatFigures.Staged>(), lying, Boxes());
+            }
+            else
+            {
+                _finder!.Show(loop, view, sim, Camera.main, lying, Boxes());
+            }
             int tick = (int)snapshot["tick"];
             if (tick == _shownTick)
             {
@@ -630,6 +655,105 @@ namespace SinkingShip.Game
         private static void Show(VisualElement element, bool shown)
         {
             element.EnableInClassList("hidden", !shown);
+        }
+
+        /// <summary>
+        /// The finds a picture's eyes hold (CaptureRun): over a station the HUD is drawn with
+        /// the Finder's marks of its people (MatchView.Staged) and its bonuses; 0, and a station
+        /// hides the HUD.
+        /// </summary>
+        public int StagedFinds { get; set; }
+
+        /// <summary>The Finder's marks of this frame: the tests' and the captures' look.</summary>
+        public FinderMarks.Marks? Finder => _finder?.Shown;
+
+        /// <summary>
+        /// The boxes the HUD draws, on the Finder's layer, that its marks keep clear of (the Rust
+        /// game's ADR 0112): seats left, the clock and its phase, the dials, the feed's room for
+        /// its MaxLines whether or not they stand, the readouts' plate, the countdown, goal and
+        /// keys, the chips, the breath, the prompt, the line watching and the frame rate; each
+        /// label as wide as its words.
+        /// </summary>
+        private List<Rect> Boxes()
+        {
+            _boxes.Clear();
+            VisualElement layer = _root!.Q<VisualElement>("finder");
+            foreach (Label? label in new[] { _seatsLeft, _clock, _phase, _countdown, _goal, _controls, _prompt, _spectating, _fps })
+            {
+                if (label != null && Seen(label) && label.text.Length != 0)
+                {
+                    _boxes.Add(layer.WorldToLocal(Tight(label)));
+                }
+            }
+
+            foreach (VisualElement? element in new[] { _dials, _readouts })
+            {
+                if (element != null && Seen(element))
+                {
+                    _boxes.Add(layer.WorldToLocal(element.worldBound));
+                }
+            }
+
+            // The breath stands across the whole screen: its name and bar alone.
+            if (_breath != null && Seen(_breath))
+            {
+                foreach (VisualElement part in _breath.Children())
+                {
+                    _boxes.Add(layer.WorldToLocal(part is Label words ? Tight(words) : part.worldBound));
+                }
+            }
+
+            if (_chips != null && Seen(_chips))
+            {
+                foreach (VisualElement chip in _chips.Children())
+                {
+                    _boxes.Add(layer.WorldToLocal(chip is Label words ? Tight(words) : chip.worldBound));
+                }
+            }
+
+            if (_feedBox != null && Seen(_feedBox, false))
+            {
+                Rect feed = _feedBox.worldBound;
+                _boxes.Add(layer.WorldToLocal(new Rect(feed.xMin, feed.yMin, feed.width, FeedLine * KnockoutFeed.MaxLines)));
+            }
+
+            return _boxes;
+        }
+
+        /// <summary>Whether an element is drawn: neither it nor anything over it hidden, and of some size unless asked otherwise.</summary>
+        private bool Seen(VisualElement element, bool sized = true)
+        {
+            for (VisualElement? at = element; at != null && at != _root; at = at.parent)
+            {
+                if (at.ClassListContains("hidden") || at.resolvedStyle.display == DisplayStyle.None)
+                {
+                    return false;
+                }
+            }
+
+            Rect bound = element.worldBound;
+            return !float.IsNaN(bound.width) && (!sized || (bound.width > 0f && bound.height > 0f));
+        }
+
+        /// <summary>A label's box as wide as its words, where its alignment puts them in it.</summary>
+        private static Rect Tight(Label label)
+        {
+            Rect bound = label.worldBound;
+            Vector2 words = label.MeasureTextSize(label.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined);
+            float wide = Mathf.Min(bound.width, words.x + label.resolvedStyle.paddingLeft + label.resolvedStyle.paddingRight);
+            switch (label.resolvedStyle.unityTextAlign)
+            {
+                case TextAnchor.UpperCenter:
+                case TextAnchor.MiddleCenter:
+                case TextAnchor.LowerCenter:
+                    return new Rect(bound.center.x - (wide * 0.5f), bound.yMin, wide, bound.height);
+                case TextAnchor.UpperRight:
+                case TextAnchor.MiddleRight:
+                case TextAnchor.LowerRight:
+                    return new Rect(bound.xMax - wide, bound.yMin, wide, bound.height);
+                default:
+                    return new Rect(bound.xMin, bound.yMin, wide, bound.height);
+            }
         }
     }
 }

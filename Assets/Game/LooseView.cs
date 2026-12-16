@@ -103,6 +103,11 @@ namespace SinkingShip.Game
         /// </summary>
         public IReadOnlyList<(int Kind, Vec3 At, bool Afloat)>? StagedLoose { get; set; }
 
+        /// <summary>Every bonus drawn this frame: its kind and the middle of its shape in the world, where the Finder's arrows point (FinderLayer).</summary>
+        public IReadOnlyList<(int Kind, Vector3 At)> Drawn => _drawn;
+
+        private readonly List<(int Kind, Vector3 At)> _drawn = new List<(int Kind, Vector3 At)>();
+
         /// <summary>How deep a bonus afloat rides in the drawn sea, a share of its height.</summary>
         public const double AfloatDraught = 0.3;
 
@@ -287,6 +292,7 @@ namespace SinkingShip.Game
             ModelKit? kit = view.Kit;
 
             Camera? eye = Camera.main;
+            _drawn.Clear();
 
             for (int index = 0; index < _bonuses.Count; index++)
             {
@@ -364,6 +370,15 @@ namespace SinkingShip.Game
                     placed.position += Vector3.up * rise;
                     sign.transform.position += Vector3.up * rise;
                 }
+
+                Transform? under = placed.parent;
+                Vector3 drawnMiddle = under != null ? under.TransformPoint(Axes.Point(middle)) : Axes.Point(middle);
+                if (aboard[index].Afloat)
+                {
+                    drawnMiddle.y = view.SeaAt(drawnMiddle) - (float)(kind.Height * AfloatDraught) + (float)(kind.Height * 0.5);
+                }
+
+                _drawn.Add((kindAt, drawnMiddle));
 
                 if (eye != null)
                 {

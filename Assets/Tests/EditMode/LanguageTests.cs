@@ -150,6 +150,8 @@ namespace SinkingShip.Tests
             Assert.That(ReplaysMenu.Winner(2, true, false), Is.EqualTo("Bot 2 a gagné"));
             Assert.That(ReplayPlate.SeatText(0, true), Is.EqualTo("Par les yeux de Bot 1"));
             Assert.That(ReplayPlate.SpeedText(0.25), Is.EqualTo("0,25×"));
+            Assert.That(FeedText.Kicked(new[] { "Vous", "Bot 1", "Bot 2", "Bot 3" }, 3, 1, 0), Is.EqualTo("Bot 3 a donné un coup de pied à Bot 1"));
+            Assert.That(Language.T("Finder"), Is.EqualTo("Flair"));
         }
 
         [Test]

@@ -11,7 +11,8 @@ namespace SinkingShip.Game
     /// brighter through a charge, flare as the shove lands and cool as it eases off; a charge
     /// held — and the shove it lets go — streams sparks off the fists and shoulders, more and
     /// faster as it fills, and once it walks, speed lines behind it; a bonus worn is a band
-    /// round the chest in its kind's colour. What draws them is SeatCharge's.
+    /// round the chest in its kind's colour, a band a kind, deeper for its copies. What draws
+    /// them is SeatCharge's.
     /// </summary>
     public static class ChargeLook
     {
@@ -30,8 +31,12 @@ namespace SinkingShip.Game
         /// </summary>
         public const float OwnGlow = 0.25f;
 
-        /// <summary>Bands a seat wears at most, one a kind.</summary>
-        public const int MostBands = 3;
+        /// <summary>
+        /// How much deeper a band is drawn for each copy of its kind past the first, and the
+        /// most times its own depth it is drawn, at five copies (the Rust game's ADR 0112).
+        /// </summary>
+        public const float CopyDeeper = 0.5f;
+        public const float MostDeeper = 3f;
 
         /// <summary>How full a charge of so many ticks held is, 0…1, from the ticks at which a held shove becomes a charge to those at which it is full.</summary>
         public static float Filled(double charge, int threshold, int full)
@@ -85,19 +90,66 @@ namespace SinkingShip.Game
             return action == PlayerState.PlayerAction.Charge && chargeWalk > 0.0 ? Mathf.Clamp01((float)(speed / chargeWalk)) : 0f;
         }
 
-        /// <summary>The kinds of a seat's bonuses it wears a band of: each once, in the order it has them, at most MostBands.</summary>
-        public static List<int> Bands(IEnumerable<int> held)
+        /// <summary>
+        /// The bands a seat wears: one a kind it holds, every kind, in the order it first has
+        /// them, each with how many copies of it it holds (the Rust game's ADR 0112).
+        /// </summary>
+        public static List<Band> Bands(IEnumerable<int> held)
         {
-            List<int> worn = new List<int>();
+            List<Band> worn = new List<Band>();
             foreach (int kind in held)
             {
-                if (!worn.Contains(kind) && worn.Count < MostBands)
+                int at = worn.FindIndex(band => band.Kind == kind);
+                if (at < 0)
                 {
-                    worn.Add(kind);
+                    worn.Add(new Band(kind, 1));
+                }
+                else
+                {
+                    worn[at] = new Band(kind, worn[at].Copies + 1);
                 }
             }
 
             return worn;
+        }
+
+        /// <summary>A band a seat wears: the kind it is of and how many copies of it the seat holds.</summary>
+        public readonly struct Band : System.IEquatable<Band>
+        {
+            public readonly int Kind;
+            public readonly int Copies;
+
+            public Band(int kind, int copies)
+            {
+                Kind = kind;
+                Copies = copies;
+            }
+
+            /// <summary>How many times its own depth the band is drawn: CopyDeeper more a copy past one, at most MostDeeper.</summary>
+            public float Depth()
+            {
+                return Mathf.Min(1f + (CopyDeeper * Mathf.Max(0, Copies - 1)), MostDeeper);
+            }
+
+            public bool Equals(Band other)
+            {
+                return Kind == other.Kind && Copies == other.Copies;
+            }
+
+            public override bool Equals(object? other)
+            {
+                return other is Band band && Equals(band);
+            }
+
+            public override int GetHashCode()
+            {
+                return (Kind * 397) ^ Copies;
+            }
+
+            public override string ToString()
+            {
+                return Kind + "×" + Copies;
+            }
         }
     }
 }

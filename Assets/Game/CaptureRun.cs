@@ -560,6 +560,34 @@ namespace SinkingShip.Game
                     new SeatFigures.Staged(new Vec3(-10.2, -2.6, 3.9), 228.0, FigureMove.Windup, 0.9f, 2, 1f, 0f, new[] { 1 }),
                     new SeatFigures.Staged(new Vec3(-9.1, -2.6, 2.6), 215.0, FigureMove.Windup, 0.9f, 6),
                 }),
+            // A band a kind held, every kind (the Rust game's ADR 0112), up close: one holding all
+            // eleven, the bands closed up toward its hips and thinner so none touch; one holding
+            // five Sprints, two Heavy hands and a Double life, the five-fold band three times as
+            // deep; and one on hands and feet, its four bands square to its spine.
+            new Shot(
+                "1266_a_band_a_kind_every_kind", false, new Vec3(-9.4, 0.0, -0.6), 90.0, -8.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-10.3, 0.0, 1.4), 270.0, FigureMove.Idle, 0.0f, 2, -1f, 0f, new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }),
+                    new SeatFigures.Staged(new Vec3(-9.3, 0.0, 1.5), 260.0, FigureMove.Idle, 0.0f, 6, -1f, 0f, new[] { 5, 5, 5, 5, 5, 9, 9, 0 }),
+                    new SeatFigures.Staged(new Vec3(-8.4, 0.0, 1.6), 180.0, FigureMove.Crawl, 0.3f, 4, -1f, 0f, new[] { 1, 6, 7, 8 }),
+                }),
+
+            // The Finder's marks (the Rust game's ADR 0112), the HUD over them: eyes holding four
+            // finds (MatchHud.StagedFinds) on her deck aft pointed to the four bonuses nearest
+            // them (FinderShots' LooseShots) — at their feet behind, on the deck ahead, in the
+            // cabin under it and off to the bow —, and a row of badges over each body near
+            // enough, the one in that cabin through her deck.
+            new Shot(
+                "1267_the_finders_arrows_and_rows", false, new Vec3(-12.4, 0.0, -3.8), 50.0, -6.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-9.3, 0.0, 1.6), 230.0, FigureMove.Idle, 0.0f, 2, -1f, 0f, new[] { 0, 0, 3 }),
+                    new SeatFigures.Staged(new Vec3(-10.7, 0.0, 1.0), 250.0, FigureMove.Idle, 0.0f, 6, -1f, 0f, new[] { 2 }),
+                    new SeatFigures.Staged(new Vec3(-8.0, 0.0, -0.4), 200.0, FigureMove.Idle, 0.0f, 3, -1f, 0f, new[] { 5, 9, 9, 10 }),
+                    new SeatFigures.Staged(new Vec3(-10.2, -2.6, 3.9), 228.0, FigureMove.Idle, 0.0f, 7, -1f, 0f, new[] { 7, 8 }),
+                }),
+
             // A bonus aboard, its badge over it (LooseView.Staged): Strong arms in the cabin aft to
             // starboard, Steady by the door of the one forward of it.
             new Shot("163_a_bonus_in_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -4.0),
@@ -907,7 +935,19 @@ namespace SinkingShip.Game
         {
             ("164_", new[] { (3, new Vec3(-9.2, 0.0, 0.6), false), (1, new Vec3(-7.6, 0.0, 1.5), false) }),
             ("165_", new[] { (0, new Vec3(2.5, -4.5, 12.2), true), (2, new Vec3(5.5, -4.5, 14.0), true) }),
+            (
+                FinderShot,
+                new[]
+                {
+                    (6, new Vec3(-12.8, 0.0, -4.4), false), (4, new Vec3(-9.2, 0.0, 0.6), false),
+                    (1, new Vec3(-10.2, -2.6, 3.0), false), (8, new Vec3(6.0, 0.0, -2.0), false),
+                    (3, new Vec3(10.0, 1.8, 2.0), false),
+                }),
         };
+
+        /// <summary>The shot of the Finder's marks, and how many finds its eyes hold.</summary>
+        public const string FinderShot = "1267_";
+        public const int FinderFinds = 4;
 
         private static (int Kind, Vec3 At, bool Afloat)[]? LooseOf(string shot)
         {
@@ -2714,6 +2754,12 @@ namespace SinkingShip.Game
                     loose.Staged = shot.Name.StartsWith(BonusShot, StringComparison.Ordinal) ? StagedBonuses : null;
                     loose.StagedLoose = LooseOf(shot.Name);
                 }
+
+                MatchHud? hud = FindFirstObjectByType<MatchHud>();
+                if (hud != null)
+                {
+                    hud.StagedFinds = shot.Name.StartsWith(FinderShot, StringComparison.Ordinal) ? FinderFinds : 0;
+                }
                 if (shot.Name.StartsWith(WetLensShot, StringComparison.Ordinal))
                 {
                     // A still shot has no surfacing: the lens is held as it is a moment after one.
@@ -2758,6 +2804,14 @@ namespace SinkingShip.Game
                 }
 
                 told.Append(Told(shot.Name, runner));
+                if (hud != null && hud.StagedFinds > 0 && hud.Finder != null)
+                {
+                    told.Append(shot.Name + ": the Finder's marks · " + hud.Finder.Arrows.Count + " arrows ("
+                        + hud.Finder.Arrows.FindAll(arrow => arrow.Toward.HasValue).Count + " at the edge) · "
+                        + hud.Finder.Rows.Count + " rows").Append((char)10);
+                    hud.StagedFinds = 0;
+                }
+
                 // --tell-lamps: her lamps near the eye and their kept shadows, under each shot's line.
                 if (Array.Exists(Environment.GetCommandLineArgs(), arg => arg == "--tell-lamps"))
                 {

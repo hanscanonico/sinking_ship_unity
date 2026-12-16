@@ -90,5 +90,44 @@ namespace SinkingShip.Game
             string title = Language.T(kind.Title);
             return seat == ownSeat ? Language.F("You dropped %s", title) : Language.F("%s dropped %s", names[seat], title);
         }
+
+        /// <summary>A slide tackle that knocked a seat over, by its tackler (the Rust game's ADR 0109); "You" for the own seat.</summary>
+        public static string Tackled(IReadOnlyList<string> names, int seat, int by, int ownSeat)
+        {
+            if (seat == ownSeat)
+            {
+                return Language.F("%s slide-tackled you", names[by]);
+            }
+
+            return by == ownSeat
+                ? Language.F("You slide-tackled %s", names[seat])
+                : Language.F("%s slide-tackled %s", names[by], names[seat]);
+        }
+
+        /// <summary>A shove from a braced stance that landed as a kick, a kicker's on the seat it hit; "You" for the own seat.</summary>
+        public static string Kicked(IReadOnlyList<string> names, int kicker, int hit, int ownSeat)
+        {
+            if (hit == ownSeat)
+            {
+                return Language.F("%s kicked you", names[kicker]);
+            }
+
+            return kicker == ownSeat
+                ? Language.F("You kicked %s", names[hit])
+                : Language.F("%s kicked %s", names[kicker], names[hit]);
+        }
+
+        /// <summary>A swimmer's shove that pulled a seat toward the sea (Undertow), by the swimmer; "You" for the own seat.</summary>
+        public static string PulledIn(IReadOnlyList<string> names, int seat, int by, int ownSeat)
+        {
+            if (seat == ownSeat)
+            {
+                return Language.F("%s dragged you toward the sea", names[by]);
+            }
+
+            return by == ownSeat
+                ? Language.F("You dragged %s toward the sea", names[seat])
+                : Language.F("%s dragged %s toward the sea", names[by], names[seat]);
+        }
     }
 }
