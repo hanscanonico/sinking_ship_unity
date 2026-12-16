@@ -151,6 +151,9 @@ namespace SinkingShip.Core.Ai
         /// <summary>The tick of its last shove press, -1 for none.</summary>
         private int _pressedAt = -1;
 
+        /// <summary>The tick a shove pressed sparring leaves its windup, -1 for none: its look is held till then (the Rust game's ADR 0081).</summary>
+        private int _aimsUntil = -1;
+
         /// <summary>
         /// The tick of its last Grab press to catch or let go of a hold (the Rust game's ADR 0106),
         /// -1 for none; and whether that press let go, Grab then held to scramble on.
@@ -362,8 +365,10 @@ namespace SinkingShip.Core.Ai
             }
 
             // Out of a crate's way, then off the edges: edge-keeping has the last word — wading
-            // out, off the water only in a lapse.
-            if (!steer.Heedless)
+            // out, off the water only in a lapse. Standing still, it dodges none: a crate the slope
+            // pins against it is coming for good, and dodging it held it there (the Rust game's
+            // ADR 0059).
+            if (!steer.Heedless && _stuck < 2)
             {
                 OutOfCargo(steer, seen, nowPos, pose);
             }
@@ -436,7 +441,13 @@ namespace SinkingShip.Core.Ai
 
             _walking = steer.Move != Vec2.Zero;
             _lastButtons = buttons;
-            TurnToward(steer.Watch != Vec2.Zero ? steer.Watch : steer.Move);
+
+            // A shove goes where its thrower looks as its windup ends: sparring, the look it checked.
+            if (tick > _aimsUntil)
+            {
+                TurnToward(steer.Watch != Vec2.Zero ? steer.Watch : steer.Move);
+            }
+
             InputFrame frame = new InputFrame(Seat, tick, InputFrame.Quantize(steer.Move), buttons, _look);
             _reckoning.Sent(frame);
             return frame;
@@ -639,7 +650,7 @@ namespace SinkingShip.Core.Ai
             _stair = new BotStair(_walkGraph, _rules, _profile);
             _floorWay = new BotFloorWay(_walkGraph, _rules, _profile.ThinkPeriod);
             _reckoning.StandOn(_footing, _surfaces);
-            _targeting = new BotTargeting(Seat, _profile, _rules, _footing, _walkGraph);
+            _targeting = new BotTargeting(Seat, up / Faces.UpCount, _profile, _rules, _footing, _walkGraph);
             _swim = new BotSwim(_walkGraph, _rules, _profile);
             _refuges = new BotRefuge(_walkGraph, _profile);
             _legs.Clear();
@@ -1239,7 +1250,7 @@ namespace SinkingShip.Core.Ai
             steer.Move = _footing.ClearHeading(
                 myPos,
                 (point - from).Normalized(),
-                new[] { (int)me["surface"], (int)mark["surface"] },
+                new[] { (int)me["surface"], BotTargeting.SurfaceOn(mark, Piece()) },
                 new[] { ZoneOf(me), ZoneOf(mark) });
             steer.Watch = at - from;
             steer.HoldFire = true;
@@ -1416,7 +1427,7 @@ namespace SinkingShip.Core.Ai
             steer.Move = _footing.ClearHeading(
                 myPos,
                 wish,
-                new[] { on == Surfaces.None ? (int)me["surface"] : on, (int)mark["surface"] },
+                new[] { on == Surfaces.None ? (int)me["surface"] : on, BotTargeting.SurfaceOn(mark, Piece()) },
                 new[] { ZoneOf(me), ZoneOf(mark) });
             steer.Watch = new Vec2(markPos.X - myPos.X, markPos.Z - myPos.Z).Rotated(_aimOffset);
         }
@@ -1571,7 +1582,7 @@ namespace SinkingShip.Core.Ai
             }
 
             if (_pacing.Spar > 0.0
-                && _targeting.Spares(seen, myPos, victim, entry => Lands(myPos, entry), _pacing.Spar, pose))
+                && _targeting.Spares(seen, myPos, InputFrame.YawAngle(_look), victim, _pacing.Spar, pose))
             {
                 return 0;
             }
@@ -1587,6 +1598,10 @@ namespace SinkingShip.Core.Ai
             }
 
             _pressedAt = tick;
+            if (_pacing.Spar > 0.0)
+            {
+                _aimsUntil = tick + _windupTicks;
+            }
 
             // Sparring, it never charges: a charge sends a body over a railing from metres off.
             bool charge = ((bool)victim["bracing"] && _readsCharge) || _props.StealsFrom(seen, victim);
@@ -1747,7 +1762,7 @@ namespace SinkingShip.Core.Ai
         /// </summary>
         private void OutOfCargo(Steer steer, Dictionary<string, object> seen, Vec3 nowPos, ShipPose pose)
         {
-            Vec2 dodge = _dodge.WayOut(seen, nowPos, pose);
+            Vec2 dodge = _dodge.WayOut(seen, nowPos, pose, _surfaces);
             if (dodge == Vec2.Zero)
             {
                 return;
@@ -1792,7 +1807,13 @@ namespace SinkingShip.Core.Ai
                 return WalkGraph.None;
             }
 
-            return _walkGraph.ZoneAt((Vec3)entry["pos"], (int)entry["surface"]);
+            return _walkGraph.ZoneAt((Vec3)entry["pos"], BotTargeting.SurfaceOn(entry, Piece()));
+        }
+
+        /// <summary>The piece of her its floors are of now.</summary>
+        private int Piece()
+        {
+            return _up / Faces.UpCount;
         }
 
         private static double Flat(Vec3 a, Vec3 b)

@@ -817,9 +817,10 @@ namespace SinkingShip.Core.Tests
         }
 
         /// <summary>
-        /// On a level ship, early on, a bot spars: its target a metre from the railing, it
-        /// holds the shove that would send it at the rail and over, and throws the one that
-        /// sends it along the deck — and with no spar margin it throws both.
+        /// On a level ship, early on, a bot spars: its target three metres from the railing, it
+        /// holds the shove that would send it at the rail, and throws the one that sends it along
+        /// the deck, the railing clear of every way the sim may turn it — and with no spar margin
+        /// it throws both (the Rust game's ADR 0081).
         /// </summary>
         [Test]
         public void OnALevelShipABotSpars()
@@ -833,7 +834,7 @@ namespace SinkingShip.Core.Tests
         }
 
         /// <summary>
-        /// Whether the normal bot, a gap behind its target a metre from the railing — coming
+        /// Whether the normal bot, a gap behind its target three metres from the railing — coming
         /// from a bearing, 90 from inboard — throws a shove within a second, with a spar
         /// margin, so many seats in the match — any third well off down
         /// the deck — and so many seconds of it gone.
@@ -842,7 +843,7 @@ namespace SinkingShip.Core.Tests
         {
             BrawlRules rules = TestData.Rules();
             double gap = (rules.BodyRadius * 2.0) + 0.3;
-            Vec3 targetAt = new Vec3(-6.0, 0.0, 3.0);
+            Vec3 targetAt = new Vec3(-6.0, 0.0, 1.0);
             BotProfile profile = Tier("normal").Copy();
             profile.BraceRead = 0.0;
             profile.MistakeRate = 0.0;

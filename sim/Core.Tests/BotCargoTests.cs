@@ -72,6 +72,70 @@ namespace SinkingShip.Core.Tests
             Assert.That(coming.X, Is.EqualTo(0.0).Within(1.0), "square to the crate's path");
         }
 
+        /// <summary>
+        /// A crate sliding at the bot from behind a wall slides into the wall: it is not dodged
+        /// (the Rust game's ADR 0059: a steamer bot stepping aside from one beyond her saloon's
+        /// wall stood in its corner for five minutes).
+        /// </summary>
+        [Test]
+        public void ACrateBehindAWallIsNotDodged()
+        {
+            Vec2 still = Walled(Vec3.Zero);
+            Vec2 coming = Walled(new Vec3(-4.0, 0.0, 0.0));
+            Assert.That(coming, Is.EqualTo(still), "a crate sliding at the wall between changes nothing");
+            Assert.That(FacingACrate(new Vec3(-4.0, 0.0, 0.0)).Y, Is.LessThan(0.0), "with no wall it is dodged");
+        }
+
+        /// <summary>FacingACrate's crate and bot with a wall between them, square to the crate's line.</summary>
+        private static Vec2 Walled(Vec3 crateVel)
+        {
+            List<ShipProp> crates = new List<ShipProp> { TestData.Crate(new Vec3(3.0, 0.0, 0.0)) };
+            ShipLayout layout = TestData.Crated(crates);
+            layout.Blockers.Add(new ShipBlocker
+            {
+                Shape = ShipBlocker.BlockerShape.Box,
+                Area = new Rect2(new Vec2(1.4, -3.0), new Vec2(0.2, 6.0)),
+                Bottom = 0.0,
+                Top = 2.5,
+                Name = "wall",
+            });
+            MatchSim sim = Sims.Sim(2, null, layout);
+            Sims.Place(sim, 0, new Vec3(0.0, 0.0, -0.3), 180.0);
+            Sims.Place(sim, 1, new Vec3(-10.0, 0.0, 0.0));
+            sim.State.Props[0].Vel = crateVel;
+            return FirstMove(sim, 0);
+        }
+
+        /// <summary>
+        /// A bot stuck for two thinks dodges no crate: on a slope a crate resting against it reads
+        /// as coming for good, and dodging it held the bot against a wall (the Rust game's ADR
+        /// 0059). Stuck, a crate coming changes nothing of its walk; not stuck, it does.
+        /// </summary>
+        [Test]
+        public void AStuckBotDodgesNoCrate()
+        {
+            Assert.That(StuckMove(new Vec3(-4.0, 0.0, 0.0), 2), Is.EqualTo(StuckMove(Vec3.Zero, 2)), "stuck");
+            Assert.That(StuckMove(new Vec3(-4.0, 0.0, 0.0), 0), Is.Not.EqualTo(StuckMove(Vec3.Zero, 0)), "not stuck");
+        }
+
+        /// <summary>FacingACrate's walk on the tick after the bot's first think, with the thinks it has been stuck set so.</summary>
+        private static Vec2 StuckMove(Vec3 crateVel, int stuck)
+        {
+            List<ShipProp> crates = new List<ShipProp> { TestData.Crate(new Vec3(3.0, 0.0, 0.0)) };
+            MatchSim sim = Sims.Sim(2, null, TestData.Crated(crates));
+            Sims.Place(sim, 0, new Vec3(0.0, 0.0, -0.3), 180.0);
+            Sims.Place(sim, 1, new Vec3(-10.0, 0.0, 0.0));
+            sim.State.Props[0].Vel = crateVel;
+            BotInputSource source = new BotInputSource(0, TestData.Bot(), sim.Config);
+            source.Observe(sim.Snapshot(), sim.Pose());
+            source.NextFrame(sim.State.Tick);
+            typeof(BotBrain).GetField("_stuck", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                .SetValue(source.Brain, stuck);
+            source.Observe(sim.Snapshot(), sim.Pose());
+            Vec2i move = source.NextFrame(sim.State.Tick + 1)!.Value.Move;
+            return new Vec2(move.X, move.Y);
+        }
+
         [Test]
         public void AnEasyBotDoesNotDodgeCargo()
         {
@@ -359,6 +423,149 @@ namespace SinkingShip.Core.Tests
         public void ASurvivalBotSparsByAShovesCarry()
         {
             Assert.That(ShovesAtTheRail(3, 0.0, 0.5), Is.False);
+        }
+
+        /// <summary>
+        /// A seat on another piece of her stands on that piece's surfaces, numbered its own way:
+        /// it is no target, and its surface reads as none (the Rust game's ADR 0059: a 64-seat
+        /// Titanic broken in two read one past the end of the bot's own).
+        /// </summary>
+        [Test]
+        public void ASeatOnAnotherPieceIsNoTarget()
+        {
+            Assert.That(TargetOf(0), Is.EqualTo(1), "on its piece, beside it on its perch");
+            Assert.That(TargetOf(1), Is.EqualTo(-1), "on another piece");
+            Dictionary<string, object> entry = new Dictionary<string, object> { ["piece"] = 1, ["surface"] = 7 };
+            Assert.That(BotTargeting.SurfaceOn(entry, 1), Is.EqualTo(7));
+            Assert.That(BotTargeting.SurfaceOn(entry, 0), Is.EqualTo(Surfaces.None));
+        }
+
+        /// <summary>
+        /// Whom the normal bot, foundering from the start, goes at on the flat deck with one seat
+        /// beside it, that seat seen on a piece of her, a surface past the end of the bot's.
+        /// </summary>
+        private static int TargetOf(int piece)
+        {
+            MatchSim sim = Sim();
+            Sims.Place(sim, 0, new Vec3(-3.0, 0.0, 0.0));
+            Sims.Place(sim, 1, new Vec3(-1.0, 0.0, 0.0));
+            BotProfile profile = TestData.Bot().Copy();
+            profile.RefugeFrom = 0.0;
+            BotInputSource source = new BotInputSource(0, profile, sim.Config);
+            Dictionary<string, object> seen = sim.Snapshot();
+            foreach (Dictionary<string, object> entry in (List<Dictionary<string, object>>)seen["seats"])
+            {
+                if ((int)entry["seat"] == 1 && piece != 0)
+                {
+                    entry["piece"] = piece;
+                    entry["surface"] = 100000;
+                }
+            }
+
+            source.Observe(seen, sim.Pose());
+            source.NextFrame(sim.State.Tick);
+            return source.Brain.Target;
+        }
+
+        /// <summary>
+        /// Sparring, a bot going at a seat under a metre from the railing presses at another
+        /// before it, the deck clear behind that one: its shove goes where it pressed, and nobody
+        /// goes over the side (the Rust game's ADR 0081: its look held through the windup).
+        /// </summary>
+        [Test]
+        public void ASparringBotsShoveGoesWhereItPressed()
+        {
+            double gap = (TestData.Rules().BodyRadius * 2.0) + 0.3;
+            Vec3 at = new Vec3(-6.0, 0.0, 3.1 - gap);
+            BotProfile profile = TestData.GoesAtAnyone(TestData.Bot("normal"));
+            profile.BraceRead = 0.0;
+            profile.MistakeRate = 0.0;
+            profile.SparMarginM = 0.5;
+            profile.RefugeFrom = 0.0;
+            MatchSim sim = MatchSim.Create(TestData.Config(3, null, Seed));
+            Sims.Place(sim, 0, at, 0.0);
+            Sims.Place(sim, 1, at + new Vec3(gap, 0.0, 0.0), 0.0);
+            Sims.Place(sim, 2, at + new Vec3(0.0, 0.0, gap), 0.0);
+            BotInputSource source = new BotInputSource(0, profile, sim.Config);
+            source.Brain.Target = 2;
+            source.Brain.Does = BotBrain.Intent.Hunt;
+            MatchRunner runner = Runner(sim, source);
+            List<int> landed = new List<int>();
+            for (int tick = 0; tick < Ticks.Rate; tick++)
+            {
+                foreach (SimEvent simEvent in runner.Step())
+                {
+                    Assert.That(simEvent.Kind, Is.Not.EqualTo(SimEvent.EventKind.Vaulted), "over the railing");
+                    if (simEvent.Kind == SimEvent.EventKind.ShoveLanded)
+                    {
+                        landed.Add(simEvent.Target);
+                    }
+                }
+            }
+
+            Assert.That(landed, Is.EqualTo(new[] { 1 }), "on the one it pressed at, and no other");
+        }
+
+        /// <summary>
+        /// The sim turns a shove on whoever is nearest within its autoaim's cone: sparring, a bot
+        /// keeps a seat from the railing that far either side of its look, not only straight on.
+        /// </summary>
+        [Test]
+        public void ASparringBotKeepsASeatFromTheRailingEitherSideOfItsLook()
+        {
+            double forward = 0.0;
+            Assert.That(SparsAt(0.0, new Vec3(-6.0, 0.0, 1.4), forward), Is.True);
+            Assert.That(
+                SparsAt(0.0, new Vec3(-6.0, 0.0, 2.0), forward),
+                Is.False,
+                "the railing 4 m off, 30 degrees to starboard of its look");
+        }
+
+        /// <summary>
+        /// Her deck heeled past the grip angle carries a shoved body further down it: sparring, a
+        /// bot keeps a seat from the railing below by that much more.
+        /// </summary>
+        [Test]
+        public void ASparringBotKeepsASeatFurtherFromTheRailingDownAHeeledDeck()
+        {
+            double toStarboard = 90.0;
+            Vec3 railing5mOn = new Vec3(-6.0, 0.0, -2.3);
+            Assert.That(SparsAt(0.0, railing5mOn, toStarboard), Is.True, "level");
+            Assert.That(SparsAt(20.0, railing5mOn, toStarboard), Is.False, "heeled");
+        }
+
+        /// <summary>
+        /// Past the stand limit nobody shoved stops short of whatever lies below: sparring, a bot
+        /// throws no shove there, even along the deck.
+        /// </summary>
+        [Test]
+        public void ASparringBotThrowsNoShovePastTheStandLimit()
+        {
+            double forward = 0.0;
+            Vec3 amidships = new Vec3(-6.0, 0.0, 0.0);
+            Assert.That(SparsAt(30.0, amidships, forward), Is.True, "under it");
+            Assert.That(SparsAt(40.0, amidships, forward), Is.False, "past it");
+        }
+
+        /// <summary>
+        /// Whether the normal bot, sparring by its tier's margin on the flat deck held at a heel
+        /// (starboard down), shoves at once: it stands at a point and a seat a gap before it, the
+        /// way it faces.
+        /// </summary>
+        private static bool SparsAt(double heelDeg, Vec3 at, double facingDeg)
+        {
+            double gap = (TestData.Rules().BodyRadius * 2.0) + 0.3;
+            Vec2 way = Vec2.FromAngle(SimMath.DegToRad(facingDeg)) * gap;
+            BotProfile profile = TestData.Bot("normal").Copy();
+            profile.BraceRead = 0.0;
+            profile.MistakeRate = 0.0;
+            profile.RefugeFrom = 0.0;
+            MatchSim sim = MatchSim.Create(TestData.Config(2, Sims.Tilted(0.0, heelDeg), Seed));
+            Sims.Place(sim, 0, at, facingDeg);
+            Sims.Place(sim, 1, at + new Vec3(way.X, 0.0, way.Y), 0.0);
+            BotInputSource source = new BotInputSource(0, profile, sim.Config);
+            source.Observe(sim.Snapshot(), sim.Pose());
+            return source.NextFrame(sim.State.Tick)!.Value.IsHeld(InputFrame.Shove);
         }
 
         /// <summary>
