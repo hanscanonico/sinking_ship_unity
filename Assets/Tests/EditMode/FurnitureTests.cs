@@ -157,25 +157,27 @@ namespace SinkingShip.Tests
             Debug.Log("titanic: " + told);
 
             // Her furniture kind by kind, as her data has it today: a change to her rooms moves these on purpose.
-            // Her third-class dining saloons' long tables and her crew's are mess tables.
-            Assert.That(counts[FurnitureKind.MessTable], Is.EqualTo(56), told);
+            // Her third-class dining saloons' long tables and her crew's are mess tables, and since
+            // her plain rooms were furnished in her data (the Rust game's ADR 0134) her messes' too.
+            Assert.That(counts[FurnitureKind.MessTable], Is.EqualTo(69), told);
 
-            // Her smoking rooms' tables are card tables; her reading and writing rooms' writing desks.
+            // Her smoking rooms' tables are card tables; her reading and writing rooms' writing desks,
+            // and her officers' and pursers' rooms' since ADR 0134.
             Assert.That(counts[FurnitureKind.CardTable], Is.EqualTo(15), told);
-            Assert.That(counts[FurnitureKind.WritingDesk], Is.EqualTo(16), told);
+            Assert.That(counts[FurnitureKind.WritingDesk], Is.EqualTo(64), told);
             Assert.That(counts[FurnitureKind.Table], Is.EqualTo(78), told);
             Assert.That(counts[FurnitureKind.Armchair], Is.EqualTo(245), told);
             Assert.That(counts[FurnitureKind.Settee], Is.EqualTo(101), told);
-            Assert.That(counts[FurnitureKind.Bench], Is.EqualTo(0), told);
+            Assert.That(counts[FurnitureKind.Bench], Is.EqualTo(26), told);
 
-            // The purser's counter, the galleys' ranges.
-            Assert.That(counts[FurnitureKind.Counter], Is.EqualTo(1), told);
+            // The purser's counter and her baker's shops' and bake houses', the galleys' ranges.
+            Assert.That(counts[FurnitureKind.Counter], Is.EqualTo(5), told);
             Assert.That(counts[FurnitureKind.Range], Is.EqualTo(7), told);
 
             // The gymnasium's two pieces; her cabins' berths are boxes of hers.
             Assert.That(counts[FurnitureKind.Apparatus], Is.EqualTo(2), told);
             Assert.That(counts[FurnitureKind.Stores], Is.EqualTo(0), told);
-            Assert.That(counts[FurnitureKind.Berth], Is.EqualTo(1121), told);
+            Assert.That(counts[FurnitureKind.Berth], Is.EqualTo(1182), told);
         }
 
         /// <summary>
