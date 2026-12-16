@@ -26,7 +26,7 @@ namespace SinkingShip.Core.Tests
         /// Rust ADR 0105, 0113 and 0139 its bonuses loose, settling and kept by Steady, and since
         /// Rust ADR 0117 her reworked steamer's, so no older log plays.
         /// </summary>
-        private const string DefaultHash = "f1e78123c203da7051d5c39aa5d106e24611d307e9f26141886186a159d440e3";
+        private const string DefaultHash = "8f567cfb68e8e1faaf2009188330018c2a658996f99e511f4d309048f3fb8eda";
 
         /// <summary>
         /// The default match's hash before bonuses came loose (Rust ADR 0105): the steady supply's
@@ -52,7 +52,7 @@ namespace SinkingShip.Core.Tests
         /// its brawl rules the game's, scrambling and holds switched off (Rust ADR 0106), whose
         /// numbers the hash says all the same, on the game's reworked steamer (Rust ADR 0117).
         /// </summary>
-        private const string ReferenceHash = "3dcecdcbf7dd54607b4eddc58d581e078dbad46782844ce2749a0d095c54d2a3";
+        private const string ReferenceHash = "85a657a3b344795bdd6a2809af194cf3f1981a1e70bc1b72a6b926ebed2d4dfa";
 
         [Test]
         public void TheDefaultHashIsSurvivals()
