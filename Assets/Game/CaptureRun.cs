@@ -611,8 +611,8 @@ namespace SinkingShip.Game
             // seat standing still there has it (DuckShots): in her stokehold aft to port, where her
             // lower deck's edge stands just under a standing eye, looking forward along her; and in her
             // double bottom, a crawl space under the stokehold's floor, at a crawler's eye.
-            new Shot("1266_the_eye_ducked_under_her_lower_deck", false, new Vec3(-2.40, -4.40, -2.19), 0.0, 5.0, 3.0),
-            new Shot("1267_the_eye_crawling_her_double_bottom", false, new Vec3(1.37, -5.31, -2.63), 0.0, 0.0, 3.0),
+            new Shot("1270_the_eye_ducked_under_her_lower_deck", false, new Vec3(-2.40, -4.40, -2.19), 0.0, 5.0, 3.0),
+            new Shot("1271_the_eye_crawling_her_double_bottom", false, new Vec3(1.37, -5.31, -2.63), 0.0, 0.0, 3.0),
             new Shot("907_a_womans_own_arms_at_rest", false, 7, 0.0, 0.0),
             new Shot("908_a_womans_own_arms_shoving", false, 7, 0.0, 0.0),
             new Shot("909_a_womans_own_arms_braced_in_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -4.0),
@@ -880,7 +880,7 @@ namespace SinkingShip.Game
         private static readonly string[] BrokenShots = { "124_", "125_" };
 
         /// <summary>The shots whose eye ducks under what is low over it, as a seat standing still there would (MatchView.StationDucks); every other stands EyeHeight over its feet.</summary>
-        private static readonly string[] DuckShots = { "1266_", "1267_" };
+        private static readonly string[] DuckShots = { "1270_", "1271_" };
 
         /// <summary>The shots her globes are held swung for (MatchView.StagedSwing), and how far, in degrees athwart her.</summary>
         private static readonly string[] SwingShots = { "149_" };
