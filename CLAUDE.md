@@ -58,6 +58,7 @@ make match SEED=7 SHIP=trawler FAST=1    # another ship, her sinking on the fast
 make serve                              # the game's rooms served over WebSocket, headless, on Data/net/server.json's port (PORT=, BIND=0.0.0.0, MATCHES=N then quit, SEED= repeating seeds); Ctrl+C stops it
 make crowd PLAYERS=16 PER_ROOM=8 SHIP=titanic  # headless players against a `make serve` (SERVER=ws://…), a thread a room, reporting the host's rate, stalls and refusals they see (QUICK=1, BOTS=1, SEATS=, SECONDS=60, EVERY=5, STAGGER=)
 make match SEED=1701 TRACE=out.trace     # the same, with every tick's running digest and every seat's frame written to a file, to find the tick two builds part on
+make census SHIP=titanic SEEDS=1..200    # how a ship's sinkings go over many seeds, the must-sink rule's choice for each: a line a seed (its way down, its wounds), then the census; fails where one way takes over MOST= (0.4) of them (SCENARIO= another setting)
 make goldens PYTHON=python               # write sim/Core.Tests/Golden/*.txt, one file for every platform, from what the golden tests print here; RUN=<verify run id> writes what CI printed in that run
 make check                               # the engine-free rule over Packages/com.sinkingship.core (tools/check_engine_free.sh)
 make format                              # dotnet format over the sim and its tests; format-check only verifies

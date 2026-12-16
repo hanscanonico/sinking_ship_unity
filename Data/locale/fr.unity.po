@@ -1587,3 +1587,41 @@ msgstr "Vous avez entraîné %s vers la mer"
 
 msgid "%s dragged %s toward the sea"
 msgstr "%s a entraîné %s vers la mer"
+
+# The results: what struck her (the Rust game's ADR 0146)
+
+msgid "%s: 1 compartment open."
+msgstr "%s : 1 compartiment ouvert."
+
+msgid "%s: %d compartments open."
+msgstr "%s : %d compartiments ouverts."
+
+msgid "the iceberg scraped along her side"
+msgstr "l'iceberg a raclé son flanc"
+
+msgid "she struck something along her side"
+msgstr "elle a heurté quelque chose par le flanc"
+
+msgid "struck head-on, her bow crushed"
+msgstr "heurtée de plein fouet, la proue écrasée"
+
+msgid "an underwater spur raked her bottom"
+msgstr "un éperon immergé a labouré sa coque"
+
+msgid "her stern swung into the berg"
+msgstr "sa poupe a pivoté contre l'iceberg"
+
+msgid "her seams sprang"
+msgstr "ses coutures ont cédé"
+
+msgid "a boiler burst through her bottom"
+msgstr "une chaudière a explosé à travers sa coque"
+
+msgid "another ship rammed her"
+msgstr "un autre navire l'a éperonnée"
+
+msgid "a bunker fire had weakened a bulkhead"
+msgstr "un feu de soute avait affaibli une cloison"
+
+msgid "an engine-room fire had weakened a bulkhead"
+msgstr "un feu en salle des machines avait affaibli une cloison"

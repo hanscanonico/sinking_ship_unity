@@ -58,6 +58,13 @@ namespace SinkingShip.Game
         public const string SeatShot = "09_out_of_a_seat";
         public const int TimedFrames = 600;
 
+        /// <summary>
+        /// The shot of the results, asked for alone (--shots=1400): the match skipped to its end
+        /// as the out plate's Skip to result skips it, then the results plate shown over it — what
+        /// struck her and her fate among them (the Rust game's ADR 0146).
+        /// </summary>
+        public const string ResultsShot = "1400_the_results";
+
         /// <summary>The shot after which the people's copies in the sea's excluder are timed, every one on against none, paired (ExcluderCost).</summary>
         public const string ExcluderShot = "1064_";
 
@@ -2863,9 +2870,47 @@ namespace SinkingShip.Game
                 }
             }
 
+            if (Array.Exists(only, begins => ResultsShot.StartsWith(begins, StringComparison.Ordinal)))
+            {
+                taken++;
+                yield return Results(folder, runner, told);
+            }
+
             File.WriteAllText(Path.Combine(folder, "captures.txt"), told.ToString(), new UTF8Encoding(false));
             Debug.Log("capture: " + (taken + (played ? 1 : 0)) + " shots in " + folder);
             Application.Quit(0);
+        }
+
+        /// <summary>
+        /// The results shot (ResultsShot): the match skipped to its end out of the watched seat's
+        /// eyes, the results plate let show over the capture, and shot once it has settled.
+        /// </summary>
+        private IEnumerator Results(string folder, MatchRunner runner, StringBuilder told)
+        {
+            view.Station = null;
+            loop.Hold = false;
+            loop.Skip(true);
+            while (!loop.Over)
+            {
+                loop.Advance(1);
+                yield return null;
+            }
+
+            MatchResults? results = FindAnyObjectByType<MatchResults>();
+            if (results != null)
+            {
+                results.OverCapture = true;
+            }
+
+            yield return new WaitForSecondsRealtime(SettleSeconds + 1.0f);
+            ScreenCapture.CaptureScreenshot(Path.Combine(folder, ResultsShot + ".png"));
+            for (int frame = 0; frame < WriteFrames; frame++)
+            {
+                yield return null;
+            }
+
+            told.Append(Told(ResultsShot, runner));
+            told.Append(ResultsShot + ": " + ResultsText.Wounds(runner.Sim.Schedule)).Append((char)10);
         }
 
         /// <summary>

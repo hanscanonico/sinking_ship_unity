@@ -13,8 +13,8 @@ power), `SimRng`, `SeedStreams`, `InputFrame`; the
 maths kit (`Vec2`, `Vec3`, `Vec4`, `Rect2`, `Aabb`, `Basis`, `Quat`, `Transform3D`,
 `Geometry2D`); a ship's parts (`ShipPlatform`,
 `ShipRamp`, `ShipBlocker`, `ShipRailing`, `ShipLadder`, `ShipBonusSpot`) and, in `Sinking/`,
-her `ShipStructure` with everything it holds, `CellMap`, `SeaPhysics`, `HitBands`,
-`IcebergHit` and the sinking physics' leaves: `Attitude`, `FloodState`, `HitDamage`,
+her `ShipStructure` with everything it holds, `CellMap`, `SeaPhysics`, `HitBands` with
+its `WoundCause`s, `IcebergHit` and the sinking physics' leaves: `Attitude`, `FloodState`, `HitDamage`,
 `TiltedBox`, `ShipMotion` over a `Seabed`, `LevelHull`, `HullGirder`, `LinearSystem`,
 `OpeningFlow` and `ShippedWater`; and the physics itself, `SinkStepper`, with her air
 (`SinkAir`), what gives way (`SinkFailures`, `FunnelStays`, `ShipPower`) and the openings it
@@ -28,7 +28,18 @@ bake before it left her afloat — and weighs them in its order as they come bac
 can bake them side by side and choose to the bit what one after another chooses), the flooding's invariants (`FloodWatch`, `WatchedStepper`) and what names
 a timeline's outcome (`OutcomeClassifier`): a ship, a scenario and a seed in, Godot's hit
 and Godot's timeline out, number for number until her hull parts once the test rounds what
-Godot rounds as it bakes (`SinkBakeGoldenTests`). The sinking's Godot tests are ported
+Godot rounds as it bakes (`SinkBakeGoldenTests`). Past the Godot game, the game's own scenarios draw a match's
+wounds from realistic causes (the Rust game's ADR 0146): `HitBands.Causes`, each a
+`WoundCause` — a scrape, a bow crushed head-on, a spur raking her bottom, her stern swung
+into the berg, sprung seams, a boiler burst, a ram, a fire that weakens a bulkhead —, 1 to 4
+wounds drawn by `IcebergHit.DrawWounds` and mapped together by `HitMapper.MapWounds`, kept
+in `MustSink.Choice.Wounds` and drawn again by a client from the origin; a bake gone sooner
+than `SinkScenario.SinksAfter` drawn again, a swell only with `SwellChance`, and her match
+as long as `SinkPacing.LengthOf` says against `SinksTypically`. The results tell the wounds
+and the compartments they opened (`MatchTranscript.WoundsTold`, `HitDamage.Compartments`).
+The reference's bands have no causes and draw one hit as before; the ported tests timed on
+it read the reference's scenario (`TestData.ReferenceScenario`). `sim/Match`'s census
+(`make census`, `SinkVariety`) counts how a ship's sinkings go over many seeds. The sinking's Godot tests are ported
 with it: the six ships' flooding, the wrecks, the Titanic's night and her sisters.
 And the ship as the sim sees her: `ShipLayout` with her `ShipRoom`s and `ShipProp`s (their
 `PropKind`s through `PropKinds`), `Surfaces` — the one door to spatial questions — over

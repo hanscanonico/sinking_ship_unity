@@ -22,7 +22,8 @@ turbine and boilers, the main steam pipes between them (`SteamLines`) and her ga
 else is still a box, a cylinder or her lofted shell. The HUD is the Godot game's `Hud` so
 far (`MatchHud` over `HudText`, `Assets/UI`: seats left, the clock, the countdown, the
 goal and the keys, the line once you are out) and its results (`MatchResults` over
-`ResultsText`: the verdict, a row a seat, her fate, a rematch on a fresh seed; before them
+`ResultsText`: the verdict, a row a seat, what struck her and the compartments it opened —
+nothing tells it during the match, the Rust game's ADR 0146 —, her fate, a rematch on a fresh seed; before them
 the out plate — Keep watching, Skip to result, Rematch, Menu — and the win's plate; these
 plates and the results wear the menus' look, `MatchResults.uss`, the tables in the HUD's sans)
 and the
@@ -195,7 +196,9 @@ were a step of the sim or had a garbage collection; `frames.txt` has every frame
 under `costs` what a frame pays for each costly part of the look, each turned off in turn
 inside the one run, every median split into the main thread's, the render thread's and the
 graphics card's time, and what a frame has to draw (renderers, lights, shadowed lamps,
-batches, draw calls, triangles). Read the PNGs; hold each to its line.
+batches, draw calls, triangles). Read the PNGs; hold each to its line. `SHOTS=1400` alone skips the
+match to its end and shoots the results plate over it (`CaptureRun.ResultsShot`): what struck
+her, her fate, the table.
 
 ## Speed
 

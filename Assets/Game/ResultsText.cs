@@ -163,6 +163,37 @@ namespace SinkingShip.Game
                 share);
         }
 
+        /// <summary>
+        /// The damage line over her fate (the Rust game's ADR 0146): what struck her and how many
+        /// compartments it opened — "Struck head-on, her bow crushed; her seams sprang: 3
+        /// compartments open." — in the language in use; "" while her sinking has no hit. Nothing
+        /// tells it during the match: the players learn it here.
+        /// </summary>
+        public static string Wounds(SinkSchedule schedule)
+        {
+            if (!MatchTranscript.WoundsTold(schedule, out List<string> told, out int compartments))
+            {
+                return string.Empty;
+            }
+
+            return Wounds(told, compartments);
+        }
+
+        /// <summary>The damage line of some wounds' words, in their order, and the compartments they opened.</summary>
+        public static string Wounds(List<string> told, int compartments)
+        {
+            List<string> said = new List<string>();
+            foreach (string words in told)
+            {
+                said.Add(Language.T(words));
+            }
+
+            string causes = Language.Capital(string.Join("; ", said));
+            return compartments == 1
+                ? Language.F("%s: 1 compartment open.", causes)
+                : Language.F("%s: %d compartments open.", causes, compartments);
+        }
+
         /// <summary>The small words a heading keeps small but as its first: "Aft of O", not the Godot game's "Aft Of O".</summary>
         public static readonly HashSet<string> SmallWords = new HashSet<string> { "a", "an", "and", "at", "by", "for", "in", "of", "on", "or", "the", "to", "with" };
 

@@ -7,7 +7,7 @@ namespace SinkingShip.Game
     /// <summary>
     /// The results once the match has ended — or been won, and its winner asked for them (the
     /// Rust game's ADR 0107) — (the Godot game's EndOverlay): the local seat's
-    /// verdict, a row a seat from MatchStats, her fate in a line (ResultsText.Fate)
+    /// verdict, a row a seat from MatchStats, what struck her (ResultsText.Wounds) and her fate in a line (ResultsText.Fate)
     /// and the seed, on a plate over the world dimmed under a scrim, with a rematch — the
     /// same choices on a fresh seed (MatchLoop.Rematch) —, the menu, and a way out. The buttons take no
     /// press for PressGuard seconds after the results show, so a jump mashed as the match
@@ -139,6 +139,9 @@ namespace SinkingShip.Game
             }
         }
 
+        /// <summary>Whether the results show over a capture all the same: its results shot's (CaptureRun.ResultsShot).</summary>
+        public bool OverCapture { get; set; }
+
         private void Update()
         {
             if (_results == null)
@@ -153,7 +156,7 @@ namespace SinkingShip.Game
             if (!_shown)
             {
                 if (sim == null || stats == null || !stats.Ended || !loop.Over || loop.Replay != null
-                    || loop.Arguments.Capture.Length != 0 || view.Station != null)
+                    || ((loop.Arguments.Capture.Length != 0 || view.Station != null) && !OverCapture))
                 {
                     return;
                 }
@@ -460,6 +463,10 @@ namespace SinkingShip.Game
                 table.Add(Row(ResultsText.Row(line, watched), line.Seat == local ? "local" : null));
             }
 
+            string wounds = ResultsText.Wounds(sim.Schedule);
+            Label woundsLabel = root.Q<Label>("wounds");
+            woundsLabel.text = wounds;
+            woundsLabel.EnableInClassList("hidden", wounds.Length == 0);
             string fate = ResultsText.Fate(Fleet.NameOf(config.Ship), sim.Schedule, stats.EndedTick);
             Label fateLabel = root.Q<Label>("fate");
             fateLabel.text = fate;

@@ -122,6 +122,18 @@
     color: rgb(255, 217, 77);
 }
 
+/* What struck her and the compartments it opened (the Rust game's ADR 0146), over her fate:
+ * the menus' serif upright in their paper, wrapped within the tables' width. */
+.wounds {
+    font-size: 19px;
+    -unity-font: url("project://database/Assets/UI/Fonts/playfair_display.ttf");
+    color: rgb(233, 228, 214);
+    white-space: normal;
+    max-width: 960px;
+    -unity-text-align: middle-center;
+    margin-bottom: 4px;
+}
+
 .fate {
     font-size: 19px;
     -unity-font: url("project://database/Assets/UI/Fonts/playfair_display.ttf");

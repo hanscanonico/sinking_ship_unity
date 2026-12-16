@@ -1587,3 +1587,41 @@ msgstr "Has arrastrado a %s hacia el mar"
 
 msgid "%s dragged %s toward the sea"
 msgstr "%s ha arrastrado a %s hacia el mar"
+
+# The results: what struck her (the Rust game's ADR 0146)
+
+msgid "%s: 1 compartment open."
+msgstr "%s: 1 compartimento abierto."
+
+msgid "%s: %d compartments open."
+msgstr "%s: %d compartimentos abiertos."
+
+msgid "the iceberg scraped along her side"
+msgstr "el iceberg raspó su costado"
+
+msgid "she struck something along her side"
+msgstr "chocó con algo por el costado"
+
+msgid "struck head-on, her bow crushed"
+msgstr "golpe de frente, la proa aplastada"
+
+msgid "an underwater spur raked her bottom"
+msgstr "un espolón sumergido rasgó su fondo"
+
+msgid "her stern swung into the berg"
+msgstr "su popa giró contra el iceberg"
+
+msgid "her seams sprang"
+msgstr "sus costuras cedieron"
+
+msgid "a boiler burst through her bottom"
+msgstr "una caldera reventó a través de su fondo"
+
+msgid "another ship rammed her"
+msgstr "otro barco la embistió"
+
+msgid "a bunker fire had weakened a bulkhead"
+msgstr "un incendio en una carbonera había debilitado un mamparo"
+
+msgid "an engine-room fire had weakened a bulkhead"
+msgstr "un incendio en la sala de máquinas había debilitado un mamparo"
