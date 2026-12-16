@@ -113,6 +113,81 @@ namespace SinkingShip.Tests
             Assert.That(only.IsEmpty(), Is.False, "and something of it is left");
         }
 
+        /// <summary>
+        /// Her railings in bins along her (RailingBins): every span in the bin of its middle, the
+        /// bins in order along her; a span broken has only its bin built again, drawn as what it
+        /// leaves; a deck collapsed takes its railing with it.
+        /// </summary>
+        [Test]
+        public void OnlyTheBinOfASpanDrawnOtherwiseIsBuiltAgain()
+        {
+            MatchSim sim = Sim("steamer", "1701");
+            ShipLayout layout = sim.Config.Ship;
+            RailingBins bins = new RailingBins(layout);
+            Assert.That(bins.Count, Is.GreaterThan(1), "her length in more than one bin");
+            double last = double.NegativeInfinity;
+            for (int bin = 0; bin < bins.Count; bin++)
+            {
+                double first = double.PositiveInfinity;
+                foreach (int span in bins.Spans(bin))
+                {
+                    Assert.That(bins.BinOf(span), Is.EqualTo(bin));
+                    ShipRailing railing = layout.Railings[span];
+                    double middle = (railing.From.X + railing.To.X) * 0.5;
+                    first = System.Math.Min(first, middle);
+                    Assert.That(System.Math.Floor(middle / RailingBins.Length), Is.EqualTo(System.Math.Floor(first / RailingBins.Length)), "one stretch of her a bin");
+                }
+
+                Assert.That(first, Is.GreaterThan(last), "the bins in order along her");
+                last = first;
+            }
+
+            // Drawn the first time, every bin; again as it was, none.
+            HashSet<int> none = new HashSet<int>();
+            Assert.That(bins.Due(bins.Wanted(none, none)).Count, Is.EqualTo(bins.Count));
+            Assert.That(bins.Due(bins.Wanted(none, none)), Is.Empty);
+
+            // A span broken: only its bin, and the span drawn as what it leaves.
+            HashSet<int> gone = new HashSet<int> { 0 };
+            Assert.That(bins.Due(bins.Wanted(gone, none)), Is.EqualTo(new[] { bins.BinOf(0) }));
+            Assert.That(bins.Drawn(0), Is.EqualTo(RailingRemains.Held(layout, 0, gone)));
+            MeshBuilder remains = new MeshBuilder(ShipDrawing.Paints);
+            RailingRemains.Draw(remains, layout, 0, bins.Drawn(0), 1.0);
+            MeshBuilder bin0 = new MeshBuilder(ShipDrawing.Paints);
+            bins.Draw(bin0, bins.BinOf(0), 1.0);
+            MeshBuilder rest = new MeshBuilder(ShipDrawing.Paints);
+            foreach (int span in bins.Spans(bins.BinOf(0)))
+            {
+                if (span != 0)
+                {
+                    ShipDrawing.Railing(rest, layout, span, 1.0);
+                }
+            }
+
+            Assert.That(
+                bin0.ToMesh("bin").vertexCount,
+                Is.EqualTo(rest.ToMesh("rest").vertexCount + remains.ToMesh("remains").vertexCount),
+                "the bin's other spans standing, and the remains of the one gone");
+
+            // Its deck collapsed: the bins of every span on it, the span drawn not at all.
+            int platform = layout.Railings[0].Platform;
+            HashSet<int> collapsed = new HashSet<int> { platform };
+            SortedSet<int> onIt = new SortedSet<int>();
+            for (int span = 0; span < layout.Railings.Count; span++)
+            {
+                if (layout.Railings[span].Platform == platform)
+                {
+                    onIt.Add(bins.BinOf(span));
+                }
+            }
+
+            Assert.That(bins.Due(bins.Wanted(gone, collapsed)), Is.EqualTo(new List<int>(onIt)));
+            Assert.That(bins.Drawn(0), Is.EqualTo(RailingBins.Off));
+            ShipPose pose = new ShipPose(0.0, 0.0, 0.0, Transform3D.Identity);
+            pose.Collapsed.Add(layout.Platforms[platform].Name);
+            Assert.That(RailingBins.CollapsedIn(layout, pose), Does.Contain(platform));
+        }
+
         private static IEnumerable<(ShipLayout Layout, ShipPlatform Platform)> Collapsing(string ship, string seed)
         {
             MatchSim sim = Sim(ship, seed);
