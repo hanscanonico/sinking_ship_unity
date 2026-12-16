@@ -1201,6 +1201,13 @@ namespace SinkingShip.Game.Editor
             Bloom bloom = Add<Bloom>(profile);
             Set(bloom.threshold, 1f);
             Set(bloom.intensity, 0f);
+
+            // The air inside her sees as little of the sky as her faces do (IndoorSky). Lit by
+            // the whole sky, the open air's haze stood between the eye and every wall of a room
+            // — a few nits over its depth, which the eye opened for lamplight showed as a grey
+            // blue fog filling every room gone dark.
+            Fog fog = Add<Fog>(profile);
+            Set(fog.globalLightProbeDimmer, IndoorSky);
             EditorUtility.SetDirty(profile);
             return profile;
         }

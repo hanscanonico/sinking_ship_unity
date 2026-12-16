@@ -75,8 +75,24 @@ namespace SinkingShip.Tests
         [Test]
         public void TheFillIsFainterThanTheLampsItStandsInFor()
         {
-            Assert.That(EyeFill.Lumens, Is.LessThan(ShipLamps.Lumens * 0.25f));
+            float lamp = EyeFill.Lux(EyeFill.Wall, ShipLamps.Lumens, 0f);
+            Assert.That(EyeFill.Lux(EyeFill.Wall), Is.LessThan(lamp * 0.25f), "on a wall across the room, under a quarter of a lamp as far off");
             Assert.That(EyeFill.Lumens * EyeFill.EmergencyShare, Is.GreaterThan(0f));
+        }
+
+        /// <summary>
+        /// The fill hangs behind the eye, so the eye's own hands at arm's length are not lit
+        /// many times the room before them and stand white in the dark; and the room's walls
+        /// take as much of it as they took of the Godot game's 200 lumens at the eye.
+        /// </summary>
+        [Test]
+        public void TheFillLightsTheHandsNotMuchMoreThanTheRoom()
+        {
+            float hands = EyeFill.Lux(0.5f);
+            float wall = EyeFill.Lux(EyeFill.Wall);
+            Assert.That(hands / wall, Is.LessThan(12f), "a hand half a metre before the eye, against a wall across the room");
+            Assert.That(EyeFill.Lux(0.5f, 200f, 0f) / EyeFill.Lux(EyeFill.Wall, 200f, 0f), Is.GreaterThan(50f), "at the eye, as it was");
+            Assert.That(wall, Is.EqualTo(EyeFill.Lux(EyeFill.Wall, 200f, 0f)).Within(0.02f), "the room as bright as before");
         }
 
         /// <summary>
