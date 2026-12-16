@@ -27,7 +27,7 @@ namespace SinkingShip.Core.Tests
         /// 0117 her reworked steamer's, and since Rust ADR 0109 and 0110 its six passive powers
         /// and fine steps, so no older log plays.
         /// </summary>
-        private const string DefaultHash = "TODO_DEFAULT";
+        private const string DefaultHash = "803e4663645af5e79eb8f303b0d80d33758ce9d07d3559b438a3763f620f1b03";
 
         /// <summary>
         /// The default match's hash before the six passive powers and the fine steps (Rust ADRs
@@ -60,7 +60,7 @@ namespace SinkingShip.Core.Tests
         /// steps (Rust ADR 0110), whose numbers the hash says all the same, on the game's reworked
         /// steamer (Rust ADR 0117).
         /// </summary>
-        private const string ReferenceHash = "TODO_REFERENCE";
+        private const string ReferenceHash = "7d8080fb3e565baecf213f18b9b6a9a84a18f5838dd8d5be655e4a497d8383a1";
 
         [Test]
         public void TheDefaultHashIsSurvivals()
