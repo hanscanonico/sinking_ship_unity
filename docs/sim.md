@@ -41,12 +41,18 @@ points and sampled ticks (`SurfacesGoldenTests`, `SinkScheduleGoldenTests`): wha
 counted or chosen the same, what Godot works in 32-bit vectors to a float's precision.
 And the bodies and the brawl: `Movement` (with `BodyHeadroom`, `BodyHold`, `BodyWater`,
 and `HangHolds`, the railings and open deck edges a seat catches and hangs by),
-`Hazards`, `Falls`, `ShoveResolver`, `SeatRules`, `BonusKind` and `BonusRules`, the whole
-of `BrawlRules`, `PlayerState` and `PropState`, and the match's data and state —
+`Hazards`, `Falls`, `ShoveResolver`, `SeatRules`, `BonusKind` and `BonusRules` — eleven
+kinds of bonus, the Rust game's six passive powers among them (its ADRs 0109 and 0142:
+Sprint, Slide tackle, Brace kick, Undertow, Heavy hands and Finder, each copy adding the
+whole of what one gives to `SeatRules`; `PowersTests`) — the whole of `BrawlRules`, `PlayerState` and `PropState`, and the match's data and state —
 `MatchRules`, `MatchConfig` (which owns the data root and hands the sea, the grid and the
 prop kinds down) and `MatchState` with `SnapshotField` and `BonusState` (a bonus at a spot,
 or loose on a deck or afloat, with `LooseWaits`, the ticks one knocked loose lies before it is
-taken: the Rust game's ADRs 0105 and 0113). `Movement` and
+taken: the Rust game's ADRs 0105 and 0113). A tick that moves a body past `fast_radii` of
+its radius, any way, falls too, goes fine (`Movement.Move`, the Rust game's ADR 0110): in
+steps of `fine_step` of a radius, each meeting walls at its own feet, heads and the ground
+as a tick does, so no speed a stack of bonuses gives passes a wall, a floor, a deck's edge
+or a railing (`FastBodiesTests`). `Movement` and
 `Hazards` are held to the Godot game's over seeded episodes on the steamer and
 `ShoveResolver` over seeded crowds (`MovementGoldenTests`, `ShoveResolverGoldenTests`).
 And the match itself: `MatchSim` — the one tick, `Create`, `Snapshot` and `FromSnapshot`;
@@ -153,7 +159,12 @@ too steep to stand on scrambles up it, a Grab press falling or sliding catches a
 an open deck edge and hangs by it, and the bots do both — is read with its numbers by
 `DataReader.Added`, so the reference's `brawl.json`, which has none of them, plays without;
 `TestData.AsReference` switches it off all the same for a reference config built on the
-game's rules. A field the game adds to a file the reference shares is listed in
+game's rules. So too the fine steps (`fast_radii` in `rules/brawl.json`, infinite where a
+file has none, the Rust game's ADR 0110). The powers need no switch: the reference's bonus
+rules hold none of their kinds, and a kind of its own reads each as giving nothing. A
+number no match plays — the Finder's range over the other seats, which only the game's
+drawing reads — is `[Unhashed]`: `MatchConfig.DataHash` leaves it out, as it does
+`[Unsaved]`. A field the game adds to a file the reference shares is listed in
 `ReferenceDataTests`' `Added`, as a field it drops is in its `Gone`. A fixture's sinking of keyframes, over in seconds or at once,
 is held at its last for an hour (`TestData.Held`) outside the reference, so a match of one
 seat plays on as under the battle royale; `TestData.ConfigOver` plays one as given, a

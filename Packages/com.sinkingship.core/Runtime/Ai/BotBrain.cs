@@ -140,6 +140,14 @@ namespace SinkingShip.Core.Ai
         private int _chargeHeld = 0;
         private readonly int _chargeFullTicks;
 
+        /// <summary>
+        /// The last tick it holds Brace for a kick it threw (Brace kick; the Rust game's ADR 0111),
+        /// -1 for none; and a shove's windup and active ticks, which the hold lasts through.
+        /// </summary>
+        private int _kickUntil = -1;
+        private readonly int _windupTicks;
+        private readonly int _activeTicks;
+
         /// <summary>The tick of its last shove press, -1 for none.</summary>
         private int _pressedAt = -1;
 
@@ -250,6 +258,8 @@ namespace SinkingShip.Core.Ai
             _pacing = new BotPacing(profile, _targeting.Carry);
             _rng = rng;
             _chargeFullTicks = Ticks.FromSeconds(rules.ChargeFull);
+            _windupTicks = Ticks.FromSeconds(rules.ShoveWindup);
+            _activeTicks = Ticks.FromSeconds(rules.ShoveActive);
         }
 
         /// <summary>
@@ -388,6 +398,10 @@ namespace SinkingShip.Core.Ai
                 else if (_chargeHeld > 0)
                 {
                     buttons = HoldCharge(seen, me);
+                    if (Mine().Kick > 1.0)
+                    {
+                        _kickUntil = tick + _activeTicks;
+                    }
                 }
                 else if (!steer.HoldFire)
                 {
@@ -395,12 +409,23 @@ namespace SinkingShip.Core.Ai
                     if (shove != 0)
                     {
                         buttons = shove;
+                        if (Mine().Kick > 1.0)
+                        {
+                            _kickUntil = tick + _windupTicks + _activeTicks;
+                        }
                     }
                 }
 
                 if (grab == 0 && Scrambles(me, steer, pose, tick))
                 {
                     buttons |= InputFrame.Grab;
+                }
+
+                // Holding a Brace kick, Brace held from the press till the shove lands makes it a
+                // kick; a Grab press goes alone.
+                if (grab == 0 && tick <= _kickUntil)
+                {
+                    buttons |= InputFrame.Brace;
                 }
             }
 
@@ -647,10 +672,18 @@ namespace SinkingShip.Core.Ai
             _lastButtons = 0;
             _chargeHeld = 0;
 
+            // Holding Undertow, a seat standing over it within reach is pulled into the sea first.
+            InputFrame? pull = Undertow(seen, me, nowPos, tick);
+            if (pull != null)
+            {
+                return pull.Value;
+            }
+
             // A bonus afloat near enough comes first: swum to, looked at, taken (Rust ADR 0105).
             if ((int)me["climb"] == 0)
             {
-                KeyValuePair<Vec3, int>? afloat = _bonuses.SwimFor(seen, me, nowPos, _look, _surfaces, _rules.SwimSpeed, tick);
+                KeyValuePair<Vec3, int>? afloat = _bonuses.SwimFor(
+                    seen, me, nowPos, _look, _surfaces, _rules.SwimSpeed * Mine().SwimPace, tick);
                 if (afloat != null)
                 {
                     Vec3 at = afloat.Value.Key;
@@ -676,6 +709,65 @@ namespace SinkingShip.Core.Ai
             Vec2 wish = new Vec2(toward.X - nowPos.X, toward.Z - nowPos.Z).Normalized();
             TurnToward(wish);
             return new InputFrame(Seat, tick, InputFrame.Quantize(wish), 0, _look);
+        }
+
+        /// <summary>
+        /// In the sea holding Undertow (the Rust game's ADR 0111), not climbing and done sparring:
+        /// at a seat out of the water its shove from here reaches up to, turned toward it, a Shove
+        /// pressed once its look would land it; null while its view predates its last press or
+        /// there is no such seat.
+        /// </summary>
+        private InputFrame? Undertow(
+            Dictionary<string, object> seen, Dictionary<string, object> me, Vec3 nowPos, int tick)
+        {
+            double up = Mine().Undertow;
+            if (up <= 0.0
+                || _pacing.Spar > 0.0
+                || (int)me["climb"] > 0
+                || (int)me["action"] != (int)PlayerState.PlayerAction.Idle
+                || (int)seen["tick"] <= _pressedAt)
+            {
+                return null;
+            }
+
+            double reach = _rules.ShoveReach + (_rules.BodyRadius * 2.0);
+            Dictionary<string, object>? victim = null;
+            foreach (Dictionary<string, object> entry in (List<Dictionary<string, object>>)seen["seats"])
+            {
+                if ((int)entry["seat"] != Seat
+                    && !(bool)entry["out"]
+                    && (int)entry["state"] != (int)PlayerState.PlayerBody.Swimming
+                    && !entry.ContainsKey(BotView.Remembered)
+                    && Flat(nowPos, (Vec3)entry["pos"]) <= reach
+                    && ((Vec3)entry["pos"]).Y - nowPos.Y < _rules.BodyHeight + up)
+                {
+                    victim = entry;
+                    break;
+                }
+            }
+
+            if (victim == null)
+            {
+                return null;
+            }
+
+            Vec3 at = (Vec3)victim["pos"];
+            TurnToward(new Vec2(at.X - nowPos.X, at.Z - nowPos.Z).Normalized());
+            bool lands = Lands(nowPos, victim, up);
+            int press = lands ? InputFrame.Shove : 0;
+            if (lands)
+            {
+                _pressedAt = tick;
+            }
+
+            _lastButtons = press;
+            return new InputFrame(Seat, tick, Vec2i.Zero, press, _look);
+        }
+
+        /// <summary>Its own rules as its view shows them (SeatRules): what it holds and its bonuses' powers.</summary>
+        private SeatRules Mine()
+        {
+            return _footing.SeatRules;
         }
 
         /// <summary>
@@ -793,7 +885,7 @@ namespace SinkingShip.Core.Ai
                 _targeting.LetNoneBe();
             }
 
-            double walk = _rules.WalkSpeed * _profile.ThinkPeriod * Ticks.SecondsPerTick;
+            double walk = _rules.WalkSpeed * Mine().Pace * _profile.ThinkPeriod * Ticks.SecondsPerTick;
             double reach = _profile.EdgeMarginM + walk + _footing.SlideReach(pose, (Vec3)me["vel"]);
             _edgesNear = _footing.DangerWithin(_edgeFrom, pose, reach)
                 || (_edgeAlso != _edgeFrom && _footing.DangerWithin(_edgeAlso, pose, reach));
@@ -1425,9 +1517,10 @@ namespace SinkingShip.Core.Ai
             }
 
             double reactionS = _profile.ReactionTicks * Ticks.SecondsPerTick;
-            double stopS = _rules.WalkSpeed / _rules.GroundFriction;
+            double top = _rules.WalkSpeed * _footing.SeatRules.Pace;
+            double stopS = top / _rules.GroundFriction;
             double escapeSpeed = _footing.Margin / (reactionS + stopS);
-            steer.Move = move.LimitLength(escapeSpeed / _rules.WalkSpeed);
+            steer.Move = move.LimitLength(escapeSpeed / top);
         }
 
         /// <summary>
@@ -1524,9 +1617,9 @@ namespace SinkingShip.Core.Ai
 
         /// <summary>
         /// Whether a shove from a point, where the bot looks, lands on the seat
-        /// an entry describes as it was seen.
+        /// an entry describes as it was seen: up higher by reachUp, a swimmer's Undertow.
         /// </summary>
-        private bool Lands(Vec3 from, Dictionary<string, object>? entry)
+        private bool Lands(Vec3 from, Dictionary<string, object>? entry, double reachUp = 0.0)
         {
             if (entry == null || (bool)entry["out"] || entry.ContainsKey(BotView.Remembered))
             {
@@ -1544,7 +1637,8 @@ namespace SinkingShip.Core.Ai
                 _rules.ShoveReach,
                 _rules.ShoveConeDeg,
                 _surfaces,
-                _rules.StepHeight);
+                _rules.StepHeight,
+                reachUp);
         }
 
         /// <summary>

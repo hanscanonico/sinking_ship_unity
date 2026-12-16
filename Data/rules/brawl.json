@@ -5,6 +5,8 @@
   "ground_friction": 30.0,
   "body_radius": 0.4,
   "body_give": 0.06,
+  "fast_radii": 1.0,
+  "fine_step": 0.25,
   "body_height": 1.7,
   "gravity": 20.0,
   "body_restitution": 0.2,

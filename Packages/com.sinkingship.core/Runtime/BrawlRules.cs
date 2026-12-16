@@ -27,6 +27,16 @@ namespace SinkingShip.Core
         /// </summary>
         public double BodyGive;
 
+        /// <summary>
+        /// A tick that moves a body further than FastRadii of its radius, any way, falls too,
+        /// goes fine (the Rust game's ADR 0110): cut into steps of at most FineStep of its radius,
+        /// each meeting what holds it, so no speed passes a wall, a floor, a deck's edge, a box's
+        /// corner or a railing. The reference had no fine steps: infinite where its data has none.
+        /// </summary>
+        public double FastRadii = double.PositiveInfinity;
+
+        public double FineStep = 0.25;
+
         public double BodyHeight;
         public double Gravity;
         /// <summary>
@@ -612,6 +622,8 @@ namespace SinkingShip.Core
                 ("ground_friction", GroundFriction),
                 ("body_radius", BodyRadius),
                 ("body_give", BodyGive),
+                ("fast_radii", FastRadii),
+                ("fine_step", FineStep),
                 ("body_height", BodyHeight),
                 ("gravity", Gravity),
                 ("body_impact_speed", BodyImpactSpeed),
@@ -877,6 +889,11 @@ namespace SinkingShip.Core
             if (CrateAgroundSlack >= CrateLiftDepth)
             {
                 found.Add("brawl rules: crate_aground_slack must be less than crate_lift_depth");
+            }
+
+            if (FineStep * BodyRadius >= BodyRadius - BodyGive)
+            {
+                found.Add("brawl rules: fine_step must be under a radius less body_give");
             }
 
             if (ScrambleAndHang)

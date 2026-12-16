@@ -110,7 +110,9 @@ namespace SinkingShip.Core.Ai
         {
             cold /= mine.SeaColdRate;
             _climbReach = mine.ClimbReach;
-            double reach = cold * _rules.SwimSpeed;
+            // At its own swim's pace (SeatRules.SwimPace: Sprint, Undertow; the Rust game's ADRs 0111, 0142).
+            double speed = _rules.SwimSpeed * mine.SwimPace;
+            double reach = cold * speed;
             Vec3 head = nowPos + (Vec3.Up * _rules.HeadHeight(_rules.HeightAt(_surfaces, nowPos)));
             Waiting = false;
             _pockets.Look(nowPos, pose);
@@ -126,7 +128,7 @@ namespace SinkingShip.Core.Ai
                 return;
             }
 
-            double cost = Length(nowPos, pose) / _rules.SwimSpeed;
+            double cost = Length(nowPos, pose) / speed;
             Waiting = cold > cost + _lag || cost > cold;
             if (!Waiting)
             {

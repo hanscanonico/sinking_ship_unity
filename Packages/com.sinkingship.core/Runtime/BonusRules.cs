@@ -75,6 +75,35 @@ namespace SinkingShip.Core
         public double SpillSpread = 2.0;
 
         /// <summary>
+        /// How far over an event's point its bonuses fall from, in metres (a deck's height, so
+        /// they land on the floor there or the next under it); how high over her keel a parting's
+        /// do (over all her decks); and between which shares of a fallen funnel's length from its
+        /// base, 0…1 (Rust #117: the constants of Rust ADR 0105 put in the data).
+        /// </summary>
+        public double SpillLift = 1.5;
+
+        public double PartedFrom = 100.0;
+        public double SpillAlongNear = 0.3;
+        public double SpillAlongFar = 1.0;
+
+        /// <summary>
+        /// How near another a bonus planned for her open decks may come, in metres (one a spawn);
+        /// how little water under one afloat sets it down on the floor there; and how far over
+        /// where a loose one falls from the floor it lands on is looked for.
+        /// </summary>
+        public double DeckClear = 0.5;
+
+        public double AgroundDepth = 0.05;
+        public double FallLift = 0.5;
+
+        /// <summary>
+        /// How far off another seat the Finder still shows what it carries, in metres (Rust ADR
+        /// 0112): the game's drawing alone reads it, so it is no number of the match's.
+        /// </summary>
+        [Unhashed]
+        public double FinderSeatRange = 30.0;
+
+        /// <summary>
         /// From this share of her sinking on, a planned bonus comes afloat alongside her while
         /// fewer than SeaLeast float there; one with no place open comes so at any time while
         /// SeaLeast is above 0. It comes SeaOff metres off her side.
@@ -185,6 +214,18 @@ namespace SinkingShip.Core
             if (chanceOut || SpillMost < 1 || SpillSpread < 0.0)
             {
                 found.Add("bonus rules: spill chances within 0…1, one or more a spill, a spread of 0 or more");
+            }
+
+            if (SpillLift < 0.0
+                || PartedFrom <= 0.0
+                || !(0.0 <= SpillAlongNear && SpillAlongNear <= SpillAlongFar && SpillAlongFar <= 1.0))
+            {
+                found.Add("bonus rules: a spill's lift of 0 or more, a parting's above 0, along a funnel within 0…1 nearest first");
+            }
+
+            if (DeckClear < 0.0 || AgroundDepth < 0.0 || FallLift < 0.0 || FinderSeatRange < 0.0)
+            {
+                found.Add("bonus rules: a deck's clearance, aground depth, fall lift and finder range of 0 or more");
             }
 
             if (KnockedLoose < 0 || KnockFlight < 0.0)

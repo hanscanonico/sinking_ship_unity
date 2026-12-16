@@ -1043,6 +1043,61 @@ namespace SinkingShip.Core.Tests
             Assert.That(frame!.Value.Buttons & InputFrame.Grab, Is.Not.EqualTo(0), "in reach: a press");
         }
 
+        /// <summary>Bonus rules of Double life, kind 0, and Finder, kind 1, none of the plan's coming.</summary>
+        private static BonusRules WithFinder()
+        {
+            List<BonusKind> kinds = new List<BonusKind> { TestData.DoubleLife(), TestData.BonusKindNamed("finder") };
+            return TestData.BonusRulesOf(600.0, 45.0, 0.0, kinds);
+        }
+
+        /// <summary>A Finder widens a bot's range by its tier's finder share (Rust ADR 0111).</summary>
+        [Test]
+        public void ABotHoldingAFinderGoesFartherForABonus()
+        {
+            foreach (string name in BotProfile.Tiers(TestData.Root))
+            {
+                BotProfile profile = Tier(name);
+                double off = profile.BonusRangeM + 0.5;
+                Assert.That(profile.Finding(1) * profile.BonusRangeM, Is.GreaterThan(off + 1.0), name);
+                foreach (int finders in new[] { 0, 1 })
+                {
+                    MatchSim sim = InTheHold(-1.0, WithFinder());
+                    sim.State.Seats[0].Bonuses = finders == 1 ? new List<int> { 1 } : new List<int>();
+                    Vec3 at = new Vec3(14.0 - off, TestData.HoldFloor, 0.0);
+                    Assert.That(Goes(sim, profile, at), Is.EqualTo(finders == 1), name + ", " + off + " m off, " + finders + " Finder");
+                }
+            }
+        }
+
+        /// <summary>A swimmer holding a Finder swims farther for one afloat; a Double life held besides, so its cold lasts the swim.</summary>
+        [Test]
+        public void ASwimmerHoldingAFinderSwimsFartherForABonusAfloat()
+        {
+            BotProfile profile = Tier("normal");
+            double off = profile.BonusSwimM + 2.0;
+            Assert.That(profile.Finding(1) * profile.BonusSwimM, Is.GreaterThan(off + 0.5));
+            foreach (int finders in new[] { 0, 1 })
+            {
+                MatchSim sim = Sims.BonusSim(WithFinder(), 2, Sims.LowDeck(TestData.Rules().ClimbReach * 0.5));
+                Sims.Place(sim, 1, new Vec3(10.0, 0.0, 0.0));
+                Sims.Swim(sim, 0, new Vec3(0.0, 0.0, 6.0));
+                List<int> held = new List<int> { 0 };
+                if (finders == 1)
+                {
+                    held.Add(1);
+                }
+
+                sim.State.Seats[0].Bonuses = held;
+                Vec3 at = new Vec3(0.0, 0.0, 6.0 + off);
+                double sea = sim.Pose().WaterHeight(at);
+                sim.State.Bonuses.Add(BonusState.Loose(0, sim.State.NextBonusId(), 0, at.WithY(sea), true));
+                BotInputSource source = new BotInputSource(0, profile, sim.Config);
+                source.Observe(sim.Snapshot(), sim.Pose());
+                Vec2 move = Move(source.NextFrame(sim.State.Tick));
+                Assert.That(move.Y > 0.0, Is.EqualTo(finders == 1), finders + " Finder, " + off + " m off: " + move);
+            }
+        }
+
         /// <summary>
         /// Double life alone, a bonus knocked loose settling a second and the seat it was knocked
         /// from and its shover waiting three (Rust ADR 0113).

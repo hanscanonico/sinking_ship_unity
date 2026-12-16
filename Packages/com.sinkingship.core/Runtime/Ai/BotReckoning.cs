@@ -148,7 +148,7 @@ namespace SinkingShip.Core.Ai
                 Vec2 wish = _sentMoves[index] * pace;
                 if (eased)
                 {
-                    double rate = wish != Vec2.Zero ? _rules.GroundAccel : _rules.GroundFriction;
+                    double rate = wish != Vec2.Zero ? _rules.GroundAccel * OwnPace() : _rules.GroundFriction;
                     vel = vel.MoveToward(wish, rate * dt);
                 }
                 else
@@ -189,10 +189,19 @@ namespace SinkingShip.Core.Ai
                 && (int)me["hitstop"] == 0;
         }
 
-        /// <summary>How fast a body walks where its headroom is a height: crawling under a low one.</summary>
+        /// <summary>
+        /// How fast a body walks where its headroom is a height: crawling under a low one; both at
+        /// its own pace.
+        /// </summary>
         private double Pace(double height)
         {
-            return height >= _rules.BodyHeight ? _rules.WalkSpeed : _rules.CrawlSpeed;
+            return (height >= _rules.BodyHeight ? _rules.WalkSpeed : _rules.CrawlSpeed) * OwnPace();
+        }
+
+        /// <summary>Its paces' multiple by its own rules (SeatRules.Pace: Sprint; the Rust game's ADR 0111).</summary>
+        private double OwnPace()
+        {
+            return _footing != null && _footing.SeatRules != null ? _footing.SeatRules.Pace : 1.0;
         }
     }
 }

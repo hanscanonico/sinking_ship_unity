@@ -69,8 +69,11 @@ namespace SinkingShip.Core.Ai
             "buoy_range_m",
             "bonus_weight",
             "bonus_swim_m",
+            "finder_range_share",
             "bonus_give_up_s",
             "bonus_forsake_s",
+            "bonus_nearer_m",
+            "bonus_by_it_m",
         };
 
         /// <summary>
@@ -303,12 +306,27 @@ namespace SinkingShip.Core.Ai
         public double BonusSwimM;
 
         /// <summary>
+        /// Each Finder it holds (BonusKind.Finds) widens its bonus range and its swim for one
+        /// afloat by this share of theirs (the Rust game's ADR 0111); 0, the reference's.
+        /// </summary>
+        public double FinderRangeShare;
+
+        /// <summary>
         /// A bonus it has gone for BonusGiveUpS without getting nearer by its way there — held
         /// back, shoved off it, no way round — it lets be for BonusForsakeS (Rust ADR 0113); it
         /// never gives one up at 0, the reference's.
         /// </summary>
         public double BonusGiveUpS;
         public double BonusForsakeS;
+
+        /// <summary>
+        /// How much nearer by its way, in metres, a bonus must come for it to be getting nearer;
+        /// and how near the one it lets be another must lie for it to let that be too (the Rust
+        /// game's #117: its constants put in the data).
+        /// </summary>
+        public double BonusNearerM = 0.25;
+
+        public double BonusByItM = 2.0;
 
         /// <summary>
         /// What a bonus of each kind is worth, kind by kind in the file's order: the Godot
@@ -427,6 +445,15 @@ namespace SinkingShip.Core.Ai
         }
 
         /// <summary>
+        /// How much farther it looks for bonuses holding so many finds (BonusKind.Finds): 1, and
+        /// FinderRangeShare more for each.
+        /// </summary>
+        public double Finding(int finds)
+        {
+            return 1.0 + (FinderRangeShare * finds);
+        }
+
+        /// <summary>
         /// What a bonus of a kind is worth to the tier, nothing for one its table leaves out.
         /// The Godot game keeps each file's resource once, so the kind a match's bonus rules
         /// name is the very one the profile's table does; here each file read is a kind of its
@@ -508,8 +535,11 @@ namespace SinkingShip.Core.Ai
                 case "bonus_range_m": return BonusRangeM;
                 case "bonus_margin_m": return BonusMarginM;
                 case "bonus_swim_m": return BonusSwimM;
+                case "finder_range_share": return FinderRangeShare;
                 case "bonus_give_up_s": return BonusGiveUpS;
                 case "bonus_forsake_s": return BonusForsakeS;
+                case "bonus_nearer_m": return BonusNearerM;
+                case "bonus_by_it_m": return BonusByItM;
                 default: throw new ArgumentException(field + " is no knob of a bot's");
             }
         }
@@ -566,8 +596,11 @@ namespace SinkingShip.Core.Ai
                 case "bonus_range_m": BonusRangeM = value; break;
                 case "bonus_margin_m": BonusMarginM = value; break;
                 case "bonus_swim_m": BonusSwimM = value; break;
+                case "finder_range_share": FinderRangeShare = value; break;
                 case "bonus_give_up_s": BonusGiveUpS = value; break;
                 case "bonus_forsake_s": BonusForsakeS = value; break;
+                case "bonus_nearer_m": BonusNearerM = value; break;
+                case "bonus_by_it_m": BonusByItM = value; break;
                 default: throw new ArgumentException(field + " is no knob of a bot's");
             }
         }

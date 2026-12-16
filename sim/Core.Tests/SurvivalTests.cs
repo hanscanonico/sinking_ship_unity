@@ -22,11 +22,18 @@ namespace SinkingShip.Core.Tests
         /// <summary>
         /// The default match's data hash, as the sim describes her data: survival's, since Rust
         /// ADR 0107 its ending's, since Rust ADR 0106 its scrambling's and holds', since Rust ADR
-        /// 0104 its steady, uncapped bonus supply, each copy of a kind stacked whole, and since
-        /// Rust ADR 0105, 0113 and 0139 its bonuses loose, settling and kept by Steady, and since
-        /// Rust ADR 0117 her reworked steamer's, so no older log plays.
+        /// 0104 its steady, uncapped bonus supply, each copy of a kind stacked whole, since Rust
+        /// ADR 0105, 0113 and 0139 its bonuses loose, settling and kept by Steady, since Rust ADR
+        /// 0117 her reworked steamer's, and since Rust ADR 0109 and 0110 its six passive powers
+        /// and fine steps, so no older log plays.
         /// </summary>
-        private const string DefaultHash = "8f567cfb68e8e1faaf2009188330018c2a658996f99e511f4d309048f3fb8eda";
+        private const string DefaultHash = "TODO_DEFAULT";
+
+        /// <summary>
+        /// The default match's hash before the six passive powers and the fine steps (Rust ADRs
+        /// 0109, 0110): loose bonuses, settling and kept by Steady, on her reworked steamer.
+        /// </summary>
+        private const string HashBeforeThePowers = "8f567cfb68e8e1faaf2009188330018c2a658996f99e511f4d309048f3fb8eda";
 
         /// <summary>
         /// The default match's hash before bonuses came loose (Rust ADR 0105): the steady supply's
@@ -49,10 +56,11 @@ namespace SinkingShip.Core.Tests
         /// <summary>
         /// The reference's hash of the default match's data (TestData.AsReference): the battle
         /// royale's end, without the survival goal and the win at one left, as BattleRoyaleHash;
-        /// its brawl rules the game's, scrambling and holds switched off (Rust ADR 0106), whose
-        /// numbers the hash says all the same, on the game's reworked steamer (Rust ADR 0117).
+        /// its brawl rules the game's, scrambling and holds switched off (Rust ADR 0106) and fine
+        /// steps (Rust ADR 0110), whose numbers the hash says all the same, on the game's reworked
+        /// steamer (Rust ADR 0117).
         /// </summary>
-        private const string ReferenceHash = "85a657a3b344795bdd6a2809af194cf3f1981a1e70bc1b72a6b926ebed2d4dfa";
+        private const string ReferenceHash = "TODO_REFERENCE";
 
         [Test]
         public void TheDefaultHashIsSurvivals()
@@ -85,6 +93,33 @@ namespace SinkingShip.Core.Tests
             InputLog before = new InputLog(config);
             before.DataHash = HashBeforeTheSupply;
             Assert.That(before.Matches(config), Is.False);
+        }
+
+        /// <summary>
+        /// A log recorded before the six passive powers and the fine steps is refused: its bonuses
+        /// came of other kinds and its fast bodies moved otherwise (Rust ADRs 0109, 0110).
+        /// </summary>
+        [Test]
+        public void AReplayRefusesALogRecordedBeforeThePowers()
+        {
+            MatchConfig config = MatchConfig.FromRules(TestData.MatchRules(), 1701);
+            InputLog before = new InputLog(config);
+            before.DataHash = HashBeforeThePowers;
+            Assert.That(before.Matches(config), Is.False);
+            Assert.That(config.DataHash(), Is.Not.EqualTo(HashBeforeThePowers));
+        }
+
+        /// <summary>The finder's range over the other seats is the drawing's alone: no number of the match's.</summary>
+        [Test]
+        public void TheFindersSeatRangeIsNoNumberOfTheMatchs()
+        {
+            MatchConfig config = MatchConfig.FromRules(TestData.MatchRules(), 1701);
+            string hash = config.DataHash();
+            config.BonusRules = config.BonusRules!.Copy();
+            config.BonusRules.FinderSeatRange += 10.0;
+            Assert.That(config.DataHash(), Is.EqualTo(hash), "its finder range");
+            config.BonusRules.DeckClear += 0.1;
+            Assert.That(config.DataHash(), Is.Not.EqualTo(hash), "a deck's clearance is");
         }
 
         /// <summary>

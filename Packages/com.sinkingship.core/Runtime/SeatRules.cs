@@ -62,6 +62,51 @@ namespace SinkingShip.Core
         /// </summary>
         public double SeaColdRate;
 
+        /// <summary>
+        /// Its paces under its own power — walking, wading, crawling, carrying, steering in the
+        /// air — and how quickly it reaches and turns them, as a multiple of the brawl rules'
+        /// (Sprint, the Rust game's ADR 0109); 1 for theirs. A swim's is SwimPace.
+        /// </summary>
+        public double Pace;
+
+        /// <summary>Its swim's pace, a multiple of swim_speed: its Pace times Undertow's (Rust ADR 0142).</summary>
+        public double SwimPace;
+
+        /// <summary>
+        /// How fast it must cross a railing to be tipped over it (BrawlRules.VaultSpeed), raised
+        /// by what its pace adds to a walk: running at a railing under its own power never vaults it.
+        /// </summary>
+        public double VaultSpeed;
+
+        /// <summary>
+        /// The share of its closing speed a slide tackle sends a seat on with, and the closing
+        /// speed a tackle takes (Slide tackle); a share of 0, none.
+        /// </summary>
+        public double TackleShare;
+
+        public double TackleFrom;
+
+        /// <summary>The multiple of its knockback a shove from a braced stance lands with (Brace kick); 1, a shove like any.</summary>
+        public double Kick;
+
+        /// <summary>
+        /// How much higher than a body's height over its feet its shove from the water reaches to
+        /// pull a seat standing over it (Undertow), in metres; 0, it throws no shove swimming.
+        /// </summary>
+        public double Undertow;
+
+        /// <summary>
+        /// The multiple of their knockback its shoves land with, the seconds longer they stagger,
+        /// and how many more bonuses they knock loose (Heavy hands).
+        /// </summary>
+        public double ShoveMult;
+
+        public double ShoveStagger;
+        public int KnocksLoose;
+
+        /// <summary>How many of the nearest bonuses its Finders point it to (Finder).</summary>
+        public int Finds;
+
         /// <summary>The tilt past which a slope means any face at all, in degrees: where a stack of bonuses stops.</summary>
         public const double AnyFaceDeg = 90.0;
 
@@ -86,6 +131,8 @@ namespace SinkingShip.Core
                 seat.Give(rules, bonus);
             }
 
+            seat.SwimPace *= seat.Pace;
+            seat.VaultSpeed = rules.VaultSpeed + (rules.WalkSpeed * (seat.Pace - 1.0));
             seat.GripAngleDeg = SimMath.Min(seat.GripAngleDeg, AnyFaceDeg);
             seat.StandLimitDeg = SimMath.Min(seat.StandLimitDeg, AnyFaceDeg);
             seat.KnockbackShare = SimMath.Max(seat.KnockbackShare, 0.0);
@@ -106,6 +153,12 @@ namespace SinkingShip.Core
             seat.MayBrace = true;
             seat.MayCharge = true;
             seat.SeaColdRate = 1.0;
+            seat.Pace = 1.0;
+            seat.SwimPace = 1.0;
+            seat.VaultSpeed = rules.VaultSpeed;
+            seat.TackleFrom = double.PositiveInfinity;
+            seat.Kick = 1.0;
+            seat.ShoveMult = 1.0;
             if (held != null)
             {
                 seat.WalkCap = held.CarryWalk;
@@ -149,6 +202,29 @@ namespace SinkingShip.Core
 
             LadderSpeed += rules.LadderSpeed * (bonus.LadderSpeedMult - 1.0);
             KeepsHeld += bonus.KeepsHeld;
+
+            // The powers (the Rust game's ADRs 0109, 0142): each copy adds its share over the
+            // rules' own; a tackle is taken from the lowest speed any held kind tackles from.
+            Pace += bonus.PaceMult - 1.0;
+            if (bonus.GivesTackle())
+            {
+                TackleShare += bonus.TackleShare;
+                TackleFrom = SimMath.Min(TackleFrom, bonus.TackleFrom);
+            }
+
+            Kick += bonus.KickMult - 1.0;
+            Undertow += bonus.UndertowReach;
+            SwimPace += bonus.SwimPaceMult - 1.0;
+            ShoveMult += bonus.ShoveMult - 1.0;
+            ShoveStagger += bonus.ShoveStagger;
+            KnocksLoose += bonus.KnocksLoose;
+            Finds += bonus.Finds;
+        }
+
+        /// <summary>Whether it slide-tackles: some share, from some speed.</summary>
+        public bool Tackles()
+        {
+            return TackleShare > 0.0;
         }
 
         /// <summary>
@@ -159,7 +235,7 @@ namespace SinkingShip.Core
         /// body past against their slide_friction (BrawlRules.PullsAt), each where it differs
         /// from theirs; or a climb reach lower than theirs. No speed is bounded and the stand
         /// limit may pass the brace's hold (Rust ADR 0104): a stack of High jumps may throw a
-        /// body faster than the rules move anything else.
+        /// body faster than the rules move anything else, and the fine steps meet it (Rust ADR 0110).
         /// </summary>
         public List<string> Problems(BrawlRules rules)
         {

@@ -37,12 +37,19 @@ namespace SinkingShip.Core
             /// <summary>Unit vector in the ship plane (x, z).</summary>
             public Vec2 Direction;
 
-            public Attempt(int shoverSeat, Vec3 shoverPos, double shoverRadius, Vec2 shoveDirection)
+            /// <summary>
+            /// How much higher than a body's height over the shover's feet it reaches: a swimmer's
+            /// Undertow (the Rust game's ADR 0109), else 0.
+            /// </summary>
+            public double ReachUp;
+
+            public Attempt(int shoverSeat, Vec3 shoverPos, double shoverRadius, Vec2 shoveDirection, double reachUp = 0.0)
             {
                 Seat = shoverSeat;
                 Origin = shoverPos;
                 Radius = shoverRadius;
                 Direction = shoveDirection;
+                ReachUp = reachUp;
             }
         }
 
@@ -86,7 +93,15 @@ namespace SinkingShip.Core
                     }
 
                     if (Lands(
-                        attempt.Origin, attempt.Radius, attempt.Direction, candidate, reach, coneDeg, surfaces, step))
+                        attempt.Origin,
+                        attempt.Radius,
+                        attempt.Direction,
+                        candidate,
+                        reach,
+                        coneDeg,
+                        surfaces,
+                        step,
+                        attempt.ReachUp))
                     {
                         hits.Add(new Hit(attempt.Seat, candidate.Seat, attempt.Direction));
                     }
@@ -98,8 +113,8 @@ namespace SinkingShip.Core
 
         /// <summary>
         /// True when a target is within reach beyond both bodies' edges, inside the half-angle
-        /// coneDeg of a direction, level enough with the shover to touch, and no blocker stands
-        /// between them.
+        /// coneDeg of a direction, level enough with the shover to touch — reachUp higher for a
+        /// swimmer's Undertow — and no blocker stands between them.
         /// </summary>
         public static bool Lands(
             Vec3 origin,
@@ -109,9 +124,11 @@ namespace SinkingShip.Core
             double reach,
             double coneDeg,
             Surfaces surfaces,
-            double step)
+            double step,
+            double reachUp = 0.0)
         {
-            if (SimMath.Abs(target.Pos.Y - origin.Y) >= target.Height)
+            double over = target.Pos.Y - origin.Y;
+            if (over <= -target.Height || over >= target.Height + reachUp)
             {
                 return false;
             }
@@ -139,7 +156,8 @@ namespace SinkingShip.Core
         /// <summary>
         /// The facing a shove starting now should take: toward the nearest candidate a shove
         /// could reach inside the half-angle coneDeg of a facing, or the facing unchanged when
-        /// there is none. Ties go to the lower seat.
+        /// there is none. Ties go to the lower seat. A shove reaching up higher (Undertow) is
+        /// aimed at what it reaches.
         /// </summary>
         public static double Autoaim(
             Candidate shover,
@@ -148,7 +166,8 @@ namespace SinkingShip.Core
             double reach,
             double coneDeg,
             Surfaces surfaces,
-            double step)
+            double step,
+            double reachUp = 0.0)
         {
             Vec2 direction = Vec2.FromAngle(facing);
             double bestGap = double.PositiveInfinity;
@@ -160,7 +179,7 @@ namespace SinkingShip.Core
                     continue;
                 }
 
-                if (!Lands(shover.Pos, shover.Radius, direction, candidate, reach, coneDeg, surfaces, step))
+                if (!Lands(shover.Pos, shover.Radius, direction, candidate, reach, coneDeg, surfaces, step, reachUp))
                 {
                     continue;
                 }

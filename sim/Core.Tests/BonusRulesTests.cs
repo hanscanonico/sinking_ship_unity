@@ -35,7 +35,7 @@ namespace SinkingShip.Core.Tests
         }
 
         [Test]
-        public void TheMatchDataPlaysFiveKindsOnTheDefaultBonusRules()
+        public void TheMatchDataPlaysElevenKindsOnTheDefaultBonusRules()
         {
             BonusRules rules = Loaded();
             MatchConfig config = MatchConfig.FromRules(TestData.MatchRules(), 1701);
@@ -58,8 +58,17 @@ namespace SinkingShip.Core.Tests
 
             Assert.That(
                 titles,
-                Is.EqualTo(new List<string> { "Double life", "High jump", "Steady", "Strong arms", "Sure footing" }));
-            Assert.That(rules.Odds, Is.EqualTo(new[] { 1.0, 1.0, 1.0, 1.0, 1.0 }), "every one as likely");
+                Is.EqualTo(
+                    new List<string>
+                    {
+                        "Double life", "High jump", "Steady", "Strong arms", "Sure footing", "Sprint", "Slide tackle",
+                        "Brace kick", "Undertow", "Heavy hands", "Finder",
+                    }),
+                "the six passive powers after the first five (Rust ADR 0109)");
+            Assert.That(
+                rules.Odds,
+                Is.EqualTo(new[] { 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0 }),
+                "every one as likely");
             Assert.That(
                 new[] { rules.First, rules.Interval, rules.Jitter },
                 Is.EqualTo(new[] { 8.0, 15.0, 5.0 }),
@@ -72,7 +81,7 @@ namespace SinkingShip.Core.Tests
                 new[] { rules.LooseSettle, rules.LoserWaits, rules.KnockerWaits },
                 Is.EqualTo(new[] { 1.0, 3.0, 2.0 }),
                 "one knocked loose settles a second, its two seats waiting longer (Rust ADR 0113)");
-            Assert.That(rules.Kinds.ConvertAll(kind => kind.KeepsHeld), Is.EqualTo(new[] { 0, 0, 1, 0, 0 }), "Steady keeps one (Rust ADR 0139)");
+            Assert.That(rules.Kinds.ConvertAll(kind => kind.KeepsHeld), Is.EqualTo(new[] { 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0 }), "Steady keeps one (Rust ADR 0139)");
             Assert.That(MatchConfig.Describe(rules.Kinds[0]), Is.EqualTo(MatchConfig.Describe(TestData.DoubleLife())));
             foreach (BonusKind kind in rules.Kinds)
             {

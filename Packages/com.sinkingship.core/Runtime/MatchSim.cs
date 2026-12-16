@@ -331,7 +331,7 @@ namespace SinkingShip.Core
                     _movement.Ground(here, tick, events, feetBefore);
                     Thaw(here);
                     _hazards.Step(State, poseNow, tick, events);
-                    Shoves(here, tick, events);
+                    Shoves(here, framed, tick, events);
                     exits.AddRange(Water(here, framed, tick, events, feetBefore));
                     int goneTick = Schedule.PieceGoneTick(piece);
                     going.AddRange(MatchVerdict.GoneWith(On(LiveSeats(), piece), framed, tick, goneTick));
@@ -656,9 +656,13 @@ namespace SinkingShip.Core
                     _grabbing.Add(player);
                 }
 
+                // A swimmer with Undertow shoves from the water (the Rust game's ADR 0109).
+                bool swimsUp = player.Body == PlayerState.PlayerBody.Swimming
+                    && !player.IsClimbing()
+                    && SeatRulesOf(player).Undertow > 0.0;
                 if ((pressed & InputFrame.Shove) != 0
                     && player.Action == PlayerState.PlayerAction.Idle
-                    && player.Body == PlayerState.PlayerBody.Grounded
+                    && (player.Body == PlayerState.PlayerBody.Grounded || swimsUp)
                     && !player.IsHanging())
                 {
                     player.Action = PlayerState.PlayerAction.Windup;
@@ -1014,7 +1018,8 @@ namespace SinkingShip.Core
         /// <summary>
         /// Every shove's active window starts here, quick or charged: it goes where its
         /// shover looks now, bent toward the nearest target the autoaim cone holds among
-        /// live — the shove, never the view (D14).
+        /// live — the shove, never the view (D14) — and up out of the water as far as a
+        /// swimmer's Undertow reaches.
         /// </summary>
         private void Fire(PlayerState player, List<PlayerState> live)
         {
@@ -1026,7 +1031,33 @@ namespace SinkingShip.Core
                 _rules.ShoveReach,
                 _rules.AutoaimConeDeg,
                 Here(),
-                _rules.StepHeight);
+                _rules.StepHeight,
+                ReachUp(player));
+        }
+
+        /// <summary>
+        /// How much higher than a body's height over its feet a seat's shove reaches: a
+        /// swimmer's Undertow (the Rust game's ADR 0109), else none.
+        /// </summary>
+        private double ReachUp(PlayerState player)
+        {
+            return player.Body == PlayerState.PlayerBody.Swimming ? SeatRulesOf(player).Undertow : 0.0;
+        }
+
+        /// <summary>
+        /// The knockback a seat's shove lands with now — by its charge, its Heavy hands and, from
+        /// a braced stance (Brace held, a scramble, a deck sloped past its grip), its Brace kick
+        /// (the Rust game's ADR 0109) — and whether it is a kick.
+        /// </summary>
+        private double ShoveSpeed(PlayerState shover, ShipPose poseNow, out bool kick)
+        {
+            SeatRules mine = SeatRulesOf(shover);
+            bool braced = (shover.LastButtons & InputFrame.Brace) != 0
+                || shover.Scrambling
+                || poseNow.SlopeDeg() > mine.GripAngleDeg;
+            kick = mine.Kick > 1.0 && shover.Body == PlayerState.PlayerBody.Grounded && braced;
+            double speed = Knockback(shover) * mine.ShoveMult;
+            return kick ? speed * mine.Kick : speed;
         }
 
         /// <summary>
@@ -1147,8 +1178,11 @@ namespace SinkingShip.Core
         /// it out of its hands at its feet (#273); a shove landing unbraced, or through a brace it
         /// broke, knocks the rules' knocked_loose of the bonuses its target holds out of its
         /// hands, less one for each it keeps (KnockLoose; the Rust game's ADRs 0105, 0116, 0139).
+        /// The powers (the Rust game's ADR 0109): a shove lands at its ShoveSpeed — a Brace kick,
+        /// Heavy hands — staggers ShoveStagger longer and knocks KnocksLoose more loose; a
+        /// swimmer's Undertow reaches up out of the water, pulling a seat out of it toward the sea.
         /// </summary>
-        private void Shoves(List<PlayerState> live, int tick, List<SimEvent> events)
+        private void Shoves(List<PlayerState> live, ShipPose poseNow, int tick, List<SimEvent> events)
         {
             List<ShoveResolver.Attempt> attempts = new List<ShoveResolver.Attempt>();
             List<Vec2> origins = new List<Vec2>();
@@ -1158,7 +1192,11 @@ namespace SinkingShip.Core
                 {
                     attempts.Add(
                         new ShoveResolver.Attempt(
-                            player.Seat, player.Pos, _rules.BodyRadius, Vec2.FromAngle(player.ShoveFacing)));
+                            player.Seat,
+                            player.Pos,
+                            _rules.BodyRadius,
+                            Vec2.FromAngle(player.ShoveFacing),
+                            ReachUp(player)));
                     origins.Add(new Vec2(player.Pos.X, player.Pos.Z));
                 }
             }
@@ -1187,13 +1225,14 @@ namespace SinkingShip.Core
             }
 
             byte[] landed = new byte[count];
-            byte[] staggers = new byte[count];
+            // Per seat, 1 more than the ticks past stagger a shove landing on it staggers it (0, none).
+            int[] staggers = new int[count];
             int[] stops = new int[count];
             foreach (ShoveResolver.Hit hit in hits)
             {
                 PlayerState target = State.Seats[hit.Target];
                 PlayerState shover = State.Seats[hit.Shover];
-                double speed = Knockback(shover);
+                double speed = ShoveSpeed(shover, poseNow, out bool kick);
                 int stop = HitstopOf(shover);
                 if (target.IsStaggered())
                 {
@@ -1216,11 +1255,25 @@ namespace SinkingShip.Core
 
                     if (!Guarded(target, tick))
                     {
-                        staggers[hit.Target] = 1;
+                        int longer = Ticks.FromSeconds(SeatRulesOf(shover).ShoveStagger);
+                        staggers[hit.Target] = SimMath.Max(staggers[hit.Target], 1 + longer);
                     }
                 }
 
-                knock[hit.Target] += hit.Direction * speed;
+                // From the water, a shove at a seat out of it pulls that seat toward the sea.
+                bool pulls = shover.Body == PlayerState.PlayerBody.Swimming
+                    && target.Body != PlayerState.PlayerBody.Swimming;
+                Vec2 way = pulls ? -hit.Direction : hit.Direction;
+                knock[hit.Target] += way * speed;
+                if (kick)
+                {
+                    events.Add(SimEvent.Kicked(tick, hit.Shover, hit.Target));
+                }
+
+                if (pulls)
+                {
+                    events.Add(SimEvent.PulledIn(tick, hit.Target, hit.Shover));
+                }
 
                 // Every hit of one shove shares its direction: one shove landing on two
                 // bodies rocks its shover back once.
@@ -1251,7 +1304,7 @@ namespace SinkingShip.Core
             foreach (ShoveResolver.Hit hit in crateHits)
             {
                 PlayerState shover = State.Seats[hit.Shover];
-                _hazards.Shove(State, hit, count, Knockback(shover), tick);
+                _hazards.Shove(State, hit, count, ShoveSpeed(shover, poseNow, out _), tick);
                 rock[hit.Shover] = -hit.Direction * _rules.Recoil;
                 landed[hit.Shover] = 1;
                 stops[hit.Shover] = SimMath.Max(stops[hit.Shover], HitstopOf(shover));
@@ -1287,7 +1340,8 @@ namespace SinkingShip.Core
 
                     if (openTo[seat] != -1)
                     {
-                        KnockLoose(player, openTo[seat], knock[seat], tick, events);
+                        int more = SeatRulesOf(State.Seats[openTo[seat]]).KnocksLoose;
+                        KnockLoose(player, openTo[seat], more, knock[seat], tick, events);
                     }
 
                     if (player.IsHanging())
@@ -1300,9 +1354,9 @@ namespace SinkingShip.Core
                         KnockBackIn(player, tick, events);
                     }
 
-                    if (staggers[seat] == 1)
+                    if (staggers[seat] > 0)
                     {
-                        player.StaggerTicks = _staggerTicks;
+                        player.StaggerTicks = _staggerTicks + staggers[seat] - 1;
                         player.StaggeredAt = tick;
                         player.Bracing = false;
                         Enter(player, PlayerState.PlayerAction.Idle);
