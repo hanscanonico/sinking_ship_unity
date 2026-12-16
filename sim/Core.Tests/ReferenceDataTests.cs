@@ -11,9 +11,10 @@ namespace SinkingShip.Core.Tests
     /// The game's Data is its own; the reference's (sim/Core.Tests/Reference) is the Godot
     /// game's data/ as make export-data wrote it, frozen, which the tests held to the Godot
     /// game's answers read ([Reference]). The two part only where this game chose to, each
-    /// listed here: a file the game dropped, a field the game's files no longer hold, a field
-    /// only the game's files hold, and a field whose value the game set its own. Any other
-    /// change to one is a change to both, or the reference's tests no longer hold it.
+    /// listed here: a file the game dropped, a ship it reworked, a field the game's files no
+    /// longer hold, a field only the game's files hold, and a field whose value the game set
+    /// its own. Any other change to one is a change to both, or the reference's tests no
+    /// longer hold it.
     /// </summary>
     public class ReferenceDataTests
     {
@@ -25,6 +26,22 @@ namespace SinkingShip.Core.Tests
             "sinking/small_titanic_open_sea.json",
             // The survival match: every match is played for survival, so it is the default one.
             "match/survival.json",
+        };
+
+        /// <summary>
+        /// Ships the game reworked, each its own from end to end: the barque, the freighter, the
+        /// steamer and the trawler, whose spaces lead somewhere (the Rust game's ADR 0117), and
+        /// the Titanic, her A-deck house roofed to its corners, her plain rooms furnished, her
+        /// WCs in cubicles (its ADRs 0134, 0149 to 0151). The reference keeps them as they were
+        /// for its goldens; the game's tests read the game's.
+        /// </summary>
+        private static readonly string[] Reworked =
+        {
+            "ships/barque.json",
+            "ships/freighter.json",
+            "ships/steamer.json",
+            "ships/titanic.json",
+            "ships/trawler.json",
         };
 
         /// <summary>
@@ -133,6 +150,16 @@ namespace SinkingShip.Core.Tests
                 if (!System.IO.File.Exists(game))
                 {
                     told.Add(file + ": the game has no such file, and it is not listed as dropped");
+                    continue;
+                }
+
+                if (Array.IndexOf(Reworked, file) >= 0)
+                {
+                    if (Read(Path.Combine(TestData.ReferenceRoot, file)) == Read(game))
+                    {
+                        told.Add(file + ": listed as reworked, yet the reference's");
+                    }
+
                     continue;
                 }
 

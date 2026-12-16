@@ -239,7 +239,9 @@ namespace SinkingShip.Core.Tests
             List<int> galleries = new List<int>();
             for (int index = 0; index < layout.Rooms.Count; index++)
             {
-                if (layout.Rooms[index].Name == "engine room")
+                // Her galleries are named as they are since the Rust game's ADR 0117.
+                string name = layout.Rooms[index].Name;
+                if (name == "engine room" || name.EndsWith("engine room gallery", StringComparison.Ordinal))
                 {
                     galleries.Add(index);
                 }
@@ -311,32 +313,39 @@ namespace SinkingShip.Core.Tests
 
             Assert.That(doorways, Is.GreaterThan(0));
 
-            // Rooms that share a wall and no doorway have no way between them: the cabins on
-            // the lower deck are entered from the corridor, or up a stair through a scuttle in
-            // their floor from the shaft tunnel under them (#148), never through a wall.
+            // Rooms that share a wall and no doorway have no way between them: a lower deck cabin
+            // is entered from the corridor or up a scuttle from the shaft tunnel under it (#148),
+            // the aft port one also by the watertight door from the aft stores (the Rust game's
+            // ADR 0117), never through a wall.
             List<int> cabins = new List<int>
             {
                 Room(layout, "aft port cabin"), Room(layout, "middle port cabin"), Room(layout, "forward port cabin"),
             };
             int corridor = Room(layout, "cabin corridor");
             int under = Room(layout, "shaft tunnel");
+            int aftStores = Room(layout, "aft stores");
+            bool Way(int cabin, int other, bool upFromUnder)
+            {
+                return other == corridor || (other == under && upFromUnder) || (cabin == cabins[0] && other == aftStores);
+            }
+
             foreach (WalkGraph.Portal portal in graph.Portals())
             {
                 bool upFromUnder = portal.Ramp != WalkGraph.None;
                 if (cabins.Contains(portal.FromZone))
                 {
                     Assert.That(
-                        portal.ToZone == corridor || (portal.ToZone == under && upFromUnder),
+                        Way(portal.FromZone, portal.ToZone, upFromUnder),
                         Is.True,
-                        "out of a cabin only into the corridor, or down to the shaft tunnel");
+                        "out of a cabin only into the corridor, down to the shaft tunnel or aft to the aft stores");
                 }
 
                 if (cabins.Contains(portal.ToZone))
                 {
                     Assert.That(
-                        portal.FromZone == corridor || (portal.FromZone == under && upFromUnder),
+                        Way(portal.ToZone, portal.FromZone, upFromUnder),
                         Is.True,
-                        "into a cabin only from the corridor, or up from the shaft tunnel");
+                        "into a cabin only from the corridor, up from the shaft tunnel or from the aft stores");
                 }
             }
 

@@ -246,7 +246,7 @@ namespace SinkingShip.Core.Tests
                 Assert.That(WalkStair(layout, foot, head, 0.0, out bool _), Is.True, "up stair " + index + " onto " + head.Y);
             }
 
-            Assert.That(stairs, Is.EqualTo(24), "every stair into her old voids");
+            Assert.That(stairs, Is.EqualTo(21), "every stair into her old voids, as the Rust game's ADR 0117 reworked her");
         }
     }
 

@@ -23,8 +23,8 @@ namespace SinkingShip.Core.Tests
         /// The default match's data hash, as the sim describes her data: survival's, since Rust
         /// ADR 0107 its ending's, since Rust ADR 0106 its scrambling's and holds', since Rust ADR
         /// 0104 its steady, uncapped bonus supply, each copy of a kind stacked whole, and since
-        /// Rust ADR 0105, 0113 and 0139 its bonuses loose, settling and kept by Steady, so no
-        /// older log plays.
+        /// Rust ADR 0105, 0113 and 0139 its bonuses loose, settling and kept by Steady, and since
+        /// Rust ADR 0117 her reworked steamer's, so no older log plays.
         /// </summary>
         private const string DefaultHash = "f1e78123c203da7051d5c39aa5d106e24611d307e9f26141886186a159d440e3";
 
@@ -50,7 +50,7 @@ namespace SinkingShip.Core.Tests
         /// The reference's hash of the default match's data (TestData.AsReference): the battle
         /// royale's end, without the survival goal and the win at one left, as BattleRoyaleHash;
         /// its brawl rules the game's, scrambling and holds switched off (Rust ADR 0106), whose
-        /// numbers the hash says all the same.
+        /// numbers the hash says all the same, on the game's reworked steamer (Rust ADR 0117).
         /// </summary>
         private const string ReferenceHash = "3dcecdcbf7dd54607b4eddc58d581e078dbad46782844ce2749a0d095c54d2a3";
 

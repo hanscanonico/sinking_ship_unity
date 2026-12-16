@@ -106,9 +106,11 @@ namespace SinkingShip.Core.Tests
         }
 
         [Test]
+        [Reference]
         public void APocketLeakedUnderItsFloorIsLetGoNotLost()
         {
-            // The barque's coast hit on seed 21, aground: a pocket of hers leaks down through
+            // The reference's barque's coast hit on seed 21, aground (the game's reworked barque,
+            // the Rust game's ADR 0117, floods otherwise): a pocket of hers leaks down through
             // pocket_least, and SinkAir counts it gone — 1 m3 that was a loss. (Seed 3's did until
             // a cell at a sill was held, #632.)
             FloodWatch watch = WatchedIn("barque", "coast", 21);
