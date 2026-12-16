@@ -1039,9 +1039,9 @@ namespace SinkingShip.Game
             piece.Bins = new RailingBins(piece.Layout);
             for (int bin = 0; bin < piece.Bins.Count; bin++)
             {
-                Mesh open = new Mesh { name = "railings " + bin };
-                piece.Railings.Add(open);
-                piece.RailingsDrawn.Add(Draw(holder, "Railings " + bin, open, paints, OpenAir));
+                Mesh openAir = new Mesh { name = "railings " + bin };
+                piece.Railings.Add(openAir);
+                piece.RailingsDrawn.Add(Draw(holder, "Railings " + bin, openAir, paints, OpenAir));
                 Mesh indoors = new Mesh { name = "railings indoors " + bin };
                 piece.RailingsIndoors.Add(indoors);
 
@@ -1117,10 +1117,11 @@ namespace SinkingShip.Game
                 piece.RailingBuilder.Excluder = piece.RailingUnsea;
                 for (int bin = 0; bin < piece.Bins.Count; bin++)
                 {
-                    Mesh unsea = new Mesh { name = "railings' sea excluder " + bin };
-                    piece.RailingsUnsea.Add(unsea);
-                    Draw(holder, "Railings' sea excluder " + bin, unsea, new[] { excluder }, OpenAir).shadowCastingMode = ShadowCastingMode.Off;
+                    Mesh binUnsea = new Mesh { name = "railings' sea excluder " + bin };
+                    piece.RailingsUnsea.Add(binUnsea);
+                    Draw(holder, "Railings' sea excluder " + bin, binUnsea, new[] { excluder }, OpenAir).shadowCastingMode = ShadowCastingMode.Off;
                 }
+
                 Draw(holder, "Inner water", piece.Water.Mesh, _waters, Indoors).shadowCastingMode = ShadowCastingMode.Off;
                 if (pour != null && loop.Sim != null)
                 {
