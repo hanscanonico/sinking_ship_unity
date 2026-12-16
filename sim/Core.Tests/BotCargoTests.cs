@@ -552,7 +552,21 @@ namespace SinkingShip.Core.Tests
         /// (starboard down), shoves at once: it stands at a point and a seat a gap before it, the
         /// way it faces.
         /// </summary>
-        private static bool SparsAt(double heelDeg, Vec3 at, double facingDeg)
+        /// <summary>
+        /// A heavier shove carries a body further — Heavy hands, a Brace kick, as the sim's
+        /// ShoveSpeed throws it: sparring, a bot holding one keeps a seat further from the railing.
+        /// </summary>
+        [Test]
+        public void ASparringBotWithHeavierHandsKeepsASeatFurtherFromTheRailing()
+        {
+            double toStarboard = 90.0;
+            Vec3 railingOn = new Vec3(-6.0, 0.0, -2.0);
+            Assert.That(SparsAt(0.0, railingOn, toStarboard), Is.True, "bare-handed");
+            Assert.That(SparsAt(0.0, railingOn, toStarboard, "heavy_hands"), Is.False, "Heavy hands");
+            Assert.That(SparsAt(0.0, railingOn, toStarboard, "brace_kick"), Is.False, "a Brace kick");
+        }
+
+        private static bool SparsAt(double heelDeg, Vec3 at, double facingDeg, string? holding = null)
         {
             double gap = (TestData.Rules().BodyRadius * 2.0) + 0.3;
             Vec2 way = Vec2.FromAngle(SimMath.DegToRad(facingDeg)) * gap;
@@ -560,7 +574,18 @@ namespace SinkingShip.Core.Tests
             profile.BraceRead = 0.0;
             profile.MistakeRate = 0.0;
             profile.RefugeFrom = 0.0;
-            MatchSim sim = MatchSim.Create(TestData.Config(2, Sims.Tilted(0.0, heelDeg), Seed));
+            MatchConfig config = TestData.Config(2, Sims.Tilted(0.0, heelDeg), Seed);
+            if (holding != null)
+            {
+                config.BonusRules = TestData.BonusRulesOf(600.0, 45.0, 0.0, new List<BonusKind> { TestData.BonusKindNamed(holding) });
+            }
+
+            MatchSim sim = MatchSim.Create(config);
+            if (holding != null)
+            {
+                sim.State.Seats[0].Bonuses = new List<int> { 0 };
+            }
+
             Sims.Place(sim, 0, at, facingDeg);
             Sims.Place(sim, 1, at + new Vec3(way.X, 0.0, way.Y), 0.0);
             BotInputSource source = new BotInputSource(0, profile, sim.Config);

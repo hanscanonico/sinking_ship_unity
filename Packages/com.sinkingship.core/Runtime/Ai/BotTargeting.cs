@@ -219,7 +219,9 @@ namespace SinkingShip.Core.Ai
         /// look, and sends that way whoever its cone then holds: so every seat a shove could land
         /// on within the shove's cone and the autoaim's — from where it was seen, or from where
         /// its seen velocity carries it by the time the shove lands — is probed along the look
-        /// and along the autoaim's cone either side of it, further down a deck that pulls by how
+        /// and along the autoaim's cone either side of it, further by how much further than a
+        /// quick shove's its own carries a body — knock, the speed it lands at, as the sim's
+        /// ShoveSpeed has it: Heavy hands, a Brace kick — and further down a deck that pulls by how
         /// much further a shove carries a body down it (CarryDown); and past the stand limit, any
         /// shove spares. Held for victim's sake — not a bystander's — for spar_patience_s running,
         /// no break of more than two thinks, it lets that seat be for spar_release_s (#776):
@@ -231,13 +233,16 @@ namespace SinkingShip.Core.Ai
             double look,
             Dictionary<string, object> victim,
             double spar,
-            ShipPose pose)
+            ShipPose pose,
+            double knock)
         {
             double lag = (_profile.ReactionTicks + _windupTicks) * Ticks.SecondsPerTick;
             Surfaces surfaces = _walkGraph.Surfaces();
             Vec3 gravity = pose.ShipGravity(_rules.Gravity);
             Vec2 down = new Vec2(gravity.X, gravity.Z);
-            double more = CarryDown(_rules, down.Length()) - Carry;
+            double level = CarryDown(_rules, 0.0, knock);
+            double heavier = SimMath.Max(level - Carry, 0.0);
+            double more = CarryDown(_rules, down.Length(), knock) - level;
             down = down.Normalized();
             bool stands = pose.SlopeDeg() <= _rules.StandLimitDeg;
 
@@ -272,7 +277,7 @@ namespace SinkingShip.Core.Ai
                     foreach (double turn in turns)
                     {
                         Vec2 way = Vec2.FromAngle(look + turn);
-                        double reach = spar + (more * SimMath.Max(way.Dot(down), 0.0));
+                        double reach = spar + heavier + (more * SimMath.Max(way.Dot(down), 0.0));
                         if (_footing.EdgeToward(at, surface, way, reach, pose, true) < double.PositiveInfinity)
                         {
                             edged = true;
@@ -297,13 +302,18 @@ namespace SinkingShip.Core.Ai
         }
 
         /// <summary>
-        /// How far a shove carries an unbraced body straight down a deck that pulls it so hard,
-        /// in m/s²: through its stagger, then to a stop on its feet. Carry on a level one, more
-        /// the steeper she lies.
+        /// How far a quick shove carries an unbraced body straight down a deck that pulls it so
+        /// hard, in m/s²: through its stagger, then to a stop on its feet. Carry on a level one,
+        /// more the steeper she lies.
         /// </summary>
         public static double CarryDown(BrawlRules rules, double pull)
         {
-            double knock = rules.Knockback;
+            return CarryDown(rules, pull, rules.Knockback);
+        }
+
+        /// <summary>The same for a shove landing at knock, in m/s.</summary>
+        public static double CarryDown(BrawlRules rules, double pull, double knock)
+        {
             double slowed = (rules.StaggerFriction - pull) * rules.Stagger;
             if (slowed >= knock)
             {

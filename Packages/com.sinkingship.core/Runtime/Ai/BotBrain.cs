@@ -775,6 +775,17 @@ namespace SinkingShip.Core.Ai
             return new InputFrame(Seat, tick, Vec2i.Zero, press, _look);
         }
 
+        /// <summary>
+        /// The speed its quick shove lands at, as the sim's ShoveSpeed has it: by its Heavy hands,
+        /// and a Brace kick where it has one, which it always holds Brace for (_kickUntil).
+        /// </summary>
+        private double ShoveKnock()
+        {
+            SeatRules mine = Mine();
+            double knock = _rules.Knockback * mine.ShoveMult;
+            return mine.Kick > 1.0 ? knock * mine.Kick : knock;
+        }
+
         /// <summary>Its own rules as its view shows them (SeatRules): what it holds and its bonuses' powers.</summary>
         private SeatRules Mine()
         {
@@ -1582,7 +1593,7 @@ namespace SinkingShip.Core.Ai
             }
 
             if (_pacing.Spar > 0.0
-                && _targeting.Spares(seen, myPos, InputFrame.YawAngle(_look), victim, _pacing.Spar, pose))
+                && _targeting.Spares(seen, myPos, InputFrame.YawAngle(_look), victim, _pacing.Spar, pose, ShoveKnock()))
             {
                 return 0;
             }
