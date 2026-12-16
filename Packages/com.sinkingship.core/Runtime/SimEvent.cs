@@ -75,10 +75,12 @@ namespace SinkingShip.Core
             BonusTaken,
             DoubleLifeSpent,
             BonusLost,
+            BonusKnockedLoose,
+            BonusDropped,
         }
 
         /// <summary>How many kinds of event there are.</summary>
-        public const int KindCount = 47;
+        public const int KindCount = 49;
 
         /// <summary>What ToDict() carries, one row per key in its order (SnapshotField).</summary>
         public static readonly IReadOnlyList<SnapshotField.Row> Fields = new[]
@@ -149,7 +151,8 @@ namespace SinkingShip.Core
 
         /// <summary>
         /// SeatOut: the seat whose shove last landed on the one going out — or that shoved
-        /// the crate credited — or -1. KnockedBackIn, KnockedLoose: the shover.
+        /// the crate credited — or -1. KnockedBackIn, KnockedLoose, BonusKnockedLoose: the
+        /// shover.
         /// </summary>
         public int Credit = -1;
 
@@ -188,14 +191,14 @@ namespace SinkingShip.Core
         public string Cell = "";
 
         /// <summary>
-        /// BonusCame, BonusTaken, DoubleLifeSpent, BonusLost: the bonus's kind, by its index
-        /// among the bonus rules' kinds (BonusRules.kinds).
+        /// BonusCame, BonusTaken, DoubleLifeSpent, BonusLost, BonusKnockedLoose, BonusDropped: the
+        /// bonus's kind, by its index among the bonus rules' kinds (BonusRules.kinds).
         /// </summary>
         public int Bonus = -1;
 
         /// <summary>
         /// BonusCame, BonusTaken, BonusLost: the bonus spot it lies at, by its index in the
-        /// layout's bonus spots.
+        /// layout's bonus spots; -1 for one loose or afloat (Rust ADR 0105).
         /// </summary>
         public int Spot = -1;
 
@@ -417,6 +420,26 @@ namespace SinkingShip.Core
             SimEvent made = new SimEvent(EventKind.BonusLost, eventTick, -1);
             made.Bonus = kind;
             made.Spot = at;
+            return made;
+        }
+
+        /// <summary>
+        /// A seat's shove knocking a bonus of a kind out of another's hands (Rust ADR 0105): it
+        /// lies loose, or floats.
+        /// </summary>
+        public static SimEvent BonusKnockedLoose(int eventTick, int holding, int kind, int by)
+        {
+            SimEvent made = new SimEvent(EventKind.BonusKnockedLoose, eventTick, holding);
+            made.Bonus = kind;
+            made.Credit = by;
+            return made;
+        }
+
+        /// <summary>A seat going out dropping a bonus of a kind it had where it was (Rust ADR 0105).</summary>
+        public static SimEvent BonusDropped(int eventTick, int dropping, int kind)
+        {
+            SimEvent made = new SimEvent(EventKind.BonusDropped, eventTick, dropping);
+            made.Bonus = kind;
             return made;
         }
 

@@ -246,16 +246,28 @@ namespace SinkingShip.Game
             return cues;
         }
 
-        /// <summary>The hum of every bonus aboard a snapshot, from its bonus spot.</summary>
+        /// <summary>
+        /// The hum of every bonus a snapshot has, from where it lies — its spot, loose on a deck or
+        /// afloat (the Rust game's ADR 0105) —, keyed by its spot, or past her spots by its id, so
+        /// one drifting keeps its voice.
+        /// </summary>
         public List<AudioCue> Hums(Dictionary<string, object> snapshot)
         {
             List<AudioCue> found = new List<AudioCue>();
             foreach (Dictionary<string, object> entry in (List<Dictionary<string, object>>)snapshot["bonuses"])
             {
+                Vec3? at = BonusState.PointOf(entry, _layout);
+                if (at == null)
+                {
+                    continue;
+                }
+
+                int spot = (int)entry["spot"];
                 found.Add(new AudioCue(AudioCue.CueKind.Hum, (int)snapshot["tick"])
                 {
                     Positional = true,
-                    Position = _layout.BonusSpots[(int)entry["spot"]].Point,
+                    Position = at.Value,
+                    Key = spot >= 0 ? spot : _layout.BonusSpots.Count + (int)entry["id"],
                 });
             }
 
@@ -475,6 +487,7 @@ namespace SinkingShip.Game
                 case SimEvent.EventKind.PropGrabbed when at != null:
                 case SimEvent.EventKind.PropLetGo when at != null:
                 case SimEvent.EventKind.KnockedLoose when at != null:
+                case SimEvent.EventKind.BonusKnockedLoose when at != null:
                     cues.Add(AtSeat(AudioCue.CueKind.Grab, tick, at));
                     break;
                 case SimEvent.EventKind.BonusTaken when at != null:

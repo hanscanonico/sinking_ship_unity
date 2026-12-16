@@ -56,6 +56,37 @@ namespace SinkingShip.Tests
             Assert.That(seeker.Ping(0.01, 1.0), Is.False, "and the next only after the interval");
         }
 
+        /// <summary>
+        /// A bonus loose or afloat (the Rust game's ADR 0105) hums and is sought where it lies, its
+        /// hum keyed past her spots by its id so it keeps its voice as it drifts; and it is drawn
+        /// there, under the piece it says (LooseView.Lying).
+        /// </summary>
+        [Test]
+        public void ALooseBonusHumsIsSoughtAndIsDrawnWhereItLies()
+        {
+            string root = Path.GetFullPath(Path.Combine(UnityEngine.Application.dataPath, ".."));
+            MatchRules rules = MatchRules.Load(Path.Combine(root, "Data"));
+            MatchSim sim = MatchSim.Create(new MatchChoices().WithSeed("1701").Config(rules)!);
+            ShipLayout layout = sim.Config.Ship;
+            Vec3 feet = (Vec3)((List<Dictionary<string, object>>)sim.Snapshot()["seats"])[0]["pos"];
+            sim.State.Bonuses.Clear();
+            sim.State.Bonuses.Add(BonusState.Loose(0, 7, 0, feet + new Vec3(2.0, 0.0, 0.0), false));
+            sim.State.Bonuses.Add(new BonusState(-1, 0, 0) { Id = 8, Pos = layout.BonusSpots[0].Point });
+            Dictionary<string, object> snapshot = sim.Snapshot();
+            CuePlanner planner = new CuePlanner(sim.Config, sim.Surfaces, sim.Schedule, -1);
+            List<AudioCue> hums = planner.Hums(snapshot);
+            Assert.That(hums.ConvertAll(hum => hum.Key), Is.EqualTo(new[] { layout.BonusSpots.Count + 7, 0 }));
+            Assert.That(hums[0].Position, Is.EqualTo(feet + new Vec3(2.0, 0.0, 0.0)), "loose: where it lies");
+            Assert.That(hums[1].Position, Is.EqualTo(layout.BonusSpots[0].Point), "at its spot");
+            Assert.That(BonusSeeker.Sought(snapshot, layout, 0), Is.EqualTo(0), "the loose one beside it sought");
+            List<(int Kind, Vec3? At, int Piece, bool Afloat)> lying = LooseView.Lying(snapshot, new[] { (1, 1), (1, -1) }, new[] { (2, new Vec3(1.0, 1.0, 1.0), true) }, layout);
+            Assert.That(lying[0], Is.EqualTo((0, (Vec3?)(feet + new Vec3(2.0, 0.0, 0.0)), 0, false)), "under its own piece");
+            Assert.That(lying[1], Is.EqualTo((0, (Vec3?)layout.BonusSpots[0].Point, LooseView.Along, false)), "under the piece its spot lies along");
+            Assert.That(lying[2], Is.EqualTo((1, (Vec3?)layout.BonusSpots[1].Point, LooseView.Along, false)), "staged at a spot");
+            Assert.That(lying[3].At, Is.Null, "staged at a spot she has not: not drawn");
+            Assert.That(lying[4], Is.EqualTo((2, (Vec3?)new Vec3(1.0, 1.0, 1.0), LooseView.Along, true)), "staged afloat");
+        }
+
         [Test]
         public void TheFinderSeeksOnTheFloorUnderfootOnly()
         {

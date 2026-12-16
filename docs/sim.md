@@ -44,10 +44,14 @@ and `HangHolds`, the railings and open deck edges a seat catches and hangs by),
 `Hazards`, `Falls`, `ShoveResolver`, `SeatRules`, `BonusKind` and `BonusRules`, the whole
 of `BrawlRules`, `PlayerState` and `PropState`, and the match's data and state —
 `MatchRules`, `MatchConfig` (which owns the data root and hands the sea, the grid and the
-prop kinds down) and `MatchState` with `SnapshotField` and `BonusState`. `Movement` and
+prop kinds down) and `MatchState` with `SnapshotField` and `BonusState` (a bonus at a spot,
+or loose on a deck or afloat, with `LooseWaits`, the ticks one knocked loose lies before it is
+taken: the Rust game's ADRs 0105 and 0113). `Movement` and
 `Hazards` are held to the Godot game's over seeded episodes on the steamer and
 `ShoveResolver` over seeded crowds (`MovementGoldenTests`, `ShoveResolverGoldenTests`).
-And the match itself: `MatchSim` — the one tick, `Create`, `Snapshot` and `FromSnapshot` —
+And the match itself: `MatchSim` — the one tick, `Create`, `Snapshot` and `FromSnapshot`;
+its bonuses' upkeep, where they come, lie, drift, are knocked loose, dropped and spilled, in
+`MatchSim.BonusUpkeep.cs` —
 under `MatchRunner`, the one loop, with its `InputSource`s, `InputLog` and
 `SnapshotDigest`; what decides it and counts it (`MatchVerdict`, `MatchStats`,
 `SwimMeters`, `BonusPlan`, `GrabReach`, `StillPoints`, `SpectateOrder`); a match's

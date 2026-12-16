@@ -21,11 +21,18 @@ namespace SinkingShip.Core.Tests
     {
         /// <summary>
         /// The default match's data hash, as the sim describes her data: survival's, since Rust
-        /// ADR 0107 its ending's, since Rust ADR 0106 its scrambling's and holds', and since Rust
-        /// ADR 0104 its steady, uncapped bonus supply, each copy of a kind stacked whole, so no
+        /// ADR 0107 its ending's, since Rust ADR 0106 its scrambling's and holds', since Rust ADR
+        /// 0104 its steady, uncapped bonus supply, each copy of a kind stacked whole, and since
+        /// Rust ADR 0105, 0113 and 0139 its bonuses loose, settling and kept by Steady, so no
         /// older log plays.
         /// </summary>
-        private const string DefaultHash = "3a36ed8f76b51dce9b3abae93e6629ecf1f36c97514df5a39a07e1797d135951";
+        private const string DefaultHash = "f1e78123c203da7051d5c39aa5d106e24611d307e9f26141886186a159d440e3";
+
+        /// <summary>
+        /// The default match's hash before bonuses came loose (Rust ADR 0105): the steady supply's
+        /// alone, stacked whole.
+        /// </summary>
+        private const string HashBeforeLooseBonuses = "3a36ed8f76b51dce9b3abae93e6629ecf1f36c97514df5a39a07e1797d135951";
 
         /// <summary>
         /// The default match's hash before the bonus supply went steady and uncapped, stacked
@@ -45,7 +52,7 @@ namespace SinkingShip.Core.Tests
         /// its brawl rules the game's, scrambling and holds switched off (Rust ADR 0106), whose
         /// numbers the hash says all the same.
         /// </summary>
-        private const string ReferenceHash = "461924eb82a0e54dc9bbcc9f47527635d8b0d4ab93ad63418a3a90d3e2b7b1e4";
+        private const string ReferenceHash = "3dcecdcbf7dd54607b4eddc58d581e078dbad46782844ce2749a0d095c54d2a3";
 
         [Test]
         public void TheDefaultHashIsSurvivals()
@@ -77,6 +84,19 @@ namespace SinkingShip.Core.Tests
             MatchConfig config = MatchConfig.FromRules(TestData.MatchRules(), 1701);
             InputLog before = new InputLog(config);
             before.DataHash = HashBeforeTheSupply;
+            Assert.That(before.Matches(config), Is.False);
+        }
+
+        /// <summary>
+        /// A log recorded before bonuses came loose — on her decks, knocked out of hands, dropped,
+        /// spilled and afloat — is refused: its bonuses lay and went otherwise (Rust ADR 0105).
+        /// </summary>
+        [Test]
+        public void AReplayRefusesALogRecordedBeforeLooseBonuses()
+        {
+            MatchConfig config = MatchConfig.FromRules(TestData.MatchRules(), 1701);
+            InputLog before = new InputLog(config);
+            before.DataHash = HashBeforeLooseBonuses;
             Assert.That(before.Matches(config), Is.False);
         }
 

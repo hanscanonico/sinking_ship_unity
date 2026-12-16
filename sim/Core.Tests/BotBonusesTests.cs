@@ -993,5 +993,200 @@ namespace SinkingShip.Core.Tests
                 heel += 2.0;
             }
         }
+
+        /// <summary>
+        /// A swimming bot swims for a bonus afloat within its tier's swim range before it makes for
+        /// her (Rust ADR 0105), and presses Grab once a press would take it; past that range, it
+        /// makes for her.
+        /// </summary>
+        [Test]
+        public void ASwimmingBotSwimsForABonusAfloatAndTakesIt()
+        {
+            BotProfile profile = Tier("normal");
+            Assert.That(profile.BonusSwimM, Is.GreaterThan(3.0), "the normal tier swims some way for one");
+            ShipLayout layout = Sims.LowDeck(TestData.Rules().ClimbReach * 0.5);
+            void AfloatAt(MatchSim sim, Vec3 at)
+            {
+                double sea = sim.Pose().WaterHeight(at);
+                sim.State.Bonuses.Add(BonusState.Loose(0, sim.State.NextBonusId(), 0, at.WithY(sea), true));
+            }
+
+            BotInputSource Shown(MatchSim sim)
+            {
+                BotInputSource source = new BotInputSource(0, profile, sim.Config);
+                source.Observe(sim.Snapshot(), sim.Pose());
+                return source;
+            }
+
+            foreach ((double off, bool goes) in new[] { (3.0, true), (profile.BonusSwimM + 2.0, false) })
+            {
+                MatchSim sim = Sims.BonusSim(TestData.BonusRulesOf(600.0), 2, layout);
+                Sims.Place(sim, 1, new Vec3(10.0, 0.0, 0.0));
+                Sims.Swim(sim, 0, new Vec3(0.0, 0.0, 6.0));
+                AfloatAt(sim, new Vec3(0.0, 0.0, 6.0 + off));
+                Vec2 move = Move(Shown(sim).NextFrame(sim.State.Tick));
+                if (goes)
+                {
+                    Assert.That(move.Y, Is.GreaterThan(0.0), off + " m off her side: for the bonus, " + move);
+                }
+                else
+                {
+                    Assert.That(move.Y, Is.LessThan(0.0), off + " m off: for her deck, " + move);
+                }
+            }
+
+            MatchSim near = Sims.BonusSim(TestData.BonusRulesOf(600.0), 2, layout);
+            Sims.Place(near, 1, new Vec3(10.0, 0.0, 0.0));
+            Sims.Swim(near, 0, new Vec3(0.0, 0.0, 6.0));
+            AfloatAt(near, new Vec3(0.9, 0.0, 6.0));
+            InputFrame? frame = Shown(near).NextFrame(near.State.Tick);
+            Assert.That(frame!.Value.Buttons & InputFrame.Grab, Is.Not.EqualTo(0), "in reach: a press");
+        }
+
+        /// <summary>
+        /// Double life alone, a bonus knocked loose settling a second and the seat it was knocked
+        /// from and its shover waiting three (Rust ADR 0113).
+        /// </summary>
+        private static BonusRules Settling()
+        {
+            BonusRules made = TestData.BonusRulesOf(600.0);
+            made.LooseSettle = 1.0;
+            made.LoserWaits = 3.0;
+            made.KnockerWaits = 3.0;
+            return made;
+        }
+
+        /// <summary>A bot playing seat 0 of a match, the other seats sending nothing.</summary>
+        private sealed class Duel
+        {
+            public readonly MatchSim Sim;
+            public readonly BotInputSource Bot;
+
+            public Duel(MatchSim sim, BotProfile profile)
+            {
+                Sim = sim;
+                Bot = new BotInputSource(0, profile, sim.Config);
+                Bot.Observe(sim.Snapshot(), sim.Pose());
+            }
+
+            /// <summary>One tick: the bot's frame, the match stepped, the bot shown it; its frame.</summary>
+            public InputFrame? Step()
+            {
+                InputFrame? frame = Bot.NextFrame(Sim.State.Tick);
+                InputFrame?[] frames = new InputFrame?[Sim.Config.Seats];
+                frames[0] = frame;
+                Sim.Step(frames);
+                Bot.Observe(Sim.Snapshot(), Sim.Pose());
+                return frame;
+            }
+        }
+
+        /// <summary>
+        /// In the hold, a Double life knocked loose this tick from one seat by another, lying 2 m
+        /// before the bot, seat 0.
+        /// </summary>
+        private static Duel KnockedBeforeIt(int loser, int knocker)
+        {
+            MatchSim sim = InTheHold(0.0, Settling());
+            sim.State.Bonuses.Clear();
+            Vec3 at = new Vec3(4.0, TestData.HoldFloor, 0.0);
+            BonusState bonus = BonusState.Loose(0, sim.State.NextBonusId(), 0, at, false);
+            bonus.Loosed = sim.State.Tick;
+            bonus.Loser = loser;
+            bonus.Knocker = knocker;
+            sim.State.Bonuses.Add(bonus);
+            Sims.Place(sim, 0, at - new Vec3(2.0, 0.0, 0.0));
+            return new Duel(sim, Tier("normal"));
+        }
+
+        /// <summary>
+        /// Steps a bot's match until so many seconds have passed or the bot holds a bonus: the
+        /// tick it took one, or -1; and whether it pressed Grab before a tick.
+        /// </summary>
+        private static (int Took, bool Early) TookBy(Duel duel, double seconds, int open)
+        {
+            bool early = false;
+            int end = duel.Sim.State.Tick + Ticks.FromSeconds(seconds);
+            while (duel.Sim.State.Tick < end)
+            {
+                int tick = duel.Sim.State.Tick;
+                InputFrame? frame = duel.Step();
+                early = early || (frame != null && (frame.Value.Buttons & InputFrame.Grab) != 0 && tick < open);
+                if (duel.Sim.State.Seats[0].Bonuses.Count > 0)
+                {
+                    return (tick, early);
+                }
+            }
+
+            return (-1, early);
+        }
+
+        /// <summary>
+        /// A bot goes for a bonus knocked loose by others while it settles, presses no Grab till it
+        /// has, and takes it once it has (Rust ADR 0113).
+        /// </summary>
+        [Test]
+        public void ABotClosesInOnABonusKnockedLooseAndTakesItOnceSettled()
+        {
+            Duel duel = KnockedBeforeIt(1, 2);
+            int open = duel.Sim.State.Bonuses[0].Loosed + Ticks.FromSeconds(1.0);
+            duel.Bot.NextFrame(duel.Sim.State.Tick);
+            Assert.That(Going(duel.Bot), Is.True, "it goes for it at once");
+            (int took, bool early) = TookBy(duel, 3.0, open);
+            Assert.That(early, Is.False, "no Grab pressed while it settles");
+            Assert.That(took, Is.GreaterThanOrEqualTo(open), "taken as it settles");
+            Assert.That(took, Is.LessThan(open + Ticks.FromSeconds(0.5)), "taken as it settles");
+        }
+
+        /// <summary>
+        /// A bot a bonus was knocked from, or whose shove knocked it loose, lets it lie while its
+        /// own wait is far longer than its walk to it, and takes it once that wait is over (Rust ADR
+        /// 0113).
+        /// </summary>
+        [Test]
+        public void ABotLetsABonusItLostOrKnockedLooseLieOutItsWait()
+        {
+            foreach ((int loser, int knocker) in new[] { (0, 1), (1, 0) })
+            {
+                Duel duel = KnockedBeforeIt(loser, knocker);
+                int open = duel.Sim.State.Bonuses[0].Loosed + Ticks.FromSeconds(3.0);
+                duel.Bot.NextFrame(duel.Sim.State.Tick);
+                string which = loser + ", " + knocker + ": ";
+                Assert.That(Going(duel.Bot), Is.False, which + "it lets it lie");
+                (int took, bool early) = TookBy(duel, 6.0, open);
+                Assert.That(early, Is.False, which + "no Grab pressed while it waits");
+                Assert.That(took, Is.GreaterThanOrEqualTo(open), which + "taken once its wait is over");
+            }
+        }
+
+        /// <summary>
+        /// A bot that gets no nearer a bonus for bonus_give_up_s — held back, shoved off it, or with
+        /// no way round to it — lets it be for bonus_forsake_s, then goes for it again (Rust ADR
+        /// 0113).
+        /// </summary>
+        [Test]
+        public void ABotHeldOffABonusLetsItBeAWhile()
+        {
+            BotProfile profile = Tier("normal");
+            Assert.That(profile.BonusGiveUpS, Is.GreaterThan(0.0));
+            Assert.That(profile.BonusForsakeS, Is.GreaterThan(0.0));
+            Duel duel = KnockedBeforeIt(1, 2);
+            Vec3 start = duel.Sim.State.Seats[0].Pos - new Vec3(2.0, 0.0, 0.0);
+            void Held(double seconds)
+            {
+                for (int tick = 0; tick < Ticks.FromSeconds(seconds); tick++)
+                {
+                    Sims.Place(duel.Sim, 0, start);
+                    duel.Step();
+                }
+            }
+
+            Held(1.0);
+            Assert.That(Going(duel.Bot), Is.True, "it goes for it");
+            Held(profile.BonusGiveUpS + 1.0);
+            Assert.That(Going(duel.Bot), Is.False, "held off it, it lets it be");
+            Assert.That(TookBy(duel, profile.BonusForsakeS - 2.0, 0).Took, Is.EqualTo(-1), "for a while");
+            Assert.That(TookBy(duel, 5.0, 0).Took, Is.Not.EqualTo(-1), "then it takes it");
+        }
     }
 }

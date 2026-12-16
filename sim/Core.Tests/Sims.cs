@@ -155,11 +155,14 @@ namespace SinkingShip.Core.Tests
 
         /// <summary>
         /// SimFixtures.bring_aboard: a bonus of a kind lying at a bonus spot, as the plan would
-        /// bring it aboard: of none of the plan's.
+        /// bring it aboard, with an id of the match's: of none of the plan's.
         /// </summary>
         public static void BringAboard(MatchSim matchSim, int spot, int kind = 0)
         {
-            matchSim.State.Bonuses.Add(new BonusState(-1, kind, spot));
+            BonusState bonus = new BonusState(-1, kind, spot);
+            bonus.Id = matchSim.State.NextBonusId();
+            bonus.Pos = matchSim.Config.Ship.BonusSpots[spot].Point;
+            matchSim.State.Bonuses.Add(bonus);
         }
 
         /// <summary>

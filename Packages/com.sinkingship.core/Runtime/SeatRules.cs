@@ -41,6 +41,9 @@ namespace SinkingShip.Core
 
         public double LadderSpeed;
 
+        /// <summary>How many fewer of its bonuses a shove knocks loose (BonusKind.KeepsHeld, Rust ADR 0139).</summary>
+        public int KeepsHeld;
+
         /// <summary>The fastest it walks for what it holds (PropKind.CarryWalk); infinite with empty hands.</summary>
         public double WalkCap;
 
@@ -145,6 +148,7 @@ namespace SinkingShip.Core
             }
 
             LadderSpeed += rules.LadderSpeed * (bonus.LadderSpeedMult - 1.0);
+            KeepsHeld += bonus.KeepsHeld;
         }
 
         /// <summary>

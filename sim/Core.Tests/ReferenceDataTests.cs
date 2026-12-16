@@ -11,9 +11,9 @@ namespace SinkingShip.Core.Tests
     /// The game's Data is its own; the reference's (sim/Core.Tests/Reference) is the Godot
     /// game's data/ as make export-data wrote it, frozen, which the tests held to the Godot
     /// game's answers read ([Reference]). The two part only where this game chose to, each
-    /// listed here: a file the game dropped, a field the game's files no longer hold, and a
-    /// field only the game's files hold, and a field whose value the game set its own. Any
-    /// other change to one is a change to both, or the reference's tests no longer hold it.
+    /// listed here: a file the game dropped, a field the game's files no longer hold, a field
+    /// only the game's files hold, and a field whose value the game set its own. Any other
+    /// change to one is a change to both, or the reference's tests no longer hold it.
     /// </summary>
     public class ReferenceDataTests
     {
@@ -53,7 +53,8 @@ namespace SinkingShip.Core.Tests
 
         /// <summary>
         /// Fields the game's files hold that the reference's do not, by file: each read where a
-        /// file holds it, its default kept where not (DataReader.Has), so the reference still loads.
+        /// file holds it, its default kept where not (DataReader.Has), or the value the reference
+        /// plays (DataReader.Added), so the reference still loads and plays as it did.
         /// </summary>
         private static readonly (string File, string[] Fields)[] Added =
         {
@@ -76,6 +77,28 @@ namespace SinkingShip.Core.Tests
             ("bots/easy.json", new[] { "climb_across" }),
             ("bots/normal.json", new[] { "climb_across" }),
             ("bots/hard.json", new[] { "climb_across" }),
+            // Loose bonuses: on her open decks, knocked out of hands, dropped going out, spilled by
+            // her events, afloat alongside her (Rust ADR 0104, 0105); settling once knocked loose
+            // (Rust ADR 0113).
+            (
+                "rules/bonuses.json",
+                new[]
+                {
+                    "deck_spots", "knocked_loose", "knock_flight", "loose_settle", "loser_waits", "knocker_waits",
+                    "drop_on_out", "spill_funnel", "spill_parted", "spill_pour", "spill_gave_way", "spill_cargo",
+                    "spill_most", "spill_spread", "sea_from", "sea_least", "sea_off", "sea_drift", "adrift_at",
+                }
+            ),
+            // Steady keeps one a shove would knock loose (Rust ADR 0139).
+            ("bonuses/double_life.json", new[] { "keeps_held" }),
+            ("bonuses/high_jump.json", new[] { "keeps_held" }),
+            ("bonuses/steady.json", new[] { "keeps_held" }),
+            ("bonuses/strong_arms.json", new[] { "keeps_held" }),
+            ("bonuses/sure_footing.json", new[] { "keeps_held" }),
+            // Bots swim for a bonus afloat (Rust ADR 0105), and give up one they get no nearer (Rust ADR 0113).
+            ("bots/easy.json", new[] { "bonus_swim_m", "bonus_give_up_s", "bonus_forsake_s" }),
+            ("bots/normal.json", new[] { "bonus_swim_m", "bonus_give_up_s", "bonus_forsake_s" }),
+            ("bots/hard.json", new[] { "bonus_swim_m", "bonus_give_up_s", "bonus_forsake_s" }),
         };
 
         /// <summary>
@@ -154,6 +177,14 @@ namespace SinkingShip.Core.Tests
                 }
             }
 
+            foreach ((string file, string[] _) in Added)
+            {
+                if (!held.Contains(file))
+                {
+                    told.Add(file + ": listed with added fields, yet no file of the reference's");
+                }
+            }
+
             foreach ((string file, string[] _) in Own)
             {
                 if (!held.Contains(file))
@@ -162,13 +193,6 @@ namespace SinkingShip.Core.Tests
                 }
             }
 
-            foreach ((string file, string[] _) in Added)
-            {
-                if (!held.Contains(file))
-                {
-                    told.Add(file + ": listed with added fields, yet no file of the reference's");
-                }
-            }
 
             Assert.That(told, Is.Empty, string.Join("\n", told));
         }
@@ -226,17 +250,19 @@ namespace SinkingShip.Core.Tests
             Assert.That(TestData.AsReference(MatchConfig.FromRules(TestData.MatchRules(), 1)).LastStanding, Is.True);
         }
 
+        /// <summary>Every field a list names for a file, from each of its entries for it (one a change).</summary>
         private static string[] FieldsOf((string File, string[] Fields)[] listed, string file)
         {
+            List<string> found = new List<string>();
             foreach ((string named, string[] fields) in listed)
             {
                 if (named == file)
                 {
-                    return fields;
+                    found.AddRange(fields);
                 }
             }
 
-            return Array.Empty<string>();
+            return found.ToArray();
         }
 
         /// <summary>

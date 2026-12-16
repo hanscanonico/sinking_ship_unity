@@ -117,6 +117,17 @@ namespace SinkingShip.Core.Tests
             Assert.That(keys, Is.EqualTo(rows), "a row per key, in its order");
             BonusState back = BonusState.FromDict(entry);
             Assert.That(new[] { back.Planned, back.Kind, back.Spot }, Is.EqualTo(new[] { 4, 2, 7 }));
+            BonusState loose = BonusState.Loose(1, 9, 2, new Vec3(1.0, 2.0, 3.0), true);
+            loose.Loosed = 40;
+            loose.Loser = 3;
+            loose.Knocker = 5;
+            BonusState again = BonusState.FromDict(loose.ToDict());
+            Assert.That(
+                new[] { again.Kind, again.Id, again.Piece, again.Spot, again.Loosed, again.Loser, again.Knocker },
+                Is.EqualTo(new[] { 1, 9, 2, -1, 40, 3, 5 }),
+                "a loose one, knocked loose (Rust ADR 0105, 0113)");
+            Assert.That(again.Pos, Is.EqualTo(new Vec3(1.0, 2.0, 3.0)));
+            Assert.That(again.Afloat, Is.True);
             Assert.That(new BonusState().Planned, Is.EqualTo(-1), "put aboard by hand unless told");
         }
 

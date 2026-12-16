@@ -71,6 +71,9 @@ namespace SinkingShip.Core.Data
             made.BonusRangeHullM = reader.ReadDouble("bonus_range_hull_m");
             made.BonusWalkShare = reader.ReadDouble("bonus_walk_share");
             made.BonusMarginM = reader.ReadDouble("bonus_margin_m");
+            made.BonusSwimM = reader.Added("bonus_swim_m", 0.0);
+            made.BonusGiveUpS = reader.Added("bonus_give_up_s", 0.0);
+            made.BonusForsakeS = reader.Added("bonus_forsake_s", 0.0);
             List<JsonValue> worths = reader.Items("bonus_worth");
             for (int index = 0; index < worths.Count; index++)
             {

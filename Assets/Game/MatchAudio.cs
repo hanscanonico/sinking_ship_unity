@@ -53,7 +53,7 @@ namespace SinkingShip.Game
 
         private readonly List<Voice> _placed = new List<Voice>();
         private readonly List<AudioSource> _head = new List<AudioSource>();
-        private readonly Dictionary<Vec3, AudioSource> _hums = new Dictionary<Vec3, AudioSource>();
+        private readonly Dictionary<int, AudioSource> _hums = new Dictionary<int, AudioSource>();
         private readonly Dictionary<string, int> _lastPick = new Dictionary<string, int>();
         private readonly BonusSeeker _seeker = new BonusSeeker();
         private CuePlanner? _planner;
@@ -306,15 +306,15 @@ namespace SinkingShip.Game
             return Axes.Point(pose.OfPiece(cue.Piece).Transform * cue.Position);
         }
 
-        /// <summary>A voice humming at each bonus aboard, the same one for as long as it lies there, on the piece of her it lies along (FxPieces).</summary>
+        /// <summary>A voice humming at each bonus aboard, the same one for as long as it lies there or drifts, on the piece of her it lies along (FxPieces).</summary>
         private void KeepHumming(MatchSim sim, ShipPose pose)
         {
             List<AudioCue> hums = _planner!.Hums(loop.Current);
-            HashSet<Vec3> kept = new HashSet<Vec3>();
+            HashSet<int> kept = new HashSet<int>();
             foreach (AudioCue hum in hums)
             {
-                kept.Add(hum.Position);
-                if (!_hums.TryGetValue(hum.Position, out AudioSource voice))
+                kept.Add(hum.Key);
+                if (!_hums.TryGetValue(hum.Key, out AudioSource voice))
                 {
                     Voice made = new Voice(gameObject, true);
                     made.Carry(AudioCue.CueKind.Hum);
@@ -323,14 +323,14 @@ namespace SinkingShip.Game
                     voice.loop = true;
                     voice.volume = Linear(SoundBank.Db(AudioCue.CueKind.Hum));
                     voice.Play();
-                    _hums[hum.Position] = voice;
+                    _hums[hum.Key] = voice;
                 }
 
                 voice.transform.position = Axes.Point(FxPieces.At(sim.Schedule, pose, hum.Position).Transform * hum.Position);
             }
 
-            List<Vec3> gone = new List<Vec3>();
-            foreach (KeyValuePair<Vec3, AudioSource> hum in _hums)
+            List<int> gone = new List<int>();
+            foreach (KeyValuePair<int, AudioSource> hum in _hums)
             {
                 if (!kept.Contains(hum.Key))
                 {
@@ -339,9 +339,9 @@ namespace SinkingShip.Game
                 }
             }
 
-            foreach (Vec3 at in gone)
+            foreach (int key in gone)
             {
-                _hums.Remove(at);
+                _hums.Remove(key);
             }
         }
 
@@ -358,7 +358,7 @@ namespace SinkingShip.Game
             }
 
             List<Dictionary<string, object>> bonuses = (List<Dictionary<string, object>>)loop.Current["bonuses"];
-            Vec3 at = layout.BonusSpots[(int)bonuses[sought]["spot"]].Point;
+            Vec3 at = BonusState.PointOf(bonuses[sought], layout)!.Value;
             List<Dictionary<string, object>> seats = (List<Dictionary<string, object>>)loop.Current["seats"];
             double distance = ((Vec3)seats[seat]["pos"]).DistanceTo(at);
             _seek!.Source.transform.position = Axes.Point(FxPieces.At(sim.Schedule, pose, at).Transform * at);

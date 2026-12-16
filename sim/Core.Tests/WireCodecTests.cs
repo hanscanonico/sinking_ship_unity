@@ -28,8 +28,8 @@ namespace SinkingShip.Core.Tests
         private const double VectorRounding = 4e-6;
 
         /// <summary>What SnapshotBytesAndWhatTheyMakeArePinned's snapshots come to.</summary>
-        private const string PinnedPayloads = "0d6a3dc3937e4d743e397b1c368861f85f1ce8f740a124fa81b217b332bc3336";
-        private const string PinnedMade = "064f6e2e0a907352a7f9c55b9ccd457941075cb4d6c0f7402188b124f6001c60";
+        private const string PinnedPayloads = "35fc2eb25e8e9aa5513eec35aa6c89eddc7898bc8dde9ce65cb5b09792e4834a";
+        private const string PinnedMade = "e78f8eb8e68c891bbfe069ec2418bf8d75b3bc07e9f9b91b469e780eeddb0128";
 
         private SimRng _rng = new SimRng();
 
@@ -70,6 +70,7 @@ namespace SinkingShip.Core.Tests
             {
                 new BonusState(0, 0, 3).ToDict(),
                 new BonusState(2, 0, 11).ToDict(),
+                BonusState.Loose(0, 4, 0, new Vec3(3.25, 1.5, -2.75), true).ToDict(),
             };
             Assert.That(((List<Dictionary<string, object>>)snapshot["props"]).Count, Is.GreaterThan(0), "the steamer carries crates");
             Assert.That(((double[])snapshot["railing_hp"]).Length, Is.GreaterThan(0), "and railings");

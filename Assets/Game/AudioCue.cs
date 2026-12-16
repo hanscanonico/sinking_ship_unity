@@ -93,6 +93,9 @@ namespace SinkingShip.Game
         /// <summary>The piece of her the position is in the space of; 0 for her whole or her first.</summary>
         public int Piece;
 
+        /// <summary>What keeps a lasting cue's voice from one frame to the next: a bonus's hum by its spot, or past her spots by its id.</summary>
+        public int Key;
+
         /// <summary>False for the listener's own body and for the match's stings: those sound in the head.</summary>
         public bool Positional;
 

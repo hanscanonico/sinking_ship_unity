@@ -13,7 +13,9 @@ namespace SinkingShip.Core
     /// ring on a railing among them — with no blocker between them; of two as near, the first:
     /// the lower prop, the bonus aboard first — whatever bonuses the body has: it takes any
     /// number, of any kind. Only a body on its feet on her decks, idle, neither staggered nor
-    /// frozen, takes anything.
+    /// frozen, takes anything — but for a bonus afloat, which one swimming takes (Rust ADR 0105):
+    /// one on its piece of her, a swimmer only one afloat, and one knocked loose only once it is
+    /// open to the body's seat (BonusState.OpenTo, Rust ADR 0113).
     /// </summary>
     public sealed class GrabReach
     {
@@ -41,11 +43,15 @@ namespace SinkingShip.Core
         /// <summary>The props a hand may hold (HoldableOf).</summary>
         private readonly List<int> _holdable;
 
+        /// <summary>How long a bonus knocked loose lies before whom may take it (Rust ADR 0113).</summary>
+        public readonly LooseWaits Waits;
+
         /// <summary>The reach of a match on a layout under rules, played with bonus rules (null for none).</summary>
         public GrabReach(ShipLayout layout, BrawlRules rules, BonusRules? bonusRules = null)
         {
             Ship = layout;
             _rules = rules;
+            Waits = LooseWaits.Of(bonusRules);
             if (bonusRules != null)
             {
                 Kinds.AddRange(bonusRules.Kinds);
@@ -55,7 +61,7 @@ namespace SinkingShip.Core
         }
 
         /// <summary>
-        /// What a Grab press by a player does now — it so tall where it stands, in the frame
+        /// What a Grab press by a player does on a tick — it so tall where it stands, in the frame
         /// up, its hands holding the prop held (-1 for none) — with the bonuses aboard and
         /// props as the match has them, and her as surfaces has her.
         /// </summary>
@@ -63,13 +69,14 @@ namespace SinkingShip.Core
             PlayerState player,
             int up,
             double height,
+            int tick,
             int held,
             List<BonusState> aboard,
             IReadOnlyList<PropState?> props,
             Surfaces surfaces)
         {
             Pressed made = new Pressed();
-            made.Aboard = BonusTaken(player, up, height, aboard, surfaces);
+            made.Aboard = BonusTaken(player, up, height, tick, aboard, surfaces);
             if (made.Aboard != -1)
             {
                 return made;
@@ -111,7 +118,7 @@ namespace SinkingShip.Core
             int held = PropState.HeldIn(snapshot, seat, _holdable);
             List<PropState?> props = PropState.SomeOf(snapshot, _holdable);
             int up = MatchState.UpOf(snapshot, entry);
-            return Press(player, up, height, held, aboard, props, surfaces);
+            return Press(player, up, height, (int)snapshot["tick"], held, aboard, props, surfaces);
         }
 
         /// <summary>
@@ -182,24 +189,33 @@ namespace SinkingShip.Core
         }
 
         /// <summary>
-        /// The bonus of aboard — its place among them — a Grab press by a player takes,
-        /// whatever its hands hold and whatever bonuses it has, as Take() reaches a prop; -1
-        /// for none. What a press does first (Press), and what a bot asks of the bonus it goes
-        /// for.
+        /// The bonus of aboard — its place among them — a Grab press by a player on a tick takes,
+        /// whatever its hands hold and whatever bonuses it has, as Take() reaches a prop: one on
+        /// its piece of her, a swimmer only one afloat, one knocked loose once it is open to the
+        /// player's seat (Rust ADR 0113); -1 for none. What a press does first (Press), and what a
+        /// bot asks of the bonus it goes for.
         /// </summary>
-        public int BonusTaken(PlayerState player, int up, double height, List<BonusState> aboard, Surfaces surfaces)
+        public int BonusTaken(
+            PlayerState player, int up, double height, int tick, List<BonusState> aboard, Surfaces surfaces)
         {
-            if (aboard.Count == 0 || !Grabs(player, up))
+            if (aboard.Count == 0 || !TakesBonus(player, up))
             {
                 return -1;
             }
 
+            bool swims = player.Body == PlayerState.PlayerBody.Swimming;
             int best = -1;
             double bestGap = double.PositiveInfinity;
             for (int index = 0; index < aboard.Count; index++)
             {
-                BonusKind kind = Kinds[aboard[index].Kind];
-                Vec3 at = Ship.BonusSpots[aboard[index].Spot].Point;
+                BonusState bonus = aboard[index];
+                if (bonus.Piece != player.Piece || (swims && !bonus.Afloat) || tick < bonus.OpenTo(player.Seat, Waits))
+                {
+                    continue;
+                }
+
+                BonusKind kind = Kinds[bonus.Kind];
+                Vec3 at = bonus.Point(Ship);
                 double gap = Gap(player, height, at, kind.Height, kind.Radius, _rules, surfaces, bestGap);
                 if (gap < bestGap)
                 {
@@ -220,6 +236,21 @@ namespace SinkingShip.Core
         {
             return up == (int)Faces.Up.Deck
                 && player.Body == PlayerState.PlayerBody.Grounded
+                && player.Action == PlayerState.PlayerAction.Idle
+                && !player.IsStaggered()
+                && !player.IsFrozen();
+        }
+
+        /// <summary>
+        /// Whether a player, standing in the frame up, takes a bonus with a Grab press: idle on her
+        /// decks, neither staggered nor frozen, on its feet or swimming for one afloat — not while
+        /// it climbs out (Rust ADR 0105).
+        /// </summary>
+        private static bool TakesBonus(PlayerState player, int up)
+        {
+            return up == (int)Faces.Up.Deck
+                && (player.Body == PlayerState.PlayerBody.Grounded
+                    || (player.Body == PlayerState.PlayerBody.Swimming && !player.IsClimbing()))
                 && player.Action == PlayerState.PlayerAction.Idle
                 && !player.IsStaggered()
                 && !player.IsFrozen();

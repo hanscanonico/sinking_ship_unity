@@ -13,10 +13,14 @@ namespace SinkingShip.Core
     /// and swim in that piece's space and frame, under its pose; a body that leaves its
     /// piece in the air or the sea over another is carried across through the world.
     /// </summary>
-    public sealed class MatchSim
+    public sealed partial class MatchSim
     {
-        /// <summary>13: what a seat hangs by, and whether it scrambles (the Rust game's ADR 0106).</summary>
-        public const int SnapshotVersion = 13;
+        /// <summary>
+        /// 13: what a seat hangs by, and whether it scrambles (the Rust game's ADR 0106); 14: a
+        /// bonus's id, piece, point, whether it floats, and when and by whom it was knocked loose
+        /// (the Rust game's ADRs 0105, 0113).
+        /// </summary>
+        public const int SnapshotVersion = 14;
 
         public MatchConfig Config;
         public SinkSchedule Schedule;
@@ -90,6 +94,16 @@ namespace SinkingShip.Core
         /// </summary>
         private readonly BonusPlan _plan;
 
+        /// <summary>Her footprint, x along her and z across (FootprintOf): what a bonus afloat drifts off.</summary>
+        private readonly Rect2 _footprint;
+
+        /// <summary>
+        /// The bonuses knocked loose and dropped on this tick, landing as it ends (BonusesLoosed):
+        /// empty between ticks.
+        /// </summary>
+        private readonly List<Loosened> _loosened = new List<Loosened>();
+        private readonly List<KeyValuePair<int, List<int>>> _dropped = new List<KeyValuePair<int, List<int>>>();
+
         /// <summary>Whether the last honour (Honour) stood every crate on the whole ship, piece 0, alone.</summary>
         private bool _whole = false;
 
@@ -127,7 +141,9 @@ namespace SinkingShip.Core
             }
 
             _reach = new GrabReach(Config.Ship, _rules, Config.BonusRules);
-            _plan = BonusPlan.Drawn(Config.BonusRules, Config.MatchSeed, Config.Scenario.Clock, Schedule.EndTick());
+            _plan = BonusPlan.Drawn(Config.BonusRules, Config.MatchSeed, Config.Scenario.Clock, Schedule.EndTick())
+                .Spilled(Config.BonusRules, Config.MatchSeed, Schedule);
+            _footprint = FootprintOf(Config.Ship);
         }
 
         /// <summary>
@@ -327,7 +343,7 @@ namespace SinkingShip.Core
             // The bonuses aboard as the tick leaves them are those the next tick's presses find, as
             // its snapshot shows them (D13): the sea takes its own and the plan brings what is due
             // once every press of this one is done.
-            BonusesLost(poseNow, tick, events);
+            BonusesKept(poseNow, tick, events);
             BonusesCome(poseNow, tick, events);
             if (playing)
             {
@@ -361,6 +377,7 @@ namespace SinkingShip.Core
                 MatchVerdict.Place(State, exits, tick, events, Config.LastStanding, Schedule.EndTick(), spares);
             }
 
+            BonusesLoosed(poseNow, tick, events);
             RideWithHolders();
             State.Tick += 1;
             if (State.Phase == MatchState.MatchPhase.Countdown && State.Tick >= Config.CountdownTicks)
@@ -486,113 +503,6 @@ namespace SinkingShip.Core
                     events.Add(SimEvent.Fell(tick, player.Seat));
                 }
             }
-        }
-
-        /// <summary>
-        /// Every bonus aboard the sea has taken by a tick is lost (#311): one at a spot no
-        /// bonus may lie at any more — she has turned past its floor, or the piece of her it lies in
-        /// is gone (SpotPiece) — or with water standing at it as the water stands now under
-        /// the pose, its piece's (Surfaces.Wet).
-        /// </summary>
-        private void BonusesLost(ShipPose poseNow, int tick, List<SimEvent> events)
-        {
-            if (State.Bonuses.Count == 0)
-            {
-                return;
-            }
-
-            List<BonusState> kept = new List<BonusState>();
-            foreach (BonusState bonus in State.Bonuses)
-            {
-                Vec3 at = Config.Ship.BonusSpots[bonus.Spot].Point;
-                int piece = SpotPiece(at, poseNow, tick);
-                if (piece == -1 || Surfaces.Wet(at, poseNow.OfPiece(piece)))
-                {
-                    events.Add(SimEvent.BonusLost(tick, bonus.Kind, bonus.Spot));
-                }
-                else
-                {
-                    kept.Add(bonus);
-                }
-            }
-
-            State.Bonuses = kept;
-        }
-
-        /// <summary>
-        /// The piece of her a bonus lying at a point lies in on a tick under a pose — or -1
-        /// where none may lie any more: on a piece standing on any face but her decks (Faces),
-        /// its floors no floors since she turned past them; on a piece gone
-        /// (SinkSchedule.PieceGoneTick); or on none, its floor torn away between two
-        /// (Pieces.PieceAt).
-        /// </summary>
-        private int SpotPiece(Vec3 at, ShipPose poseNow, int tick)
-        {
-            int piece = Pieces.PieceAt(poseNow.Standing, at.X);
-            if (piece == -1 || State.Up[piece] != (int)Faces.Up.Deck)
-            {
-                return -1;
-            }
-
-            int gone = Schedule.PieceGoneTick(piece);
-            return gone != -1 && tick >= gone ? -1 : piece;
-        }
-
-        /// <summary>
-        /// The bonuses the plan brings aboard on a tick (BonusPlan), each to the open spot its
-        /// pick lands on (OpenSpots), with no ceiling on how many lie aboard (Rust ADR 0104) —
-        /// and none with no spot open: that one never comes.
-        /// </summary>
-        private void BonusesCome(ShipPose poseNow, int tick, List<SimEvent> events)
-        {
-            foreach (int planned in _plan.Due(tick))
-            {
-                List<int> open = OpenSpots(poseNow, tick);
-                if (open.Count == 0)
-                {
-                    continue;
-                }
-
-                BonusState bonus = new BonusState(planned, _plan.Kinds[planned], _plan.SpotOf(planned, open));
-                State.Bonuses.Add(bonus);
-                events.Add(SimEvent.BonusCame(tick, bonus.Kind, bonus.Spot));
-            }
-        }
-
-        /// <summary>
-        /// Her open bonus spots on a tick under a pose, by their index in her layout, in its
-        /// order: those no bonus lies at, where one may still lie (SpotPiece), whose room has no
-        /// water standing anywhere on its floor (Surfaces.FloorWet) — on the part of it on that
-        /// piece, in that piece's water (Pieces.OnPiece), the rest gone with another piece of
-        /// her — as the water stands now, never as the timeline has it next (D10).
-        /// </summary>
-        private List<int> OpenSpots(ShipPose poseNow, int tick)
-        {
-            List<int> open = new List<int>();
-            for (int spot = 0; spot < Config.Ship.BonusSpots.Count; spot++)
-            {
-                bool lies = false;
-                foreach (BonusState bonus in State.Bonuses)
-                {
-                    lies = lies || bonus.Spot == spot;
-                }
-
-                ShipBonusSpot at = Config.Ship.BonusSpots[spot];
-                int piece = lies ? -1 : SpotPiece(at.Point, poseNow, tick);
-                if (piece == -1)
-                {
-                    continue;
-                }
-
-                ShipRoom room = Config.Ship.Rooms[at.Room];
-                Rect2 floor = Pieces.OnPiece(room.Area, piece);
-                if (!Surfaces.FloorWet(floor, room.FloorHeight, poseNow.OfPiece(piece)))
-                {
-                    open.Add(spot);
-                }
-            }
-
-            return open;
         }
 
         /// <summary>
@@ -920,14 +830,14 @@ namespace SinkingShip.Core
                     player,
                     State.Up[player.Piece],
                     _movement.HeightOf(player),
+                    tick,
                     _hands[player.Seat],
                     State.Bonuses,
                     State.Props,
                     Here());
                 if (press.Aboard != -1)
                 {
-                    ShipBonusSpot spot = Config.Ship.BonusSpots[State.Bonuses[press.Aboard].Spot];
-                    Claim(bonusClaims, press.Aboard, player, spot.Point);
+                    Claim(bonusClaims, press.Aboard, player, State.Bonuses[press.Aboard].Point(Config.Ship));
                 }
                 else if (press.LetGo != -1)
                 {
@@ -1234,7 +1144,9 @@ namespace SinkingShip.Core
         /// wait for it to end; a crate takes its share of the knockback at once (Hazards.Shove), and
         /// its shover rocks and stops as for a body; one Guarded is pushed but not staggered. A
         /// charged shove landing on a body holding a prop its kind lets a charge knock loose knocks
-        /// it out of its hands at its feet (#273).
+        /// it out of its hands at its feet (#273); a shove landing unbraced, or through a brace it
+        /// broke, knocks the rules' knocked_loose of the bonuses its target holds out of its
+        /// hands, less one for each it keeps (KnockLoose; the Rust game's ADRs 0105, 0116, 0139).
         /// </summary>
         private void Shoves(List<PlayerState> live, int tick, List<SimEvent> events)
         {
@@ -1263,10 +1175,15 @@ namespace SinkingShip.Core
             Vec2[] rock = new Vec2[count];
             int[] hitBy = new int[count];
             int[] chargedBy = new int[count];
+
+            // Per seat, the shover of the first hit on it no brace took: what may knock its bonuses
+            // loose (Rust ADR 0116).
+            int[] openTo = new int[count];
             for (int seat = 0; seat < count; seat++)
             {
                 hitBy[seat] = -1;
                 chargedBy[seat] = -1;
+                openTo[seat] = -1;
             }
 
             byte[] landed = new byte[count];
@@ -1289,9 +1206,18 @@ namespace SinkingShip.Core
                     speed *= 1.0 - _rules.BraceReduction;
                     stop = _hitstopBracedTicks;
                 }
-                else if (!Guarded(target, tick))
+                else
                 {
-                    staggers[hit.Target] = 1;
+                    // Unbraced, it may knock bonuses loose; a brace keeps them (Rust ADR 0116).
+                    if (openTo[hit.Target] == -1)
+                    {
+                        openTo[hit.Target] = hit.Shover;
+                    }
+
+                    if (!Guarded(target, tick))
+                    {
+                        staggers[hit.Target] = 1;
+                    }
                 }
 
                 knock[hit.Target] += hit.Direction * speed;
@@ -1357,6 +1283,11 @@ namespace SinkingShip.Core
                     {
                         events.Add(SimEvent.KnockedLoose(tick, seat, _hands[seat], chargedBy[seat]));
                         LetGo(player, tick, events);
+                    }
+
+                    if (openTo[seat] != -1)
+                    {
+                        KnockLoose(player, openTo[seat], knock[seat], tick, events);
                     }
 
                     if (player.IsHanging())
@@ -1643,7 +1574,8 @@ namespace SinkingShip.Core
 
         /// <summary>
         /// Out of the match by a cause, and whatever it held into the sea with it; its bonuses
-        /// go with it (#307).
+        /// dropped where it went out with drop_on_out (DropAll, the Rust game's ADR 0105), else
+        /// gone with it (#307).
         /// </summary>
         private void Out(
             PlayerState player, int tick, List<SimEvent> events, PlayerState.Cause cause = PlayerState.Cause.Cold)
@@ -1654,7 +1586,7 @@ namespace SinkingShip.Core
                 Hold(player.Seat, -1);
             }
 
-            player.Bonuses.Clear();
+            DropAll(player, tick, events);
             Rerule(player);
             player.Body = PlayerState.PlayerBody.Out;
             player.OutTick = tick;
