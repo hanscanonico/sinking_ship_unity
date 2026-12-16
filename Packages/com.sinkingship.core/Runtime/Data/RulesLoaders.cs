@@ -46,6 +46,16 @@ namespace SinkingShip.Core.Data
             made.RailingHeight = reader.ReadDouble("railing_height");
             made.StandLimitDeg = reader.ReadDouble("stand_limit_deg");
             made.BraceHoldsTo = reader.ReadDouble("brace_holds_to");
+            made.ScrambleAndHang = reader.Added("scramble_and_hang", false);
+            made.ScramblePaceLow = reader.Added("scramble_pace_low", 0.0);
+            made.ScramblePaceHigh = reader.Added("scramble_pace_high", 0.0);
+            made.ScrambleDrain = reader.Added("scramble_drain", 0.0);
+            made.HangSlide = reader.Added("hang_slide", 0.0);
+            made.HangReach = reader.Added("hang_reach", 0.0);
+            made.HangSpeed = reader.Added("hang_speed", 0.0);
+            made.HangDrain = reader.Added("hang_drain", 0.0);
+            made.PullUpPress = reader.Added("pull_up_press", 0.0);
+            made.PullUpOnto = reader.Added("pull_up_onto", 0.0);
             made.WetGrip = reader.ReadDouble("wet_grip");
             made.StepHeight = reader.ReadDouble("step_height");
             made.FallStaggerPerM = reader.ReadDouble("fall_stagger_per_m");

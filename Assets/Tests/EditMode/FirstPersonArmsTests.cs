@@ -93,6 +93,25 @@ namespace SinkingShip.Tests
             Assert.That(ArmPoses.Of(seat.ToDict()), Is.EqualTo(ArmMove.Climb));
         }
 
+        /// <summary>
+        /// Hanging by a hold a seat's own hand reaches up onto it, and scrambling up a face it
+        /// claws at it: both the climb's (the Rust game's ADR 0106).
+        /// </summary>
+        [Test]
+        public void AHangerAndAScramblerReachAsAClimberDoes()
+        {
+            PlayerState seat = new PlayerState(2);
+            seat.Scrambling = true;
+            Assert.That(ArmPoses.Of(seat.ToDict()), Is.EqualTo(ArmMove.Climb), "scrambling");
+            seat.Bracing = true;
+            Assert.That(ArmPoses.Of(seat.ToDict()), Is.EqualTo(ArmMove.Brace), "a guard over a scramble");
+            seat.Bracing = false;
+            seat.Scrambling = false;
+            seat.Body = PlayerState.PlayerBody.Airborne;
+            seat.Hang = HangHolds.Railing(0);
+            Assert.That(ArmPoses.Of(seat.ToDict()), Is.EqualTo(ArmMove.Climb), "hanging off her, not falling");
+        }
+
         [Test]
         public void NoPoseCoversTheCrosshairOrTheReadouts()
         {

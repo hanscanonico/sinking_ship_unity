@@ -11,8 +11,9 @@ namespace SinkingShip.Core.Tests
     /// The game's Data is its own; the reference's (sim/Core.Tests/Reference) is the Godot
     /// game's data/ as make export-data wrote it, frozen, which the tests held to the Godot
     /// game's answers read ([Reference]). The two part only where this game chose to, each
-    /// listed here: a file the game dropped, and a field the game's files no longer hold. Any
-    /// other change to one is a change to both, or the reference's tests no longer hold it.
+    /// listed here: a file the game dropped, a field the game's files no longer hold, and a
+    /// field only the game's files hold. Any other change to one is a change to both, or the
+    /// reference's tests no longer hold it.
     /// </summary>
     public class ReferenceDataTests
     {
@@ -53,6 +54,21 @@ namespace SinkingShip.Core.Tests
             // in turn, a room's time of day, and the heavy ships' rooms at most (the Rust port's
             // protocol 14 and ADR 0129).
             ("net/server.json", new[] { "max_bakes", "quick_ships", "time_of_day", "heavy_ships", "max_heavy_rooms" }),
+            // Scrambling up steep faces and catching railings and deck edges (the Rust game's ADR
+            // 0106; its pull-up's numbers moved into the data by its #117), read as the reference
+            // plays where a file has none (DataReader.Added), the rule off.
+            (
+                "rules/brawl.json",
+                new[]
+                {
+                    "scramble_and_hang", "scramble_pace_low", "scramble_pace_high", "scramble_drain", "hang_slide",
+                    "hang_reach", "hang_speed", "hang_drain", "pull_up_press", "pull_up_onto",
+                }
+            ),
+            // The bots tell up the slope from across it as they scramble and hang (ADR 0106).
+            ("bots/easy.json", new[] { "climb_across" }),
+            ("bots/normal.json", new[] { "climb_across" }),
+            ("bots/hard.json", new[] { "climb_across" }),
         };
 
         [Test]
@@ -80,8 +96,26 @@ namespace SinkingShip.Core.Tests
                     continue;
                 }
 
-                string reference = Without(Read(Path.Combine(TestData.ReferenceRoot, file)), Of(Gone, file));
-                if (Without(Read(game), Of(Added, file)) != reference)
+                string referenceText = Read(Path.Combine(TestData.ReferenceRoot, file));
+                string gameText = Read(game);
+                foreach (string field in Of(Gone, file))
+                {
+                    if (Holds(gameText, field))
+                    {
+                        told.Add(file + ": " + field + " is listed as gone, yet the game's holds it");
+                    }
+                }
+
+                foreach (string field in Of(Added, file))
+                {
+                    if (Holds(referenceText, field) || !Holds(gameText, field))
+                    {
+                        told.Add(file + ": " + field + " is listed as added, yet not the game's alone");
+                    }
+                }
+
+                string reference = Without(referenceText, Of(Gone, file));
+                if (Without(gameText, Of(Added, file)) != reference)
                 {
                     told.Add(file + ": the game's differs from the reference's but for its gone fields");
                 }
@@ -170,6 +204,20 @@ namespace SinkingShip.Core.Tests
             }
 
             return Array.Empty<string>();
+        }
+
+        /// <summary>Whether a file's root object holds a field, as the export writes one: a line, indented once.</summary>
+        private static bool Holds(string text, string field)
+        {
+            foreach (string line in text.Split('\n'))
+            {
+                if (line.StartsWith("  \"" + field + "\": ", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>A file's text less the lines of some fields of its root object, as the export writes them: one a line, indented once.</summary>

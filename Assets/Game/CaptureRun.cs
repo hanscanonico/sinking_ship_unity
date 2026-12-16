@@ -140,17 +140,20 @@ namespace SinkingShip.Game
                 People = people;
             }
 
-            /// <summary>A shot of people stood at places of hers, from feet at a point of ship space.</summary>
-            public Shot(string name, bool late, Vec3 feet, double yawDeg, double pitchDeg, SeatFigures.Staged[] people)
+            /// <summary>
+            /// A shot of people stood at places of hers, from feet at a point of ship space — or,
+            /// not aboard, of the world off her —, at a time of its own if seconds is given.
+            /// </summary>
+            public Shot(string name, bool late, Vec3 feet, double yawDeg, double pitchDeg, SeatFigures.Staged[] people, double seconds = 0.0, bool aboard = true)
             {
-                Seconds = 0.0;
+                Seconds = seconds;
                 Name = name;
                 Late = late;
                 Feet = feet;
                 Spawn = -1;
                 YawDeg = yawDeg;
                 PitchDeg = pitchDeg;
-                Aboard = true;
+                Aboard = aboard;
                 People = people;
             }
 
@@ -399,6 +402,26 @@ namespace SinkingShip.Game
                     new SeatFigures.Staged(new Vec3(-8.8, 0.0, 1.8), 0.0, FigureMove.Crawl, 0.3f, 4),
                     new SeatFigures.Staged(new Vec3(-7.6, 0.0, 1.5), 180.0, FigureMove.Climb, 0.3f, 5),
                 }),
+            // Her hands on her decks (the Rust game's ADR 0106): a body hanging off her port side by
+            // its railing, where a catch puts it — its hands on the rail's top, a radius out from
+            // it — and turned to face her, climbing; and late, her deck heeled past where a body
+            // stands (36° at 7:15 on seed 1701; make capture SHOTS=1263,1264,1265), one scrambling
+            // up her poop on all fours toward her starboard side, the high one, from an eye there.
+            new Shot(
+                "1263_hanging_off_her_railing", false, new Vec3(-6.0, 0.0, -8.5), 134.0, 8.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-9.0, -0.7, -5.401), 90.0, FigureMove.Climb, 0.3f, 3),
+                },
+                3.0,
+                false),
+            new Shot(
+                "1264_scrambling_up_her_heeled_deck", false, new Vec3(-18.6, 1.2, 3.6), -90.0, -15.0,
+                new[]
+                {
+                    new SeatFigures.Staged(new Vec3(-18.6, 1.2, 0.2), 90.0, FigureMove.Crawl, 0.3f, 4),
+                },
+                440.0),
             // A shove's lunge at her deckhouse's after wall, the body the sim's radius off it: the
             // figure stood back so its head stays this side of the wall (SeatFigures.StandBack),
             // a wind-up beside it upright and left where it stands.
@@ -547,6 +570,9 @@ namespace SinkingShip.Game
             new Shot("94_own_arms_spread", false, 5, 0.0, 6.0),
             new Shot("95_own_arms_swimming", false, new Vec3(3.0, -4.7, 13.0), 0.0, -4.0),
             new Shot("166_own_arms_charged", false, 7, 0.0, 0.0),
+            // From the eye of a body hanging off her port railing: her freeboard (3.4 m) over the
+            // sea, less a body's height under the rail's top (1263's).
+            new Shot("1265_own_arms_hanging_off_her_railing", new Vec3(-9.0, 2.7, -5.401), 90.0, -5.0, 3.0),
             new Shot("907_a_womans_own_arms_at_rest", false, 7, 0.0, 0.0),
             new Shot("908_a_womans_own_arms_shoving", false, 7, 0.0, 0.0),
             new Shot("909_a_womans_own_arms_braced_in_a_cabin", false, new Vec3(-12.6, -2.6, 1.1), 50.0, -4.0),
@@ -801,7 +827,8 @@ namespace SinkingShip.Game
         /// <summary>
         /// The shots of the player's own arms (FirstPersonArms), each still in a move's pose
         /// from its station: at rest on deck, drawn up, shoving, braced in a cabin's lamplight,
-        /// spread in a jump, swimming off her side, and holding a full charge.
+        /// spread in a jump, swimming off her side, holding a full charge, and hanging off her
+        /// railing, its hands on the rail.
         /// </summary>
         private static readonly (string Shot, ArmMove Move)[] ArmShots =
         {
@@ -809,7 +836,7 @@ namespace SinkingShip.Game
             ("93_", ArmMove.Brace), ("94_", ArmMove.Spread), ("95_", ArmMove.Swim), ("166_", ArmMove.Charge),
             ("907_", ArmMove.AtRest), ("908_", ArmMove.Shove), ("909_", ArmMove.Brace), ("910_", ArmMove.Swim),
             ("1056_", ArmMove.AtRest), ("1057_", ArmMove.Shove), ("1058_", ArmMove.Brace),
-            ("1059_", ArmMove.Swim), ("1060_", ArmMove.Swim),
+            ("1059_", ArmMove.Swim), ("1060_", ArmMove.Swim), ("1265_", ArmMove.Climb),
         };
 
         /// <summary>

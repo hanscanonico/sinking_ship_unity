@@ -29,7 +29,8 @@ and the
 first of its `FirstPersonHud` (`DialText`: her heel and trim, the phase, the chips of a
 lurch or a deck going, the crosshair lit as a shove would land, the height over the sea,
 stamina and warmth; and `SeatMarks`: a chevron, a ring and a name over each brawler in sight,
-the wedges of a shove winding up out of view, the grab and climb prompts, the place's name), the bonuses held as badges and a strip for each spare cold meter; and the sea in the eyes,
+the wedges of a shove winding up out of view, the grab and climb prompts — and the hands'
+on her decks: scramble, catch hold, let go (the Rust game's ADR 0106) —, the place's name), the bonuses held as badges and a strip for each spare cold meter; and the sea in the eyes,
 `SwimVeil`'s frost as the cold comes and dark as the breath goes, with the breath's bar); and its
 `MainMenu` and `PauseMenu` (`MenuText`, `Assets/UI/Menu.uss` in her livery, Playfair
 Display): the game opens on the menu over the data's ship held `MatchLoop.MenuSeconds` into
@@ -555,8 +556,10 @@ Runtime), so a player carries none of its code. When the editor adds packages on
   sim's look) and posed from the seat's entry and nothing else (`FigureMoves`, the Godot
   game's `BrawlerAnimation`): standing, walking or running by how fast the sim has it
   going — a stride as long as the ground covered, so no foot skates —, in the air, landed,
-  staggered, winding up, shoving, braced, on all fours where the sim has it crawl, climbing,
-  treading water or swimming with the sea's face at its collar. On its feet it is stood back,
+  staggered, winding up, shoving, braced, on all fours where the sim has it crawl or scramble
+  up a face too steep to stand on, climbing out of the sea or hanging by a railing or a deck
+  edge — turned to face its hold, whatever its look (`MatchView.HoldFacing`) —, treading
+  water or swimming with the sea's face at its collar. On its feet it is stood back,
   level, from a wall its crown would pass as it is posed — a shove's lunge carries its head
   past the body's radius, which is all the sim holds it off her walls —, held at once and let
   go gently (`SeatFigures.StandBack`, `EyeHold.CrownBack`): drawn only. Every clip is under one
@@ -580,7 +583,8 @@ Runtime), so a player carries none of its code. When the editor adds packages on
   by its shoulders and held upright under them. Its poses are its own, framed for the eye
   (`ArmPoses`: loose fists low at rest, knuckles ahead, drawn up in a wind-up turned a
   quarter in, palms out in a shove, a guard in a
-  brace, knocked aside, spread in the air, a breaststroke, a climb), read off the seat's
+  brace, knocked aside, spread in the air, a breaststroke, a climb — out of the sea, by a
+  hold it hangs from, up a face it scrambles), read off the seat's
   entry and nothing else; each hand is put at its place by the humanoid's own reach
   (`ArmsJob`, an animation job over the standing clip), its fingers closed by the rig's
   muscles, a fist's thumb swung across its front over the index finger. They ride the body:

@@ -48,6 +48,17 @@ msgstr "BANDAZO A ESTRIBOR"
 msgid "LURCH TO PORT"
 msgstr "BANDAZO A BABOR"
 
+# The hands on her decks (Rust ADR 0106, its words as it says them)
+
+msgid "Hold %s to scramble"
+msgstr "Mantén %s para escalar"
+
+msgid "%s — catch hold"
+msgstr "%s — agarrarse"
+
+msgid "%s — let go"
+msgstr "%s — soltarse"
+
 # Results
 
 msgid "Play again"

@@ -38,6 +38,7 @@ namespace SinkingShip.Core.Ai
             "survival_hunt_scale",
             "buoy_from",
             "bonus_walk_share",
+            "climb_across",
         };
 
         public static readonly IReadOnlyList<string> NonNegative = new[]
@@ -286,6 +287,13 @@ namespace SinkingShip.Core.Ai
         public double BonusMarginM;
 
         /// <summary>
+        /// How much of a unit walk or hold must run uphill for it to climb (the Rust game's ADR
+        /// 0106), 0…1: under it, it runs across the slope — where it holds Grab to scramble on a
+        /// face too steep to stand on, and which way it goes hand over hand along a hold.
+        /// </summary>
+        public double ClimbAcross;
+
+        /// <summary>
         /// What a bonus of each kind is worth, kind by kind in the file's order: the Godot
         /// game's Dictionary of kinds, read through WorthOf.
         /// </summary>
@@ -454,6 +462,7 @@ namespace SinkingShip.Core.Ai
                 case "survival_hunt_scale": return SurvivalHuntScale;
                 case "buoy_from": return BuoyFrom;
                 case "bonus_walk_share": return BonusWalkShare;
+                case "climb_across": return ClimbAcross;
                 case "aim_error_deg": return AimErrorDeg;
                 case "edge_margin_m": return EdgeMarginM;
                 case "late_hunt_gain": return LateHuntGain;
@@ -508,6 +517,7 @@ namespace SinkingShip.Core.Ai
                 case "survival_hunt_scale": SurvivalHuntScale = value; break;
                 case "buoy_from": BuoyFrom = value; break;
                 case "bonus_walk_share": BonusWalkShare = value; break;
+                case "climb_across": ClimbAcross = value; break;
                 case "aim_error_deg": AimErrorDeg = value; break;
                 case "edge_margin_m": EdgeMarginM = value; break;
                 case "late_hunt_gain": LateHuntGain = value; break;

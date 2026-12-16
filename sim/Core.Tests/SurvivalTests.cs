@@ -20,16 +20,25 @@ namespace SinkingShip.Core.Tests
     public class SurvivalTests
     {
         /// <summary>
-        /// The default match's data hash, as the sim describes her data: survival's, and since
-        /// Rust ADR 0107 its ending's, so no older log plays.
+        /// The default match's data hash, as the sim describes her data: survival's, since Rust
+        /// ADR 0107 its ending's, and since Rust ADR 0106 its scrambling's and holds', so no
+        /// older log plays.
         /// </summary>
-        private const string DefaultHash = "e7938360865c59237e6515303bf75f2e9676283f99e3622a890370d73a775991";
+        private const string DefaultHash = "3729ba9187773cde8e84b89311c422670120993d841b047487bbc732d9b3f2c3";
 
         /// <summary>The default match's hash before a match was won at one seat left: survival's, without the rule.</summary>
         private const string HashBeforeTheWin = "6b76e169f50bd2197d99fdc4f1011f531c25003dac43970b03f0bca795a6180e";
 
         /// <summary>The battle royale's hash of the same data, before it went.</summary>
         private const string BattleRoyaleHash = "384faf457647cb0e63750f20e1392ee224fd50109101c90f5124a499a5c5a26d";
+
+        /// <summary>
+        /// The reference's hash of the default match's data (TestData.AsReference): the battle
+        /// royale's end, without the survival goal and the win at one left, as BattleRoyaleHash;
+        /// its brawl rules the game's, scrambling and holds switched off (Rust ADR 0106), whose
+        /// numbers the hash says all the same.
+        /// </summary>
+        private const string ReferenceHash = "ae6dc766de80abbae37cd47aa8f5df2d1045173989389575436435f680441748";
 
         [Test]
         public void TheDefaultHashIsSurvivals()
@@ -46,7 +55,8 @@ namespace SinkingShip.Core.Tests
             Assert.That(royale.Matches(config), Is.False);
             Assert.That(new InputLog(config).Matches(config), Is.True);
             MatchConfig reference = TestData.AsReference(MatchConfig.FromRules(TestData.MatchRules(), 1701));
-            Assert.That(reference.DataHash(), Is.EqualTo(BattleRoyaleHash), "the reference's end hashes as the battle royale did");
+            Assert.That(reference.DataHash(), Is.EqualTo(ReferenceHash), "the reference's end, on the game's numbers");
+            Assert.That(reference.DataHash(), Is.Not.EqualTo(config.DataHash()));
         }
 
         /// <summary>

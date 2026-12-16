@@ -144,6 +144,19 @@ namespace SinkingShip.Core.Ai
         private int _pressedAt = -1;
 
         /// <summary>
+        /// The tick of its last Grab press to catch or let go of a hold (the Rust game's ADR 0106),
+        /// -1 for none; and whether that press let go, Grab then held to scramble on.
+        /// </summary>
+        private int _handedAt = -1;
+        private bool _letGo = false;
+
+        /// <summary>
+        /// Which way along a level hold it goes hand over hand hanging off her, looking for room to
+        /// pull up (ADR 0106): 1 along it, -1 back; turned at its end.
+        /// </summary>
+        private double _alongWay = 1.0;
+
+        /// <summary>
         /// A lapse under way: ticks of it left, the heading it walks, and whether it is
         /// heedless of open drops.
         /// </summary>
@@ -293,6 +306,11 @@ namespace SinkingShip.Core.Ai
                 return SwimOut(me, nowPos, pose, tick);
             }
 
+            if ((int)me["hang"] != 0)
+            {
+                return HangOn(seen, me, nowPos, pose, tick);
+            }
+
             Dictionary<string, object>? mark = view.Entry(Target);
             if (Does == Intent.SwimOut)
             {
@@ -356,20 +374,33 @@ namespace SinkingShip.Core.Ai
                 grab = _bonuses.Grab(seen, me, nowPos, _look, _surfaces, tick);
             }
 
-            if (grab != 0)
+            if (grab == 0 && Catches(seen, me, mark, nowPos, pose))
             {
-                buttons = grab;
+                // Sliding or falling at the water or an edge, a hold in reach (ADR 0106).
+                buttons = HandPress(seen, tick, false);
             }
-            else if (_chargeHeld > 0)
+            else
             {
-                buttons = HoldCharge(seen, me);
-            }
-            else if (!steer.HoldFire)
-            {
-                int shove = Shove(seen, me, mark, tick, pose);
-                if (shove != 0)
+                if (grab != 0)
                 {
-                    buttons = shove;
+                    buttons = grab;
+                }
+                else if (_chargeHeld > 0)
+                {
+                    buttons = HoldCharge(seen, me);
+                }
+                else if (!steer.HoldFire)
+                {
+                    int shove = Shove(seen, me, mark, tick, pose);
+                    if (shove != 0)
+                    {
+                        buttons = shove;
+                    }
+                }
+
+                if (grab == 0 && Scrambles(me, steer, pose, tick))
+                {
+                    buttons |= InputFrame.Grab;
                 }
             }
 
@@ -384,6 +415,183 @@ namespace SinkingShip.Core.Ai
             InputFrame frame = new InputFrame(Seat, tick, InputFrame.Quantize(steer.Move), buttons, _look);
             _reckoning.Sent(frame);
             return frame;
+        }
+
+        /// <summary>
+        /// Whether it holds Grab to scramble (the Rust game's ADR 0106): on its feet with stamina,
+        /// on a face past its stand limit and within the brace's hold, walking up it or across
+        /// (climb_across), not down; and on, Grab held, once its last press let go of a hold,
+        /// until its view shows that.
+        /// </summary>
+        private bool Scrambles(Dictionary<string, object> me, Steer steer, ShipPose pose, int tick)
+        {
+            if (!_rules.ScrambleAndHang
+                || (int)me["state"] != (int)PlayerState.PlayerBody.Grounded
+                || (bool)me["exhausted"]
+                || steer.Move == Vec2.Zero
+                || !_footing.Scrambles(pose))
+            {
+                return false;
+            }
+
+            if (_letGo && tick - _handedAt <= _profile.ReactionTicks + 1)
+            {
+                return true;
+            }
+
+            return steer.Move.Normalized().Dot(Uphill(pose)) > -_profile.ClimbAcross;
+        }
+
+        /// <summary>Up the deck under a pose, a unit vector in the deck plane.</summary>
+        private Vec2 Uphill(ShipPose pose)
+        {
+            Vec3 gravity = pose.ShipGravity(_rules.Gravity);
+            return -new Vec2(gravity.X, gravity.Z).Normalized();
+        }
+
+        /// <summary>
+        /// Whether a Grab press now would catch a hold that keeps it from the water or an edge
+        /// (the Rust game's ADR 0106): falling, not from a jump of its own, or sliding at the
+        /// hold's least speed toward danger (Slipping), a railing or an open edge in its reach
+        /// (HangHolds.Find), its arms not run dry; falling, only one it could pull itself up from.
+        /// </summary>
+        private bool Catches(
+            Dictionary<string, object> seen,
+            Dictionary<string, object> me,
+            Dictionary<string, object>? mark,
+            Vec3 nowPos,
+            ShipPose pose)
+        {
+            if (!_rules.ScrambleAndHang || (int)seen["tick"] <= _handedAt || (bool)me["exhausted"])
+            {
+                return false;
+            }
+
+            int state = (int)me["state"];
+            Vec3 vel = (Vec3)me["vel"];
+            bool aloft = state == (int)PlayerState.PlayerBody.Airborne;
+            bool loose = aloft
+                ? !(bool)me["jumped"]
+                : state == (int)PlayerState.PlayerBody.Grounded
+                    && new Vec2(vel.X, vel.Z).Length() >= _rules.HangSlide
+                    && _footing.Scrambles(pose)
+                    && Slipping(me, mark, nowPos, pose);
+            if (!loose)
+            {
+                return false;
+            }
+
+            double height = _rules.HeightAt(_surfaces, nowPos);
+            int hang = HangHolds.Find(_surfaces, _rules, nowPos, height, aloft);
+            HangHolds.Hold? hold = HangHolds.Of(_surfaces, _rules, hang);
+            if (hold == null)
+            {
+                return false;
+            }
+
+            if (!aloft)
+            {
+                return true;
+            }
+
+            // Off her, only a hold it could pull itself up from where it would catch it: else it
+            // hangs till its arms run dry and falls all the same.
+            Vec2 at = hold.Nearest(new Vec2(nowPos.X, nowPos.Z));
+            Vec2 hangs = HangHolds.Beside(hold, at, -1.0, _rules.BodyRadius);
+            Vec3 feet = new Vec3(hangs.X, hold.Hands - _rules.BodyHeight, hangs.Y);
+            Vec2 over = at + (hold.Onto * _rules.BodyRadius * 2.0);
+            double deck = _surfaces.Platforms[hold.Platform].Height;
+            return _surfaces.Standing(feet, over, deck, pose, _rules) != null;
+        }
+
+        /// <summary>
+        /// The buttons of a Grab press to catch a hold or, lettingGo, let go of one: none for a
+        /// tick first where Grab is held already, so that it is a press.
+        /// </summary>
+        private int HandPress(Dictionary<string, object> seen, int tick, bool lettingGo)
+        {
+            if ((_lastButtons & InputFrame.Grab) != 0 || (int)seen["tick"] <= _handedAt)
+            {
+                _lastButtons = 0;
+                return 0;
+            }
+
+            _handedAt = tick;
+            _letGo = lettingGo;
+            _lastButtons = InputFrame.Grab;
+            return InputFrame.Grab;
+        }
+
+        /// <summary>
+        /// Hanging by a hold (the Rust game's ADR 0106): off her, it presses onto the deck to pull
+        /// itself up, along the hold uphill as it goes, or along a level one to its end and back,
+        /// looking for room; on her deck, hand over hand up a hold that climbs, else it lets go to
+        /// scramble on. Pulling itself up, it presses nothing.
+        /// </summary>
+        private InputFrame HangOn(
+            Dictionary<string, object> seen, Dictionary<string, object> me, Vec3 nowPos, ShipPose pose, int tick)
+        {
+            _chargeHeld = 0;
+            HangHolds.Hold? hold = HangHolds.Of(_surfaces, _rules, (int)me["hang"]);
+            InputFrame idle = new InputFrame(Seat, tick, Vec2i.Zero, 0, _look);
+            if (hold == null || (int)me["climb"] > 0)
+            {
+                _lastButtons = 0;
+                return idle;
+            }
+
+            Vec2 uphill = Uphill(pose);
+            Vec2 along = hold.Along();
+            double climbs = along.Dot(uphill);
+            Vec2 upAlong = climbs >= 0.0 ? along : -along;
+            Vec2 point = new Vec2(nowPos.X, nowPos.Z);
+            Vec2 move = Vec2.Zero;
+            int buttons = 0;
+            if ((int)me["state"] == (int)PlayerState.PlayerBody.Airborne)
+            {
+                // Onto her deck, and along the hold: up one that climbs, else on till its end and
+                // back, so that where there is no room to pull up it finds some.
+                Vec2 way;
+                if (SimMath.Abs(climbs) >= _profile.ClimbAcross)
+                {
+                    way = upAlong;
+                }
+                else
+                {
+                    Vec2 ahead = HangHolds.MovedAlong(hold, point, 0.05 * _alongWay);
+                    if (ahead.DistanceTo(hold.Nearest(point)) <= 0.01)
+                    {
+                        _alongWay = -_alongWay;
+                    }
+
+                    way = along * _alongWay;
+                }
+
+                move = (hold.Onto + (way * 0.6)).Normalized();
+            }
+            else if (SimMath.Abs(climbs) >= _profile.ClimbAcross
+                && HangHolds.MovedAlong(hold, point, 0.05 * upAlong.Dot(along)).DistanceTo(hold.Nearest(point)) > 0.01)
+            {
+                move = upAlong;
+            }
+            else if (!(bool)me["exhausted"])
+            {
+                buttons = HandPress(seen, tick, true);
+                move = uphill;
+            }
+
+            if (buttons == 0 && _letGo && tick - _handedAt <= _profile.ReactionTicks + 1)
+            {
+                buttons = InputFrame.Grab;
+            }
+
+            _lastButtons = buttons;
+            if (move != Vec2.Zero)
+            {
+                TurnToward(move);
+            }
+
+            return new InputFrame(Seat, tick, InputFrame.Quantize(move), buttons, _look);
         }
 
         /// <summary>

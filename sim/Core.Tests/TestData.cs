@@ -797,12 +797,30 @@ namespace SinkingShip.Core.Tests
         /// battle royale's end (MatchConfig.LastStanding), which the Godot game played unless its
         /// data chose survival. What a test held to the Godot game's answers plays; Config gives
         /// it within a [Reference] test, and a test that makes its config otherwise asks for it.
-        /// A rule the game changes later is put back here too, behind its own switch.
+        /// A rule the game changes later is put back here too, behind its own switch: no
+        /// scrambling and no holds (BrawlRules.ScrambleAndHang, the Rust game's ADR 0106), which
+        /// the reference's data has none of, and its rules here are a copy of the game's without.
         /// </summary>
         public static MatchConfig AsReference(MatchConfig config)
         {
             config.LastStanding = true;
+            if (config.Rules.ScrambleAndHang)
+            {
+                config.Rules = ReferenceRules(config.Rules);
+            }
+
             return config;
+        }
+
+        /// <summary>
+        /// Brawl rules as the reference plays them: a copy of these without scrambling and holds
+        /// (BrawlRules.ScrambleAndHang), which its data has none of.
+        /// </summary>
+        public static BrawlRules ReferenceRules(BrawlRules rules)
+        {
+            BrawlRules reference = rules.Copy();
+            reference.ScrambleAndHang = false;
+            return reference;
         }
 
         /// <summary>SimFixtures.HOLD_AFT, HOLD_LENGTH and HOLD_FLOOR: where BelowDecks' holds start aft, how long each is, and how far under the main deck their floors stand.</summary>

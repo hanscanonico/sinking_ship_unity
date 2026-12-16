@@ -176,6 +176,19 @@ namespace SinkingShip.Core
         public int LastLook;
         public int LastButtons;
 
+        /// <summary>
+        /// What it hangs by (the Rust game's ADR 0106, HangHolds): 0 for nothing; a railing of the
+        /// frame's layout as its index plus one; an open deck edge as minus one less four times its
+        /// platform and its side. On its feet it holds on from her deck; in the air it hangs off her.
+        /// </summary>
+        public int Hang;
+
+        /// <summary>
+        /// Whether it went on hands and feet over a face past its stand limit this tick, Grab held
+        /// (ADR 0106): what a figure shows, decided anew from its input every tick.
+        /// </summary>
+        public bool Scrambling;
+
         public PlayerState(int seatId = 0)
         {
             Seat = seatId;
@@ -204,6 +217,12 @@ namespace SinkingShip.Core
         public bool IsClimbing()
         {
             return ClimbLeft > 0;
+        }
+
+        /// <summary>Whether it hangs by a railing or a deck edge (ADR 0106), pulling itself up or not.</summary>
+        public bool IsHanging()
+        {
+            return Hang != 0;
         }
 
         /// <summary>The shove or the crate that sent this body no longer counts as what moves it.</summary>
@@ -304,6 +323,8 @@ namespace SinkingShip.Core
             new SnapshotField.Row("bonuses", SnapshotField.Kind.Ints),
             new SnapshotField.Row("prev_buttons", SnapshotField.Kind.Int),
             new SnapshotField.Row("last_input", SnapshotField.Kind.Ints),
+            new SnapshotField.Row("hang", SnapshotField.Kind.Int),
+            new SnapshotField.Row("scrambling", SnapshotField.Kind.Bool),
         };
 
         /// <summary>
@@ -352,6 +373,8 @@ namespace SinkingShip.Core
                 { "bonuses", new List<int>(Bonuses) },
                 { "prev_buttons", PrevButtons },
                 { "last_input", new List<int> { LastMove.X, LastMove.Y, LastLook, LastButtons } },
+                { "hang", Hang },
+                { "scrambling", Scrambling },
             };
         }
 
@@ -397,6 +420,8 @@ namespace SinkingShip.Core
             player.LastMove = new Vec2i(lastInput[0], lastInput[1]);
             player.LastLook = lastInput[2];
             player.LastButtons = lastInput[3];
+            player.Hang = (int)entry["hang"];
+            player.Scrambling = (bool)entry["scrambling"];
             return player;
         }
     }

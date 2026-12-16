@@ -121,6 +121,42 @@ namespace SinkingShip.Core
         public double BraceHoldsTo;
 
         /// <summary>
+        /// Whether bodies scramble up steep faces and catch railings and deck edges at all (the
+        /// Rust game's ADR 0106): on in the game's data; the reference's has none of it, so the
+        /// tests held to the Godot game play without (TestData.AsReference turns it off too).
+        /// </summary>
+        public bool ScrambleAndHang;
+
+        /// <summary>
+        /// Scrambling: past the stand limit and up to the brace's hold, a body holding Grab goes
+        /// the way it walks on hands and feet, at scramble_pace_low (m/s) by the stand limit easing
+        /// to scramble_pace_high by the hold, spending scramble_drain of stamina a second.
+        /// </summary>
+        public double ScramblePaceLow;
+
+        public double ScramblePaceHigh;
+        public double ScrambleDrain;
+
+        /// <summary>
+        /// Hanging: a body falling, or sliding hang_slide (m/s) or faster, catches a railing or an
+        /// open deck edge hang_reach past its circle and over its head at a Grab press, goes hand
+        /// over hand at hang_speed (m/s) and spends hang_drain of stamina a second: run dry, it lets go.
+        /// </summary>
+        public double HangSlide;
+
+        public double HangReach;
+        public double HangSpeed;
+        public double HangDrain;
+
+        /// <summary>
+        /// A body hanging off her pulls itself up onto the deck once its stick is pressed at least
+        /// pull_up_press of the way, within pull_up_onto (a cosine) of the way onto it; both 0…1.
+        /// </summary>
+        public double PullUpPress;
+
+        public double PullUpOnto;
+
+        /// <summary>
         /// The share of its dry friction a sole keeps on a wet deck, 0…1: the grip angle and the
         /// stand limit hold in water as wet_angle has them (#620; est. 0.6, wet over dry floors in
         /// slip-resistance testing, 0.5–0.7).
@@ -843,7 +879,61 @@ namespace SinkingShip.Core
                 found.Add("brawl rules: crate_aground_slack must be less than crate_lift_depth");
             }
 
+            if (ScrambleAndHang)
+            {
+                ScrambleAndHangProblems(found);
+            }
+
             return found;
+        }
+
+        /// <summary>
+        /// Scrambling's and hanging's numbers, asked only of rules that play them: the reference's
+        /// have none.
+        /// </summary>
+        private void ScrambleAndHangProblems(List<string> found)
+        {
+            foreach ((string field, double value) in new[]
+            {
+                ("scramble_pace_low", ScramblePaceLow),
+                ("scramble_pace_high", ScramblePaceHigh),
+                ("hang_slide", HangSlide),
+                ("hang_reach", HangReach),
+                ("hang_speed", HangSpeed),
+            })
+            {
+                if (value <= 0.0)
+                {
+                    found.Add("brawl rules: " + field + " must be positive");
+                }
+            }
+
+            foreach ((string field, double value) in new[]
+            {
+                ("scramble_drain", ScrambleDrain),
+                ("hang_drain", HangDrain),
+            })
+            {
+                if (value < 0.0)
+                {
+                    found.Add("brawl rules: " + field + " must not be negative");
+                }
+            }
+
+            if (ScramblePaceHigh > ScramblePaceLow || ScramblePaceLow > WalkSpeed)
+            {
+                found.Add("brawl rules: scramble_pace_high must not exceed scramble_pace_low, nor that walk_speed");
+            }
+
+            if (HangSpeed > WalkSpeed)
+            {
+                found.Add("brawl rules: hang_speed must not exceed walk_speed");
+            }
+
+            if (PullUpPress < 0.0 || PullUpPress > 1.0 || PullUpOnto < 0.0 || PullUpOnto > 1.0)
+            {
+                found.Add("brawl rules: pull_up_press and pull_up_onto must be within 0…1");
+            }
         }
     }
 }

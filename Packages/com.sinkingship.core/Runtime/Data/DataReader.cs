@@ -97,6 +97,29 @@ namespace SinkingShip.Core.Data
             }
         }
 
+        /// <summary>
+        /// A field the game's own data has added, where a file holds it, else the reference's
+        /// value: the reference's data (the Godot game's, which the tests held to its answers
+        /// read) has none of the fields the game has added since, and plays as it always did
+        /// without them. A file of the game's that leaves one out is told by ReferenceDataTests.
+        /// </summary>
+        public double Added(string name, double reference)
+        {
+            return _value.Field(name) != null ? ReadDouble(name) : reference;
+        }
+
+        /// <summary>An added whole number (Added).</summary>
+        public int Added(string name, int reference)
+        {
+            return _value.Field(name) != null ? ReadInt(name) : reference;
+        }
+
+        /// <summary>An added switch (Added).</summary>
+        public bool Added(string name, bool reference)
+        {
+            return _value.Field(name) != null ? ReadBool(name) : reference;
+        }
+
         public double ReadDouble(string name)
         {
             return AsDouble(Raw(name), name);

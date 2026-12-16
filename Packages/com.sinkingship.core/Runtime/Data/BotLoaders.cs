@@ -90,6 +90,7 @@ namespace SinkingShip.Core.Data
                         pair.Items[1].Number));
             }
 
+            made.ClimbAcross = reader.Added("climb_across", 0.0);
             made.Hysteresis = reader.ReadDouble("hysteresis");
             made.EyeHeightM = reader.ReadDouble("eye_height_m");
             made.HearingM = reader.ReadDouble("hearing_m");
