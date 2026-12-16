@@ -93,9 +93,14 @@ processes beside the sim, not in it: `WebSocketTransport`, in its own package
 must-sink rule's bakes on workers, so many at once (`SideBySideBakesTests` holds it to one
 after another), and `ThreadWork`, the `MatchWork` that makes a match ready on a thread of
 its own, the server's and the game's; its tests play over this machine's loopback,
-RoomServer's rooms among them. And the server, `sim/Server` (`make serve`, the Godot game's
+RoomServer's rooms among them; and `Admission`, which holds a server to
+`SocketsPerConnection` sockets for each of `max_connections` and `players_per_room` from one
+address but loopback, those shaking hands counted, the next closed as it is accepted. And the server, `sim/Server` (`make serve`, the Godot game's
 `--server`): `ServerLoop` steps RoomServer's rooms at 30 Hz over that socket, headless,
-with no Unity, as told by `ServerArgs`. And the game plays over it: the menu's Online
+with no Unity, as told by `ServerArgs`; and `sim/Crowd` (`make crowd`), the Rust port's
+crowd: headless players against a server, a thread a room, each room made, chosen and
+started by its first player, its seats walked by `Wanderer`s or bots through the client's own
+prediction, reporting what they see. And the game plays over it: the menu's Online
 (`docs/presentation.md`, Architecture).
 Not ported: the bulk of the bodies'
 Godot tests that play a `MatchSim` (`docs/porting.md` lists what is ported and what waits).

@@ -19,7 +19,7 @@ HUB_UNITY := C:/Program Files/Unity/Hub/Editor/$(shell sed -n 's/^m_EditorVersio
 UNITY ?= $(shell test -f "$(HUB_UNITY)" && echo "$(HUB_UNITY)")
 
 .PHONY: scene test-unity build desktop play capture bench profile need-unity textures models figures
-.PHONY: match serve test test-quick test-long test-bots test-matches test-brains test-stairs test-walks test-slow format format-check check verify import export-data export-fixtures goldens
+.PHONY: match serve crowd test test-quick test-long test-bots test-matches test-brains test-stairs test-walks test-slow format format-check check verify import export-data export-fixtures goldens
 
 # One match, headless, as the Godot game's `make match` transcript, every seat a bot of the
 # match's tier. SEED=, SHIP=, SEATS=, SCENARIO=, HIT=, FAST=1, BONUSES=0, SECONDS=, STOP=, TRACE=, WARM=1 her shapes built ahead as the game builds them.
@@ -31,6 +31,16 @@ match:
 # every match's seed repeat, never on a public server.
 serve:
 	@"$(DOTNET)" run --project sim/Server -c $(CONFIG) -v q -- --data=Data 		$(if $(PORT),--port=$(PORT)) $(if $(BIND),--bind=$(BIND)) $(if $(MATCHES),--matches=$(MATCHES)) $(if $(SEED),--seed=$(SEED))
+
+# Players played by a program against a server (`make serve` on this machine unless SERVER=),
+# a thread a room, reporting every EVERY= seconds what they see: PLAYERS= (8) in rooms of
+# PER_ROOM= (8), made and chosen by their first (SHIP=, SEATS=) or QUICK=1 games, walked in
+# circles or BOTS=1, for SECONDS= (60), STAGGER= seconds between rooms.
+crowd:
+	@"$(DOTNET)" run --project sim/Crowd -c $(CONFIG) -v q -- --data=Data $(if $(SERVER),--server=$(SERVER)) \
+		$(if $(PLAYERS),--players=$(PLAYERS)) $(if $(PER_ROOM),--per-room=$(PER_ROOM)) $(if $(SHIP),--ship=$(SHIP)) \
+		$(if $(SEATS),--seats=$(SEATS)) $(if $(QUICK),--quick) $(if $(BOTS),--bots) $(if $(SECONDS),--seconds=$(SECONDS)) \
+		$(if $(EVERY),--every=$(EVERY)) $(if $(STAGGER),--stagger=$(STAGGER))
 
 # TIMES=1 prints every test with the time it took, as CI does: what to split a job by.
 LOGGER := $(if $(TIMES),--logger "console;verbosity=normal")

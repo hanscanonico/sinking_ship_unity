@@ -137,6 +137,12 @@ follows. `CLAUDE.md` holds the decisions, `docs/sim.md` what has been ported and
     body, base -1, where it no longer holds that tick among its last `BodiesHeld` (32) or it
     is not as long. A client lacking the base drops the packet. Watchers send no input, so
     they are sent whole snapshots. Each snapshot decodes to the same numbers as before.
+  - *The server bounded* (its ADR 0129): the socket holds `SocketsPerConnection` (2) sockets
+    for each of `max_connections`, those shaking hands among them, and `players_per_room`
+    from one address but loopback (`Admission`; the Rust port holds the address at its
+    proxy), the next closed as it is accepted; a message past the inbound buffer already
+    ended its connection. `make crowd` is its crowd, how the server's load is measured.
+    Its allocator and deploy stack are its own, not ported.
 - **A snapshot is a `Dictionary<string, object>`** with the keys of its record's `Fields`
   in their order: a whole number an `int` (the match's seed and its rng's state a
   `long`), an enum its `int`, a point or a speed a `Vec3`, amounts a `double[]`, ints a

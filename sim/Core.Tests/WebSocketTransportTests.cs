@@ -309,6 +309,59 @@ namespace SinkingShip.Core.Tests
             Assert.That(server.Closed(), Is.Empty, "never opened, never closed");
         }
 
+        /// <summary>
+        /// The server holds SocketsPerConnection sockets for each of max_connections, those
+        /// shaking hands among them; the next is closed as it is accepted, and one gone makes
+        /// room for one (the Rust port's ADR 0129).
+        /// </summary>
+        [Test]
+        public void SocketsPastTheServersMostAreClosedAsTheyCome()
+        {
+            WebSocketTransport server = Server(Rules(r => r.MaxConnections = 1));
+            Assert.That(server.Admitted!.Most, Is.EqualTo(WebSocketTransport.SocketsPerConnection));
+            List<TcpClient> silent = new List<TcpClient>();
+            try
+            {
+                for (int each = 0; each < WebSocketTransport.SocketsPerConnection; each++)
+                {
+                    silent.Add(new TcpClient("127.0.0.1", server.Port));
+                }
+
+                Until(() => server.Admitted.Open == WebSocketTransport.SocketsPerConnection, "both held while they shake hands");
+                using (TcpClient past = new TcpClient("127.0.0.1", server.Port))
+                {
+                    past.ReceiveTimeout = (int)(Patience * 1000);
+                    Stopwatch watch = Stopwatch.StartNew();
+                    int read;
+                    try
+                    {
+                        read = past.GetStream().Read(new byte[16], 0, 16);
+                    }
+                    catch (System.IO.IOException)
+                    {
+                        read = 0;
+                    }
+
+                    Assert.That(read, Is.Zero, "the server hung up");
+                    Assert.That(watch.Elapsed.TotalSeconds, Is.LessThan(1.0), "at once, not at its handshake timeout");
+                }
+
+                silent[0].Close();
+                silent.RemoveAt(0);
+                Until(() => server.Admitted.Open < WebSocketTransport.SocketsPerConnection, "a socket gone is counted out", server);
+                WebSocketTransport client = Client(server);
+                List<int> opened = new List<int>();
+                Until(() => { opened.AddRange(client.Opened()); return opened.Count == 1; }, "one more opens", server, client);
+            }
+            finally
+            {
+                foreach (TcpClient each in silent)
+                {
+                    each.Close();
+                }
+            }
+        }
+
         [Test]
         public void ARequestForSomethingElseIsAnsweredBadRequest()
         {
