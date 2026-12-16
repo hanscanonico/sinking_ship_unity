@@ -89,18 +89,23 @@ namespace SinkingShip.Game
             }
         }
 
-        /// <summary>Another seat: its head in the world and the kinds it holds.</summary>
+        /// <summary>
+        /// Another seat: its head in the world, the kinds it holds, and the pixels its row stands
+        /// higher than SeatLift puts it — over the chevron and name SeatMarks draws there.
+        /// </summary>
         public readonly struct Carrier
         {
             public readonly int Seat;
             public readonly Vector3 Head;
             public readonly IReadOnlyList<int> Held;
+            public readonly float Raise;
 
-            public Carrier(int seat, Vector3 head, IReadOnlyList<int> held)
+            public Carrier(int seat, Vector3 head, IReadOnlyList<int> held, float raise = 0f)
             {
                 Seat = seat;
                 Head = head;
                 Held = held;
+                Raise = raise;
             }
         }
 
@@ -268,7 +273,7 @@ namespace SinkingShip.Game
                     continue;
                 }
 
-                Vector2 at = seen.Value;
+                Vector2 at = seen.Value - new Vector2(0f, carrier.Raise);
                 if (at.x < -40f || at.x > eye.Size.x + 40f || at.y < 0f || at.y > eye.Size.y)
                 {
                     continue;

@@ -34,7 +34,7 @@ on her decks: scramble, catch hold, let go (the Rust game's ADR 0106) —, the p
 for eyes holding a Finder its marks through her decks and walls (`FinderLayer` over `FinderMarks`, the Rust game's ADR 0112):
 an arrow to each of the bonuses nearest them, a copy an arrow — its kind's badge, a chevron and its distance over one in view, at the
 screen's edge the way to turn for one out of it — and a row of badges over every other seat within the rules' `finder_seat_range`
-holding any, a tally stroke a copy, smaller farther off; none over a box of the HUD, an arrow sliding along the edge or standing aside
+holding any, a tally stroke a copy, smaller farther off, over its chevron and name where `SeatMarks` draws them; none over a box of the HUD, an arrow sliding along the edge or standing aside
 to clear one (`MatchHud.Boxes`); the feed says a slide tackle, a brace kick or an undertow's pull the own seat is in, inked in the
 colour of the kind that gives it; and the sea in the eyes,
 `SwimVeil`'s frost as the cold comes and dark as the breath goes, with the breath's bar); and its

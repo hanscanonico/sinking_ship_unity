@@ -54,18 +54,36 @@ namespace SinkingShip.Game
             {
                 finds = FinderMarks.Finds((List<int>)seats[eyes]["bonuses"], rules.Kinds);
                 float crawl = (float)sim.Config.Rules.CrawlHeight;
+                Vector3 from = camera != null ? camera.transform.position : Vector3.zero;
                 foreach (Dictionary<string, object> entry in seats)
                 {
                     int seat = (int)entry["seat"];
                     if (finds > 0 && !(bool)entry["out"])
                     {
-                        Vector3 head = view.FeetDrawn(seat) + (Vector3.up * FinderMarks.HeadOver(entry, FinderMarks.HeadStanding, crawl));
-                        _carriers.Add(new FinderMarks.Carrier(seat, head, (List<int>)entry["bonuses"]));
+                        Vector3 feet = view.FeetDrawn(seat);
+                        Vector3 head = feet + (Vector3.up * FinderMarks.HeadOver(entry, FinderMarks.HeadStanding, crawl));
+                        _carriers.Add(new FinderMarks.Carrier(seat, head, (List<int>)entry["bonuses"], OverMark(Vector3.Distance(head, from))));
                     }
                 }
             }
 
             Lay(camera, rules, eyes, finds, bonuses, keep);
+        }
+
+        /// <summary>
+        /// The pixels a row over a seat so far from the eye stands higher, to clear the chevron,
+        /// ring and name SeatMarks draws over a seat within its ChevronRange (at the same height
+        /// over its head, give or take a hand); none past it.
+        /// </summary>
+        public static float OverMark(float distance)
+        {
+            if (distance > SeatMarks.ChevronRange)
+            {
+                return 0f;
+            }
+
+            float shrink = Mathf.Lerp(1f, SeatMarks.FarScale, (float)(distance / SeatMarks.ChevronRange));
+            return (SeatMarks.RingRadius + 34f) * shrink;
         }
 
         /// <summary>

@@ -202,6 +202,23 @@ namespace SinkingShip.Tests
             Assert.That(two.Rows.Count, Is.EqualTo(1));
         }
 
+        /// <summary>
+        /// A row over a seat near enough for SeatMarks' chevron and name stands over them, not
+        /// on them; one past the chevron's range stands where SeatLift puts it.
+        /// </summary>
+        [Test]
+        public void ARowStandsOverTheChevronAndNameOfASeatNearEnoughForThem()
+        {
+            Assert.That(FinderLayer.OverMark((float)SeatMarks.ChevronRange + 1f), Is.Zero);
+            Assert.That(FinderLayer.OverMark(3f), Is.GreaterThan(SeatMarks.RingRadius + 30f), "over the ring and the name");
+            Assert.That(FinderLayer.OverMark(14f), Is.LessThan(FinderLayer.OverMark(3f)), "less as both shrink");
+
+            FinderMarks.Carrier[] plain = { new FinderMarks.Carrier(1, new Vector3(0f, 0f, -5f), new[] { 0 }) };
+            FinderMarks.Carrier[] raised = { new FinderMarks.Carrier(1, new Vector3(0f, 0f, -5f), new[] { 0 }, 40f) };
+            float at = FinderMarks.Rows(Eye(), Vector3.zero, 0, plain, 30f)[0].At.y;
+            Assert.That(FinderMarks.Rows(Eye(), Vector3.zero, 0, raised, 30f)[0].At.y, Is.EqualTo(at - 40f).Within(1e-3f));
+        }
+
         [Test]
         public void TheDistanceIsWholeMetres()
         {
