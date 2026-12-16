@@ -61,5 +61,27 @@ namespace SinkingShip.Tests
             Assert.That(RoomText.QuickEndsMs(Roster(true), 2000), Is.EqualTo(-1), "a room its host starts counts nothing");
             Assert.That(RoomText.Aboard(2, 8), Is.EqualTo("Aboard · 2 of 8"));
         }
+
+        /// <summary>A guest reads the room's match as lines (the Rust port's room_text::choices), the scenario's only when one is named.</summary>
+        [Test]
+        public void AGuestReadsTheRoomsMatchAsLines()
+        {
+            RoomChoices chosen = new RoomChoices { Ship = "trawler", Seats = 6, BotTier = "hard", Fast = true, Bonuses = false, Time = "dusk" };
+            List<KeyValuePair<string, string>> lines = RoomText.Choices(chosen);
+            Assert.That(lines.ConvertAll(line => line.Key + ": " + line.Value), Is.EqualTo(new[]
+            {
+                "Ship: Trawler",
+                "Seats: 6",
+                "Bots: Hard",
+                "Time of day: Dusk",
+                "Rules: Fast sinking · No bonuses",
+            }));
+            chosen.Scenario = "tug_coast";
+            chosen.Fast = false;
+            chosen.Bonuses = true;
+            lines = RoomText.Choices(chosen);
+            Assert.That(lines[1].Key, Is.EqualTo("Scenario"));
+            Assert.That(lines[lines.Count - 1].Value, Is.EqualTo("Steady sinking · Bonuses"));
+        }
     }
 }

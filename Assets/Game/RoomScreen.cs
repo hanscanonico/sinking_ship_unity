@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using SinkingShip.Core;
 using SinkingShip.Core.Net;
 using UnityEngine;
@@ -21,10 +22,12 @@ namespace SinkingShip.Game
     /// translated.
     ///
     /// Beside it stands the room's match (the Rust port's ADR 0120, amended): its ship, seats,
-    /// bots, time of day and rules, on the main menu's fields. The host of a room of its own
-    /// changes them while it waits, each change sent to the server (OnlineSession.Choose); for
-    /// everyone else, and in a quick game, whose match is the server's, they only show it. The
-    /// fields follow the room's roster as it comes, and again when the server refuses a choice.
+    /// bots, rules and time of day. The host of a room of its own changes them while it waits,
+    /// on the main menu's fields — the fleet and the bot tiers as tiles (TilePicker) — each
+    /// change sent to the server (OnlineSession.Choose); everyone else, and everyone in a quick
+    /// game, whose match is the server's, or while the match is on, reads it as lines of words
+    /// (RoomText.Choices), as the Rust port's guests do, never a field that does nothing. Both
+    /// follow the room's roster as it comes, and again when the server refuses a choice.
     /// </summary>
     public sealed class RoomScreen
     {
@@ -39,9 +42,11 @@ namespace SinkingShip.Game
         private readonly Button _start;
         private readonly Button _leave;
         private readonly VisualElement _match;
-        private readonly DropdownField _ship;
+        private readonly VisualElement _choose;
+        private readonly VisualElement _read;
+        private readonly TilePicker _ship;
         private readonly DropdownField _seats;
-        private readonly DropdownField _tier;
+        private readonly TilePicker _tier;
         private readonly DropdownField _time;
         private readonly Toggle _fast;
         private readonly Toggle _bonuses;
@@ -81,15 +86,17 @@ namespace SinkingShip.Game
             _leave.clicked += () => _session?.Leave();
             _watch.RegisterValueChangedCallback(changed => _session?.Watch(changed.newValue));
             _match = menu.Q<VisualElement>("roomMatch");
-            _ship = menu.Q<DropdownField>("roomShip");
+            _choose = menu.Q<VisualElement>("roomChoose");
+            _read = menu.Q<VisualElement>("roomShown");
+            _ship = new TilePicker(menu.Q<VisualElement>("roomFleet"));
             _seats = menu.Q<DropdownField>("roomSeats");
-            _tier = menu.Q<DropdownField>("roomTier");
+            _tier = new TilePicker(menu.Q<VisualElement>("roomTiers"));
             _time = menu.Q<DropdownField>("roomTime");
             _fast = menu.Q<Toggle>("roomFast");
             _bonuses = menu.Q<Toggle>("roomBonuses");
-            _ship.RegisterValueChangedCallback(_ => Choose(true));
+            _ship.Picked += () => Choose(true);
             _seats.RegisterValueChangedCallback(_ => Choose(false));
-            _tier.RegisterValueChangedCallback(_ => Choose(false));
+            _tier.Picked += () => Choose(false);
             _time.RegisterValueChangedCallback(_ => Choose(false));
             _fast.RegisterValueChangedCallback(_ => Choose(false));
             _bonuses.RegisterValueChangedCallback(_ => Choose(false));
@@ -107,6 +114,8 @@ namespace SinkingShip.Game
         public void Reword()
         {
             _shown = null;
+            _ship.Reword();
+            _tier.Reword();
         }
 
         public bool Up => !_plate.ClassListContains("hidden");
@@ -214,13 +223,23 @@ namespace SinkingShip.Game
             _session.StartMatch();
         }
 
-        /// <summary>The room's match on its fields, as the roster has it: the host's to change in a room of its own that waits.</summary>
+        /// <summary>
+        /// The room's match as the roster has it: on the host's fields in a room of its own that
+        /// waits, and as lines to read for everyone else.
+        /// </summary>
         private void ShowMatch(RoomRoster roster)
         {
             RoomChoices choices = roster.Choices;
-            _shownShips = Listing(_shipNames, choices.Ship);
-            _ship.choices = _shownShips.ConvertAll(MenuText.Shown);
-            _ship.SetValueWithoutNotify(MenuText.Shown(choices.Ship));
+            bool hosts = roster.YouHost() && !roster.Quick && !roster.Playing;
+            _choose.EnableInClassList("hidden", !hosts);
+            _read.EnableInClassList("hidden", hosts);
+            if (!hosts)
+            {
+                Read(choices);
+                return;
+            }
+
+            Offer(_ship, ref _shownShips, Listing(_shipNames, choices.Ship), choices.Ship);
             ShipLayout? layout = Layout(choices.Ship);
             List<int> counts = layout != null ? MenuText.SeatCounts(layout.MinSeats, layout.MaxSeats) : new List<int>();
             if (!counts.Contains(choices.Seats))
@@ -230,18 +249,43 @@ namespace SinkingShip.Game
 
             _seats.choices = counts.ConvertAll(count => count.ToString(CultureInfo.InvariantCulture));
             _seats.SetValueWithoutNotify(choices.Seats.ToString(CultureInfo.InvariantCulture));
-            _shownTiers = Listing(_tierNames, choices.BotTier);
-            _tier.choices = _shownTiers.ConvertAll(MenuText.Shown);
-            _tier.SetValueWithoutNotify(MenuText.Shown(choices.BotTier));
+            Offer(_tier, ref _shownTiers, Listing(_tierNames, choices.BotTier), choices.BotTier);
             _time.choices = new List<string>(Array.ConvertAll(Dusk.Names, name => Language.T(name)));
             int time = Array.IndexOf(RoomChoices.Times, choices.Time);
             _time.SetValueWithoutNotify(time >= 0 && time < _time.choices.Count ? _time.choices[time] : choices.Time);
             _fast.SetValueWithoutNotify(choices.Fast);
             _bonuses.SetValueWithoutNotify(choices.Bonuses);
-            bool hosts = roster.YouHost() && !roster.Quick && !roster.Playing;
-            foreach (VisualElement field in new VisualElement[] { _ship, _seats, _tier, _time, _fast, _bonuses })
+        }
+
+        /// <summary>Tiles to the names listed, laid anew only when the names change (a tile keeps the focus), the room's own picked.</summary>
+        private static void Offer(TilePicker tiles, ref List<string> shown, List<string> listed, string picked)
+        {
+            if (!listed.SequenceEqual(shown))
             {
-                field.SetEnabled(hosts);
+                shown = listed;
+                tiles.Offer(shown, Math.Max(0, shown.IndexOf(picked)));
+                return;
+            }
+
+            tiles.Pick(Math.Max(0, shown.IndexOf(picked)), false);
+        }
+
+        /// <summary>The room's match as lines to read: each choice's name, and what was chosen.</summary>
+        private void Read(RoomChoices choices)
+        {
+            _read.Clear();
+            foreach (KeyValuePair<string, string> line in RoomText.Choices(choices))
+            {
+                VisualElement row = new VisualElement();
+                row.AddToClassList("choice");
+                row.AddToClassList("room-line");
+                Label name = new Label(line.Key);
+                name.AddToClassList("choice-name");
+                Label value = new Label(line.Value);
+                value.AddToClassList("room-value");
+                row.Add(name);
+                row.Add(value);
+                _read.Add(row);
             }
         }
 
@@ -286,7 +330,7 @@ namespace SinkingShip.Game
                 return;
             }
 
-            string ship = _ship.index >= 0 && _ship.index < _shownShips.Count ? _shownShips[_ship.index] : roster.Choices.Ship;
+            string ship = _ship.Value.Length != 0 ? _ship.Value : roster.Choices.Ship;
             int seats = int.TryParse(_seats.value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int typed) ? typed : 0;
             ShipLayout? layout = Layout(ship);
             if (shipChanged && layout != null)
@@ -298,7 +342,7 @@ namespace SinkingShip.Game
             {
                 Ship = ship,
                 Seats = seats,
-                BotTier = _tier.index >= 0 && _tier.index < _shownTiers.Count ? _shownTiers[_tier.index] : roster.Choices.BotTier,
+                BotTier = _tier.Value.Length != 0 ? _tier.Value : roster.Choices.BotTier,
                 Fast = _fast.value,
                 Bonuses = _bonuses.value,
             };
