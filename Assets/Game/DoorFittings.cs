@@ -203,12 +203,15 @@ namespace SinkingShip.Game
                         continue;
                     }
 
-                    // Its head: the wall over the gap. A gap open to the deckhead is a passage.
+                    // Its head: the wall over the gap. A gap open to the deckhead is a passage;
+                    // a wall in line on a deck above is no head.
+                    double jambsTop = Math.Max(first.Top, second.Top);
                     double head = double.PositiveInfinity;
                     foreach (ShipBlocker over in fellows)
                     {
                         if (SameLine(first, over, alongX)
                             && over.Bottom >= doorway.Sill + Lowest
+                            && over.Bottom <= jambsTop + Near
                             && Start(over, alongX) < to - Near
                             && End(over, alongX) > from + Near)
                         {

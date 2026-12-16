@@ -382,6 +382,37 @@ namespace SinkingShip.Tests
             Assert.That(bare, Is.LessThan(opens[DoorFittings.Open.Square] + opens[DoorFittings.Open.Pair]), "most of her bare doorways hung");
         }
 
+        /// <summary>A wall along x at z 0, long metres from x from, standing from bottom to top.</summary>
+        private static ShipBlocker Wall(double from, double length, double bottom, double top)
+        {
+            return new ShipBlocker { Shape = ShipBlocker.BlockerShape.Box, Area = new Rect2(from, 0.0, length, 0.06), Bottom = bottom, Top = top };
+        }
+
+        /// <summary>Two walls 2.75 m high either side of a 1.1 m gap, on a deck from z -3 to 3.</summary>
+        private static ShipLayout GapWith(ShipBlocker over)
+        {
+            ShipLayout layout = new ShipLayout();
+            layout.Platforms.Add(new ShipPlatform { Area = new Rect2(-1.0, -3.0, 6.0, 6.0) });
+            layout.Blockers.Add(Wall(0.0, 2.0, 0.0, 2.75));
+            layout.Blockers.Add(Wall(3.1, 2.0, 0.0, 2.75));
+            layout.Blockers.Add(over);
+            return layout;
+        }
+
+        /// <summary>
+        /// A wall over a gap between two jambs is its doorway's head; a wall in line on a deck
+        /// above is none, and the gap open to its deckhead a passage (the Rust game's #163: her
+        /// halls drew a door panel from a wall a deck up).
+        /// </summary>
+        [Test]
+        public void AHeadOverTheGapMakesItADoorwayAndAWallADeckAboveDoesNot()
+        {
+            List<DoorFittings.Doorway> found = DoorFittings.Doorways(GapWith(Wall(2.0, 1.1, 2.1, 2.75)));
+            Assert.That(found.Count, Is.EqualTo(1), "a doorway under its lintel");
+            Assert.That(found[0].Head, Is.EqualTo(2.1).Within(1e-9));
+            Assert.That(DoorFittings.Doorways(GapWith(Wall(0.0, 5.1, 5.5, 8.25))), Is.Empty, "a gap open to its deckhead is a passage, whatever stands in line over the deck");
+        }
+
         [Test]
         public void TheSteamersDoorwaysAreHerDatas()
         {
