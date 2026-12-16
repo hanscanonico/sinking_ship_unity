@@ -609,9 +609,9 @@ namespace SinkingShip.Game
             new Shot("1265_own_arms_hanging_off_her_railing", new Vec3(-9.0, 2.7, -5.401), 90.0, -5.0, 3.0),
             // The eye ducked under what is low over it (EyeDuck; the Rust game's ADR 0079), as a
             // seat standing still there has it (DuckShots): in her stokehold aft to port, where her
-            // lower deck's edge stands just under a standing eye, looking aft along it; and in her
+            // lower deck's edge stands just under a standing eye, looking forward along her; and in her
             // double bottom, a crawl space under the stokehold's floor, at a crawler's eye.
-            new Shot("1266_the_eye_ducked_under_her_lower_deck", false, new Vec3(-2.40, -4.40, -2.19), 180.0, 10.0, 3.0),
+            new Shot("1266_the_eye_ducked_under_her_lower_deck", false, new Vec3(-2.40, -4.40, -2.19), 0.0, 5.0, 3.0),
             new Shot("1267_the_eye_crawling_her_double_bottom", false, new Vec3(1.37, -5.31, -2.63), 0.0, 0.0, 3.0),
             new Shot("907_a_womans_own_arms_at_rest", false, 7, 0.0, 0.0),
             new Shot("908_a_womans_own_arms_shoving", false, 7, 0.0, 0.0),
