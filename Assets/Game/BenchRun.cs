@@ -48,6 +48,9 @@ namespace SinkingShip.Game
         /// <summary>How many of the slowest frames a bench tells, the slowest first.</summary>
         public const int SlowTold = 12;
 
+        /// <summary>How many frames of each render of the eye's room's probe a bench tells: its six faces and its filtering, and one after.</summary>
+        public const int MirroredFrames = 8;
+
         /// <summary>How many of the engine's markers a development player tells of a hitch, the costliest first.</summary>
         public const int SlowMarkersTold = 14;
 
@@ -220,6 +223,7 @@ namespace SinkingShip.Game
             int redrawsBefore = ShipLamps.Redraws;
             int mirroredBefore = EyeReflection.Renders;
             List<int> mirroredAt = new List<int>();
+            List<int> mirroredFrom = new List<int>();
             float stepped = 0f;
             while (timed < _seconds && _loop.Runner != null && !_loop.Runner.IsOver())
             {
@@ -235,6 +239,7 @@ namespace SinkingShip.Game
                 if (mirrored)
                 {
                     mirroredAt.Add(tick);
+                    mirroredFrom.Add(frames.Count - 1);
                 }
 
                 if (ms > SlowMs)
@@ -302,6 +307,19 @@ namespace SinkingShip.Game
             told.Append("bench: ticks ").Append(startTick.ToString(plain)).Append(" to ").Append((startTick + ticks).ToString(plain)).Append(" timed · her hit at tick ")
                 .Append(_loop.Sim.Schedule.HitTick().ToString(plain)).Append(" · the eye's room mirrored anew at ")
                 .Append(mirroredAt.Count == 0 ? "none" : string.Join(", ", mirroredAt.ConvertAll(at => at.ToString(plain)))).Append((char)10);
+
+            // Each render of the eye's room's probe, frame by frame: HDRP's time-sliced render
+            // draws a face of its cube a frame and filters it on the seventh (EyeReflection).
+            for (int at = 0; at < mirroredFrom.Count && at < SlowTold; at++)
+            {
+                told.Append("bench: the eye's room mirrored anew at tick ").Append(mirroredAt[at].ToString(plain)).Append(", its frames:");
+                for (int frame = mirroredFrom[at]; frame < frames.Count && frame < mirroredFrom[at] + MirroredFrames; frame++)
+                {
+                    told.Append(' ').Append(frames[frame].ToString("F0", plain));
+                }
+
+                told.Append(" ms").Append((char)10);
+            }
             told.Append("bench: her lamps' kept shadows asked drawn again ").Append((ShipLamps.Redraws - redrawn).ToString(plain)).Append(" times (")
                 .Append((ShipLamps.TurnedRedraws - turnedBefore).ToString(plain)).Append(" lamps as she turned), ")
                 .Append(((ShipLamps.Redraws - redrawn) / Math.Max(timed, 0.001f)).ToString("F1", plain)).Append(" a second").Append((char)10);
