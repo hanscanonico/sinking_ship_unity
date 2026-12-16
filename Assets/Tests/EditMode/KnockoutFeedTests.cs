@@ -118,6 +118,55 @@ namespace SinkingShip.Tests
             Assert.That(Lines(box)[3], Is.EqualTo("Bot 3 dropped " + title), "a drop is said whoever drops it");
         }
 
+        /// <summary>
+        /// A slide tackle, a brace kick and an undertow's pull (the Rust game's ADRs 0109, 0112)
+        /// are said only where the own seat is in them, inked in the colour of the kind giving
+        /// the power.
+        /// </summary>
+        [Test]
+        public void ATackleAKickAndAPullAreSaidWhereTheOwnSeatIsInThem()
+        {
+            Assert.That(FeedText.Tackled(Names, 0, 2, 0), Is.EqualTo("Bot 2 slide-tackled you"));
+            Assert.That(FeedText.Tackled(Names, 1, 0, 0), Is.EqualTo("You slide-tackled Bot 1"));
+            Assert.That(FeedText.Tackled(Names, 1, 3, 0), Is.EqualTo("Bot 3 slide-tackled Bot 1"));
+            Assert.That(FeedText.Kicked(Names, 0, 2, 0), Is.EqualTo("You kicked Bot 2"));
+            Assert.That(FeedText.Kicked(Names, 3, 0, 0), Is.EqualTo("Bot 3 kicked you"));
+            Assert.That(FeedText.Kicked(Names, 3, 1, 0), Is.EqualTo("Bot 3 kicked Bot 1"));
+            Assert.That(FeedText.PulledIn(Names, 0, 1, 0), Is.EqualTo("Bot 1 dragged you toward the sea"));
+            Assert.That(FeedText.PulledIn(Names, 2, 0, 0), Is.EqualTo("You dragged Bot 2 toward the sea"));
+
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            MatchRules rules = MatchRules.Load(Path.Combine(root, "Data"));
+            MatchSim sim = MatchSim.Create(new MatchChoices().WithSeed("1701").Config(rules)!);
+            VisualElement box = new VisualElement();
+            KnockoutFeed feed = new KnockoutFeed(box);
+            feed.Setup(Names, 0, sim);
+            SimEvent Power(SimEvent.EventKind kind, int seat, int target)
+            {
+                SimEvent made = new SimEvent(kind, 10, seat);
+                made.Target = target;
+                return made;
+            }
+
+            feed.Add(sim.Snapshot(), new List<SimEvent>
+            {
+                Power(SimEvent.EventKind.Tackled, 1, 2),
+                Power(SimEvent.EventKind.Kicked, 3, 1),
+                Power(SimEvent.EventKind.Tackled, 0, 3),
+                Power(SimEvent.EventKind.PulledIn, 2, 0),
+                Power(SimEvent.EventKind.Kicked, 2, 0),
+            });
+            Assert.That(
+                Lines(box),
+                Is.EqualTo(new[] { "Bot 3 slide-tackled you", "You dragged Bot 2 toward the sea", "Bot 2 kicked you" }),
+                "only those the own seat is in");
+            List<BonusKind> kinds = sim.Config.BonusRules!.Kinds;
+            List<VisualElement> posted = new List<VisualElement>(box.Children());
+            Assert.That(posted[0].style.color.value, Is.EqualTo(KnockoutFeed.Ink(kinds.Find(kind => kind.GivesTackle()))));
+            Assert.That(posted[1].style.color.value, Is.EqualTo(KnockoutFeed.Ink(kinds.Find(kind => kind.GivesUndertow()))));
+            Assert.That(posted[2].style.color.value, Is.EqualTo(KnockoutFeed.Ink(kinds.Find(kind => kind.GivesKick()))));
+        }
+
         [Test]
         public void LinesStandFourAtMostAndFadeAndGo()
         {

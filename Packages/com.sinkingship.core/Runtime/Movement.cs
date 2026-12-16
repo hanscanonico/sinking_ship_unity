@@ -120,6 +120,12 @@ namespace SinkingShip.Core
         private int _tick = 0;
         private readonly List<byte> _knocked = new List<byte>();
 
+        /// <summary>
+        /// Per seat, its rules as the tick's forces read them (SeatRules): what its pace adds to
+        /// the speed that vaults it over a railing, and its slide tackle (the Rust game's ADR 0109).
+        /// </summary>
+        private readonly List<SeatRules> _seatRules = new List<SeatRules>();
+
         /// <summary>Whether the bodies it moves are a ghost's (GhostWalk): set once, as it is made.</summary>
         public bool Ghost = false;
 
@@ -348,6 +354,8 @@ namespace SinkingShip.Core
             Vec2 downhill = new Vec2(gravity.X, gravity.Z) * dt;
             double slope = poseNow.SlopeDeg();
             bool holds = slope <= _rules.BraceHoldsTo;
+            _seatRules.Clear();
+            _seatRules.AddRange(rulesBySeat);
             foreach (PlayerState player in live)
             {
                 while (player.Seat >= _flowing.Count)
@@ -364,17 +372,18 @@ namespace SinkingShip.Core
                     continue;
                 }
 
+                double pace = rulesBySeat[player.Seat].Pace;
                 if (player.Body == PlayerState.PlayerBody.Airborne)
                 {
                     // Held as Godot holds a falling body's speed: see Move.
                     player.Vel = (player.Vel + (gravity.Held() * SimMath.RoundToSingle(dt)).Held()).Held();
-                    SteerInAir(player);
+                    SteerInAir(player, pace);
                     continue;
                 }
 
                 if (player.Body == PlayerState.PlayerBody.Swimming)
                 {
-                    Swim(player, poseNow);
+                    Swim(player, poseNow, rulesBySeat[player.Seat].SwimPace);
                     continue;
                 }
 
@@ -388,7 +397,9 @@ namespace SinkingShip.Core
 
                 SeatRules mine = rulesBySeat[player.Seat];
                 Vec2 planar = new Vec2(player.Vel.X, player.Vel.Z);
-                Vec2 wish = player.LastMove.ToVec2() / InputFrame.AxisMax * _rules.WalkSpeed;
+                // Every pace of its own, and how fast it reaches and turns it, at its pace (Sprint,
+                // the Rust game's ADR 0109): a charge's walk is not, nor a scramble's climb.
+                Vec2 wish = player.LastMove.ToVec2() / InputFrame.AxisMax * _rules.WalkSpeed * pace;
                 if (player.Action == PlayerState.PlayerAction.Charge)
                 {
                     wish = wish.LimitLength(_rules.ChargeWalk);
@@ -403,7 +414,7 @@ namespace SinkingShip.Core
                 if (!Ghost && _surfaces.Wet(player.Pos, poseNow))
                 {
                     depth = SeaOver(player.Surface, player.Pos, poseNow);
-                    wish = wish.LimitLength(WadeSpeed(depth));
+                    wish = wish.LimitLength(WadeSpeed(depth) * pace);
                     Vec2 flowing = Current(player);
                     if (depth > 0.0 && flowing != Vec2.Zero)
                     {
@@ -414,10 +425,10 @@ namespace SinkingShip.Core
 
                 if (HeightOf(player) < _rules.BodyHeight)
                 {
-                    wish = wish.LimitLength(_rules.CrawlSpeed);
+                    wish = wish.LimitLength(_rules.CrawlSpeed * pace);
                 }
 
-                wish = wish.LimitLength(mine.WalkCap);
+                wish = wish.LimitLength(mine.WalkCap * pace);
                 // A brace is rooted: the deck past the grip angle does not pull it. Standing in
                 // water, a body grips less (BrawlRules.WetAngle). A ghost is never pulled: it
                 // stands and walks on any slope as on a level deck.
@@ -443,18 +454,18 @@ namespace SinkingShip.Core
                 else if (slope > _rules.WetAngle(mine.StandLimitDeg, depth) && pulled)
                 {
                     double stand = _rules.WetAngle(mine.StandLimitDeg, depth);
-                    double pace = ScramblePace(player, slope, stand, depth);
-                    if (pace >= 0.0)
+                    double climb = ScramblePace(player, slope, stand, depth);
+                    if (climb >= 0.0)
                     {
                         // On hands and feet the way it walks, held from sliding (ADR 0106).
                         Vec2 pressed = player.LastMove.ToVec2() / InputFrame.AxisMax;
-                        Vec2 toward = wish.Normalized() * (pace * SimMath.Min(pressed.Length(), 1.0));
+                        Vec2 toward = wish.Normalized() * (climb * SimMath.Min(pressed.Length(), 1.0));
                         planar = planar.MoveToward(toward, _rules.GroundAccel * dt);
                         player.Scrambling = true;
                     }
                     else
                     {
-                        planar = Slid(planar, wish, downhill);
+                        planar = Slid(planar, wish, downhill, pace);
                     }
                 }
                 else
@@ -464,7 +475,7 @@ namespace SinkingShip.Core
                         planar += downhill;
                     }
 
-                    double rate = wish != Vec2.Zero ? _rules.GroundAccel : _rules.GroundFriction;
+                    double rate = wish != Vec2.Zero ? _rules.GroundAccel * pace : _rules.GroundFriction;
                     planar = planar.MoveToward(wish + push, rate * dt);
                     // The shove is spent once the body moves as its own input says; until then
                     // a slide that outlasts the stagger is still the shover's.
@@ -503,9 +514,10 @@ namespace SinkingShip.Core
         /// <summary>
         /// A body's velocity on a floor in the band, slid on down downhill — this tick's pull —
         /// against slide_friction, and turned across the slope toward the share of wish that
-        /// runs along it: it walks along the corner it slides into, never up away from it.
+        /// runs along it: it walks along the corner it slides into, never up away from it, as
+        /// quickly as its pace has it.
         /// </summary>
-        private Vec2 Slid(Vec2 planar, Vec2 wish, Vec2 downhill)
+        private Vec2 Slid(Vec2 planar, Vec2 wish, Vec2 downhill, double pace)
         {
             double dt = Ticks.SecondsPerTick;
             Vec2 down = downhill.Normalized();
@@ -513,7 +525,7 @@ namespace SinkingShip.Core
             Vec2 across = planar - (down * sliding);
             Vec2 along = wish - (down * wish.Dot(down));
             sliding = SimMath.MoveToward(sliding + downhill.Length(), 0.0, _rules.SlideFriction * dt);
-            across = across.MoveToward(along, _rules.GroundAccel * dt);
+            across = across.MoveToward(along, _rules.GroundAccel * pace * dt);
             return across + (down * sliding);
         }
 
@@ -559,17 +571,17 @@ namespace SinkingShip.Core
         /// <summary>
         /// A jumper steers toward its input at air_control of ground_accel, and keeps its speed
         /// when it gives none; a fall, a vault or a jumper staggered by a shove flies where it
-        /// was sent.
+        /// was sent. Both at its pace (Sprint).
         /// </summary>
-        private void SteerInAir(PlayerState player)
+        private void SteerInAir(PlayerState player, double pace)
         {
             if (!player.Jumped || player.IsStaggered() || player.LastMove == Vec2i.Zero)
             {
                 return;
             }
 
-            Vec2 wish = player.LastMove.ToVec2() / InputFrame.AxisMax * _rules.WalkSpeed;
-            double rate = _rules.GroundAccel * _rules.AirControl * Ticks.SecondsPerTick;
+            Vec2 wish = player.LastMove.ToVec2() / InputFrame.AxisMax * _rules.WalkSpeed * pace;
+            double rate = _rules.GroundAccel * pace * _rules.AirControl * Ticks.SecondsPerTick;
             Vec2 planar = new Vec2(player.Vel.X, player.Vel.Z).MoveToward(wish, rate);
             player.Vel = new Vec3(planar.X, player.Vel.Y, planar.Y);
         }
@@ -595,8 +607,11 @@ namespace SinkingShip.Core
         /// moves. Walls and rails have the last word — the last pass stops before bodies push —
         /// so a crowd may end a tick pressed together, never inside a wall: a body they cannot
         /// both hold out, squeezed between them, goes back to where its step began (Unsqueeze).
-        /// A climber is where its climb has it, and takes no part. Returns each seat's feet
-        /// height before it moved, by seat of the state.
+        /// A climber is where its climb has it, and takes no part. A tick in which any body moves
+        /// past fast_radii of its radius, any way, falls too, goes fine (the Rust game's ADR 0110):
+        /// steps of fine_step of a radius, each meeting ceilings and the ground from its own start
+        /// as a tick does. Returns each seat's feet height before it moved — in a fine tick, before
+        /// its last step — by seat of the state.
         /// </summary>
         public double[] Move(
             MatchState state, List<PlayerState> liveSeats, ShipPose poseNow, int tick, List<SimEvent> events)
@@ -611,12 +626,24 @@ namespace SinkingShip.Core
             // cross at most its radius in each, every step met by the contacts; at walking and
             // single-shove speeds it is one step, the move exactly as it always was.
             int steps = 1;
+            double fastest = 0.0;
             foreach (PlayerState player in live)
             {
                 feetBefore[player.Seat] = player.Pos.Y;
                 cameFrom[player.Seat] = new Vec2(player.Pos.X, player.Pos.Z);
                 double reach = new Vec2(player.Vel.X, player.Vel.Z).Length() * Ticks.SecondsPerTick;
                 steps = SimMath.Max(steps, SimMath.CeilToInt(reach / _rules.BodyRadius));
+                fastest = SimMath.Max(fastest, player.Vel.Length() * Ticks.SecondsPerTick);
+            }
+
+            // A move past fast_radii of a radius, any way, falls too, could cross a thin wall's
+            // top, a deck's edge or a box's corner inside one tick: each step is then fine_step
+            // of a radius and meets walls at its own feet, stops a head and lands as a tick does.
+            double radius = _rules.BodyRadius;
+            bool fine = fastest > radius * _rules.FastRadii;
+            if (fine)
+            {
+                steps = SimMath.CeilToInt(fastest / (radius * _rules.FineStep));
             }
 
             double dt = Ticks.SecondsPerTick / steps;
@@ -631,6 +658,11 @@ namespace SinkingShip.Core
                 for (int index = 0; index < live.Count; index++)
                 {
                     steppedFrom[index] = live[index].Pos;
+                    if (fine)
+                    {
+                        feetBefore[live[index].Seat] = live[index].Pos.Y;
+                    }
+
                     if (live[index].Body == PlayerState.PlayerBody.Airborne
                         || live[index].Body == PlayerState.PlayerBody.Swimming)
                     {
@@ -671,6 +703,12 @@ namespace SinkingShip.Core
                     {
                         Unsqueeze(player, steppedFrom[index], feetBefore, poseNow, cameFrom);
                     }
+                }
+
+                if (fine)
+                {
+                    Ceilings(live, feetBefore);
+                    Ground(live, tick, events, feetBefore);
                 }
             }
 
@@ -721,7 +759,7 @@ namespace SinkingShip.Core
             Vec2 planar = new Vec2(player.Vel.X, player.Vel.Z);
             foreach (Surfaces.Contact contact in RailedBy(player, at, cameFrom[player.Seat]))
             {
-                if (-planar.Dot(contact.Normal) < _rules.VaultSpeed)
+                if (-planar.Dot(contact.Normal) < VaultOf(player.Seat))
                 {
                     pressing.Add(contact);
                 }
@@ -884,6 +922,7 @@ namespace SinkingShip.Core
                     continue;
                 }
 
+                double vault = VaultOf(player.Seat);
                 bool airborne = player.Body == PlayerState.PlayerBody.Airborne;
                 List<Surfaces.Contact> contacts = RailedBy(player, player.Pos, cameFrom[player.Seat]);
                 if (contacts.Count == 0)
@@ -895,7 +934,7 @@ namespace SinkingShip.Core
                 {
                     Vec2 planar = new Vec2(player.Vel.X, player.Vel.Z);
                     double into = -planar.Dot(contact.Normal);
-                    if (into >= _rules.VaultSpeed && !Ghost)
+                    if (into >= vault && !Ghost)
                     {
                         if (airborne)
                         {
@@ -927,6 +966,15 @@ namespace SinkingShip.Core
             }
 
             return moved;
+        }
+
+        /// <summary>
+        /// The speed into a railing that tips a seat over it: vault_speed raised by what its pace
+        /// adds to a walk (SeatRules.VaultSpeed), so its own run never vaults it.
+        /// </summary>
+        private double VaultOf(int seat)
+        {
+            return seat < _seatRules.Count && _seatRules[seat] != null ? _seatRules[seat].VaultSpeed : _rules.VaultSpeed;
         }
 
         /// <summary>
@@ -1080,6 +1128,11 @@ namespace SinkingShip.Core
             Vec2 handed = normal * (meeting * (1.0 + _rules.BodyRestitution) * 0.5);
             a.Vel -= new Vec3(handed.X, 0.0, handed.Y);
             b.Vel += new Vec3(handed.X, 0.0, handed.Y);
+            if (Tackle(a, b, normal, toward, tick, events) || Tackle(b, a, -normal, back, tick, events))
+            {
+                return;
+            }
+
             if (meeting < _rules.BodyImpactSpeed || a.IsStaggered() == b.IsStaggered())
             {
                 return;
@@ -1093,6 +1146,40 @@ namespace SinkingShip.Core
             {
                 Bowl(a, b, -normal, tick, events);
             }
+        }
+
+        /// <summary>
+        /// A seat off the water running or sliding into another at its tackle speed or more along
+        /// the line between them (Slide tackle, the Rust game's ADR 0109): the other, unless braced
+        /// against it, knocked over and sent on along it at the tackler's share of that speed, to
+        /// the tackler's credit. Never from a staggered tackler nor from the water. True when so.
+        /// </summary>
+        private bool Tackle(PlayerState by, PlayerState pin, Vec2 along, double speed, int tick, List<SimEvent> events)
+        {
+            if (by.Seat >= _seatRules.Count || _seatRules[by.Seat] == null)
+            {
+                return false;
+            }
+
+            SeatRules mine = _seatRules[by.Seat];
+            if (!mine.Tackles()
+                || speed < mine.TackleFrom
+                || by.IsStaggered()
+                || by.Body == PlayerState.PlayerBody.Swimming
+                || pin.BracedAgainst(along, _rules.BraceArcDeg))
+            {
+                return false;
+            }
+
+            Vec2 sent = along * (speed * mine.TackleShare);
+            pin.Vel += new Vec3(sent.X, 0.0, sent.Y);
+            pin.StaggerTicks = SimMath.Max(pin.StaggerTicks, _staggerTicks);
+            pin.Bracing = false;
+            pin.LastHitBy = by.Seat;
+            pin.LastHitCrate = -1;
+            pin.LastHitAt = tick;
+            events.Add(SimEvent.Tackled(tick, pin.Seat, by.Seat));
+            return true;
         }
 
         /// <summary>
@@ -1218,9 +1305,10 @@ namespace SinkingShip.Core
         /// it; in it, the water takes a dive's speed — a pour's on it as if it dived from the
         /// hole — no more than dunk_drag stops within dunk_depth, and floats it back to where
         /// it rests (RestAt), faster where a blast lifts it. A climber hangs where its climb
-        /// has it (ComeToRest).
+        /// has it (ComeToRest). It swims, and reaches its swim as quickly, at its swim's pace
+        /// (SeatRules.SwimPace: Sprint and Undertow).
         /// </summary>
-        private void Swim(PlayerState player, ShipPose poseNow)
+        private void Swim(PlayerState player, ShipPose poseNow, double pace)
         {
             if (player.IsClimbing())
             {
@@ -1254,8 +1342,8 @@ namespace SinkingShip.Core
             }
             else
             {
-                Vec2 wish = player.LastMove.ToVec2() / InputFrame.AxisMax * _rules.SwimSpeed;
-                planar = planar.MoveToward(wish + flowing, _rules.GroundAccel * dt);
+                Vec2 wish = player.LastMove.ToVec2() / InputFrame.AxisMax * _rules.SwimSpeed * pace;
+                planar = planar.MoveToward(wish + flowing, _rules.GroundAccel * pace * dt);
             }
 
             double rise = dive <= 0.0 ? player.Vel.Y : SimMath.Min(player.Vel.Y, -dive);

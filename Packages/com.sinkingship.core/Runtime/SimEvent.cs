@@ -22,7 +22,9 @@ namespace SinkingShip.Core
     /// and knocking it off its feet (Movement, §6); the props' (#273): a seat grabbing
     /// one, letting go of it, and a landed shove knocking it loose; and the bonuses' (#307): one
     /// coming aboard on the plan (BonusPlan), a seat taking one, a seat's Double life spent
-    /// as its cold meter ran out, and one lost to the sea (#311).
+    /// as its cold meter ran out, and one lost to the sea (#311); and the powers' (the Rust
+    /// game's ADR 0109): a slide tackle knocking a seat over, a shove from a braced stance landing
+    /// as a kick, and a swimmer's shove pulling a seat toward the sea.
     /// </summary>
     public sealed class SimEvent
     {
@@ -77,10 +79,13 @@ namespace SinkingShip.Core
             BonusLost,
             BonusKnockedLoose,
             BonusDropped,
+            Tackled,
+            Kicked,
+            PulledIn,
         }
 
-        /// <summary>How many kinds of event there are.</summary>
-        public const int KindCount = 49;
+        /// <summary>How many kinds of event there are: one past the last.</summary>
+        public const int KindCount = (int)EventKind.PulledIn + 1;
 
         /// <summary>What ToDict() carries, one row per key in its order (SnapshotField).</summary>
         public static readonly IReadOnlyList<SnapshotField.Row> Fields = new[]
@@ -170,7 +175,10 @@ namespace SinkingShip.Core
         /// <summary>Landed: the ticks of stagger the drop cost.</summary>
         public int StaggerTicks;
 
-        /// <summary>ShoveLanded: the seat the shove hit. Bowled: the seat that ran into it.</summary>
+        /// <summary>
+        /// ShoveLanded, Kicked: the seat the shove hit. Bowled: the seat that ran into it.
+        /// Tackled: the tackler. PulledIn: the swimmer that pulled.
+        /// </summary>
         public int Target = -1;
 
         /// <summary>ShipLurching, ShipLurched: the heel the lurch swings by, signed as the pose's.</summary>
@@ -341,6 +349,30 @@ namespace SinkingShip.Core
         public static SimEvent Bowled(int eventTick, int bowledSeat, int by)
         {
             SimEvent made = new SimEvent(EventKind.Bowled, eventTick, bowledSeat);
+            made.Target = by;
+            return made;
+        }
+
+        /// <summary>A seat knocked over by another's slide tackle (Movement; the Rust game's ADR 0109).</summary>
+        public static SimEvent Tackled(int eventTick, int pin, int by)
+        {
+            SimEvent made = new SimEvent(EventKind.Tackled, eventTick, pin);
+            made.Target = by;
+            return made;
+        }
+
+        /// <summary>A shove from a braced stance landed as a kick (Brace kick).</summary>
+        public static SimEvent Kicked(int eventTick, int kicker, int hit)
+        {
+            SimEvent made = new SimEvent(EventKind.Kicked, eventTick, kicker);
+            made.Target = hit;
+            return made;
+        }
+
+        /// <summary>A seat pulled toward the sea by a swimmer's shove (Undertow).</summary>
+        public static SimEvent PulledIn(int eventTick, int pin, int by)
+        {
+            SimEvent made = new SimEvent(EventKind.PulledIn, eventTick, pin);
             made.Target = by;
             return made;
         }

@@ -13,7 +13,8 @@ namespace SinkingShip.Tests
     /// Godot game's Brawler and BrawlerCharge: a charge fills from the rules' threshold to their
     /// full; the hands glow through a wind-up, throb through a charge, flash as the shove lands
     /// and are cold again FlashFade after; sparks stream only while a charge is held or its shove
-    /// lands, speed lines only as it walks; a seat wears a band a kind, at most three. And on the
+    /// lands, speed lines only as it walks; a seat wears a band a kind, every kind, deeper for its
+    /// copies, three lying as they did and eleven fitting its chest apart. And on the
     /// person: its skin's map has its hands and nothing of its face, a charge lights its hands
     /// and streams sparks off it, its bands hang round its chest, and a seat's own arms glow at
     /// half and spark off their fists.
@@ -82,11 +83,47 @@ namespace SinkingShip.Tests
         }
 
         [Test]
-        public void ASeatWearsABandAKindAtMostThree()
+        public void ASeatWearsABandEveryKindDeeperForItsCopies()
         {
             Assert.That(ChargeLook.Bands(new int[0]), Is.Empty);
-            Assert.That(ChargeLook.Bands(new[] { 2, 2, 0 }), Is.EqualTo(new[] { 2, 0 }));
-            Assert.That(ChargeLook.Bands(new[] { 4, 1, 3, 0, 2 }), Is.EqualTo(new[] { 4, 1, 3 }));
+            Assert.That(
+                ChargeLook.Bands(new[] { 2, 2, 0, 1, 3 }),
+                Is.EqualTo(new[] { new ChargeLook.Band(2, 2), new ChargeLook.Band(0, 1), new ChargeLook.Band(1, 1), new ChargeLook.Band(3, 1) }));
+            Assert.That(ChargeLook.Bands(new[] { 4, 1, 3, 0, 2, 5, 6, 7, 8, 9, 10 }).Count, Is.EqualTo(11), "no cap: a band every kind");
+            Assert.That(new ChargeLook.Band(0, 1).Depth(), Is.EqualTo(1f));
+            Assert.That(new ChargeLook.Band(0, 2).Depth(), Is.EqualTo(1.5f));
+            Assert.That(new ChargeLook.Band(0, 5).Depth(), Is.EqualTo(ChargeLook.MostDeeper));
+            Assert.That(new ChargeLook.Band(0, 9).Depth(), Is.EqualTo(ChargeLook.MostDeeper), "five copies and on alike");
+        }
+
+        [Test]
+        public void ThreeBandsLieAsTheyDidAndElevenFitTheChestApart()
+        {
+            List<(float Share, float Deep)> three = SeatCharge.BandRows(new[] { 1f, 1f, 1f }, 0.5f);
+            for (int at = 0; at < three.Count; at++)
+            {
+                Assert.That(three[at].Share, Is.EqualTo(SeatCharge.BandAt - (SeatCharge.BandStep * at)).Within(1e-6f));
+                Assert.That(three[at].Deep, Is.EqualTo(1f), "room enough: as they lay");
+            }
+
+            float[] ones = new float[11];
+            for (int at = 0; at < ones.Length; at++)
+            {
+                ones[at] = 1f;
+            }
+
+            List<(float Share, float Deep)> eleven = SeatCharge.BandRows(ones, 0.5f);
+            Assert.That(eleven[10].Share, Is.EqualTo(SeatCharge.BandLowest).Within(1e-5f), "the last at the lowest");
+            float gap = (eleven[0].Share - eleven[1].Share) * 0.5f;
+            for (int at = 0; at + 1 < eleven.Count; at++)
+            {
+                float reach = (eleven[at].Deep + eleven[at + 1].Deep) * 0.5f * SeatCharge.BandDeep;
+                Assert.That(reach, Is.LessThan(gap), "no two touch");
+            }
+
+            List<(float Share, float Deep)> mixed = SeatCharge.BandRows(new[] { 3f, 1f, 1f, 1f, 1f, 1f }, 0.5f);
+            Assert.That(mixed[0].Deep, Is.GreaterThan(mixed[1].Deep * 2.9f), "the copies still show");
+            Assert.That(SeatCharge.BandRows(new float[0], 0.5f), Is.Empty);
         }
 
         [Test]
@@ -174,10 +211,12 @@ namespace SinkingShip.Tests
                 Assert.That(charge.Sparks, Is.EqualTo(0), "and they burn out after it");
                 Assert.That(charge.HandsGlow, Is.EqualTo(0f));
 
-                // Two kinds' bands, round the chest: about it, and as high as a chest stands.
+                // Two kinds' bands, round the chest: about it, and as high as a chest stands; the
+                // kind held twice the deeper.
                 IReadOnlyList<BonusKind> kinds = rules.BonusRules!.Kinds;
                 figure.Wear(new[] { 1, 4, 1 }, kinds);
                 Assert.That(charge.Bands, Is.EqualTo(2));
+                Assert.That(charge.Worn[0], Is.EqualTo(new ChargeLook.Band(1, 2)));
                 Animator animator = figure.Root.GetComponent<Animator>();
                 Vector3 hips = animator.GetBoneTransform(HumanBodyBones.Hips).position;
                 Vector3 neck = animator.GetBoneTransform(HumanBodyBones.Neck).position;
@@ -200,6 +239,22 @@ namespace SinkingShip.Tests
                     Assert.That(off.magnitude, Is.LessThan(0.1f), band.name + " round the body, " + middle + " off its spine by " + off);
                     Assert.That(band.bounds.size.x, Is.InRange(0.3f, 0.5f), band.name + " as wide as a chest");
                 }
+
+                Assert.That(
+                    bands[0].transform.localScale.y,
+                    Is.GreaterThan(bands[1].transform.localScale.y * 1.4f),
+                    "two copies drawn deeper than one");
+                Assert.That(bands[0].bounds.center.y, Is.GreaterThan(bands[1].bounds.center.y), "each next one under the last");
+
+                // Every kind a band, none touching the next, all on the chest.
+                int[] all = new int[kinds.Count];
+                for (int kind = 0; kind < all.Length; kind++)
+                {
+                    all[kind] = kind;
+                }
+
+                figure.Wear(all, kinds);
+                Assert.That(charge.Bands, Is.EqualTo(kinds.Count));
 
                 figure.Wear(new int[0], kinds);
                 Assert.That(charge.Bands, Is.EqualTo(0));

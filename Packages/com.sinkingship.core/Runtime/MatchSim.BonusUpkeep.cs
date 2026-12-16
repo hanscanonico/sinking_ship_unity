@@ -11,15 +11,6 @@ namespace SinkingShip.Core
     /// </summary>
     public sealed partial class MatchSim
     {
-        /// <summary>How near to another a bonus on her decks may come, in metres: one per spawn.</summary>
-        private const double DeckClear = 0.5;
-
-        /// <summary>How little water under a bonus afloat sets it down on the floor there, in metres.</summary>
-        private const double Aground = 0.05;
-
-        /// <summary>How far over where a bonus falls from it looks for the floor it lands on, in metres.</summary>
-        private const double FallLift = 0.5;
-
         /// <summary>The match's bonus plan: what comes when, and what her events spill (Rust ADR 0105).</summary>
         public BonusPlan Plan()
         {
@@ -172,8 +163,8 @@ namespace SinkingShip.Core
             }
 
             double water = pose.WaterHeight(bonus.Pos);
-            double? floor = FloorUnder(deck, bonus.Pos.WithY(water + Aground));
-            if (floor != null && water - floor.Value <= Aground)
+            double? floor = FloorUnder(deck, bonus.Pos.WithY(water + rules.AgroundDepth));
+            if (floor != null && water - floor.Value <= rules.AgroundDepth)
             {
                 bonus.Afloat = false;
                 bonus.Pos = bonus.Pos.WithY(floor.Value);
@@ -394,13 +385,15 @@ namespace SinkingShip.Core
                 return open;
             }
 
+            // How near another a bonus on her decks may come (BonusRules.DeckClear).
+            double clear = Config.BonusRules != null ? Config.BonusRules.DeckClear : 0.0;
             foreach (Vec3 at in Config.Ship.Spawns)
             {
                 int piece = SpotPiece(at, poseNow, tick);
                 bool near = false;
                 foreach (BonusState bonus in State.Bonuses)
                 {
-                    near = near || bonus.Point(Config.Ship).DistanceTo(at) < DeckClear;
+                    near = near || bonus.Point(Config.Ship).DistanceTo(at) < clear;
                 }
 
                 if (piece != -1 && !near && !Surfaces.Wet(at, poseNow.OfPiece(piece)))
@@ -433,12 +426,12 @@ namespace SinkingShip.Core
         }
 
         /// <summary>
-        /// Takes knocked_loose bonuses, fewer by those its Steadies keep (SeatRules.KeepsHeld,
-        /// Rust ADR 0139), out of a seat's hands, which drawn from a stream of the tick and seat,
-        /// for a shove by a seat sending it way in its piece's frame: each lands as the tick ends
-        /// (BonusesLoosed).
+        /// Takes knocked_loose bonuses, and more for the shover's Heavy hands (Rust ADR 0109),
+        /// fewer by those its Steadies keep (SeatRules.KeepsHeld, Rust ADR 0139), out of a seat's
+        /// hands, which drawn from a stream of the tick and seat, for a shove by a seat sending it
+        /// way in its piece's frame: each lands as the tick ends (BonusesLoosed).
         /// </summary>
-        private void KnockLoose(PlayerState player, int by, Vec2 way, int tick, List<SimEvent> events)
+        private void KnockLoose(PlayerState player, int by, int more, Vec2 way, int tick, List<SimEvent> events)
         {
             BonusRules? rules = Config.BonusRules;
             if (rules == null)
@@ -446,7 +439,7 @@ namespace SinkingShip.Core
                 return;
             }
 
-            int count = rules.KnockedLoose - SeatRulesOf(player).KeepsHeld;
+            int count = rules.KnockedLoose + more - SeatRulesOf(player).KeepsHeld;
             if (count <= 0 || player.Bonuses.Count == 0)
             {
                 return;
@@ -664,7 +657,7 @@ namespace SinkingShip.Core
             }
 
             ShipPose pose = poseNow.OfPiece(piece);
-            Vec3 drop = to.WithY(SimMath.Max(from.Y, to.Y) + FallLift);
+            Vec3 drop = to.WithY(SimMath.Max(from.Y, to.Y) + rules.FallLift);
             double? floor = FloorUnder(deck, drop);
             if (floor != null)
             {

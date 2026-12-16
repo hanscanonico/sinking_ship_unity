@@ -18,6 +18,8 @@ namespace SinkingShip.Core.Data
             made.GroundFriction = reader.ReadDouble("ground_friction");
             made.BodyRadius = reader.ReadDouble("body_radius");
             made.BodyGive = reader.ReadDouble("body_give");
+            made.FastRadii = reader.Added("fast_radii", double.PositiveInfinity);
+            made.FineStep = reader.Added("fine_step", made.FineStep);
             made.BodyHeight = reader.ReadDouble("body_height");
             made.Gravity = reader.ReadDouble("gravity");
             made.BodyRestitution = reader.ReadDouble("body_restitution");
@@ -142,7 +144,17 @@ namespace SinkingShip.Core.Data
             made.ClimbReach = reader.ReadDouble("climb_reach");
             made.LadderSpeedMult = reader.ReadDouble("ladder_speed_mult");
             reader.Gone("stack_share");
+            made.PaceMult = reader.Added("pace_mult", 1.0);
+            made.TackleShare = reader.Added("tackle_share", 0.0);
+            made.TackleFrom = reader.Added("tackle_from", 0.0);
+            made.KickMult = reader.Added("kick_mult", 1.0);
+            made.UndertowReach = reader.Added("undertow_reach", 0.0);
+            made.SwimPaceMult = reader.Added("swim_pace_mult", 1.0);
+            made.ShoveMult = reader.Added("shove_mult", 1.0);
+            made.ShoveStagger = reader.Added("shove_stagger", 0.0);
+            made.KnocksLoose = reader.Added("knocks_loose", 0);
             made.KeepsHeld = reader.Added("keeps_held", 0);
+            made.Finds = reader.Added("finds", 0);
             reader.End();
             return made;
         }
@@ -187,6 +199,14 @@ namespace SinkingShip.Core.Data
             made.SpillCargo = reader.Added("spill_cargo", 0.0);
             made.SpillMost = reader.Added("spill_most", made.SpillMost);
             made.SpillSpread = reader.Added("spill_spread", made.SpillSpread);
+            made.SpillLift = reader.Added("spill_lift", made.SpillLift);
+            made.PartedFrom = reader.Added("parted_from", made.PartedFrom);
+            made.SpillAlongNear = reader.Added("spill_along_near", made.SpillAlongNear);
+            made.SpillAlongFar = reader.Added("spill_along_far", made.SpillAlongFar);
+            made.DeckClear = reader.Added("deck_clear", made.DeckClear);
+            made.AgroundDepth = reader.Added("aground_depth", made.AgroundDepth);
+            made.FallLift = reader.Added("fall_lift", made.FallLift);
+            made.FinderSeatRange = reader.Added("finder_seat_range", made.FinderSeatRange);
             made.SeaFrom = reader.Added("sea_from", made.SeaFrom);
             made.SeaLeast = reader.Added("sea_least", 0);
             made.SeaOff = reader.Added("sea_off", made.SeaOff);

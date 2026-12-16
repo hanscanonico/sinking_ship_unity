@@ -68,6 +68,19 @@ namespace SinkingShip.Core.Tests
             ("bonuses/sure_footing.json", new[] { "stack_share" }),
         };
 
+        /// <summary>What the six powers added to every bonus kind's file that the reference's kinds have not.</summary>
+        private static readonly string[] Powers =
+        {
+            "pace_mult", "tackle_share", "tackle_from", "kick_mult", "undertow_reach", "swim_pace_mult", "shove_mult",
+            "shove_stagger", "knocks_loose", "finds",
+        };
+
+        /// <summary>What the powers added to every bot tier's file that the reference's tiers have not.</summary>
+        private static readonly string[] BotsAdded =
+        {
+            "finder_range_share", "bonus_nearer_m", "bonus_by_it_m",
+        };
+
         /// <summary>
         /// Fields the game's files hold that the reference's do not, by file: each read where a
         /// file holds it, its default kept where not (DataReader.Has), or the value the reference
@@ -79,13 +92,15 @@ namespace SinkingShip.Core.Tests
             // in turn, a room's time of day, and the heavy ships' rooms at most (the Rust port's
             // protocol 14 and ADR 0129).
             ("net/server.json", new[] { "max_bakes", "quick_ships", "time_of_day", "heavy_ships", "max_heavy_rooms" }),
-            // Scrambling up steep faces and catching railings and deck edges (the Rust game's ADR
-            // 0106; its pull-up's numbers moved into the data by its #117), read as the reference
-            // plays where a file has none (DataReader.Added), the rule off.
+            // Fine steps for fast bodies (the Rust game's ADR 0110, its numbers in the data by its
+            // #117); scrambling up steep faces and catching railings and deck edges (its ADR 0106;
+            // its pull-up's numbers moved into the data by its #117), read as the reference plays
+            // where a file has none (DataReader.Added), the rules off.
             (
                 "rules/brawl.json",
                 new[]
                 {
+                    "fast_radii", "fine_step",
                     "scramble_and_hang", "scramble_pace_low", "scramble_pace_high", "scramble_drain", "hang_slide",
                     "hang_reach", "hang_speed", "hang_drain", "pull_up_press", "pull_up_onto",
                 }
@@ -103,7 +118,9 @@ namespace SinkingShip.Core.Tests
                 {
                     "deck_spots", "knocked_loose", "knock_flight", "loose_settle", "loser_waits", "knocker_waits",
                     "drop_on_out", "spill_funnel", "spill_parted", "spill_pour", "spill_gave_way", "spill_cargo",
-                    "spill_most", "spill_spread", "sea_from", "sea_least", "sea_off", "sea_drift", "adrift_at",
+                    "spill_most", "spill_spread", "spill_lift", "parted_from", "spill_along_near", "spill_along_far",
+                    "deck_clear", "aground_depth", "fall_lift", "finder_seat_range", "sea_from", "sea_least", "sea_off",
+                    "sea_drift", "adrift_at",
                 }
             ),
             // Steady keeps one a shove would knock loose (Rust ADR 0139).
@@ -116,6 +133,18 @@ namespace SinkingShip.Core.Tests
             ("bots/easy.json", new[] { "bonus_swim_m", "bonus_give_up_s", "bonus_forsake_s" }),
             ("bots/normal.json", new[] { "bonus_swim_m", "bonus_give_up_s", "bonus_forsake_s" }),
             ("bots/hard.json", new[] { "bonus_swim_m", "bonus_give_up_s", "bonus_forsake_s" }),
+            // The six passive powers (Rust ADR 0109) and Undertow's swim (Rust ADR 0142), none in
+            // any kind of the reference's.
+            ("bonuses/double_life.json", Powers),
+            ("bonuses/high_jump.json", Powers),
+            ("bonuses/steady.json", Powers),
+            ("bonuses/strong_arms.json", Powers),
+            ("bonuses/sure_footing.json", Powers),
+            // The bots' distances for a bonus in the data (Rust #117); a Finder widens their range
+            // (Rust ADR 0111).
+            ("bots/easy.json", BotsAdded),
+            ("bots/normal.json", BotsAdded),
+            ("bots/hard.json", BotsAdded),
         };
 
         /// <summary>
@@ -124,8 +153,13 @@ namespace SinkingShip.Core.Tests
         /// </summary>
         private static readonly (string File, string[] Fields)[] Own =
         {
-            // A steady supply of bonuses: the first 8 s in, then every 15 s give or take 5 (Rust ADR 0104).
-            ("rules/bonuses.json", new[] { "first", "interval", "jitter" }),
+            // A steady supply of bonuses: the first 8 s in, then every 15 s give or take 5 (Rust ADR
+            // 0104); and the six passive powers' kinds among them, as likely as the rest (Rust ADR 0109).
+            ("rules/bonuses.json", new[] { "kinds", "odds", "first", "interval", "jitter" }),
+            // What the bots make of the powers' kinds (Rust ADR 0111).
+            ("bots/easy.json", new[] { "bonus_worth" }),
+            ("bots/normal.json", new[] { "bonus_worth" }),
+            ("bots/hard.json", new[] { "bonus_worth" }),
         };
 
         [Test]

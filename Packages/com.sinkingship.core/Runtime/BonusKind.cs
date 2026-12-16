@@ -89,6 +89,59 @@ namespace SinkingShip.Core
         /// </summary>
         public int KeepsHeld;
 
+        /// <summary>
+        /// How much faster its taker walks, wades, crawls, swims and steers in the air under its
+        /// own power, reaching and turning that pace as quickly (Sprint; Rust ADR 0109): a
+        /// multiple of the brawl rules' paces, each copy adding its share over 1. 1 leaves them.
+        /// </summary>
+        public double PaceMult = 1.0;
+
+        /// <summary>
+        /// A slide tackle (Rust ADR 0109): running or sliding into another seat at TackleFrom m/s
+        /// or more along the line between them knocks it over and sends it on at TackleShare of
+        /// that speed, each copy adding its share. 0, no tackle.
+        /// </summary>
+        public double TackleShare;
+
+        public double TackleFrom;
+
+        /// <summary>
+        /// A brace kick (Rust ADR 0109): a shove thrown from a braced stance — Brace held as it
+        /// lands, a scramble, or a deck sloped past its taker's grip — lands with this multiple of
+        /// its knockback, each copy adding its share over 1. 1, a shove like any.
+        /// </summary>
+        public double KickMult = 1.0;
+
+        /// <summary>
+        /// Undertow (Rust ADR 0109): how much higher than a body's height over its feet a
+        /// swimmer's shove reaches, in metres, to pull a seat standing over it toward the sea. 0,
+        /// no shove from the water.
+        /// </summary>
+        public double UndertowReach;
+
+        /// <summary>
+        /// A swimmer's pace (Undertow; Rust ADR 0142), on top of PaceMult's: each copy adding its
+        /// share over 1. 1 leaves the swim as it is.
+        /// </summary>
+        public double SwimPaceMult = 1.0;
+
+        /// <summary>
+        /// Heavy hands (Rust ADR 0109): its taker's shoves land with this multiple of their
+        /// knockback (each copy adding its share over 1), stagger their target ShoveStagger
+        /// seconds longer, and knock KnocksLoose more of its bonuses loose.
+        /// </summary>
+        public double ShoveMult = 1.0;
+
+        public double ShoveStagger;
+
+        public int KnocksLoose;
+
+        /// <summary>
+        /// Finder (Rust ADRs 0109, 0112): how many of the nearest bonuses one copy points its
+        /// taker to (drawn by the game), and what a bot holding it reads to look farther for them.
+        /// </summary>
+        public int Finds;
+
         /// <summary>A copy of the kind, for a test to change without changing the loaded data.</summary>
         public BonusKind Copy()
         {
@@ -97,7 +150,8 @@ namespace SinkingShip.Core
 
         /// <summary>
         /// Whether the kind moves a rule of its taker's (SeatRules): a jump, a slope, a shove's
-        /// share, a climb reach, a ladder's pace or what a shove knocks loose.
+        /// share, a climb reach, a ladder's pace, what a shove knocks loose, or one of the powers
+        /// of the Rust game's ADRs 0109 and 0142.
         /// </summary>
         public bool SetsARule()
         {
@@ -107,7 +161,34 @@ namespace SinkingShip.Core
                 || KnockbackShare != 1.0
                 || ClimbReach > 0.0
                 || LadderSpeedMult != 1.0
-                || KeepsHeld > 0;
+                || KeepsHeld > 0
+                || PaceMult != 1.0
+                || GivesTackle()
+                || GivesKick()
+                || GivesUndertow()
+                || SwimPaceMult != 1.0
+                || ShoveMult != 1.0
+                || ShoveStagger > 0.0
+                || KnocksLoose > 0
+                || Finds > 0;
+        }
+
+        /// <summary>Whether it slide-tackles (Rust ADR 0109): some share of a closing speed passed on.</summary>
+        public bool GivesTackle()
+        {
+            return TackleShare > 0.0;
+        }
+
+        /// <summary>Whether a shove from a braced stance lands harder for it: a kick (Rust ADR 0109).</summary>
+        public bool GivesKick()
+        {
+            return KickMult > 1.0;
+        }
+
+        /// <summary>Whether its shove reaches up from the water to pull a seat in (Undertow, Rust ADR 0109).</summary>
+        public bool GivesUndertow()
+        {
+            return UndertowReach > 0.0;
         }
 
         /// <summary>
@@ -149,6 +230,23 @@ namespace SinkingShip.Core
             if (KeepsHeld < 0)
             {
                 found.Add("bonus kind: a count kept of 0 or more");
+            }
+
+            // The powers (Rust ADRs 0109, 0142) move one way only too: faster, harder, farther,
+            // never less.
+            if (PaceMult < 1.0 || SwimPaceMult < 1.0 || KickMult < 1.0 || ShoveMult < 1.0)
+            {
+                found.Add("bonus kind: a pace, a swim pace, a kick and a shove multiple of 1 or more");
+            }
+
+            if (TackleShare < 0.0 || (TackleShare > 0.0 && TackleFrom <= 0.0))
+            {
+                found.Add("bonus kind: a tackle share of 0 or more, from a speed above 0");
+            }
+
+            if (UndertowReach < 0.0 || ShoveStagger < 0.0 || KnocksLoose < 0 || Finds < 0)
+            {
+                found.Add("bonus kind: an undertow reach, a stagger, a count knocked loose and found of 0 or more");
             }
 
             if (rules == null)

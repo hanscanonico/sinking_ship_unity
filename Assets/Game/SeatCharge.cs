@@ -67,13 +67,16 @@ namespace SinkingShip.Game
         /// <summary>
         /// A bonus's band: its middle the share of the way up the spine from the hips to the
         /// neck a chest is, and the metres ahead of the spine the middle of the chest is, each
-        /// next one under the last by Step of the way; its half-widths across and front to back,
-        /// how thick and how deep, in metres; how bright it gives off its colour, in nits for
-        /// full white.
+        /// next one under the last by Step of the way where they fit, the lowest no lower than
+        /// Lowest of the way, a band's depth Fill of the room it is given at most (BandRows);
+        /// its half-widths across and front to back, how thick and how deep, in metres; how
+        /// bright it gives off its colour, in nits for full white.
         /// </summary>
         public const float BandAt = 0.66f;
         public const float BandAhead = 0.05f;
         public const float BandStep = 0.15f;
+        public const float BandLowest = 0.08f;
+        public const float BandFill = 0.85f;
         public const float BandAcross = 0.205f;
         public const float BandFront = 0.155f;
         public const float BandThick = 0.016f;
@@ -106,7 +109,8 @@ namespace SinkingShip.Game
         private readonly List<(SkinnedMeshRenderer Mesh, int Slot)> _skin = new List<(SkinnedMeshRenderer, int)>();
         private readonly List<Transform> _points = new List<Transform>();
         private readonly List<MeshRenderer> _bands = new List<MeshRenderer>();
-        private readonly List<int> _worn = new List<int>();
+        private readonly List<ChargeLook.Band> _worn = new List<ChargeLook.Band>();
+        private readonly List<float> _depths = new List<float>();
 
         private Transform? _chest;
         private Transform? _root;
@@ -254,11 +258,12 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// Wears a band round the chest for each kind of bonus a seat has (ChargeLook.Bands),
-        /// each in its kind's mark; the bands of kinds no longer held come off.
+        /// each in its kind's mark and deeper for its copies; the bands of kinds no longer held
+        /// come off.
         /// </summary>
         public void Wear(IEnumerable<int> held, IReadOnlyList<BonusKind> kinds)
         {
-            List<int> worn = ChargeLook.Bands(held);
+            List<ChargeLook.Band> worn = ChargeLook.Bands(held);
             if (Same(worn, _worn) || _hips == null || _neck == null)
             {
                 return;
@@ -273,14 +278,14 @@ namespace SinkingShip.Game
 
             for (int at = 0; at < _bands.Count; at++)
             {
-                bool shown = at < worn.Count && worn[at] >= 0 && worn[at] < kinds.Count;
+                bool shown = at < worn.Count && worn[at].Kind >= 0 && worn[at].Kind < kinds.Count;
                 _bands[at].enabled = shown;
                 if (!shown)
                 {
                     continue;
                 }
 
-                Vec4 mark = kinds[worn[at]].Mark;
+                Vec4 mark = kinds[worn[at].Kind].Mark;
                 Color colour = new Color((float)mark.X, (float)mark.Y, (float)mark.Z);
                 MaterialPropertyBlock coat = new MaterialPropertyBlock();
                 coat.SetColor(BaseColor, colour);
@@ -329,6 +334,67 @@ namespace SinkingShip.Game
 
         /// <summary>How many bands are worn now.</summary>
         public int Bands => _worn.Count;
+
+        /// <summary>The bands worn now, a kind each with its copies.</summary>
+        public IReadOnlyList<ChargeLook.Band> Worn => _worn;
+
+        /// <summary>
+        /// Where each band of so many times its own depth lies on a spine so long, in the
+        /// figure's metres: the share of the way up it from the hips and the multiple of
+        /// BandDepth it is drawn at. BandStep apart from BandAt down, as three always lay,
+        /// where they fit above BandLowest; else closer, each pair no nearer than their depths
+        /// over BandFill; else all thinner alike so none touch, the deepest keeping its lead
+        /// (the Rust game's ADR 0112).
+        /// </summary>
+        public static List<(float Share, float Deep)> BandRows(IReadOnlyList<float> depths, float spine)
+        {
+            List<(float Share, float Deep)> rows = new List<(float, float)>();
+            if (depths.Count == 0)
+            {
+                return rows;
+            }
+
+            float length = Mathf.Max(spine, 1e-3f);
+            float room = (BandAt - BandLowest) * length;
+            float[] needs = new float[depths.Count - 1];
+            float needed = 0f;
+            float stepped = 0f;
+            for (int at = 0; at < needs.Length; at++)
+            {
+                needs[at] = (depths[at] + depths[at + 1]) * 0.5f * BandDeep / BandFill;
+                needed += needs[at];
+                stepped += Mathf.Max(needs[at], BandStep * length);
+            }
+
+            float fit = 1f;
+            float[] gaps = new float[needs.Length];
+            for (int at = 0; at < needs.Length; at++)
+            {
+                if (needed > room)
+                {
+                    fit = room / needed;
+                    gaps[at] = needs[at] * fit;
+                }
+                else if (stepped <= room)
+                {
+                    gaps[at] = Mathf.Max(needs[at], BandStep * length);
+                }
+                else
+                {
+                    gaps[at] = needs[at] + ((room - needed) / needs.Length);
+                }
+            }
+
+            float share = BandAt;
+            rows.Add((share, depths[0] * fit));
+            for (int at = 0; at < gaps.Length; at++)
+            {
+                share -= gaps[at] / length;
+                rows.Add((share, depths[at + 1] * fit));
+            }
+
+            return rows;
+        }
 
         /// <summary>Stands a person's holder where the person stands, upright with it: sparks and lines ride the body.</summary>
         private void Follow()
@@ -447,9 +513,10 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// Hangs each band round the body as it is posed now: on the line from its hips to its
-        /// neck, as far up it as a chest is and a little ahead of it, square to that line and
-        /// facing the way the person does — so a band stays round the chest of a body bent,
-        /// crawling or swimming.
+        /// neck, as far up it as a chest is and a little ahead of it, each next one lower
+        /// (BandRows), square to that line and facing the way the person does — so a band stays
+        /// round the chest of a body bent, crawling, scrambling or swimming —, as deep as its
+        /// copies make it.
         /// </summary>
         private void Hang()
         {
@@ -469,9 +536,19 @@ namespace SinkingShip.Game
             Vector3 ahead = Vector3.ProjectOnPlane(_root.forward, up);
             Quaternion turn = Quaternion.LookRotation(ahead.sqrMagnitude > 1e-6f ? ahead : _root.forward, up);
             Vector3 before = turn * Vector3.forward * (BandAhead * _root.lossyScale.z);
-            for (int at = 0; at < _worn.Count && at < _bands.Count; at++)
+            float scale = Mathf.Max(_root.lossyScale.y, 1e-3f);
+            _depths.Clear();
+            foreach (ChargeLook.Band band in _worn)
             {
-                _bands[at].transform.SetPositionAndRotation(Vector3.LerpUnclamped(hips, neck, BandAt - (BandStep * at)) + before, turn);
+                _depths.Add(band.Depth());
+            }
+
+            List<(float Share, float Deep)> rows = BandRows(_depths, up.magnitude / scale);
+            for (int at = 0; at < rows.Count && at < _bands.Count; at++)
+            {
+                Transform placed = _bands[at].transform;
+                placed.SetPositionAndRotation(Vector3.LerpUnclamped(hips, neck, rows[at].Share) + before, turn);
+                placed.localScale = new Vector3(1f, rows[at].Deep, 1f);
             }
         }
 
@@ -644,7 +721,7 @@ namespace SinkingShip.Game
             return _band;
         }
 
-        private static bool Same(List<int> one, List<int> other)
+        private static bool Same(List<ChargeLook.Band> one, List<ChargeLook.Band> other)
         {
             if (one.Count != other.Count)
             {
@@ -653,7 +730,7 @@ namespace SinkingShip.Game
 
             for (int at = 0; at < one.Count; at++)
             {
-                if (one[at] != other[at])
+                if (!one[at].Equals(other[at]))
                 {
                     return false;
                 }

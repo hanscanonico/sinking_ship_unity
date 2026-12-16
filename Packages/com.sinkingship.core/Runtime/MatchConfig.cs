@@ -548,7 +548,8 @@ namespace SinkingShip.Core
         /// A value's saved numbers, as text: what DataHash hashes and what tells two scenarios
         /// of the same numbers as one. The Godot game walks each resource's stored script
         /// variables and writes each as its engine does; here a class of the sim's is its
-        /// public fields — but those marked Unsaved, which no file holds — in the order of
+        /// public fields — but those marked Unsaved, which no file holds, and Unhashed, which no
+        /// match plays — in the order of
         /// their names, a list its items, a number its bits (the same text on every runtime),
         /// and anything the walk does not know refuses it rather than leave a number out.
         /// </summary>
@@ -619,7 +620,8 @@ namespace SinkingShip.Core
                 List<FieldInfo> listed = new List<FieldInfo>();
                 foreach (FieldInfo field in type.GetFields(BindingFlags.Public | BindingFlags.Instance))
                 {
-                    if (!field.IsDefined(typeof(UnsavedAttribute), false))
+                    if (!field.IsDefined(typeof(UnsavedAttribute), false)
+                        && !field.IsDefined(typeof(UnhashedAttribute), false))
                     {
                         listed.Add(field);
                     }

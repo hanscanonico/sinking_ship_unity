@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using SinkingShip.Core;
 using SinkingShip.Core.Sinking;
@@ -69,7 +70,10 @@ namespace SinkingShip.Game
         /// <summary>
         /// Posts a line for each seat going out in a tick's events, each bonus come or dropped,
         /// and each bonus taken or knocked loose that the own seat is in, so two bots passing one
-        /// bonus back and forth never fill the feed (the Rust game's ADR 0113).
+        /// bonus back and forth never fill the feed (the Rust game's ADR 0113); and each slide
+        /// tackle, brace kick and undertow's pull the own seat is in, inked in the colour of the
+        /// kind that gives it, so a crowd's kicks never push its seats going out off the feed
+        /// (the Rust game's ADR 0112).
         /// </summary>
         public void Add(Dictionary<string, object> snapshot, List<SimEvent> events)
         {
@@ -110,6 +114,15 @@ namespace SinkingShip.Game
                     case SimEvent.EventKind.BonusDropped when config?.BonusRules != null:
                         BonusKind dropped = config.BonusRules.Kinds[sim.Bonus];
                         InColour(Post(FeedText.Dropped(_names, sim.Seat, _ownSeat, dropped)), dropped);
+                        break;
+                    case SimEvent.EventKind.Tackled when _ownSeat >= 0 && (sim.Seat == _ownSeat || sim.Target == _ownSeat):
+                        Powered(Post(FeedText.Tackled(_names, sim.Seat, sim.Target, _ownSeat)), config, kind => kind.GivesTackle());
+                        break;
+                    case SimEvent.EventKind.Kicked when _ownSeat >= 0 && (sim.Seat == _ownSeat || sim.Target == _ownSeat):
+                        Powered(Post(FeedText.Kicked(_names, sim.Seat, sim.Target, _ownSeat)), config, kind => kind.GivesKick());
+                        break;
+                    case SimEvent.EventKind.PulledIn when _ownSeat >= 0 && (sim.Seat == _ownSeat || sim.Target == _ownSeat):
+                        Powered(Post(FeedText.PulledIn(_names, sim.Seat, sim.Target, _ownSeat)), config, kind => kind.GivesUndertow());
                         break;
                 }
             }
@@ -170,6 +183,16 @@ namespace SinkingShip.Game
         private static void InColour(Label line, BonusKind kind)
         {
             line.style.color = Ink(kind);
+        }
+
+        /// <summary>A power's line inked in the colour of the first kind that gives it; as any line without its sim's kinds.</summary>
+        private static void Powered(Label line, MatchConfig? config, Predicate<BonusKind> gives)
+        {
+            BonusKind? giver = config?.BonusRules?.Kinds.Find(gives);
+            if (giver != null)
+            {
+                InColour(line, giver);
+            }
         }
 
         /// <summary>

@@ -31,18 +31,6 @@ namespace SinkingShip.Core
         public List<Spill> Spills = new List<Spill>();
 
         /// <summary>
-        /// How far over the point of an event its bonuses fall from, in metres: a deck's height, so
-        /// they land on the floor there or the next under it.
-        /// </summary>
-        public const double SpillLift = 1.5;
-
-        /// <summary>
-        /// How high over her keel a parting spills from: over all her decks, so they land on the
-        /// highest there.
-        /// </summary>
-        public const double PartedFrom = 100.0;
-
-        /// <summary>
         /// A bonus one of her events spills: on its tick, of its kind, falling from a point of her
         /// space onto whatever is under it — a deck, or the water.
         /// </summary>
@@ -144,7 +132,7 @@ namespace SinkingShip.Core
                         seconds = timelineEvent.Seconds + timelineEvent.Lasts;
                         break;
                     case SinkTimeline.EventKind.Parted:
-                        Vec3? cut = CutOf(schedule, timelineEvent.Piece);
+                        Vec3? cut = CutOf(schedule, timelineEvent.Piece, rules.PartedFrom);
                         if (cut == null)
                         {
                             continue;
@@ -178,11 +166,11 @@ namespace SinkingShip.Core
                 for (int made = 0; made < count; made++)
                 {
                     int kind = Kind(rules.Odds, stream.Randf() * total);
-                    double share = stream.RandfRange(0.3, 1.0);
+                    double share = stream.RandfRange(rules.SpillAlongNear, rules.SpillAlongFar);
                     double acrossX = stream.RandfRange(-rules.SpillSpread, rules.SpillSpread);
                     double acrossZ = stream.RandfRange(-rules.SpillSpread, rules.SpillSpread);
                     Vec2 over = new Vec2(at.X, at.Z) + (along * share) + new Vec2(acrossX, acrossZ);
-                    found.Add(new Spill(tick, kind, new Vec3(over.X, at.Y + SpillLift, over.Y)));
+                    found.Add(new Spill(tick, kind, new Vec3(over.X, at.Y + rules.SpillLift, over.Y)));
                 }
             }
 
@@ -261,10 +249,11 @@ namespace SinkingShip.Core
         }
 
         /// <summary>
-        /// Where a piece of her parted, at her top: on the line between its two children,
-        /// amidships; null for a piece that never did.
+        /// Where a piece of her parted, height over her keel (BonusRules.PartedFrom: over all her
+        /// decks, so its bonuses land on the highest there): on the line between its two
+        /// children, amidships; null for a piece that never did.
         /// </summary>
-        private static Vec3? CutOf(SinkSchedule schedule, int piece)
+        private static Vec3? CutOf(SinkSchedule schedule, int piece, double height)
         {
             int count = schedule.PieceCount();
             for (int other = 0; other < count; other++)
@@ -277,7 +266,7 @@ namespace SinkingShip.Core
                         return null;
                     }
 
-                    return new Vec3(x, PartedFrom, 0.0);
+                    return new Vec3(x, height, 0.0);
                 }
             }
 

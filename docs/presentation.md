@@ -30,7 +30,13 @@ first of its `FirstPersonHud` (`DialText`: her heel and trim, the phase, the chi
 lurch or a deck going, the crosshair lit as a shove would land, the height over the sea,
 stamina and warmth; and `SeatMarks`: a chevron, a ring and a name over each brawler in sight,
 the wedges of a shove winding up out of view, the grab and climb prompts — and the hands'
-on her decks: scramble, catch hold, let go (the Rust game's ADR 0106) —, the place's name), the bonuses held as badges and a strip for each spare cold meter; and the sea in the eyes,
+on her decks: scramble, catch hold, let go (the Rust game's ADR 0106) —, the place's name), the bonuses held as badges and a strip for each spare cold meter;
+for eyes holding a Finder its marks through her decks and walls (`FinderLayer` over `FinderMarks`, the Rust game's ADR 0112):
+an arrow to each of the bonuses nearest them, a copy an arrow — its kind's badge, a chevron and its distance over one in view, at the
+screen's edge the way to turn for one out of it — and a row of badges over every other seat within the rules' `finder_seat_range`
+holding any, a tally stroke a copy, smaller farther off, over its chevron and name where `SeatMarks` draws them; none over a box of the HUD, an arrow sliding along the edge or standing aside
+to clear one (`MatchHud.Boxes`); the feed says a slide tackle, a brace kick or an undertow's pull the own seat is in, inked in the
+colour of the kind that gives it; and the sea in the eyes,
 `SwimVeil`'s frost as the cold comes and dark as the breath goes, with the breath's bar); and its
 `MainMenu` and `PauseMenu` (`MenuText`, `Assets/UI/Menu.uss` in her livery, Playfair
 Display): the game opens on the menu over the data's ship held `MatchLoop.MenuSeconds` into
@@ -83,7 +89,9 @@ match's; once her hull parts, each cue from the piece of her it happens on (`FxP
 her water read piece by piece, and her breaking heard where she breaks; the
 seat looked out of has no body of its own but its arms before its eyes (`FirstPersonArms`), and a
 shove coming shows on people and arms alike — hands glowing through a wind-up, sparks and speed
-lines off a charge —, a bonus held as a band round the chest (`SeatCharge`, `ChargeLook`). The iceberg she strikes
+lines off a charge —, a band round the chest for every kind of bonus held, deeper for its copies (three times at five),
+three lying apart as they always did and more closing up toward the hips, thinner alike so none touch (`SeatCharge.BandRows`,
+`ChargeLook.Bands`; the Rust game's ADR 0112). The iceberg she strikes
 looms off her struck side, grinds along her gash and falls astern (`Iceberg`,
 `IcebergPlanner`, the Godot game's bergs as models). Her crates of cargo and her saloons' tables and chairs are their models where the match has them, turned as they drift (`PropModels`). Her lifebuoys and the
 bonuses aboard are drawn (`LooseView`) where each lies — its spot, loose on a deck, afloat

@@ -192,6 +192,15 @@ namespace SinkingShip.Core
                     case SimEvent.EventKind.BonusLost:
                         _lines.Add(at + " " + Titled(simEvent.Bonus) + " lost · " + Lies(simEvent));
                         break;
+                    case SimEvent.EventKind.Tackled:
+                        _lines.Add(at + " seat " + Whole(simEvent.Seat) + " tackled by seat " + Whole(simEvent.Target));
+                        break;
+                    case SimEvent.EventKind.Kicked:
+                        _lines.Add(at + " seat " + Whole(simEvent.Seat) + " kicks seat " + Whole(simEvent.Target));
+                        break;
+                    case SimEvent.EventKind.PulledIn:
+                        _lines.Add(at + " seat " + Whole(simEvent.Seat) + " pulled in by seat " + Whole(simEvent.Target));
+                        break;
                     case SimEvent.EventKind.PlungeBegan:
                         _lines.Add(at + " the plunge" + OfPiece(simEvent));
                         break;

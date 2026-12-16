@@ -263,6 +263,12 @@ namespace SinkingShip.Game
         /// <summary>Where each seat's feet were last drawn, in the world on the sim's axes: what a detached view follows.</summary>
         private Vec3[] _feetDrawn = Array.Empty<Vec3>();
 
+        /// <summary>Where a seat's feet were last drawn, in the world; the world's origin for a seat there is none of.</summary>
+        public Vector3 FeetDrawn(int seat)
+        {
+            return seat >= 0 && seat < _feetDrawn.Length ? Axes.Point(_feetDrawn[seat]) : Vector3.zero;
+        }
+
         /// <summary>
         /// A piece of her as drawn: its layout, the node that follows its pose, and what is
         /// made again on a tick — its railings as they go, its crates — with its water and lamps.

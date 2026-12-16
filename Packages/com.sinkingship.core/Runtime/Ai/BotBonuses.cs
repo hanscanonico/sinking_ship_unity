@@ -30,12 +30,6 @@ namespace SinkingShip.Core.Ai
         /// </summary>
         public int Target = -1;
 
-        /// <summary>How much nearer by its way a bonus must come for a bot going for it to be getting nearer, m.</summary>
-        private const double Nearer = 0.25;
-
-        /// <summary>How near the one it gives up, m, another bonus lies for it to let that be too.</summary>
-        private const double ByIt = 2.0;
-
         private readonly int _seat;
         private readonly BotProfile _profile;
 
@@ -114,7 +108,7 @@ namespace SinkingShip.Core.Ai
                 return best;
             }
 
-            if (_targetFar < _nearest - Nearer)
+            if (_targetFar < _nearest - _profile.BonusNearerM)
             {
                 _nearest = _targetFar;
                 _nearerAt = now;
@@ -137,7 +131,7 @@ namespace SinkingShip.Core.Ai
                 foreach (Dictionary<string, object> entry in bonuses)
                 {
                     Vec3? at = BonusState.PointOf(entry, _layout);
-                    bool byIt = givenUp != null && at != null && at.Value.DistanceTo(givenUp.Value) <= ByIt;
+                    bool byIt = givenUp != null && at != null && at.Value.DistanceTo(givenUp.Value) <= _profile.BonusByItM;
                     int id = (int)entry["id"];
                     if (id == Target || byIt)
                     {
@@ -185,6 +179,7 @@ namespace SinkingShip.Core.Ai
 
             Vec3 myPos = (Vec3)me["pos"];
             int myPiece = (int)me["piece"];
+            double range = _range * Finding(me);
             double best = 0.0;
             foreach (Dictionary<string, object> entry in (List<Dictionary<string, object>>)seen["bonuses"])
             {
@@ -209,19 +204,19 @@ namespace SinkingShip.Core.Ai
                 }
 
                 // Past its range, it need not know how far: the search stops there.
-                double walked = found.CostTo(zone, _range);
+                double walked = found.CostTo(zone, range);
                 if (double.IsPositiveInfinity(walked))
                 {
                     continue;
                 }
 
                 double far = walked + new Vec2(at.X - myPos.X, at.Z - myPos.Z).Length();
-                if (far > _range || WaitsLong(seen, entry, far / _rules.WalkSpeed) || !Clear(graph, found, zone, at, pose))
+                if (far > range || WaitsLong(seen, entry, far / _rules.WalkSpeed) || !Clear(graph, found, zone, at, pose))
                 {
                     continue;
                 }
 
-                double walk = _profile.BonusWalkShare * far / _range;
+                double walk = _profile.BonusWalkShare * far / range;
                 double score = _profile.BonusWeight * gain * (1.0 - walk);
                 if (score > best)
                 {
@@ -273,6 +268,21 @@ namespace SinkingShip.Core.Ai
             return _reach != null
                 && opens > now
                 && Ticks.ToSeconds(opens - now) - seconds > Ticks.ToSeconds(_reach.Waits.Settle);
+        }
+
+        /// <summary>
+        /// How much farther than its own range it looks for bonuses, on her decks and afloat, by
+        /// the Finders it holds (BotProfile.Finding; the Rust game's ADR 0111).
+        /// </summary>
+        public double Finding(Dictionary<string, object> me)
+        {
+            int finds = 0;
+            foreach (int kind in (List<int>)me["bonuses"])
+            {
+                finds += _kinds[kind].Finds;
+            }
+
+            return _profile.Finding(finds);
         }
 
         /// <summary>
@@ -347,7 +357,7 @@ namespace SinkingShip.Core.Ai
             double swimSpeed,
             int tick)
         {
-            double range = _profile.BonusSwimM;
+            double range = _profile.BonusSwimM * Finding(me);
             int piece = (int)me["piece"];
             if (_reach == null || range <= 0.0 || ((List<int>)seen["up"])[piece] != (int)Faces.Up.Deck)
             {
