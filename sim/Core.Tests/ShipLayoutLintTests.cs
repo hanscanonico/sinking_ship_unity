@@ -1389,26 +1389,119 @@ namespace SinkingShip.Core.Tests
             }
         }
 
+        /// <summary>
+        /// Two stairs out of one deck whose heads stand nearer than this are one way up (the Rust
+        /// game's ADR 0117): a fight at one corks the other.
+        /// </summary>
+        private const double OneWay = 3.0;
+
+        /// <summary>A deck of less floor than this may have one way up (ADR 0117): a store or a passage.</summary>
+        private const double SmallDeck = 20.0;
+
+        /// <summary>
+        /// Ships whose decks and stairs are as the reference laid them out (ADR 0117): a deck of
+        /// theirs needs two stairs up, side by side or not, as the Godot game's lint had it.
+        /// </summary>
+        private static readonly string[] LaidOutByTheReference = { "ships/titanic.json", "ships/small_titanic.json" };
+
+        /// <summary>The middle of a stair's upper edge, in plan.</summary>
+        private static Vec2 StairHead(ShipRamp ramp)
+        {
+            Rect2 area = ramp.Area;
+            bool climbsToEnd = ramp.EndHeight > ramp.StartHeight;
+            if (ramp.Axis == ShipRamp.RampAxis.X)
+            {
+                return new Vec2(climbsToEnd ? area.End.X : area.Position.X, area.GetCenter().Y);
+            }
+
+            return new Vec2(area.GetCenter().X, climbsToEnd ? area.End.Y : area.Position.Y);
+        }
+
+        /// <summary>How many ways up the heads of a deck's stairs make: heads nearer than OneWay, one to the next, are one way.</summary>
+        private static int WaysUp(List<Vec2> heads)
+        {
+            int[] way = new int[heads.Count];
+            for (int at = 0; at < way.Length; at++)
+            {
+                way[at] = at;
+            }
+
+            int Root(int at)
+            {
+                while (way[at] != at)
+                {
+                    at = way[at];
+                }
+
+                return at;
+            }
+
+            for (int a = 0; a < heads.Count; a++)
+            {
+                for (int b = a + 1; b < heads.Count; b++)
+                {
+                    if ((heads[a] - heads[b]).Length() < OneWay)
+                    {
+                        way[Root(a)] = Root(b);
+                    }
+                }
+            }
+
+            int ways = 0;
+            for (int at = 0; at < way.Length; at++)
+            {
+                if (Root(at) == at)
+                {
+                    ways += 1;
+                }
+            }
+
+            return ways;
+        }
+
         [Test]
-        public void EveryLowerDeckHasTwoStairsUp()
+        public void StairsSideBySideAreOneWayUp()
+        {
+            Assert.That(WaysUp(new List<Vec2> { new Vec2(0.0, -0.65), new Vec2(0.0, 0.65) }), Is.EqualTo(1), "a pair that touches");
+            Assert.That(WaysUp(new List<Vec2> { new Vec2(0.0, -2.55), new Vec2(0.0, 2.55) }), Is.EqualTo(2), "port and starboard");
+            Assert.That(
+                WaysUp(new List<Vec2> { new Vec2(0.0, 0.0), new Vec2(2.0, 0.0), new Vec2(4.0, 0.0) }),
+                Is.EqualTo(1),
+                "a row of heads, each near the next");
+            Assert.That(WaysUp(new List<Vec2>()), Is.EqualTo(0));
+        }
+
+        /// <summary>
+        /// A lower deck needs two ways up, not two stairs (the Rust game's ADR 0117): stairs whose
+        /// heads stand within OneWay of each other are one way, and a deck of less floor than
+        /// SmallDeck needs one. The Titanics, laid out as the reference had them, keep the Godot
+        /// game's count of stairs, side by side or not.
+        /// </summary>
+        [Test]
+        public void EveryLowerDeckHasTwoWaysUp()
         {
             int lowerDecks = 0;
+            List<string> wanting = new List<string>();
             foreach (KeyValuePair<string, ShipLayout> entry in Layouts())
             {
                 ShipLayout layout = entry.Value;
                 Surfaces surfaces = TestData.Surfaces(layout);
                 WalkGraph graph = Graph(layout, surfaces);
+                bool asLaid = Array.IndexOf(LaidOutByTheReference, entry.Key) >= 0;
 
-                // Per deck below the main deck, the ramps that climb out of it.
-                SortedDictionary<int, int> stairs = new SortedDictionary<int, int>();
+                // Per deck below the main deck, its floor and the heads of the stairs out of it.
+                SortedDictionary<int, double> floor = new SortedDictionary<int, double>();
                 for (int index = 0; index < layout.Platforms.Count; index++)
                 {
                     if (layout.Platforms[index].Height < 0.0)
                     {
-                        stairs[graph.DeckOf(index)] = 0;
+                        int deck = graph.DeckOf(index);
+                        floor.TryGetValue(deck, out double area);
+                        floor[deck] = area + layout.Platforms[index].Area.GetArea();
                     }
                 }
 
+                Dictionary<int, List<Vec2>> heads = new Dictionary<int, List<Vec2>>();
                 for (int ramp = 0; ramp < layout.Ramps.Count; ramp++)
                 {
                     int[] joined = surfaces.Joins(surfaces.RampSurface(ramp));
@@ -1419,23 +1512,35 @@ namespace SinkingShip.Core.Tests
 
                     int low = layout.Ramps[ramp].StartHeight < layout.Ramps[ramp].EndHeight ? 0 : 1;
                     int deck = graph.DeckOf(joined[low]);
-                    if (stairs.ContainsKey(deck))
+                    if (floor.ContainsKey(deck))
                     {
-                        stairs[deck] += 1;
+                        if (!heads.TryGetValue(deck, out List<Vec2>? held))
+                        {
+                            held = new List<Vec2>();
+                            heads[deck] = held;
+                        }
+
+                        held.Add(StairHead(layout.Ramps[ramp]));
                     }
                 }
 
-                foreach (KeyValuePair<int, int> deck in stairs)
+                foreach (KeyValuePair<int, double> deck in floor)
                 {
                     lowerDecks += 1;
-                    Assert.That(
-                        deck.Value,
-                        Is.GreaterThanOrEqualTo(2),
-                        entry.Key + ": the deck of zone " + deck.Key + " needs two stairs up");
+                    List<Vec2> deckHeads = heads.TryGetValue(deck.Key, out List<Vec2>? found) ? found : new List<Vec2>();
+                    int ways = asLaid ? deckHeads.Count : WaysUp(deckHeads);
+                    int needed = deck.Value < SmallDeck && !asLaid ? 1 : 2;
+                    if (ways < needed)
+                    {
+                        wanting.Add(
+                            entry.Key + ": the deck of zone " + deck.Key + " (" + SimText.Fixed(deck.Value, 1) + " m²) needs "
+                            + needed + " ways up, stairs whose heads stand " + OneWay + " m apart; it has " + ways);
+                    }
                 }
             }
 
             Assert.That(lowerDecks, Is.GreaterThan(0), "the steamer has a lower deck");
+            Assert.That(wanting, Is.Empty, string.Join("\n", wanting));
         }
     }
 }

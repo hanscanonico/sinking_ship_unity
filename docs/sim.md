@@ -123,7 +123,10 @@ ships whole.
 frozen: what the Godot game played, and what its answers were printed from. `Data/` parts
 from it where the game chose to, and `ReferenceDataTests` holds the two to that: a file
 the game dropped (`Dropped`: the small Titanic, her sinking, the survival match's data) is
-the reference's alone, a field it dropped (`Gone`: the goal, the bots' battle-royale knobs)
+the reference's alone, a ship it reworked (`Reworked`: the barque, the freighter, the
+steamer and the trawler, whose spaces lead somewhere, and the Titanic, her plain rooms
+furnished in her data, all as the Rust game's ADRs 0117, 0134 and 0149 to 0151 have them,
+its data taken whole) is the game's own from end to end, a field it dropped (`Gone`: the goal, the bots' battle-royale knobs)
 is struck from the game's file, and every other file is the reference's to the byte. A
 change to `Data/` adds its line there.
 

@@ -28,8 +28,8 @@ namespace SinkingShip.Core.Tests
         private const double VectorRounding = 4e-6;
 
         /// <summary>What SnapshotBytesAndWhatTheyMakeArePinned's snapshots come to.</summary>
-        private const string PinnedPayloads = "35fc2eb25e8e9aa5513eec35aa6c89eddc7898bc8dde9ce65cb5b09792e4834a";
-        private const string PinnedMade = "e78f8eb8e68c891bbfe069ec2418bf8d75b3bc07e9f9b91b469e780eeddb0128";
+        private const string PinnedPayloads = "0e384cdbb305b70c0522838bd328059a591455160561d3bd10a3ecd3dfcb3c8c";
+        private const string PinnedMade = "45d9c6cdfb36d24b3f7c629c6f92d6ec1186aaa5b75679b2d8c71a96c4fd200a";
 
         private SimRng _rng = new SimRng();
 

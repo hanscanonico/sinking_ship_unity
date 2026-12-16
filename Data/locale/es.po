@@ -1125,6 +1125,15 @@ msgstr "cubierta de abrigo"
 msgid "engine room"
 msgstr "sala de máquinas"
 
+msgid "forward engine room gallery"
+msgstr "galería de proa de la sala de máquinas"
+
+msgid "port engine room gallery"
+msgstr "galería de babor de la sala de máquinas"
+
+msgid "starboard engine room gallery"
+msgstr "galería de estribor de la sala de máquinas"
+
 msgid "boat deck"
 msgstr "cubierta de botes"
 

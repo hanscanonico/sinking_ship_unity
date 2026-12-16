@@ -121,10 +121,11 @@ namespace SinkingShip.Tests
             foreach (CabinFittings.Placed placed in CabinFittings.Placements(layout, ShipDrawing.Indoors(layout)))
             {
                 Bounds part = Drawn(kit, placed);
-                float head = Axes.Point(0.0, placed.Room.FloorHeight + RoomWalls.Headroom, 0.0).y;
+                // Slung under a low deckhead a berth hangs lower than a head's height, never under LowestSlung (the Rust game's ADR 0149).
+                float head = Axes.Point(0.0, placed.Room.FloorHeight + CabinFittings.LowestSlung, 0.0).y;
                 if (placed.Overhead)
                 {
-                    Assert.That(part.min.y, Is.GreaterThanOrEqualTo(head - Tolerance), ship + ": " + placed.Part + " hangs under a head's height in " + placed.Room.Name);
+                    Assert.That(part.min.y, Is.GreaterThanOrEqualTo(head - Tolerance), ship + ": " + placed.Part + " hangs under a body's height in " + placed.Room.Name);
                     continue;
                 }
 
@@ -193,6 +194,72 @@ namespace SinkingShip.Tests
             Assert.That(CabinFittings.BerthsNamed(new ShipRoom { Name = "single-berth first-class stateroom" }), Is.EqualTo(1));
             Assert.That(CabinFittings.BerthsNamed(new ShipRoom { Name = "first-class stateroom" }), Is.EqualTo(0));
             Assert.That(CabinFittings.IsStateroom(new ShipRoom { Name = "four-berth third-class room, f deck" }), Is.True);
+        }
+
+        /// <summary>
+        /// The Titanic's cabins berthed (the Rust game's ADR 0149): a cabin with no berth on its
+        /// floor, over it or folded, in any piece of it, is given berths slung over heads, cut short
+        /// to fit its walls where need be but never under ShortBerth, and never lower than
+        /// LowestSlung over its floor; most of her sleeping rooms have a berth.
+        /// </summary>
+        [Test]
+        public void HerCabinsWithNoFloorForABerthHaveBerthsSlung()
+        {
+            ModelKit kit = Kit();
+            ShipLayout layout = Ship("titanic");
+            RoomWalls walls = new RoomWalls(layout);
+            RoomKind[] kinds = walls.Kinds;
+            int slung = 0;
+            int cut = 0;
+            HashSet<ShipRoom> berthed = new HashSet<ShipRoom>();
+            foreach (CabinFittings.Placed placed in CabinFittings.Placements(layout, ShipDrawing.Indoors(layout)))
+            {
+                if (placed.Part == FurnitureFittings.Berth || placed.Part == CabinFittings.Folded)
+                {
+                    berthed.Add(placed.Room);
+                }
+
+                if (placed.Part != FurnitureFittings.Berth || !placed.Overhead)
+                {
+                    continue;
+                }
+
+                slung++;
+                Bounds part = Drawn(kit, placed);
+                float length = Mathf.Max(part.size.x, part.size.z);
+                cut += length < CabinFittings.BerthLength - Tolerance ? 1 : 0;
+                Assert.That(length, Is.GreaterThanOrEqualTo((float)CabinFittings.ShortBerth - Tolerance), placed.Room.Name + ": a berth cut too short");
+            }
+
+            foreach (ShipBlocker blocker in layout.Blockers)
+            {
+                foreach (ShipRoom room in layout.Rooms)
+                {
+                    if ((blocker.Name == FurnitureFittings.Berth || CabinFittings.IsBerth(blocker)) && System.Math.Abs(room.FloorHeight - blocker.Bottom) < 0.01
+                        && room.Area.HasPoint(blocker.Area.GetCenter()))
+                    {
+                        berthed.Add(room);
+                    }
+                }
+            }
+
+            int cabins = 0;
+            int bare = 0;
+            foreach (List<int> whole in walls.WholeRooms())
+            {
+                if (kinds[whole[0]] != RoomKind.Cabin)
+                {
+                    continue;
+                }
+
+                cabins++;
+                bare += whole.Exists(cell => berthed.Contains(layout.Rooms[cell])) ? 0 : 1;
+            }
+
+            Debug.Log("titanic: " + slung + " berths slung, " + cut + " cut short; " + bare + " of " + cabins + " cabins with no berth");
+            Assert.That(slung, Is.GreaterThan(0));
+            Assert.That(cut, Is.GreaterThan(0), "some cut short to fit");
+            Assert.That(bare, Is.LessThan(cabins / 4), "most of her cabins have a berth");
         }
     }
 }

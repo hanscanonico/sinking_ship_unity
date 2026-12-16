@@ -96,6 +96,13 @@ namespace SinkingShip.Game
             }
 
             Rect2 area = blocker.Area;
+
+            // A wall's box at a station would squash her into a flat, mirrored boat.
+            if (area.Size.Y < BoatOff + (BoatBeam * 0.5))
+            {
+                return false;
+            }
+
             int side = Math.Sign(area.GetCenter().Y);
             bool station = false;
             foreach (ShipFitting fitting in layout.Structure.Fittings)
@@ -123,7 +130,7 @@ namespace SinkingShip.Game
                 double deckEdge = side > 0 ? platform.Area.End.Y : platform.Area.Position.Y;
                 if (Math.Abs(deckEdge - edge) <= Sliver)
                 {
-                    return Open(layout, middle, blocker.Bottom);
+                    return Open(layout, area, blocker.Bottom);
                 }
             }
 
@@ -135,11 +142,11 @@ namespace SinkingShip.Game
         /// on an open deck, never in a room whose box lies against her side where a station is
         /// — on a deck under her shell, where its davits stood out of her plating in rows.
         /// </summary>
-        private static bool Open(ShipLayout layout, Vec2 point, double deck)
+        private static bool Open(ShipLayout layout, Rect2 area, double deck)
         {
             foreach (ShipPlatform platform in layout.Platforms)
             {
-                if (platform.Height > deck + Sliver && platform.Contains(point.X, point.Y))
+                if (platform.Height > deck + Sliver && platform.Area.Intersects(area))
                 {
                     return false;
                 }

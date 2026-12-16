@@ -22,13 +22,14 @@ namespace SinkingShip.Core.Tests
         /// <summary>
         /// Every ship of the fleet has her bonus spots, written by her generator (#312): one in
         /// each room below her main deck, as the layout lint holds, so many of them ship by
-        /// ship — so a bonus comes aboard whichever ship is picked.
+        /// ship — so a bonus comes aboard whichever ship is picked. The freighter's middle hold
+        /// is a room of hers with its own spot (the Rust game's ADR 0117).
         /// </summary>
         [Test]
         public void EveryShipOfTheFleetHasHerBonusSpots()
         {
             string[] ships = { "barque", "ferry", "freighter", "steamer", "titanic", "trawler", "tug" };
-            int[] spots = { 5, 2, 1, 25, 1603, 8, 2 };
+            int[] spots = { 5, 2, 2, 25, 1603, 8, 2 };
             Fleet fleet = TestData.Fleet();
             for (int index = 0; index < ships.Length; index++)
             {

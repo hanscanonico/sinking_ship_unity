@@ -17,7 +17,9 @@ namespace SinkingShip.Game
     /// short pieces to the doorway's own width and height; a leaf is its model scaled a
     /// little to them and stands open, back against the wall, where the layout leaves it
     /// wall to lie on and nothing in its way — over a window only where there is no wall
-    /// clear of one, and that window's frame is then left off the face (PortFittings) —:
+    /// clear of one, and that window's frame is then left off the face (PortFittings) —, or,
+    /// a wooden one with no such wall, square against a wall beside its jamb, or as two leaves
+    /// folded back from either jamb (Open, the Rust game's ADR 0149):
     /// her doors are doorways in the sim, open and never shut, but the watertight ones. Nothing here closes or widens a way: the frame
     /// stands on the wall round the gap, and the leaf where no body's centre can come.
     /// The sizes are the models' (tools/models/doors.py).
@@ -54,6 +56,35 @@ namespace SinkingShip.Game
         public const double Tallest = 2.2;
 
         private const double Near = 0.011;
+
+        /// <summary>Furthest a side wall's face may stand back from the jamb for a leaf to rest on it square (the Rust game's SWING_OFF).</summary>
+        public const double SideGap = 0.3;
+
+        /// <summary>Wall a leaf folded back takes past its own width.</summary>
+        public const double FoldRoom = 0.08;
+
+        /// <summary>A pair's narrowest leaf.</summary>
+        public const double NarrowLeaf = 0.4;
+
+        /// <summary>A window's middle kept this far off a leaf folded back.</summary>
+        public const double WindowClear = 0.35;
+
+        /// <summary>Past where PortFittings sees a window's face as behind a leaf, its wall's Reach off its middle: a square or paired leaf's.</summary>
+        public const double WindowWide = PortFittings.Reach + WallThick + 0.3;
+
+        /// <summary>
+        /// How a leaf stands open (the Rust game's ADR 0149), tried in this order: folded back flat
+        /// on its own wall (Back); a wooden leaf opened square against a wall that meets its
+        /// jamb, its face at most SideGap back from it (Square); or two leaves sharing the
+        /// doorway, each folded back from its own jamb (Pair). Every leaf that folds back is laid
+        /// before any square or paired one, so none puts one off its wall.
+        /// </summary>
+        public enum Open
+        {
+            Back,
+            Square,
+            Pair,
+        }
 
         public enum Kind
         {
@@ -172,12 +203,15 @@ namespace SinkingShip.Game
                         continue;
                     }
 
-                    // Its head: the wall over the gap. A gap open to the deckhead is a passage.
+                    // Its head: the wall over the gap. A gap open to the deckhead is a passage;
+                    // a wall in line on a deck above is no head.
+                    double jambsTop = Math.Max(first.Top, second.Top);
                     double head = double.PositiveInfinity;
                     foreach (ShipBlocker over in fellows)
                     {
                         if (SameLine(first, over, alongX)
                             && over.Bottom >= doorway.Sill + Lowest
+                            && over.Bottom <= jambsTop + Near
                             && Start(over, alongX) < to - Near
                             && End(over, alongX) > from + Near)
                         {
@@ -214,7 +248,10 @@ namespace SinkingShip.Game
             public readonly int[] Faces;
             public readonly bool[] AtFrom;
 
-            /// <summary>Where each leaf lies open, a rectangle of her plan, and the height of its sill, in her doorways' order.</summary>
+            /// <summary>How each leaf stands open.</summary>
+            public readonly Open[] Opens;
+
+            /// <summary>Where each leaf lies open, a rectangle of her plan, and the height of its sill, in her doorways' order (a pair's two, one after the other).</summary>
             public readonly List<Rect2> Leaves = new List<Rect2>();
             public readonly List<double> LeavesAt = new List<double>();
 
@@ -223,13 +260,15 @@ namespace SinkingShip.Game
                 Doorways = doorways;
                 Faces = new int[doorways.Count];
                 AtFrom = new bool[doorways.Count];
+                Opens = new Open[doorways.Count];
             }
         }
 
         /// <summary>
         /// Her doorways laid out, each leaf on the first face and the first jamb with the wall to
-        /// carry it (Leaf) and clear of every leaf laid before it, in her doorways' order: null where
-        /// the kit has no frames, and nothing is dressed.
+        /// carry it folded back (FoldBack) and clear of every leaf laid before it, in her doorways'
+        /// order; then, once every leaf that folds back has its wall, a wooden door still without
+        /// one square or paired (SquareOrPair): null where the kit has no frames, and nothing is dressed.
         /// </summary>
         public static Laid? Lay(Fittings fittings)
         {
@@ -248,7 +287,18 @@ namespace SinkingShip.Game
                 laid.Faces[at] = -1;
                 if (doorway.Kind != Kind.Watertight)
                 {
-                    Leaf(fittings, laid, at, standing);
+                    FoldBack(fittings, laid, at, standing);
+                }
+            }
+
+            // Only once every leaf that folds back has its wall, so none is put off it.
+            RoomKind[]? kinds = null;
+            for (int at = 0; at < laid.Doorways.Count; at++)
+            {
+                if (laid.Doorways[at].Kind == Kind.Wood && laid.Faces[at] < 0)
+                {
+                    kinds ??= new RoomWalls(layout).Kinds;
+                    SquareOrPair(fittings, laid, at, standing, kinds);
                 }
             }
 
@@ -326,7 +376,7 @@ namespace SinkingShip.Game
 
                 if (laid.Faces[at] >= 0)
                 {
-                    Leaf(fittings, doorway, door, laid.Faces[at], laid.AtFrom[at]);
+                    Leaves(fittings, doorway, door, laid.Faces[at], laid.AtFrom[at], laid.Opens[at]);
                 }
             }
         }
@@ -417,62 +467,247 @@ namespace SinkingShip.Game
         /// <summary>
         /// Where a doorway's leaf lies, open and back against the wall, laid out (Laid): on the
         /// first face and the first jamb that have the wall to carry it, a floor under it and
-        /// nothing where it lies — no other wall, no stair, no window, no leaf laid before it. A
-        /// steel door opens onto the weather where it has any; none of them, and the doorway has
-        /// no leaf.
+        /// nothing where it lies — no other wall, no stair, no window, no leaf laid before it;
+        /// over a window only where no face clears one. A steel door opens onto the weather where
+        /// it has any; none of them, and the doorway has no leaf yet.
         /// </summary>
-        private static void Leaf(Fittings fittings, Laid laid, int at, Standing standing)
+        private static void FoldBack(Fittings fittings, Laid laid, int at, Standing standing)
         {
             Doorway doorway = laid.Doorways[at];
-            ShipLayout layout = fittings.Layout;
-            bool wood = doorway.Kind == Kind.Wood;
-            double width = doorway.Width;
-            double off = wood ? 0.1 : LeafOff;
             int[] sides = { 0, 1 };
             Vector3 probe = Axes.Point(doorway.Point((doorway.From + doorway.To) * 0.5, doorway.Low - 0.3, doorway.Sill + 1.0));
-            if (!wood && fittings.Inside(probe))
+            if (doorway.Kind != Kind.Wood && fittings.Inside(probe))
             {
                 sides = new[] { 1, 0 };
             }
 
-            foreach (bool overWindows in new[] { false, true })
+            foreach (double? windows in new double?[] { WindowClear, null })
             {
-            foreach (int side in sides)
-            {
-                double face = side == 0 ? doorway.Low : doorway.High;
-                double away = side == 0 ? -1.0 : 1.0;
-                foreach (bool atFrom in new[] { true, false })
+                if (TryOpen(fittings, laid, at, standing, Open.Back, sides, windows))
                 {
-                    if ((atFrom ? doorway.Before : doorway.After) < width + 0.08)
-                    {
-                        continue;
-                    }
-
-                    double jamb = atFrom ? doorway.From : doorway.To;
-                    double far = atFrom ? jamb - width - 0.1 : jamb + width + 0.1;
-                    Vec3 a = doorway.Point(Math.Min(jamb, far), Math.Min(face + (away * 0.015), face + (away * off)), 0.0);
-                    Vec3 b = doorway.Point(Math.Max(jamb, far), Math.Max(face + (away * 0.015), face + (away * off)), 0.0);
-                    Rect2 lies = new Rect2(a.X, a.Z, b.X - a.X, b.Z - a.Z);
-                    if (!Clear(layout, standing, lies, doorway.Sill, laid.Leaves, laid.LeavesAt, overWindows))
-                    {
-                        continue;
-                    }
-
-                    laid.Leaves.Add(lies);
-                    laid.LeavesAt.Add(doorway.Sill);
-                    laid.Faces[at] = side;
-                    laid.AtFrom[at] = atFrom;
                     return;
                 }
             }
+        }
+
+        /// <summary>A wooden door with no wall to fold back on: square, else a pair, into its room rather than its passage, and never over a window.</summary>
+        private static void SquareOrPair(Fittings fittings, Laid laid, int at, Standing standing, RoomKind[] kinds)
+        {
+            int[] sides = InwardFirst(fittings.Layout, kinds, laid.Doorways[at]);
+            foreach (Open open in new[] { Open.Square, Open.Pair })
+            {
+                if (TryOpen(fittings, laid, at, standing, open, sides, WindowWide))
+                {
+                    return;
+                }
             }
         }
 
-        /// <summary>A doorway's leaf set down open where it was laid (Leaf): against the face given, at the jamb given.</summary>
-        private static void Leaf(Fittings fittings, Doorway doorway, float door, int side, bool atFrom)
+        /// <summary>A leaf opened the way given on the first of the faces given, and the first jamb, where all of it lies clear (Clear), and no nearer a window than told if told.</summary>
+        private static bool TryOpen(Fittings fittings, Laid laid, int at, Standing standing, Open open, int[] sides, double? windows)
+        {
+            Doorway doorway = laid.Doorways[at];
+            ShipLayout layout = fittings.Layout;
+            foreach (int side in sides)
+            {
+                foreach (bool atFrom in new[] { true, false })
+                {
+                    List<Rect2>? lies = LiesOf(standing, doorway, side, atFrom, open);
+                    if (lies == null)
+                    {
+                        continue;
+                    }
+
+                    bool free = true;
+                    foreach (Rect2 leaf in lies)
+                    {
+                        free = free && Clear(layout, standing, leaf, doorway.Sill, laid.Leaves, laid.LeavesAt, windows);
+                    }
+
+                    if (!free)
+                    {
+                        continue;
+                    }
+
+                    foreach (Rect2 leaf in lies)
+                    {
+                        laid.Leaves.Add(leaf);
+                        laid.LeavesAt.Add(doorway.Sill);
+                    }
+
+                    laid.Faces[at] = side;
+                    laid.AtFrom[at] = atFrom;
+                    laid.Opens[at] = open;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>The face away from a passage first: a cabin's door opens into the cabin.</summary>
+        private static int[] InwardFirst(ShipLayout layout, RoomKind[] kinds, Doorway doorway)
+        {
+            bool Passage(double across)
+            {
+                Vec3 at = doorway.Point((doorway.From + doorway.To) * 0.5, across, doorway.Sill);
+                for (int room = 0; room < layout.Rooms.Count; room++)
+                {
+                    if (Math.Abs(layout.Rooms[room].FloorHeight - doorway.Sill) < 0.05 && layout.Rooms[room].Area.HasPoint(new Vec2(at.X, at.Z)))
+                    {
+                        RoomKind kind = kinds[room];
+                        return kind == RoomKind.Passage || kind == RoomKind.FirstCorridor || kind == RoomKind.Staircase;
+                    }
+                }
+
+                return false;
+            }
+
+            return Passage(doorway.Low - 0.3) && !Passage(doorway.High + 0.3) ? new[] { 1, 0 } : new[] { 0, 1 };
+        }
+
+        /// <summary>Where a leaf, or a pair's two, would lie open on the face and at the jamb given; null where it has no wall to rest on.</summary>
+        private static List<Rect2>? LiesOf(Standing standing, Doorway doorway, int side, bool atFrom, Open open)
         {
             bool wood = doorway.Kind == Kind.Wood;
+            double off = wood ? 0.1 : LeafOff;
+            double face = side == 0 ? doorway.Low : doorway.High;
+            double away = side == 0 ? -1.0 : 1.0;
+            (double Near, double Far) flat = (face + (away * 0.015), face + (away * off));
             double width = doorway.Width;
+            switch (open)
+            {
+                case Open.Back:
+                    Rect2? back = FoldedBack(doorway, flat, atFrom, width);
+                    return back == null ? null : new List<Rect2> { back.Value };
+                case Open.Pair:
+                    if (!atFrom)
+                    {
+                        return null;
+                    }
+
+                    double? first = Split(doorway);
+                    if (first == null)
+                    {
+                        return null;
+                    }
+
+                    Rect2? one = FoldedBack(doorway, flat, true, first.Value);
+                    Rect2? other = FoldedBack(doorway, flat, false, width - first.Value);
+                    return one == null || other == null ? null : new List<Rect2> { one.Value, other.Value };
+                default:
+                    // A steel leaf's pin stands aside in its frame, where a side wall would be.
+                    if (!wood)
+                    {
+                        return null;
+                    }
+
+                    double jamb = atFrom ? doorway.From : doorway.To;
+                    double into = atFrom ? 1.0 : -1.0;
+                    double reach = face + (away * (width + 0.1));
+                    if (!SideWall(standing, doorway, jamb, into, face, reach))
+                    {
+                        return null;
+                    }
+
+                    return new List<Rect2> { Span(doorway, (jamb + (into * 0.015), jamb + (into * off)), (flat.Near, reach)) };
+            }
+        }
+
+        /// <summary>A leaf of the width given folded back from a jamb, so far off the wall's face as across says; null where the wall beside is too short.</summary>
+        private static Rect2? FoldedBack(Doorway doorway, (double Near, double Far) across, bool atFrom, double width)
+        {
+            double wall = atFrom ? doorway.Before : doorway.After;
+            if (wall < width + FoldRoom)
+            {
+                return null;
+            }
+
+            double jamb = atFrom ? doorway.From : doorway.To;
+            double far = atFrom ? jamb - width - 0.1 : jamb + width + 0.1;
+            return Span(doorway, (jamb, far), across);
+        }
+
+        /// <summary>A pair's From leaf: half the doorway, or less where the wall beside it is shorter; null where no split leaves both leaves NarrowLeaf.</summary>
+        public static double? Split(Doorway doorway)
+        {
+            double width = doorway.Width;
+            double least = Math.Max(width - (doorway.After - FoldRoom), NarrowLeaf);
+            double most = Math.Min(doorway.Before - FoldRoom, width - NarrowLeaf);
+            return least <= most ? Math.Min(Math.Max(width * 0.5, least), most) : (double?)null;
+        }
+
+        /// <summary>The plan between two spans, along the doorway and across it.</summary>
+        private static Rect2 Span(Doorway doorway, (double, double) along, (double, double) across)
+        {
+            Vec3 a = doorway.Point(Math.Min(along.Item1, along.Item2), Math.Min(across.Item1, across.Item2), 0.0);
+            Vec3 b = doorway.Point(Math.Max(along.Item1, along.Item2), Math.Max(across.Item1, across.Item2), 0.0);
+            return new Rect2(a.X, a.Z, b.X - a.X, b.Z - a.Z);
+        }
+
+        /// <summary>Whether an upright face stands off the jamb's far side, at most SideGap back from it, along all of a span across the wall, for a leaf to rest on.</summary>
+        private static bool SideWall(Standing standing, Doorway doorway, double jamb, double into, double face, double reach)
+        {
+            double low = Math.Min(face, reach);
+            double high = Math.Max(face, reach);
+            Vec3 a = doorway.Point(jamb - (into * SideGap), low, 0.0);
+            Vec3 b = doorway.Point(jamb, high, 0.0);
+            Rect2 near = new Rect2(Math.Min(a.X, b.X), Math.Min(a.Z, b.Z), Math.Abs(b.X - a.X), Math.Abs(b.Z - a.Z));
+            List<(double Start, double End)> spans = new List<(double, double)>();
+            foreach ((ShipBlocker blocker, Rect2 stands) in standing.Over(near))
+            {
+                if (blocker.Bottom > doorway.Sill + Near || blocker.Top < doorway.Sill + Lowest || !stands.Intersects(near, true))
+                {
+                    continue;
+                }
+
+                double from = doorway.AlongX ? stands.Position.X : stands.Position.Y;
+                double to = doorway.AlongX ? stands.End.X : stands.End.Y;
+                double start = doorway.AlongX ? stands.Position.Y : stands.Position.X;
+                double end = doorway.AlongX ? stands.End.Y : stands.End.X;
+                double wallFace = into > 0.0 ? to : from;
+                if ((wallFace - jamb) * into > Near || (jamb - wallFace) * into > SideGap)
+                {
+                    continue;
+                }
+
+                spans.Add((start, end));
+            }
+
+            spans.Sort((x, y) => x.Start.CompareTo(y.Start));
+            double covered = low + Near;
+            foreach ((double start, double end) in spans)
+            {
+                if (start > covered)
+                {
+                    break;
+                }
+
+                covered = Math.Max(covered, end);
+            }
+
+            return covered >= high - Near;
+        }
+
+        /// <summary>A doorway's leaf set down open where it was laid, or a pair's two sharing the doorway as Split gives it.</summary>
+        private static void Leaves(Fittings fittings, Doorway doorway, float door, int side, bool atFrom, Open open)
+        {
+            if (open == Open.Pair)
+            {
+                double first = Split(doorway)!.Value;
+                Leaf(fittings, doorway, door, side, true, first, Open.Back);
+                Leaf(fittings, doorway, door, side, false, doorway.Width - first, Open.Back);
+            }
+            else
+            {
+                Leaf(fittings, doorway, door, side, atFrom, doorway.Width, open);
+            }
+        }
+
+        /// <summary>A leaf of the width given set down open against the face given, at the jamb given: folded back, or square to its wall.</summary>
+        private static void Leaf(Fittings fittings, Doorway doorway, float door, int side, bool atFrom, double width, Open open)
+        {
+            bool wood = doorway.Kind == Kind.Wood;
             double face = side == 0 ? doorway.Low : doorway.High;
             double away = side == 0 ? -1.0 : 1.0;
             double jamb = atFrom ? doorway.From : doorway.To;
@@ -483,7 +718,7 @@ namespace SinkingShip.Game
             Vector3 pin = wood
                 ? corner + (outward * WoodPinOut)
                 : corner - (along * (PinAside * scale.x)) + (outward * PinOut);
-            float swung = OpenDeg * Mathf.Deg2Rad;
+            float swung = open == Open.Square ? Mathf.PI * 0.5f : OpenDeg * Mathf.Deg2Rad;
             Vector3 across = (along * Mathf.Cos(swung)) + (outward * Mathf.Sin(swung));
             Vector3 facing = (outward * Mathf.Cos(swung)) - (along * Mathf.Sin(swung));
             bool inside = fittings.Inside(corner + (outward * 0.3f) + (Vector3.up * 1f));
@@ -505,8 +740,8 @@ namespace SinkingShip.Game
             }
         }
 
-        /// <summary>Whether a leaf may lie over a rectangle of a floor: floor under all of it, and nothing standing in it — nor, unless told it may, a window behind it.</summary>
-        private static bool Clear(ShipLayout layout, Standing standing, Rect2 lies, double sill, List<Rect2> taken, List<double> takenAt, bool overWindows)
+        /// <summary>Whether a leaf may lie over a rectangle of a floor: floor under all of it, and nothing standing in it — nor, where told how far, a window within that of it.</summary>
+        private static bool Clear(ShipLayout layout, Standing standing, Rect2 lies, double sill, List<Rect2> taken, List<double> takenAt, double? windows)
         {
             Vec2 middle = lies.GetCenter();
             if (!Floored(layout, middle, sill) || !Floored(layout, lies.Position, sill) || !Floored(layout, lies.End, sill))
@@ -537,9 +772,9 @@ namespace SinkingShip.Game
                 }
             }
 
-            if (layout.Structure != null && !overWindows)
+            if (layout.Structure != null && windows != null)
             {
-                Rect2 wide = lies.Grow(0.35);
+                Rect2 wide = lies.Grow(windows.Value);
                 foreach (ShipOpening opening in layout.Structure.Openings)
                 {
                     if ((opening.Kind == ShipOpening.OpeningKind.Window || opening.Kind == ShipOpening.OpeningKind.Porthole)
@@ -621,6 +856,25 @@ namespace SinkingShip.Game
                 }
 
                 return false;
+            }
+
+            /// <summary>Every blocker filed under a square a rectangle of her plan reaches into, with its plan: one in several squares comes once for each.</summary>
+            public IEnumerable<(ShipBlocker Blocker, Rect2 Stands)> Over(Rect2 near)
+            {
+                Vec2 end = near.End;
+                for (int x = Key(near.Position.X); x <= Key(end.X); x++)
+                {
+                    for (int z = Key(near.Position.Y); z <= Key(end.Y); z++)
+                    {
+                        if (_filed.TryGetValue((x, z), out List<(ShipBlocker Blocker, Rect2 Stands)>? held))
+                        {
+                            foreach ((ShipBlocker Blocker, Rect2 Stands) each in held)
+                            {
+                                yield return each;
+                            }
+                        }
+                    }
+                }
             }
 
             private static int Key(double along)

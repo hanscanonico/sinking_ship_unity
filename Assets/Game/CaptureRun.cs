@@ -808,6 +808,34 @@ namespace SinkingShip.Game
             new Shot("857_into_the_sun_late", true, 7, -40.0, 3.0),
             new Shot("858_the_light_in_her_saloon_late", true, 3, 0.0, 0.0),
             new Shot("859_the_light_off_her_starboard_quarter_late", true, new Vec3(-45.0, 6.0, 40.0), -4.0),
+
+            // The Titanic's plain rooms furnished in her data, early and lit (the Rust game's ADRs
+            // 0134, 0149 to 0151; make capture SHIP=titanic SHOTS=1300,1301,…): WCs in cubicles in a B deck
+            // lavatory, a firemen's mess set with tables and benches, a third-class room's berth cut
+            // short and its door, another's berths, the captain's bath, the baker's shop's ovens, and
+            // her A-deck house roofed to its forward corners, from her boat deck.
+            new Shot("1300_wcs_in_cubicles", false, new Vec3(-9.92, 2.75, -2.40), 56.0, -12.0, 3.0),
+            new Shot("1301_a_mess_set_with_tables", false, new Vec3(96.14, 1.5625, 7.71), 154.0, -14.0, 3.0),
+            new Shot("1302_a_berth_cut_short", false, new Vec3(-128.15, -2.1875, 0.59), -126.0, -14.0, 3.0),
+            new Shot("1303_a_third_class_rooms_door", false, new Vec3(-128.15, -2.1875, 0.59), 54.0, -6.0, 3.0),
+            new Shot("1304_a_two_berth_third_class_room", false, new Vec3(-103.89, -5.9375, -6.08), -6.0, -12.0, 3.0),
+            new Shot("1305_the_captains_bath", false, new Vec3(53.17, 8.375, 4.75), 39.0, -18.0, 3.0),
+            new Shot("1306_her_bakers_shop", false, new Vec3(-49.85, -3.1875, -8.99), -131.0, -10.0, 3.0),
+            new Shot("1307_her_a_deck_house_roofed_to_its_corner", false, new Vec3(66.6, 8.375, -8.2), 0.0, -20.0, 3.0),
+
+            // The reworked ships' ways through (the Rust game's ADR 0117), early: the steamer's
+            // door and stair from her aft port cabin into her aft stores, her poop's stairs apart
+            // at her sides; the trawler's door from her fish hold into her port wing passage, and
+            // forward into her fore stores; the freighter's middle hold, a room down two long
+            // stairs; the barque's doors from her hold into her engine room and her sail locker
+            // (make capture SHIP=steamer SHOTS=1310,1311, and so on).
+            new Shot("1310_the_door_from_her_cabin_to_her_aft_stores", false, new Vec3(-10.8, -2.6, -1.6), 180.0, -8.0, 3.0),
+            new Shot("1311_her_poop_stairs_at_her_sides", false, new Vec3(-19.2, -1.0, -2.0), 20.0, 12.0, 3.0),
+            new Shot("1312_her_fish_holds_door_to_her_wing_passage", false, new Vec3(-2.0, -2.2, 0.5), -90.0, 0.0, 3.0),
+            new Shot("1313_her_fish_holds_door_to_her_fore_stores", false, new Vec3(4.5, -2.2, 0.0), 0.0, 0.0, 3.0),
+            new Shot("1314_her_middle_hold", false, new Vec3(-20.0, -9.0, 0.0), 0.0, 10.0, 3.0),
+            new Shot("1315_her_holds_door_to_her_engine_room", false, new Vec3(-9.5, -4.75, 1.1), 180.0, 0.0, 3.0),
+            new Shot("1316_her_holds_door_to_her_sail_locker", false, new Vec3(7.5, -4.75, 1.0), 0.0, 0.0, 3.0),
         };
 
         /// <summary>
@@ -1033,6 +1061,15 @@ namespace SinkingShip.Game
         {
             "140_", "141_", "142_", "143_", "144_", "145_", "146_", "147_", "148_", "970_", "971_", "510_", "511_", "1100_", "1101_", "1102_", "1065_", "1066_",
             "604_", "605_", "606_", "607_", "608_", "609_", "1210_", "1211_", "1212_",
+            "1300_", "1301_", "1302_", "1303_", "1304_", "1305_", "1306_", "1307_",
+        };
+
+        /// <summary>The shots set on another ship of the fleet, each by her own spaces, by the ship.</summary>
+        private static readonly (string Ship, string[] Shots)[] SetOn =
+        {
+            ("trawler", new[] { "1312_", "1313_" }),
+            ("freighter", new[] { "1314_" }),
+            ("barque", new[] { "1315_", "1316_" }),
         };
 
         /// <summary>The shots set on the freighter, as her hull parts.</summary>
@@ -1077,6 +1114,11 @@ namespace SinkingShip.Game
                 string from = Array.Exists(TitanicShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal))
                     ? "titanic"
                     : Array.Exists(FreighterShots, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal)) ? "freighter" : "steamer";
+                foreach ((string ship, string[] set) in SetOn)
+                {
+                    from = Array.Exists(set, begins => shot.Name.StartsWith(begins, StringComparison.Ordinal)) ? ship : from;
+                }
+
                 if (shot.Spawn >= 0 || layout.ResourceName == from || layout.ResourceName.Length == 0)
                 {
                     moved.Add(shot);

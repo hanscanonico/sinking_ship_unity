@@ -129,20 +129,25 @@ namespace SinkingShip.Tests
                         continue;
                     }
 
-                    Vec2 middle = blocker.Area.GetCenter();
                     foreach (ShipPlatform platform in layout.Platforms)
                     {
                         Assert.That(
-                            platform.Height > blocker.Top && platform.Contains(middle.X, middle.Y),
+                            platform.Height > blocker.Bottom && platform.Area.Intersects(blocker.Area),
                             Is.False,
                             ship + "'s box at " + blocker.Area + " off " + blocker.Bottom + " is under " + platform.Name + ", not on an open deck");
                     }
+
+                    Vector3 scale = BoatFittings.Scale(blocker.Area, (float)(blocker.Top - blocker.Bottom));
+                    Assert.That(
+                        Mathf.Min(scale.x, Mathf.Min(scale.y, scale.z)),
+                        Is.GreaterThan(0.5f),
+                        ship + "'s box at " + blocker.Area + " off " + blocker.Bottom + " makes a boat of " + scale + ", squashed flat");
 
                     titanic += ship == "titanic" ? 1 : 0;
                 }
             }
 
-            Assert.That(titanic, Is.EqualTo(20), "the Titanic's boats on her boat deck");
+            Assert.That(titanic, Is.EqualTo(16), "the Titanic's 14 boats and 2 cutters, not A deck's walls");
         }
 
         /// <summary>Hanging free, a boat points down the world's down in her axes: out over her low side as she lists, in on her high side only as far as her boats' list limit.</summary>

@@ -304,6 +304,82 @@ namespace SinkingShip.Game
             return _rooms.RoomAround(new Vec3(past.X, room.FloorHeight + 1.0, past.Y), 0.12);
         }
 
+        /// <summary>
+        /// Her rooms whole (the Rust game's furnishing::whole_rooms): the pieces of one name on
+        /// one floor open to each other through a gap, by their indices, largest first, the
+        /// wholes in the order of their first piece.
+        /// </summary>
+        public List<List<int>> WholeRooms()
+        {
+            List<ShipRoom> rooms = _layout.Rooms;
+            int[] wholeOf = new int[rooms.Count];
+            for (int at = 0; at < wholeOf.Length; at++)
+            {
+                wholeOf[at] = at;
+            }
+
+            int Root(int at)
+            {
+                while (wholeOf[at] != at)
+                {
+                    wholeOf[at] = wholeOf[wholeOf[at]];
+                    at = wholeOf[at];
+                }
+
+                return at;
+            }
+
+            for (int index = 0; index < rooms.Count; index++)
+            {
+                ShipRoom room = rooms[index];
+                for (int side = 0; side < 4; side++)
+                {
+                    foreach ((double, double) gap in Gaps(room, side))
+                    {
+                        int beyond = Beyond(room, side, gap);
+                        if (beyond < 0)
+                        {
+                            continue;
+                        }
+
+                        ShipRoom other = rooms[beyond];
+                        if (other.Name == room.Name && Math.Abs(other.FloorHeight - room.FloorHeight) < 0.05)
+                        {
+                            int a = Root(index);
+                            int b = Root(beyond);
+                            wholeOf[Math.Max(a, b)] = Math.Min(a, b);
+                        }
+                    }
+                }
+            }
+
+            SortedDictionary<int, List<int>> whole = new SortedDictionary<int, List<int>>();
+            for (int index = 0; index < rooms.Count; index++)
+            {
+                int at = Root(index);
+                if (!whole.TryGetValue(at, out List<int>? pieces))
+                {
+                    pieces = new List<int>();
+                    whole[at] = pieces;
+                }
+
+                pieces.Add(index);
+            }
+
+            List<List<int>> found = new List<List<int>>();
+            foreach (List<int> pieces in whole.Values)
+            {
+                pieces.Sort((a, b) =>
+                {
+                    int larger = rooms[b].Area.GetArea().CompareTo(rooms[a].Area.GetArea());
+                    return larger != 0 ? larger : a.CompareTo(b);
+                });
+                found.Add(pieces);
+            }
+
+            return found;
+        }
+
         /// <summary>How many of a room's gaps lead into another room: its doorways.</summary>
         public int Doorways(ShipRoom room)
         {

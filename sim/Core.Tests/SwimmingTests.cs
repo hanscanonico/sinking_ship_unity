@@ -735,7 +735,7 @@ namespace SinkingShip.Core.Tests
             Sims.Swim(sim, 0, new Vec3(5.2, 0.0, -2.8));
             PlayerState swimmer = sim.State.Seats[0];
             Put(swimmer, 0.0);
-            int stair = sim.Surfaces.RampSurface(14);
+            int stair = sim.Surfaces.RampSurface(13);
             int passage = TestData.PlatformNamed(trawler, "side passage");
             double passageHeight = trawler.Platforms[passage].Height;
             InputFrame aft = Sims.Frame(0, new Vec2(-1.0, 0.0));
@@ -780,7 +780,7 @@ namespace SinkingShip.Core.Tests
             Sims.Swim(sim, 0, new Vec3(5.2, 0.0, -2.8));
             PlayerState swimmer = sim.State.Seats[0];
             Put(swimmer, 0.0);
-            int stair = sim.Surfaces.RampSurface(14);
+            int stair = sim.Surfaces.RampSurface(13);
             InputFrame aft = Sims.Frame(0, new Vec2(-1.0, 0.0));
             int ticks = 0;
             while (swimmer.Body == PlayerState.PlayerBody.Swimming && ticks < 3 * Ticks.Rate)
@@ -826,8 +826,8 @@ namespace SinkingShip.Core.Tests
             Sims.Swim(sim, 0, new Vec3(5.2, 0.0, -2.8));
             PlayerState swimmer = sim.State.Seats[0];
             Put(swimmer, 0.0);
-            int stair = sim.Surfaces.RampSurface(14);
-            double head = trawler.Ramps[14].Area.End.X;
+            int stair = sim.Surfaces.RampSurface(13);
+            double head = trawler.Ramps[13].Area.End.X;
             Sims.Step(sim, Sims.Frame(0, new Vec2(-1.0, 0.0)), Ticks.Rate / 3);
             Assert.That(swimmer.Body, Is.EqualTo(PlayerState.PlayerBody.Swimming), "swimming down the stair");
             Assert.That(sim.Surfaces.Under(swimmer.Pos, rules.StepHeight), Is.EqualTo(stair), "on its head");

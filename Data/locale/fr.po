@@ -1125,6 +1125,15 @@ msgstr "spardeck"
 msgid "engine room"
 msgstr "salle des machines"
 
+msgid "forward engine room gallery"
+msgstr "galerie avant de la salle des machines"
+
+msgid "port engine room gallery"
+msgstr "galerie bâbord de la salle des machines"
+
+msgid "starboard engine room gallery"
+msgstr "galerie tribord de la salle des machines"
+
 msgid "boat deck"
 msgstr "pont des embarcations"
 

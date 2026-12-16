@@ -54,7 +54,12 @@ namespace SinkingShip.Core.Tests
             Assert.That(found, Is.EqualTo(listed));
         }
 
+        /// <summary>
+        /// Held to the counts the Godot game's export printed, on the reference's ships: the
+        /// game's reworked ones part from them (ReferenceDataTests).
+        /// </summary>
         [TestCaseSource(nameof(Ships))]
+        [Reference]
         public void AShipLoadsPartForPart(string name, int[] parts, int[] structured)
         {
             // Whole: ReadShipLayout refuses a field it does not read (DataReader.End), so a field

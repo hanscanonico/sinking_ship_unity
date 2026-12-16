@@ -575,7 +575,12 @@ namespace SinkingShip.Core.Tests
             }
         }
 
+        /// <summary>
+        /// On the reference's steamer, whose aft stores two railed hatches side by side cut in
+        /// pieces; the reworked one has a single hatch there (the Rust game's ADR 0117).
+        /// </summary>
         [Test]
+        [Reference]
         public void ARoomCutBetweenRailedWellsIsHeldWhole()
         {
             AssertHeldWhole(TestData.Layout("steamer"), BetweenTheWells, ByTheStairFoot);
