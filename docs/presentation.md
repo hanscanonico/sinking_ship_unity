@@ -457,7 +457,11 @@ Runtime), so a player carries none of its code. When the editor adds packages on
   cell's water reaches it; `CaptureRun`'s shots 134 to 139 at a dusk staged for them),
   `DoorFittings` (a doorway is a gap between two
   walls with a wall over it; steel to the weather and the working spaces, wood between
-  rooms people live in, the watertight ones' leaves `StructureView`'s to slide),
+  rooms people live in, the watertight ones' leaves `StructureView`'s to slide; a leaf
+  folded back on its own wall, or — once every such leaf is laid, so none is put off its
+  wall — a wooden one with no wall to fold on stood open square against a wall beside its
+  jamb or hung as a pair, one leaf folded back from each jamb, into its room rather than
+  its passage and clear of its windows, the Rust game's ADR 0149),
   `StairFittings` (a stair to each ramp's rise, run and width, its handrails standing for
   the stepped boxes her data holds a body on it by, which are not drawn), `PortFittings` (her
   structure's portholes and windows: fittings on a wall, no hole cut; a pane seen from inside her
@@ -472,7 +476,10 @@ Runtime), so a player carries none of its code. When the editor adds packages on
   WC, a bath, a basin, linen shelves and a baker's oven are only ever named, and stand with
   their backs to the wall nearest, `tools/models/furnishings.py`) —, filling the box, and a
   box named `wc_partition` as a panelled partition between two WCs; `ShipDrawing` draws
-  those boxes no more), `GearFittings` (each blocker her data names for
+  those boxes no more. The Titanic's plain rooms are furnished so in her data — berths, some
+  cut short, writing desks, mess tables and benches, baths, WCs in cubicles, basins, linen
+  presses, ovens and counters —, written by the Rust game's furnisher (its ADRs 0134, 0149 to
+  0151) and taken from its data whole: her furniture is changed there, never by hand here), `GearFittings` (each blocker her data names for
   a piece of her gear — a capstan, a crane, a winch, the windlass, a cable holder, the docking
   wheel — or a part of one, the part's model filling it, a crane's house facing its jib) and
   `DeckFittings` (each low box `DeckFurniture` finds on an open deck, by the Godot game's
@@ -507,10 +514,13 @@ Runtime), so a player carries none of its code. When the editor adds packages on
   VehicleDeck) and
   `CabinFittings` (the walls of the rooms people sleep in, read as `RoomWalls` — the Godot
   game's wall runs, their doorways and the room beyond each —, by its CabinDressing and
-  LinerBerths: a berth slung on chains over a head's height, a stateroom's upper berths on
+  LinerBerths: a berth slung on chains over a head's height — lower under a low deckhead,
+  never under a body's height, and in a room too small to keep its corners clear, from its
+  corners and cut short to fit, down to 1.5 m —, a stateroom's upper berths on
   their posts, a berth folded flat, a washstand, a locker, a coat, a picture, a luggage rack
   and curtains at the windows, each flat on a stretch of wall nothing stands before, no door's
-  leaf among it), and `CorridorFittings` (her passages and first-class corridors, by the
+  leaf among it; and a cabin with no berth on its floor, over it or folded, in any piece of it
+  (`RoomWalls.WholeRooms`), given as many slung as its name says: the Rust game's ADR 0149), and `CorridorFittings` (her passages and first-class corridors, by the
   Godot game's RoomDressing._passage, Handrail and signs: a teak handrail on brass brackets
   at a hand's height along each long wall, up its stairs and broken at each door's leaf, a
   lifebelt, fire buckets over a head's height, and over each doorway out of one an enamel

@@ -75,6 +75,16 @@ namespace SinkingShip.Game
         /// <summary>A slung berth's board stands this far under its deckhead at least, for its chains (LinerBerths.SLUNG).</summary>
         public const double Slung = 0.5;
 
+        /// <summary>Over a body's height (the rules' 1.7), the lowest a berth is slung under a low deckhead (the Rust game's ADR 0149).</summary>
+        public const double LowestSlung = 1.75;
+
+        /// <summary>A berth cut short for a cabin too small for a whole one, down to this, in steps of SnugStep (the Rust game's SHORT_BERTH).</summary>
+        public const double ShortBerth = 1.5;
+
+        /// <summary>Off a corner's walls, and between two berths, where Corner will not fit.</summary>
+        public const double Snug = 0.03;
+        public const double SnugStep = 0.05;
+
         /// <summary>Berths along a wall (LinerBerths): this far apart, on a stretch this long at least, this clear of a corner and of a doorway; a washstand and a locker under every Fitted-th.</summary>
         public const double Pitch = BerthLength + 0.3;
         public const double Shortest = BerthLength + 0.1;
@@ -381,6 +391,67 @@ namespace SinkingShip.Game
                             break;
                     }
                 }
+
+                SlingWhereNone(kinds);
+            }
+
+            /// <summary>
+            /// A cabin with no berth on its floor, over it or folded against a wall, in any piece of
+            /// it, given berths slung over heads instead, as many as its name says, one if none
+            /// (the Rust game's ADR 0149): where its floor has no room for one cut short.
+            /// </summary>
+            private void SlingWhereNone(RoomKind[] kinds)
+            {
+                foreach (List<int> cells in _walls.WholeRooms())
+                {
+                    if (kinds[cells[0]] != RoomKind.Cabin || Berthed(cells))
+                    {
+                        continue;
+                    }
+
+                    int left = Math.Max(BerthsNamed(_layout.Rooms[cells[0]]), 1);
+                    foreach (int cell in cells)
+                    {
+                        foreach ((RoomWalls.Wall wall, double from, double length) in Spots(_layout.Rooms[cell]))
+                        {
+                            if (left == 0)
+                            {
+                                break;
+                            }
+
+                            SlungBerth(wall, from, 1.0, length);
+                            left -= 1;
+                        }
+                    }
+                }
+            }
+
+            /// <summary>Whether a berth stands on the floor of any of a whole room's pieces, over it, or is drawn there slung or folded.</summary>
+            private bool Berthed(List<int> cells)
+            {
+                foreach (int cell in cells)
+                {
+                    ShipRoom room = _layout.Rooms[cell];
+                    List<ShipBlocker> boxes = _walls.BoxesAt(room, 0.0);
+                    boxes.AddRange(_walls.BoxesAt(room, UpperBottom));
+                    foreach (ShipBlocker box in boxes)
+                    {
+                        if (box.Name == FurnitureFittings.Berth || IsBerth(box))
+                        {
+                            return true;
+                        }
+                    }
+
+                    foreach (Placed placed in Placed)
+                    {
+                        if (placed.Room == room && (placed.Part == FurnitureFittings.Berth || placed.Part == Folded))
+                        {
+                            return true;
+                        }
+                    }
+                }
+
+                return false;
             }
 
             /// <summary>A cabin below her main deck, the number-th (RoomDressing._cabin).</summary>
@@ -432,7 +503,7 @@ namespace SinkingShip.Game
                 RoomWalls.Wall stand = sides[(number + 1) % 2];
                 double head = berth.EndBy(hull);
                 double way = Math.Abs(head - berth.From) < 1e-9 ? 1.0 : -1.0;
-                SlungBerth(berth, head + (way * 0.02), way);
+                SlungBerth(berth, head + (way * 0.02), way, BerthLength);
                 double wash = stand.EndBy(hull);
                 bool fromEnd = Math.Abs(wash - stand.From) < 1e-9;
                 WallPart(Washstand, stand, Fit(stand, stand.From + 0.05, stand.To - 0.05, WashLeft, WashRight, fromEnd ? -1 : 1), 0.0, WashLeft, WashRight, 1.8);
@@ -566,10 +637,10 @@ namespace SinkingShip.Game
             private void Block(ShipRoom room, List<Pane> glass)
             {
                 int number = 0;
-                foreach ((RoomWalls.Wall wall, double from) in Spots(room))
+                foreach ((RoomWalls.Wall wall, double from, double length) in Spots(room))
                 {
-                    SlungBerth(wall, from, 1.0);
-                    double middle = from + (BerthLength * 0.5);
+                    SlungBerth(wall, from, 1.0, length);
+                    double middle = from + (length * 0.5);
                     if (number % Fitted == 0 && !ByGlass(wall, from, glass))
                     {
                         WallPart(Washstand, wall, middle - 0.45, 0.0, WashLeft, WashRight, 1.8);
@@ -582,10 +653,15 @@ namespace SinkingShip.Game
                 Curtained(glass);
             }
 
-            /// <summary>Where a block of berths hangs its berths (LinerBerths.spots): Pitch apart along each stretch of its walls long enough, none over a stair, over furniture or too near its deckhead.</summary>
-            private List<(RoomWalls.Wall Wall, double From)> Spots(ShipRoom room)
+            /// <summary>
+            /// Where a block of berths hangs its berths (LinerBerths.spots), each with how long it is:
+            /// Pitch apart along each stretch of its walls long enough, none over a stair, over
+            /// furniture or too near its deckhead; where none is, from its corners, cut short to fit
+            /// if need be (SnugSpots).
+            /// </summary>
+            private List<(RoomWalls.Wall Wall, double From, double Length)> Spots(ShipRoom room)
             {
-                List<(RoomWalls.Wall, double)> found = new List<(RoomWalls.Wall, double)>();
+                List<(RoomWalls.Wall, double, double)> found = new List<(RoomWalls.Wall, double, double)>();
                 double floor = room.FloorHeight;
                 foreach (RoomWalls.Wall wall in _walls.Of(room))
                 {
@@ -604,24 +680,91 @@ namespace SinkingShip.Game
                     {
                         double a = start + (index * Pitch);
                         Rect2 area = wall.Rect(a, a + BerthLength, 0.0, BerthWidth);
-                        if (_walls.OverARamp(area, floor - 0.5, floor + 2.4) || OverFurniture(area, floor) || !Hangs(wall, a + (BerthLength * 0.5)))
+                        if (_walls.OverARamp(area, floor - 0.5, floor + 2.4) || OverFurniture(area, floor) || SlungAt(wall, a + (BerthLength * 0.5)) == null)
                         {
                             continue;
                         }
 
-                        found.Add((wall, a));
+                        found.Add((wall, a, BerthLength));
+                    }
+                }
+
+                if (found.Count == 0)
+                {
+                    int cuts = (int)Math.Round((BerthLength - ShortBerth) / SnugStep);
+                    for (int cut = 0; cut <= cuts && found.Count == 0; cut++)
+                    {
+                        found = SnugSpots(room, BerthLength - (cut * SnugStep));
                     }
                 }
 
                 return found;
             }
 
-            /// <summary>Whether a berth slung on a wall with its middle so far along it has its deckhead high enough over it.</summary>
-            private bool Hangs(RoomWalls.Wall wall, double middle)
+            /// <summary>
+            /// A room too small to keep Corner clear of its corners: a berth of the length given from
+            /// a corner of each wall, the longest walls first, none crossing another nor over a
+            /// door's leaf.
+            /// </summary>
+            private List<(RoomWalls.Wall Wall, double From, double Length)> SnugSpots(ShipRoom room, double length)
+            {
+                double floor = room.FloorHeight;
+                List<RoomWalls.Wall> walls = new List<RoomWalls.Wall>(_walls.Of(room));
+                walls.Sort((a, b) =>
+                {
+                    int longer = b.Length.CompareTo(a.Length);
+                    if (longer != 0)
+                    {
+                        return longer;
+                    }
+
+                    int side = a.Side.CompareTo(b.Side);
+                    return side != 0 ? side : a.From.CompareTo(b.From);
+                });
+                List<(RoomWalls.Wall, double, double)> found = new List<(RoomWalls.Wall, double, double)>();
+                List<Rect2> lain = new List<Rect2>();
+                foreach (RoomWalls.Wall wall in walls)
+                {
+                    double low = wall.AlongX ? room.Area.Position.X : room.Area.Position.Y;
+                    double high = wall.AlongX ? room.Area.End.X : room.Area.End.Y;
+                    double from = wall.From + (Math.Abs(wall.From - low) < 0.2 ? Snug : DoorwayClear);
+                    double to = wall.To - (Math.Abs(wall.To - high) < 0.2 ? Snug : DoorwayClear);
+                    foreach (double a in new[] { from, to - length })
+                    {
+                        Rect2 lies = wall.Rect(a, a + length, 0.0, BerthWidth);
+                        bool crosses = false;
+                        foreach (Rect2 other in lain)
+                        {
+                            crosses = crosses || other.Intersects(lies);
+                        }
+
+                        if (a < from - RoomWalls.Sliver
+                            || a + length > to + RoomWalls.Sliver
+                            || crosses
+                            || _walls.OverARamp(lies, floor - 0.5, floor + 2.4)
+                            || OverFurniture(lies, floor)
+                            || LeafOver(lies, floor)
+                            || SlungAt(wall, a + (length * 0.5)) == null)
+                        {
+                            continue;
+                        }
+
+                        lain.Add(lies.Grow(Snug));
+                        found.Add((wall, a, length));
+                        break;
+                    }
+                }
+
+                return found;
+            }
+
+            /// <summary>How high over its floor a berth slung on a wall with its middle so far along it hangs: a head's height, lower under a low deckhead, but never under LowestSlung; null where it cannot hang.</summary>
+            private double? SlungAt(RoomWalls.Wall wall, double middle)
             {
                 Vec3 hook = wall.At(middle, 0.0, BerthWidth * 0.5);
-                double ceiling = _walls.Ceiling(wall.Room, hook.X, hook.Z) - ShipDrawing.DeckThickness;
-                return ceiling >= wall.Floor + RoomWalls.Headroom + Slung;
+                double head = _walls.Ceiling(wall.Room, hook.X, hook.Z) - ShipDrawing.DeckThickness - wall.Floor;
+                double rise = Math.Min(RoomWalls.Headroom, head - Slung);
+                return rise >= LowestSlung ? rise : (double?)null;
             }
 
             /// <summary>Whether something lower than a head stands on a floor under an area: a berth slung there would stand over it.</summary>
@@ -653,20 +796,23 @@ namespace SinkingShip.Game
                 return false;
             }
 
-            /// <summary>A berth slung over a head's height along a wall, its head so far along it and its foot BerthLength the way given, a chain from each end up to its deckhead.</summary>
-            private void SlungBerth(RoomWalls.Wall wall, double head, double way)
+            /// <summary>A berth slung over a head's height along a wall (SlungAt), its head so far along it and its foot as long as given the way given, cut short to that, a chain from each end up to its deckhead.</summary>
+            private void SlungBerth(RoomWalls.Wall wall, double head, double way, double length)
             {
-                double middle = head + (way * BerthLength * 0.5);
-                if (!Hangs(wall, middle))
+                double cut = length / BerthLength;
+                double middle = head + (way * length * 0.5);
+                double? slung = SlungAt(wall, middle);
+                if (slung == null)
                 {
                     return;
                 }
 
-                Vec3 at = wall.At(middle, RoomWalls.Headroom, BerthWidth * 0.5);
-                Put(FurnitureFittings.Berth, wall.Room, at, wall.Right * -way, wall.Normal, Vector3.one, true, null);
+                double rise = slung.Value;
+                Vec3 at = wall.At(middle, rise, BerthWidth * 0.5);
+                Put(FurnitureFittings.Berth, wall.Room, at, wall.Right * -way, wall.Normal, new Vector3((float)cut, 1f, 1f), true, null);
                 foreach (double end in new[] { -1.0, 1.0 })
                 {
-                    Vec3 eye = wall.At(middle + (end * EyeAlong), RoomWalls.Headroom + EyeUp, EyeOut);
+                    Vec3 eye = wall.At(middle + (end * EyeAlong * cut), rise + EyeUp, EyeOut);
                     double ceiling = _walls.Ceiling(wall.Room, eye.X, eye.Z) - ShipDrawing.DeckThickness;
                     if (ceiling > eye.Y + 0.05)
                     {
