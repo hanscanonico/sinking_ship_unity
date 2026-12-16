@@ -447,13 +447,15 @@ Runtime), so a player carries none of its code. When the editor adds packages on
   has, from the sim and nothing else, drawn again every frame within `InnerWater.Near` of
   the eye and further off one frame in `InnerWater.Every`, in turn; and `InnerPours`' through her openings, see-through
   and writing no depth, so the excluder of the faces behind it keeps the sea off it. As the eye goes into a cell the `Indoors` volume's
-  weight comes up (`MatchView`): indoors' exposure and white balance, over the open air's.
+  weight comes up (`MatchView`): indoors' exposure and white balance, over the open air's,
+  and its fog lit by no more of the sky than her faces inside are (`IndoorSky`), so the
+  open air's haze does not fill a dark room under the eye opened for lamplight.
   HDRP's underwater is the sea's and is off in her cells: while the eye is under its cell's
   water (`EyeWater.UnderCell`, by the pose's level) the `Under her water` volume is on —
   a fog of `SceneAuthoring.UnderWaterMetres`, its colour her lamps' in that cell —, and
   the water's paints are two-sided. In a cell her emergency power or nothing lights, a
-  cool shadowless light of `EyeFill.Lumens` at the eye, on `Inside` only, fades in, under
-  the water too.
+  cool shadowless light of `EyeFill.Lumens` hung `EyeFill.Back` behind the eye, so the
+  eye's hands are not lit white, on `Inside` only, fades in, under the water too.
 - **A model dresses a form her data declares, and is placed by code from that data**
   (`Fittings`). `ModelKit` (an asset `make scene` writes) holds every mesh of every
   `Assets/Art/Models/NAME/NAME.fbx`, each named `PART.FINISH`, and one material to each
