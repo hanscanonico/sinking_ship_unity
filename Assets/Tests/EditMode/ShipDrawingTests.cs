@@ -666,13 +666,13 @@ namespace SinkingShip.Tests
             Assert.That(StairFittings.IsSideRail(titanic, Box(titanic, -89.4875, -2.78)), Is.False, "a board under a stair's treads");
         }
 
-        /// <summary>The box of hers whose plan starts at a point.</summary>
+        /// <summary>The box of hers whose plan starts at a point, to the 32-bit floats her data was exported in.</summary>
         private static ShipBlocker Box(ShipLayout layout, double x, double z)
         {
             foreach (ShipBlocker blocker in layout.Blockers)
             {
                 if (blocker.Shape == ShipBlocker.BlockerShape.Box
-                    && System.Math.Abs(blocker.Area.Position.X - x) < 1e-6 && System.Math.Abs(blocker.Area.Position.Y - z) < 1e-6)
+                    && System.Math.Abs(blocker.Area.Position.X - x) < 1e-4 && System.Math.Abs(blocker.Area.Position.Y - z) < 1e-4)
                 {
                     return blocker;
                 }
