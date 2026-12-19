@@ -955,8 +955,8 @@ msgstr "Un code de salon fait %d lettres, tel que l'hôte du salon le voit."
 msgid "A name is %s."
 msgstr "Un nom fait %s."
 
-msgid "1 to %d letters, digits, spaces or %s"
-msgstr "1 à %d lettres, chiffres, espaces ou %s"
+msgid "1 to %d letters A-Z without accents, digits, spaces or %s"
+msgstr "1 à %d lettres A-Z sans accents, chiffres, espaces ou %s"
 
 msgid "This game is another version than the server's: update it."
 msgstr "Ce jeu n'a pas la même version que le serveur : mettez-le à jour."

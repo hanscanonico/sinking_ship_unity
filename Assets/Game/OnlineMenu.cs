@@ -146,8 +146,9 @@ namespace SinkingShip.Game
 
         /// <summary>
         /// Takes up a launch's link: played at once when it has no problem and the player's name
-        /// is known — the link's own, or the one remembered —, its problem shown otherwise, or
-        /// the name asked for.
+        /// is known — the link's own, or the one remembered when it gives none —, its problem
+        /// shown otherwise (a name it gives that is refused too, never swapped for the one
+        /// remembered: #377), or the name asked for.
         /// </summary>
         public void TakeLink(OnlineLink link)
         {
@@ -162,7 +163,7 @@ namespace SinkingShip.Game
             }
 
             _code.SetCode(link.Room);
-            bool unnamed = link.PlayerName.Length == 0 && _name.value.Trim().Length != 0;
+            bool unnamed = !link.NameGiven && _name.value.Trim().Length != 0;
             if (link.Problems.Count != 0 && !unnamed)
             {
                 Say(link.Problems[0], true);

@@ -43,6 +43,13 @@ namespace SinkingShip.Game
         public string Room = "";
         public string PlayerName = "";
 
+        /// <summary>
+        /// Whether a name was given at all, taken or not: a launch that gives none plays under
+        /// the name remembered, and one whose name is refused (#377) says so rather than
+        /// playing under the remembered one.
+        /// </summary>
+        public bool NameGiven;
+
         /// <summary>What is wrong with the link, for the player, in the language in use: empty when it can be played.</summary>
         public readonly List<string> Problems = new List<string>();
 
@@ -95,7 +102,7 @@ namespace SinkingShip.Game
                 marks.Add(mark.ToString());
             }
 
-            return Language.F("1 to %d letters, digits, spaces or %s", rules.NameLength, string.Join(" ", marks));
+            return Language.F("1 to %d letters A-Z without accents, digits, spaces or %s", rules.NameLength, string.Join(" ", marks));
         }
 
         /// <summary>
@@ -277,6 +284,7 @@ namespace SinkingShip.Game
                 }
             }
 
+            NameGiven = ServerRules.StripEdges(displayName).Length != 0;
             PlayerName = rules.CleanName(displayName);
             if (PlayerName.Length == 0)
             {
