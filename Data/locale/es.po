@@ -955,8 +955,8 @@ msgstr "Un código de sala tiene %d letras, tal como lo ve el anfitrión."
 msgid "A name is %s."
 msgstr "Un nombre tiene %s."
 
-msgid "1 to %d letters, digits, spaces or %s"
-msgstr "de 1 a %d letras, cifras, espacios o %s"
+msgid "1 to %d letters A-Z without accents, digits, spaces or %s"
+msgstr "de 1 a %d letras A-Z sin tildes, cifras, espacios o %s"
 
 msgid "This game is another version than the server's: update it."
 msgstr "Este juego no tiene la misma versión que el servidor: actualízalo."

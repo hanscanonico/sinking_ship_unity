@@ -93,6 +93,22 @@ namespace SinkingShip.Tests
         }
 
         [Test]
+        public void ARefusedNameIsToldNotLeftToTheOneRemembered()
+        {
+            // #377: a guest launched with NAME=Jérôme joined as the remembered name plus " 2",
+            // its refused name taken for none given.
+            ServerRules rules = Rules();
+            OnlineLink accented = OnlineLink.FromArgs(MatchArguments.Parse(new[] { "--connect=ws://127.0.0.1:47923", "--create", "--name=Jérôme" }), rules);
+            Assert.That(accented.NameGiven, Is.True);
+            Assert.That(accented.PlayerName, Is.Empty);
+            Assert.That(accented.Problems, Is.Not.Empty);
+            OnlineLink nameless = OnlineLink.FromArgs(MatchArguments.Parse(new[] { "--connect=ws://127.0.0.1:47923", "--create" }), rules);
+            Assert.That(nameless.NameGiven, Is.False, "no name given plays under the one remembered");
+            Assert.That(OnlineLink.FromMenu("ws://127.0.0.1:47923", true, "", "   ", rules).NameGiven, Is.False);
+            Assert.That(OnlineLink.FromMenu("ws://127.0.0.1:47923", true, "", " Bea ", rules).NameGiven, Is.True);
+        }
+
+        [Test]
         public void TheNameRuleIsTheServers()
         {
             ServerRules rules = Rules();
