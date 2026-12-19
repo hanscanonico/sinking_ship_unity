@@ -208,12 +208,24 @@ namespace SinkingShip.Game
         public const double RailOverMost = 1.6;
 
         /// <summary>
+        /// How much higher a side rail hung under a deck's edge may stand, raised to that deck
+        /// as a screen (the Godot game's tools/flight_rails.py, SCREEN_REACH), and how far over
+        /// the floor under it such a one hangs at the least: it never stands on one.
+        /// </summary>
+        public const double ScreenReach = 1.0;
+        public const double ScreenHangs = 0.2;
+
+        /// <summary>
         /// Whether a blocker is one of a flight's side rails (the Godot game's
         /// ShipArt.FLIGHT_SIDE_RAIL, which its data names and this port's does not): a thin box
         /// along a ramp's long side, within its run, its top a rail's height over the ramp's
         /// slope there — the stepped boxes that hold a body on a stair, a step of them to each
-        /// stretch of it. The stair's own handrail stands at that side (Dress), so they are not
-        /// drawn where her stairs are: a saw of black and white steps over every deck stair.
+        /// stretch of it —, or, hung under a deck's edge, raised to that deck as a screen: its
+        /// top the deck's over it, up to ScreenReach higher, and hanging clear of any floor
+        /// under it, as a wall never does. The stair's own handrail stands at that side
+        /// (Dress), so they are not drawn where her stairs are: a saw of black and white steps
+        /// over every deck stair, and the screens boards hanging from the deckhead beside a
+        /// hold's stair, ending in nothing (#173).
         /// </summary>
         public static bool IsSideRail(ShipLayout layout, ShipBlocker blocker)
         {
@@ -246,13 +258,37 @@ namespace SinkingShip.Game
 
                 Vec2 middle = area.GetCenter();
                 double over = blocker.Top - ramp.HeightAt(middle.X, middle.Y);
-                if (over >= RailOverLeast && over <= RailOverMost)
+                if (over >= RailOverLeast
+                    && (over <= RailOverMost || (over <= RailOverMost + ScreenReach && Screen(layout, blocker))))
                 {
                     return true;
                 }
             }
 
             return false;
+        }
+
+        /// <summary>Whether a box's top is the deck over the whole of it, and it hangs ScreenHangs or more over every floor under it.</summary>
+        private static bool Screen(ShipLayout layout, ShipBlocker blocker)
+        {
+            Rect2 area = blocker.Area;
+            bool roofed = false;
+            foreach (ShipPlatform platform in layout.Platforms)
+            {
+                Rect2 deck = platform.Area;
+                bool overlaps = deck.Position.X < area.End.X - 1e-3 && area.Position.X < deck.End.X - 1e-3
+                    && deck.Position.Y < area.End.Y - 1e-3 && area.Position.Y < deck.End.Y - 1e-3;
+                if (overlaps && platform.Height <= blocker.Bottom + 1e-3 && blocker.Bottom - platform.Height < ScreenHangs)
+                {
+                    return false;
+                }
+
+                roofed = roofed || (Math.Abs(platform.Height - blocker.Top) < 1e-3
+                    && deck.Position.X <= area.Position.X + 1e-3 && area.End.X <= deck.End.X + 1e-3
+                    && deck.Position.Y <= area.Position.Y + 1e-3 && area.End.Y <= deck.End.Y + 1e-3);
+            }
+
+            return roofed;
         }
     }
 }

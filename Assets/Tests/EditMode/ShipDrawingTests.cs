@@ -635,5 +635,51 @@ namespace SinkingShip.Tests
 
             Assert.That(stepped, Is.EqualTo(24), "six steps a side of two flights");
         }
+
+        /// <summary>
+        /// A side rail hung under a deck's edge is raised to that deck as a screen (the Godot
+        /// game's SCREEN_REACH): one too, not drawn — it hung from the deckhead beside her hold's
+        /// stairs and her bilge's, ending in nothing (#173). A thin wall standing from deck to
+        /// deck beside a stair, or one under a stair's treads, is none.
+        /// </summary>
+        [Test]
+        public void ASideRailRaisedToTheDeckOverItIsOneToo()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            Fleet fleet = new Fleet(Path.Combine(root, "Data"));
+            ShipLayout steamer = fleet.Layout("steamer")!;
+            ShipBlocker[] screens =
+            {
+                Box(steamer, 10.8, -1.5),
+                Box(steamer, 6.9682, 1.4),
+                Box(steamer, -5.6, -1.9578),
+                Box(steamer, -4.4, 1.75),
+            };
+            foreach (ShipBlocker screen in screens)
+            {
+                Assert.That(screen.Top - screen.Bottom, Is.EqualTo(1.0025).Within(1e-6), "a body's height over her lower hold, up to the deck at " + screen.Area);
+                Assert.That(StairFittings.IsSideRail(steamer, screen), Is.True, "the screen at " + screen.Area);
+            }
+
+            ShipLayout titanic = fleet.Layout("titanic")!;
+            Assert.That(StairFittings.IsSideRail(titanic, Box(titanic, -87.9675, -6.0725)), Is.False, "a wall's end beside a stair, deck to deck");
+            Assert.That(StairFittings.IsSideRail(titanic, Box(titanic, -89.4875, -2.78)), Is.False, "a board under a stair's treads");
+        }
+
+        /// <summary>The box of hers whose plan starts at a point.</summary>
+        private static ShipBlocker Box(ShipLayout layout, double x, double z)
+        {
+            foreach (ShipBlocker blocker in layout.Blockers)
+            {
+                if (blocker.Shape == ShipBlocker.BlockerShape.Box
+                    && System.Math.Abs(blocker.Area.Position.X - x) < 1e-6 && System.Math.Abs(blocker.Area.Position.Y - z) < 1e-6)
+                {
+                    return blocker;
+                }
+            }
+
+            Assert.Fail("no box of hers at " + x + ", " + z);
+            return null!;
+        }
     }
 }
